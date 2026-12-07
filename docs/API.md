@@ -155,6 +155,24 @@ const { host, port } = oih.device.address({ port: 8081 });
 `port` is always the port number on the device. A port that is not declared,
 or that the app could not make reachable, fails with `permission_denied`.
 
+### Another port, chosen while running
+
+```js
+const web = await oih.device.reach(8080);   // { host, port } to connect to
+const page = `http://${web.host}:${web.port}/`;
+```
+
+`8080` is the port on the device. For a device on the local network the
+result is that device's address and `8080`, and the app is not asked. For a
+device behind a gateway the app maps the port and returns the address on
+`127.0.0.1`; at most eight such ports stay open until the mini program exits.
+A cloud device rejects with `permission_denied`. After `reach`, `address`,
+`url`, `request`, `tcp` and the others accept that port too.
+
+On Dimina Desktop 1.9.2 the extension event is not delivered, so `reach` of a
+tunnelled device rejects with `unsupported`. Show that; do not leave a blank
+page. A device on the local network still works.
+
 ### Renaming
 
 ```js
@@ -173,9 +191,9 @@ await oih.ui.showDeviceInfo();                       // the app's page with the 
 const opened = await oih.ui.openExternal('https://example.com/manual');  // asks the user first
 ```
 
-`showDeviceInfo`, `openExternal` and `oih.device.rename` use the extension
-module of the app, which the desktop runtime does not have: there they reject
-with `unsupported`.
+`showDeviceInfo`, `openExternal`, `oih.device.rename` and `reach` of a
+tunnelled device use the extension module. Dimina Desktop 1.9.2 does not
+deliver it: there they reject with `unsupported`.
 
 ## `oih.storage`
 

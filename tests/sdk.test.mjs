@@ -203,6 +203,37 @@ test('addresses: the endpoint itself, a granted port, and nothing else', () => {
   assert.equal(oih.device.url('/', { https: true, port: 23 }), 'https://127.0.0.1:40002/');
 });
 
+
+test('reach opens another port: local without the app, tunnel through it', async () => {
+  const { oih, calls } = launched({
+    extBridge: (options) =>
+      options.event === 'reach' ? { host: '127.0.0.1', port: 59090 } : {},
+  });
+  assert.deepEqual(plain(await oih.device.reach(80)), { host: '127.0.0.1', port: 40001 });
+  assert.deepEqual(plain(await oih.device.reach(23)), { host: '127.0.0.1', port: 40002 });
+  assert.equal(calls.filter((entry) => entry[1] && entry[1].event === 'reach').length, 0);
+
+  assert.deepEqual(plain(await oih.device.reach(9090)), { host: '127.0.0.1', port: 59090 });
+  assert.equal(oih.device.url('/', { port: 9090 }), 'http://127.0.0.1:59090/');
+  const asked = calls.filter((entry) => entry[1] && entry[1].event === 'reach');
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0][1].data.port, 9090);
+  await assert.rejects(oih.device.reach(0), { code: 'bad_request' });
+
+  const local = load(fakeWx().wx);
+  const endpoint = {
+    ...CONTEXT.endpoint,
+    origin: 'lan',
+    host: '192.168.1.9',
+    port: 80,
+    remoteHost: null,
+    remotePort: null,
+  };
+  local.init({ query: { oih: encodeContext({ ...CONTEXT, endpoint, ports: {} }) } });
+  assert.deepEqual(plain(await local.device.reach(8080)), { host: '192.168.1.9', port: 8080 });
+  assert.equal(local.device.address({ port: 8080 }).host, '192.168.1.9');
+});
+
 test('IPv6 hosts are written in brackets', () => {
   const fake = fakeWx();
   const oih = load(fake.wx);

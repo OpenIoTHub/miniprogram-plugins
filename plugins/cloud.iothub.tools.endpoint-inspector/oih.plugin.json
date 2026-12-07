@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "cloud.iothub.tools.endpoint-inspector",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "name": {
     "en": "Port inspector",
     "zh": "端口调试器"

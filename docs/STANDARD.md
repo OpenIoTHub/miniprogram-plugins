@@ -287,6 +287,14 @@ opens the mini program:
 
 The mappings live as long as the mini program runs (5.3).
 
+A mini program may also ask for **one more TCP port of the same device**
+while it runs, with the extension event `reach` (4.3). The port number is the
+port on the device, not a port the app has already chosen. The host maps at
+most eight such ports for the launch, on top of `permissions.ports`, and
+releases them with the others when the launch ends. A cloud device has no
+other ports. The helper answers a device on the local network by itself
+(`endpoint.host` and the requested port) and does not call the host.
+
 The Dimina containers (1.9.2) open only `wss://` with `wx.connectSocket`.
 A WebSocket without TLS, which is what devices on a local network and
 tunnelled ports have, runs over `wx.createTCPSocket` instead; the helper's
@@ -296,10 +304,12 @@ only to listeners registered before `connect` is called.
 ### 4.3 The extension module `oih`
 
 On Android and iOS the app registers a Dimina extension module named `oih`,
-reached with `wx.extBridge({ module: 'oih', event, data })`. The Dimina
-Desktop runtime has no extension modules: there every event fails with
-`unsupported`, and the mini program must work without it (the launch context
-is always in the query).
+reached with `wx.extBridge({ module: 'oih', event, data })`. Dimina Desktop
+1.9.2 does not deliver extension events: its `registerApi` refuses `extBridge`.
+There every event fails with `unsupported`, and the mini program must work
+without it (the launch context is always in the query). `reach` of a device
+on the local network does not need the event. A host that does receive a
+native call for module `oih` answers it with the same events.
 
 | Event | Data | Result |
 | --- | --- | --- |
@@ -307,6 +317,7 @@ is always in the query).
 | `rename` | `name` (≤ 60) | `{ name }`; the name is stored by the app |
 | `showDeviceInfo` | | `{}`; the app shows its page with the details of the device |
 | `openExternal` | `url` (http, https, mailto, tel) | `{ opened }`; the app asks the user first |
+| `reach` | `port` (1–65535), a TCP port of this device | `{ host, port }`, where to connect. At most eight ports per launch, beyond `permissions.ports`. A cloud device is refused |
 | `session` | | subscribed with `wx.extOnBridge`; never fires. The host ends the launch (5.3) when the container cancels it |
 
 A failure calls `fail` with an `errMsg` of the form

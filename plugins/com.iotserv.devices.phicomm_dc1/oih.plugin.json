@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.iotserv.devices.phicomm_dc1",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "name": {
     "en": "Phicomm DC1",
     "zh": "斐讯 DC1"

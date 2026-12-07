@@ -109,6 +109,8 @@ declare namespace Oih {
     /** A wx.TCPSocket that connects after the current task, so listeners added right away see every event. */
     tcp(options?: PortOption): any;
     udp(options?: PortOption): Udp;
+    /** Another TCP port of this device. On the local network this is the device itself; behind a gateway the app maps it. */
+    reach(port: number): Promise<Address>;
     rename(name: string): Promise<string>;
   }
 
