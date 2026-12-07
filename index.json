@@ -1,6 +1,6 @@
 {
   "indexVersion": 2,
-  "generatedAt": "2026-12-07T15:46:14.566Z",
+  "generatedAt": "2026-12-07T17:16:19.585Z",
   "plugins": [
     {
       "declaration": {
@@ -45,6 +45,49 @@
         "sha256": "cb75f820bb885a06f0ab6f6c3e2c620d70c3e796ba017f6821c2355e97fe34b2"
       },
       "icon": "icons/cloud.iothub.tools.endpoint-inspector-2.0.0.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.iotserv.services.aria2c",
+        "version": "1.0.0",
+        "name": {
+          "en": "Aria2",
+          "zh": "Aria2"
+        },
+        "description": {
+          "en": "Download manager for an aria2 JSON-RPC service. Add a link, watch progress, and pause, resume or remove a task. An empty RPC secret matches an aria2 started without --rpc-secret.",
+          "zh": "aria2 JSON-RPC 下载管理：添加链接，查看进度，暂停、继续或删除任务。RPC 密钥留空时，对应没有设置 --rpc-secret 的 aria2。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "service",
+        "icon": "icon.png",
+        "match": {
+          "openWith": {
+            "ports": [
+              6800
+            ],
+            "order": 50
+          }
+        }
+      },
+      "appId": "com_iotserv_services_aria2c",
+      "versionCode": 1000000,
+      "package": {
+        "path": "packages/com.iotserv.services.aria2c-1.0.0.zip",
+        "sha256": "657b1c2c2f1487842c09498ebfb0cd367fa6cf5309db50c33ef5064da70ec306",
+        "size": 12783
+      },
+      "source": {
+        "sha256": "16a158a109882ae1addf5bde640aa27995ea327c9ad11baabbe277655293752f"
+      },
+      "icon": "icons/com.iotserv.services.aria2c-1.0.0.png"
     }
   ]
 }
