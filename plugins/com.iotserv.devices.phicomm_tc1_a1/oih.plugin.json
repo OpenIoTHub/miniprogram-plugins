@@ -1,0 +1,27 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.iotserv.devices.phicomm_tc1_a1",
+  "version": "1.0.0",
+  "name": {
+    "en": "Phicomm TC1",
+    "zh": "斐讯 TC1"
+  },
+  "description": {
+    "en": "Phicomm TC1 power strip with six sockets. GET /status reports slot0 to slot5 as 1 or 0 and power in watts. Every change sends all six sockets to GET /switch. Also opens firmware that advertised model com#iotserv#devices#phicomm_tc1_a1. This page can rename the device and does not update firmware.",
+    "zh": "斐讯 TC1 六位排插。GET /status 用 slot0 到 slot5 表示开关（1 或 0），power 为功率（瓦）。每次切换都把六路一并发给 GET /switch。也打开型号为 com#iotserv#devices#phicomm_tc1_a1 的早期固件。此页面可以改名，不升级固件。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "txt": [
+      { "model": "com#iotserv#devices#phicomm_tc1_a1" }
+    ]
+  }
+}

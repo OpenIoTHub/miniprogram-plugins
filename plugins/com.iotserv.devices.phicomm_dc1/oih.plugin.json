@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.iotserv.devices.phicomm_dc1",
+  "version": "1.0.0",
+  "name": {
+    "en": "Phicomm DC1",
+    "zh": "斐讯 DC1"
+  },
+  "description": {
+    "en": "Phicomm DC1 power strip: six switches (logo, Wi-Fi, main and three outlets) reported as 1 or 0, plus electrical readings shown without units. GET /switch?on= or ?off= changes one switch. Rename is stored on the device. A firmware update downloads a URL you type and uploads it to /update.",
+    "zh": "斐讯 DC1 排插：标志灯、Wi-Fi 灯、总开关和三个插口，状态为 1 或 0，电量读数不附加单位。GET /switch?on= 或 ?off= 切换一路。改名写入设备。固件升级会下载你填写的地址，再上传到 /update。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png"
+}

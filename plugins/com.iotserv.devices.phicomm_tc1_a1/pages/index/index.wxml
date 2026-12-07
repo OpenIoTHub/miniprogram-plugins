@@ -1,0 +1,35 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{!ready && error}}" class="card">
+    <text class="muted">{{error}}</text>
+  </view>
+  <view wx:elif="{{!loaded && error === 'unreachable'}}" class="card">
+    <text class="muted">{{t.unreachable}}</text>
+    <button class="primary" size="mini" bindtap="onRetry">{{t.retry}}</button>
+  </view>
+  <view wx:elif="{{!loaded}}" class="card">
+    <text class="muted">{{t.loading}}</text>
+  </view>
+  <block wx:else>
+    <view wx:if="{{unreachable}}" class="banner">
+      <text class="muted">{{t.unreachable}}</text>
+      <button size="mini" bindtap="onRetry">{{t.retry}}</button>
+    </view>
+    <view class="card">
+      <text class="muted">{{t.power}}</text>
+      <text class="value">{{power}} {{t.watt}}</text>
+    </view>
+    <view class="card">
+      <view wx:for="{{slots}}" wx:key="index" class="line">
+        <text>{{item.label}}</text>
+        <switch checked="{{item.on}}" data-index="{{item.index}}" bindchange="onSlot" />
+      </view>
+    </view>
+    <view class="card">
+      <input class="field" value="{{name}}" bindinput="onName" />
+      <view class="row">
+        <button class="plain" size="mini" bindtap="onRename">{{t.rename}}</button>
+        <button class="plain" size="mini" bindtap="onDetails">{{t.details}}</button>
+      </view>
+    </view>
+  </block>
+</view>
