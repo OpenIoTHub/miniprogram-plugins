@@ -1,0 +1,71 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="card">
+    <text class="muted">{{error}}</text>
+  </view>
+  <block wx:else>
+    <text class="title">{{t.volume}}</text>
+    <view class="card">
+      <view class="row">
+        <button class="plain" size="mini" data-key="25" bindtap="onVolume">{{t.down}}</button>
+        <button class="plain" size="mini" data-key="164" bindtap="onVolume">{{t.mute}}</button>
+        <button class="plain" size="mini" data-key="24" bindtap="onVolume">{{t.up}}</button>
+      </view>
+    </view>
+    <text class="title">{{t.media}}</text>
+    <view class="row">
+      <button wx:for="{{media}}" wx:key="key" class="plain" size="mini" data-key="{{item.key}}" bindtap="onMedia">{{item.label}}</button>
+    </view>
+    <text class="title">{{t.screen}}</text>
+    <view class="card">
+      <view class="line" bindtap="onScreen">
+        <text>{{t.screen}}</text>
+      </view>
+      <view class="line">
+        <text>{{t.key}}</text>
+        <picker mode="selector" range="{{keyLabels}}" value="{{keyIndex}}" bindchange="onKeyPick">
+          <text>{{keyLabels[keyIndex]}}</text>
+        </picker>
+      </view>
+    </view>
+    <text class="title">{{t.power}}</text>
+    <view class="row">
+      <button class="plain danger" size="mini" bindtap="onPowerOff">{{t.powerOff}}</button>
+      <button class="plain" size="mini" bindtap="onRestart">{{t.restart}}</button>
+    </view>
+    <text class="title">{{t.bluetooth}}</text>
+    <view class="row">
+      <button class="plain" size="mini" bindtap="onBluetoothOn">{{t.bluetoothOn}}</button>
+      <button class="plain" size="mini" bindtap="onBluetoothOff">{{t.bluetoothOff}}</button>
+      <button class="plain" size="mini" bindtap="onBluetoothStatus">{{t.bluetooth}}</button>
+    </view>
+    <text class="title">{{t.apps}}</text>
+    <view class="card">
+      <view class="line" bindtap="onInstall">
+        <text>{{installing ? t.install : t.install}}</text>
+      </view>
+      <view class="line">
+        <text>{{t.uninstallLabel}}</text>
+        <picker mode="selector" range="{{packages}}" value="{{packageIndex}}" bindchange="onPackage">
+          <text>{{packageName || packages.length}}</text>
+        </picker>
+      </view>
+      <view class="row">
+        <button class="plain" size="mini" bindtap="onRefreshPackages">{{t.refresh}}</button>
+        <button class="plain danger" size="mini" bindtap="onUninstall">{{t.remove}}</button>
+      </view>
+    </view>
+    <text class="title">{{t.adb}}</text>
+    <view class="row">
+      <button class="plain" size="mini" data-cmd="kill-server" bindtap="onAdbChip">kill-server</button>
+      <button class="plain" size="mini" data-cmd="start-server" bindtap="onAdbChip">start-server</button>
+      <button class="plain" size="mini" data-cmd="reconnect offline" bindtap="onAdbChip">reconnect offline</button>
+    </view>
+    <view class="card">
+      <input class="field" value="{{adb}}" placeholder="{{t.adbHint}}" bindinput="onAdbInput" bindconfirm="onRunAdb" />
+      <button class="plain" size="mini" bindtap="onRunAdb">{{t.runAdb}}</button>
+      <input class="field" value="{{shell}}" placeholder="{{t.shellHint}}" bindinput="onShellInput" bindconfirm="onRunShell" />
+      <button class="plain" size="mini" bindtap="onRunShell">{{t.runShell}}</button>
+      <button class="plain" size="mini" bindtap="onDetails">{{t.details}}</button>
+    </view>
+  </block>
+</view>

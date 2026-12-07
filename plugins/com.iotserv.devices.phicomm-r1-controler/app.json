@@ -1,0 +1,9 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/screen/screen"
+  ],
+  "window": {
+    "navigationBarTitleText": "Phicomm R1"
+  }
+}

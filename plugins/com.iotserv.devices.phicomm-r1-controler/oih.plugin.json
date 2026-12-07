@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.iotserv.devices.phicomm-r1-controler",
+  "version": "1.0.0",
+  "name": {
+    "en": "Phicomm R1",
+    "zh": "斐讯 R1"
+  },
+  "description": {
+    "en": "Controls a Phicomm R1 speaker through its HTTP proxy: volume and media keys, a screenshot with a D-pad, shell and adb commands, Bluetooth, and installing or removing apps. An APK is uploaded as the form field android.apk.",
+    "zh": "通过斐讯 R1 上的 HTTP 代理控制音箱：音量和媒体键、带方向键的截图、shell 和 adb 命令、蓝牙，以及安装或卸载应用。安装包以表单字段 android.apk 上传。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png"
+}
