@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 
 import { compile } from './compile.mjs';
+import { bundleMcpFiles } from './mcp_bundle.mjs';
 import {
   isPackagePath,
   listFiles,
@@ -21,6 +22,9 @@ export const CONFIG_FILE = 'config.json';
 export const ICON_FILE = 'oih.icon.png';
 /** Files dmcc must have written for the main package. */
 export const REQUIRED_OUTPUT = ['main/app-config.json', 'main/logic.js'];
+
+/** The bundled MCP service, present when the declaration has `mcp`. */
+export const MCP_BUNDLE = 'mcp/bundle.js';
 
 /** The config.json Dimina reads to install a package. */
 export function diminaConfig({ declaration, appId, entry }) {
@@ -113,6 +117,12 @@ export async function buildPackage(plugin) {
     ]);
     if (declaration.icon !== undefined) {
       files.set(ICON_FILE, await readFile(plugin.files.get(declaration.icon)));
+    }
+    if (declaration.mcp) {
+      files.set(
+        MCP_BUNDLE,
+        Buffer.from(await bundleMcpFiles(plugin.files, declaration.mcp.entry)),
+      );
     }
     for (const [path, absolute] of output.files) {
       if (files.has(path)) {

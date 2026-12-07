@@ -29,6 +29,8 @@
       "declaration": { "apiLevel": 2, "id": "com.example.devices.plug", "version": "1.2.3", "name": "智能插座智能插座智能插座智能插座智能插座智能插座智能插座智能插座智能插座智能插座智能插座智能插座智能插座智能插座智能插座", "author": { "name": "Example Inc." } } },
     { "name": "id of exactly 100 characters", "valid": true,
       "declaration": { "apiLevel": 2, "id": "com.example.a123456789b123456789c123456789d123456789e123456789f123456789g123456789h123456789i1234567", "version": "1.2.3", "name": "Smart plug", "author": { "name": "Example Inc." } } },
+    { "name": "mcp service", "valid": true,
+      "declaration": { "apiLevel": 2, "id": "com.example.devices.plug", "version": "1.2.3", "name": "Smart plug", "author": { "name": "Example Inc." }, "mcp": { "entry": "mcp/server.js", "namespace": "plug", "summary": "Wi-Fi smart plug", "tools": [ { "name": "get_status", "description": "Read whether the plug is on.", "readOnly": true }, { "name": "set_power", "description": "Turn the plug on or off.", "params": [ { "name": "on", "type": "boolean", "description": "true to turn it on.", "required": true } ] } ] } } },
 
     { "name": "apiLevel missing", "valid": false, "at": "",
       "declaration": { "id": "com.example.devices.plug", "version": "1.2.3", "name": "Smart plug", "author": { "name": "Example Inc." } } },
@@ -209,6 +211,10 @@
     { "name": "internet origin listed twice", "valid": false, "at": "/permissions/internet",
       "declaration": { "apiLevel": 2, "id": "com.example.devices.plug", "version": "1.2.3", "name": "Smart plug", "author": { "name": "Example Inc." }, "permissions": { "internet": ["https://api.example.com", "https://api.example.com"] } } },
     { "name": "permissions as a list", "valid": false, "at": "/permissions",
-      "declaration": { "apiLevel": 2, "id": "com.example.devices.plug", "version": "1.2.3", "name": "Smart plug", "author": { "name": "Example Inc." }, "permissions": ["ports"] } }
+      "declaration": { "apiLevel": 2, "id": "com.example.devices.plug", "version": "1.2.3", "name": "Smart plug", "author": { "name": "Example Inc." }, "permissions": ["ports"] } },
+    { "name": "mcp tools empty", "valid": false, "at": "/mcp/tools",
+      "declaration": { "apiLevel": 2, "id": "com.example.devices.plug", "version": "1.2.3", "name": "Smart plug", "author": { "name": "Example Inc." }, "mcp": { "entry": "mcp/server.js", "namespace": "plug", "summary": "A plug", "tools": [] } } },
+    { "name": "mcp namespace with a hyphen", "valid": false, "at": "/mcp/namespace",
+      "declaration": { "apiLevel": 2, "id": "com.example.devices.plug", "version": "1.2.3", "name": "Smart plug", "author": { "name": "Example Inc." }, "mcp": { "entry": "mcp/server.js", "namespace": "smart-plug", "summary": "A plug", "tools": [ { "name": "get_status", "description": "Read whether the plug is on." } ] } } }
   ]
 }

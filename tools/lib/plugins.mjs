@@ -6,6 +6,7 @@ import { basename, join } from 'node:path';
 
 import { PNG } from 'pngjs';
 
+import { bundleMcpFiles } from './mcp_bundle.mjs';
 import {
   appIdOf,
   DECLARATION_FILE,
@@ -186,7 +187,38 @@ export async function readPlugin(directory) {
     }
   }
   problems.push(...(await helperProblems(files)));
+  if (declaration.mcp) problems.push(...(await mcpProblems(files, declaration.mcp)));
   return result;
+}
+
+/** The MCP entry exists, is JavaScript, and bundles with the modules it requires. */
+async function mcpProblems(files, mcp) {
+  const entry = mcp.entry;
+  if (typeof entry !== 'string' || !entry.endsWith('.js')) {
+    return ['oih.plugin.json: mcp.entry must be a .js file in the mini program'];
+  }
+  if (!files.has(entry)) return [`mcp entry "${entry}" is not in the directory`];
+  const names = new Set();
+  for (const [index, tool] of (mcp.tools ?? []).entries()) {
+    if (names.has(tool.name)) return [`oih.plugin.json: mcp.tools[${index}] repeats "${tool.name}"`];
+    names.add(tool.name);
+    const params = new Set();
+    for (const [p, param] of (tool.params ?? []).entries()) {
+      if (params.has(param.name)) {
+        return [`oih.plugin.json: mcp.tools[${index}].params[${p}] repeats "${param.name}"`];
+      }
+      params.add(param.name);
+      if (param.name === 'device') {
+        return [`oih.plugin.json: mcp tool "${tool.name}" must not declare a device parameter`];
+      }
+    }
+  }
+  try {
+    await bundleMcpFiles(files, entry);
+  } catch (error) {
+    return [`mcp bundle: ${error.message}`];
+  }
+  return [];
 }
 
 /** Every file named oih.js must be the helper of this repository, unchanged. */

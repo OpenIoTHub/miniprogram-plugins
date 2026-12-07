@@ -163,6 +163,10 @@
           }
         }
       }
+    },
+    "mcp": {
+      "description": "Tools the host's AI can call without opening the page. The host lists them from this object and runs mcp/bundle.js, built from entry, to perform a call for one matched device.",
+      "$ref": "#/$defs/mcp"
     }
   },
   "$defs": {
@@ -228,6 +232,105 @@
       "type": "string",
       "maxLength": 255,
       "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+    },
+    "mcp": {
+      "type": "object",
+      "required": ["entry", "namespace", "summary", "tools"],
+      "properties": {
+        "entry": {
+          "description": "JavaScript file that exports call(name, args, endpoint). Relative require() of other files in the mini program is bundled into mcp/bundle.js.",
+          "$ref": "#/$defs/sourcePath"
+        },
+        "namespace": {
+          "description": "Prefix of the tool names the AI sees: <namespace>_<tool>. Lower case letters, digits and single underscores.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$"
+        },
+        "summary": {
+          "description": "What this service is, in English, shown to the model with every tool.",
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "\\S"
+        },
+        "tools": {
+          "description": "The actions call() implements. Names are unique.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": { "$ref": "#/$defs/mcpTool" }
+        }
+      }
+    },
+    "mcpTool": {
+      "type": "object",
+      "required": ["name", "description"],
+      "properties": {
+        "name": {
+          "description": "Action name. The AI calls <namespace>_<name>.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$"
+        },
+        "description": {
+          "description": "What the action does and what it returns, in English.",
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "\\S"
+        },
+        "readOnly": {
+          "description": "The action does not change the device.",
+          "type": "boolean",
+          "default": false
+        },
+        "params": {
+          "description": "Arguments besides the device the host selects. The host checks them before call().",
+          "type": "array",
+          "maxItems": 16,
+          "items": { "$ref": "#/$defs/mcpParam" }
+        }
+      }
+    },
+    "mcpParam": {
+      "type": "object",
+      "required": ["name", "type", "description"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$"
+        },
+        "type": {
+          "enum": ["string", "integer", "number", "boolean"]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "\\S"
+        },
+        "required": {
+          "type": "boolean",
+          "default": true
+        },
+        "options": {
+          "description": "Allowed values of a string parameter.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": { "type": "string", "minLength": 1, "maxLength": 80 }
+        },
+        "min": {
+          "description": "Inclusive lower bound of an integer or number parameter.",
+          "type": "number"
+        },
+        "max": {
+          "description": "Inclusive upper bound of an integer or number parameter.",
+          "type": "number"
+        },
+        "maxLength": {
+          "description": "Maximum length of a string parameter.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8000
+        }
+      }
     }
   }
 }

@@ -195,6 +195,7 @@ icon.png              the icon named by the declaration
 | `requires.txt` | no | TXT keys the endpoint must have. |
 | `permissions.ports` | no | Up to 16 other TCP ports of the same device: `[8081, 23]`. |
 | `permissions.internet` | no | Up to 16 origins on the internet: `https://api.example.com`, `wss://*.example.com`. |
+| `mcp` | no | Tools the host's AI can call without opening the page. See 3.4. |
 
 "this repository" means: optional in the standard (a package you install from
 a file may leave it out), required for a submission.
@@ -214,6 +215,7 @@ A mini program is distributed as a **Dimina package**: a zip with
 config.json        {"appId", "name", "path", "versionCode", "versionName"}
 oih.plugin.json    the declaration, verbatim
 oih.icon.png       the icon (when the declaration names one)
+mcp/bundle.js      the MCP service, when the declaration has `mcp` (3.4)
 main/…             the output of dmcc for the main package
 <root>/…          the output of dmcc for each subpackage (its root in app.json)
 ```
@@ -231,6 +233,58 @@ entry page. `npm run pack` and `npm run build` produce exactly this.
   repository are limited to 8 MiB and 500 files of source.
 - **Consistency.** `config.json` must name the appId and version of the
   declaration, and `main/app-config.json` and `main/logic.js` must exist.
+  A declaration with `mcp` must be packed with `mcp/bundle.js`.
+
+### 3.4 MCP service
+
+`mcp` is optional. When it is present the mini program exposes tools to the
+host's AI in addition to its page. The page still opens in the Dimina
+container. The service does not open the page and does not listen on a port.
+
+| Member | Meaning |
+| --- | --- |
+| `entry` | A `.js` file in the mini program that exports `call(name, args, endpoint)`. It may `require` other files in the mini program by a relative path. |
+| `namespace` | Prefix of the names the AI sees: `<namespace>_<tool>`. Lower case letters, digits and single underscores. |
+| `summary` | What the service is, in English. The host shows it with every tool. |
+| `tools` | One to 32 actions. Each has `name`, `description`, optional `readOnly` and optional `params`. A parameter is `string`, `integer`, `number` or `boolean`, with the same limits as a host-side tool (`required`, `options`, `min`, `max`, `maxLength`). A tool must not declare a parameter named `device`. |
+
+The host matches an endpoint to the mini program by the TXT record (the id and
+the other TXT rules) and then by the mDNS type — the same rules as opening
+the page (2.2). A port listed under `openWith` does not by itself attach the
+tools.
+
+`tools/list` is answered from this object. The host does not run the script
+to list tools. On `tools/call` the host checks the arguments, makes the
+device's address reachable the same way it does before opening the page, and
+calls `call`. One runtime is started per mini program, on the first call, and
+stopped when the package is replaced or the app exits. Each call carries the
+endpoint it is for (`id`, `name`, `model`, `mdnsType`, `host`, `port`).
+
+The script reaches that device only through `oih.http`:
+
+```js
+const response = await oih.http({
+  method: 'GET',
+  path: '/status',
+  query: { status: 'on' },
+  body: { relay: 1 },
+  timeoutMs: 6000,
+  checkStatus: true
+});
+// response is { status, body } and body is the response text
+```
+
+`method` defaults to `GET`. `path` is a path on the device, starting with `/`.
+`query` values are sent as text. `body`, when present, is sent as JSON.
+`timeoutMs`, when omitted, is the host's AI timeout (this app uses 6 seconds).
+`checkStatus` defaults to true: a status outside 200–299 rejects the call.
+`false` returns the status and body anyway (a JSON-RPC endpoint that answers
+400 with an error object). The host fills in the address. The script has no
+other way to open a connection.
+
+`call` may be asynchronous. It returns a JSON value. The host publishes the
+tool to its one AI server as `<namespace>_<name>` with an extra required
+`device` argument, so one catalog covers every device the mini program matches.
 
 ## 4. The launch
 

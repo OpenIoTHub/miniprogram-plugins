@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.iotserv.devices.one-key-switch",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "name": {
     "en": "One-key switch",
     "zh": "一键开关"
@@ -18,5 +18,28 @@
   "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
   "license": "MIT",
   "category": "device",
-  "icon": "icon.png"
+  "icon": "icon.png",
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "switch",
+    "summary": "one-button smart switch",
+    "tools": [
+      {
+        "name": "get_status",
+        "description": "Read whether the switch is on.",
+        "readOnly": true
+      },
+      {
+        "name": "set_power",
+        "description": "Turn the switch on or off.",
+        "params": [
+          {
+            "name": "on",
+            "type": "boolean",
+            "description": "true to turn it on, false to turn it off."
+          }
+        ]
+      }
+    ]
+  }
 }
