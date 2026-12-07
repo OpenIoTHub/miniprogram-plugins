@@ -1,0 +1,66 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="card">
+    <text class="muted">{{error}}</text>
+  </view>
+
+  <view class="card">
+    <text wx:if="{{speeds}}" class="muted speeds">{{speeds}}</text>
+    <view class="line">
+      <input
+        class="field"
+        value="{{url}}"
+        placeholder="{{urlHint}}"
+        confirm-type="done"
+        bindinput="onUrl"
+        bindconfirm="onAdd"
+      />
+      <button class="primary add" size="mini" bindtap="onAdd">{{addLabel}}</button>
+    </view>
+    <input
+      class="field secret"
+      password="{{true}}"
+      value="{{secret}}"
+      placeholder="{{secretLabel}}"
+      bindinput="onSecret"
+    />
+  </view>
+
+  <view class="tabs">
+    <view
+      wx:for="{{tabs}}"
+      wx:key="id"
+      class="tab {{item.selected ? 'selected' : ''}}"
+      data-tab="{{item.id}}"
+      bindtap="onTab"
+    >{{item.label}}</view>
+  </view>
+
+  <view wx:if="{{loaded && tasks.length === 0}}" class="card">
+    <text class="muted">{{empty}}</text>
+  </view>
+
+  <view wx:for="{{tasks}}" wx:key="gid" class="card task">
+    <text class="title">{{item.name}}</text>
+    <view class="row">
+      <text class="chip">{{item.status}}</text>
+      <text wx:if="{{item.showProgress}}" class="muted">{{item.progressText}}</text>
+      <text wx:if="{{item.speedText}}" class="muted">{{item.speedText}}</text>
+    </view>
+    <view wx:if="{{item.showProgress}}" class="bar">
+      <view class="bar-fill" style="width: {{item.progress}}%;"></view>
+    </view>
+    <text wx:if="{{item.error}}" class="error">{{item.error}}</text>
+    <view class="actions">
+      <button wx:if="{{item.active || item.waiting}}" class="plain" size="mini" data-gid="{{item.gid}}" bindtap="onPause">{{pauseLabel}}</button>
+      <button wx:if="{{item.paused}}" class="plain" size="mini" data-gid="{{item.gid}}" bindtap="onResume">{{resumeLabel}}</button>
+      <button
+        class="plain danger"
+        size="mini"
+        data-gid="{{item.gid}}"
+        data-name="{{item.name}}"
+        data-kind="{{item.stopped ? 'stopped' : 'live'}}"
+        bindtap="onRemove"
+      >{{removeLabel}}</button>
+    </view>
+  </view>
+</view>

@@ -1,0 +1,142 @@
+page {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--oih-background, #f8f9ff);
+}
+
+.page {
+  min-height: 100vh;
+  padding: 16px;
+  box-sizing: border-box;
+  background: var(--oih-background);
+  color: var(--oih-on-surface);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 12px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--oih-surface-variant);
+}
+
+.title {
+  margin-bottom: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+}
+
+.row .muted,
+.row .chip {
+  margin-right: 8px;
+}
+
+.muted {
+  color: var(--oih-on-surface-variant);
+  font-size: 13px;
+}
+
+.speeds {
+  margin-bottom: 10px;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+}
+
+.field {
+  flex: 1;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--oih-surface);
+  color: var(--oih-on-surface);
+  font-size: 14px;
+}
+
+.secret {
+  margin-top: 8px;
+}
+
+.add {
+  margin-left: 8px;
+}
+
+.tabs {
+  display: flex;
+  margin-bottom: 12px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--oih-surface-variant);
+}
+
+.tab {
+  flex: 1;
+  padding: 8px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--oih-on-surface-variant);
+}
+
+.tab.selected {
+  background: var(--oih-secondary-container);
+  color: var(--oih-on-secondary-container);
+  font-weight: 600;
+}
+
+.chip {
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--oih-surface);
+  font-size: 12px;
+}
+
+.bar {
+  height: 6px;
+  margin-top: 8px;
+  border-radius: 3px;
+  background: var(--oih-surface);
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 6px;
+  background: var(--oih-primary);
+}
+
+.error {
+  margin-top: 8px;
+  color: var(--oih-error);
+  font-size: 13px;
+  word-break: break-all;
+}
+
+.actions {
+  display: flex;
+  margin-top: 8px;
+}
+
+.primary {
+  background: var(--oih-primary);
+  color: var(--oih-on-primary);
+  border-radius: 16px;
+  font-size: 14px;
+}
+
+.plain {
+  margin-right: 8px;
+  background: transparent;
+  color: var(--oih-primary);
+  font-size: 14px;
+}
+
+.danger {
+  color: var(--oih-error);
+}
