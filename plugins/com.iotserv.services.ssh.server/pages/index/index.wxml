@@ -1,0 +1,36 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="card">
+    <text class="muted">{{error}}</text>
+  </view>
+
+  <view wx:if="{{phase === 'login'}}" class="card">
+    <input class="field" placeholder="{{usernameLabel}}" value="{{username}}" bindinput="onUsername" />
+    <input class="field secret" password="{{true}}" placeholder="{{passwordLabel}}" value="{{password}}" bindinput="onPassword" />
+    <button class="primary" loading="{{busy}}" disabled="{{busy}}" bindtap="onConnect">{{connectLabel}}</button>
+  </view>
+
+  <view wx:if="{{phase === 'trust'}}" class="card">
+    <text class="title">{{trustTitle}}</text>
+    <text class="muted">{{fingerprint}}</text>
+    <button class="primary" bindtap="onTrust">{{trustLabel}}</button>
+  </view>
+
+  <block wx:if="{{phase === 'live' || phase === 'closed'}}">
+    <scroll-view scroll-y class="screen" scroll-into-view="end">
+      <text class="term">{{screen}}</text>
+      <view id="end"></view>
+    </scroll-view>
+    <view wx:if="{{phase === 'closed'}}" class="card">
+      <text class="muted">{{closedLabel}}</text>
+      <button class="plain" bindtap="onAgain">{{backLabel}}</button>
+    </view>
+    <block wx:else>
+      <view class="keys">
+        <button class="plain {{ctrlOn ? 'on' : ''}}" data-key="ctrl" bindtap="onMod">{{ctrlLabel}}</button>
+        <button class="plain {{altOn ? 'on' : ''}}" data-key="alt" bindtap="onMod">{{altLabel}}</button>
+        <button class="plain {{shiftOn ? 'on' : ''}}" data-key="shift" bindtap="onMod">{{shiftLabel}}</button>
+      </view>
+      <input class="field" placeholder="{{typeLabel}}" value="{{typed}}" bindinput="onType" bindconfirm="onEnter" confirm-type="send" />
+    </block>
+  </block>
+</view>

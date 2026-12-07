@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict';
+import { generateKeyPairSync } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import net from 'node:net';
+import { test } from 'node:test';
+import vm from 'node:vm';
+import ssh2 from 'ssh2';
+
+const { Server } = ssh2;
+
+const cache = new Map();
+
+function load(href) {
+  const url = href instanceof URL ? href : new URL(href, import.meta.url);
+  const key = url.href;
+  if (cache.has(key)) return cache.get(key);
+  const module = { exports: {} };
+  vm.runInThisContext(
+    `(function (module, exports, require) {${readFileSync(url, 'utf8')}\n})`,
+    { filename: key },
+  )(module, module.exports, function require(id) {
+    if (!id.startsWith('.')) throw new Error('unexpected import ' + id);
+    return load(new URL(id, url));
+  });
+  cache.set(key, module.exports);
+  return module.exports;
+}
+
+const ssh = load(new URL('../plugins/com.iotserv.services.ssh.server/utils/client.js', import.meta.url));
+const term = load(new URL('../plugins/com.iotserv.services.ssh.server/utils/term.js', import.meta.url));
+
+function listen(server) {
+  return new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () => resolve(server.address().port));
+  });
+}
+
+test('the terminal wraps a prompt and a reply', () => {
+  const screen = term.createTerm(8, 3);
+  screen.write('ready\r\n$ ');
+  assert.match(screen.lines().join('\n'), /ready\n\$/);
+});
+
+test('password login reaches a shell and echoes a command', async () => {
+  const { privateKey } = generateKeyPairSync('rsa', {
+    modulusLength: 2048,
+    privateKeyEncoding: { type: 'pkcs1', format: 'pem' },
+    publicKeyEncoding: { type: 'pkcs1', format: 'pem' },
+  });
+  const server = new Server({ hostKeys: [privateKey] }, (client) => {
+    client.on('authentication', (ctx) => {
+      if (ctx.method === 'password' && ctx.username === 'root' && ctx.password === 'secret') ctx.accept();
+      else ctx.reject(['password']);
+    });
+    client.on('session', (accept) => {
+      const session = accept();
+      session.on('pty', (acceptPty) => acceptPty());
+      session.on('shell', (acceptShell) => {
+        const stream = acceptShell();
+        stream.write('ready\r\n');
+        stream.on('data', (chunk) => stream.write(chunk));
+      });
+    });
+  });
+  const port = await listen(server);
+  const socket = net.connect(port, '127.0.0.1');
+  const output = [];
+  let ready;
+  const readyDone = new Promise((resolve) => { ready = resolve; });
+  const client = ssh.createClient({
+    username: 'root',
+    password: 'secret',
+    cols: 80,
+    rows: 24,
+    write: (bytes) => socket.write(bytes),
+    onHostKey: () => true,
+    onData: (text) => output.push(text),
+    onReady: () => ready(),
+    onError: (error) => ready(error),
+  });
+  socket.on('data', (chunk) => client.receive(chunk));
+  await new Promise((resolve, reject) => {
+    socket.once('connect', resolve);
+    socket.once('error', reject);
+  });
+  client.start();
+  const started = await Promise.race([
+    readyDone,
+    new Promise((_, reject) => setTimeout(() => reject(new Error('timed out before the shell opened')), 3000)),
+  ]);
+  assert.equal(started, undefined);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  client.send('hi\r');
+  const deadline = Date.now() + 1500;
+  while (!output.join('').includes('hi')) {
+    if (Date.now() > deadline) throw new Error('no echo, got ' + JSON.stringify(output));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  client.close();
+  socket.destroy();
+  server.close();
+});

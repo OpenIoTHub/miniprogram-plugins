@@ -1,0 +1,29 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.iotserv.services.ssh.server",
+  "version": "1.0.0",
+  "name": {
+    "en": "SSH",
+    "zh": "SSH"
+  },
+  "description": {
+    "en": "Opens a password SSH shell on the device: modern key exchange, a host-key check, and an interactive terminal.",
+    "zh": "用密码打开设备上的 SSH 终端：现代密钥交换、主机密钥确认，以及交互式终端。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "service",
+  "icon": "icon.png",
+  "match": {
+    "mdnsTypes": ["_ssh._tcp"],
+    "openWith": {
+      "ports": [22, 2222],
+      "order": 20
+    }
+  }
+}

@@ -10,7 +10,6 @@
     "com.iotserv.services.gateway",
     "com.iotserv.services.mdnsResponser",
     "com.iotserv.services.rdp",
-    "com.iotserv.services.ssh.server",
     "com.iotserv.services.vlc.player",
     "com.iotserv.services.web",
     "matter.dimmable",
@@ -23,7 +22,6 @@
     "_home-assistant._tcp",
     "_http._tcp",
     "_iotdevice._tcp",
-    "_openiothub-gateway._tcp",
-    "_ssh._tcp"
+    "_openiothub-gateway._tcp"
   ]
 }

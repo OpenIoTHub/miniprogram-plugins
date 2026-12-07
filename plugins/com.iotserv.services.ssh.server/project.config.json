@@ -1,0 +1,5 @@
+{
+  "appid": "com_iotserv_services_ssh_server",
+  "projectname": "com.iotserv.services.ssh.server",
+  "compileType": "miniprogram"
+}

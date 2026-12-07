@@ -210,7 +210,7 @@ test('a mini program cannot claim what a built-in plugin handles', async (t) => 
     {
       'org.test.ssh': (declaration) => {
         declaration.match = {
-          mdnsTypes: ['_ssh._tcp', '_test-ssh._tcp'],
+          mdnsTypes: ['_http._tcp', '_test-ssh._tcp'],
           txt: [{ model: 'com.iotserv.services.web' }, { model: 'com.iotserv.devices.*' }],
         };
       },
@@ -219,7 +219,7 @@ test('a mini program cannot claim what a built-in plugin handles', async (t) => 
   );
   const found = problems['org.test.ssh'].join('\n');
   assert.match(found, /model "com\.iotserv\.services\.web" already belongs to a plugin built into the app/);
-  assert.match(found, /mDNS type "_ssh\._tcp" already belongs to a plugin built into the app/);
+  assert.match(found, /mDNS type "_http\._tcp" already belongs to a plugin built into the app/);
   assert.match(found, /TXT rule model=com\.iotserv\.devices\.\* also matches "com\.iotserv\.devices\.mqtt\.zA1"/);
   assert.doesNotMatch(found, /_test-ssh/);
 });
