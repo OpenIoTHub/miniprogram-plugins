@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.iotserv.devices.serial-315-433",
+  "version": "1.0.0",
+  "name": {
+    "en": "315/433 remote",
+    "zh": "315/433 遥控"
+  },
+  "description": {
+    "en": "315/433 MHz remote with an up button and a down button. The command keeps the firmware spelling GET /botton?status=up|down. The device has no status to read. Rename is stored on the device. A firmware update downloads a URL you type and uploads it to /update.",
+    "zh": "315/433 遥控，有上、下两个按键。命令保持固件里的拼写 GET /botton?status=up|down。设备没有可读取的状态。改名写入设备。固件升级会下载你填写的地址，再上传到 /update。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png"
+}
