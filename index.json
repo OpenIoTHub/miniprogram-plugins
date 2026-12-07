@@ -1,6 +1,6 @@
 {
   "indexVersion": 2,
-  "generatedAt": "2026-12-07T17:42:20.922Z",
+  "generatedAt": "2026-12-07T17:47:45.372Z",
   "plugins": [
     {
       "declaration": {
@@ -431,6 +431,89 @@
         "sha256": "7efce5a19d1e72c76bdef7358d63d0062e62d8a9a498cbdee65e563353fbfda2"
       },
       "icon": "icons/com.iotserv.services.aria2c-1.0.1.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.zimaspace.casaos.webpage.v1",
+        "version": "1.0.0",
+        "name": {
+          "en": "CasaOS",
+          "zh": "CasaOS"
+        },
+        "description": {
+          "en": "Signs in to CasaOS and manages apps, the app store, files, system usage and power. Opening an app uses that app's own port.",
+          "zh": "登录 CasaOS，管理应用、应用商店、文件、系统占用和电源。打开应用时使用应用自己的端口。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "service",
+        "icon": "icon.png",
+        "match": {
+          "mdnsTypes": [
+            "_casaos._tcp"
+          ],
+          "openWith": {
+            "order": 60
+          }
+        }
+      },
+      "appId": "com_zimaspace_casaos_webpage_v1",
+      "versionCode": 1000000,
+      "package": {
+        "path": "packages/com.zimaspace.casaos.webpage.v1-1.0.0.zip",
+        "sha256": "d079e20f5d6bf104fde6c54153beb6dc3437a0bcd0d7e7d04ff5ae8d50c37a80",
+        "size": 16590
+      },
+      "source": {
+        "sha256": "3b1c8f6f6624d3dd61a189efb08d14a7bfbd463769532de574ba9c112e8ddbeb"
+      },
+      "icon": "icons/com.zimaspace.casaos.webpage.v1-1.0.0.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "net.unraid.nas.webpage",
+        "version": "1.0.0",
+        "name": {
+          "en": "Unraid",
+          "zh": "Unraid"
+        },
+        "description": {
+          "en": "Signs in to Unraid and manages its Docker containers: start, pause, resume, stop, restart, remove, and open a published web port.",
+          "zh": "登录 Unraid 并管理 Docker 容器：启动、暂停、继续、停止、重启、删除，以及打开已发布的网页端口。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "service",
+        "icon": "icon.png",
+        "match": {
+          "openWith": {
+            "order": 62
+          }
+        }
+      },
+      "appId": "net_unraid_nas_webpage",
+      "versionCode": 1000000,
+      "package": {
+        "path": "packages/net.unraid.nas.webpage-1.0.0.zip",
+        "sha256": "5cf7f43b23e054e8910e95f95e505879962ef5ed04d3d2e94fd1b30c8f8cffcb",
+        "size": 12972
+      },
+      "source": {
+        "sha256": "7cd6085beda835c0d15e2a1e49ca8c364b90b7444cbc9eea4bd7dd296893a08b"
+      },
+      "icon": "icons/net.unraid.nas.webpage-1.0.0.png"
     }
   ]
 }
