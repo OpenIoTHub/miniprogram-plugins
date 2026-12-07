@@ -215,7 +215,7 @@ config.json        {"appId", "name", "path", "versionCode", "versionName"}
 oih.plugin.json    the declaration, verbatim
 oih.icon.png       the icon (when the declaration names one)
 main/…             the output of dmcc for the main package
-sub_<root>/…       the output of dmcc for each subpackage
+<root>/…          the output of dmcc for each subpackage (its root in app.json)
 ```
 
 `config.json` is what Dimina reads: `appId` and `versionCode` as in 3.1 and

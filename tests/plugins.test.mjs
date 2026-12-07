@@ -1,59 +1,76 @@
 // The submission rules: what a directory in plugins/ must look like, and that
-// every model and mDNS type has one owner.
+// every appId, model and mDNS type has one owner.
 
 import assert from 'node:assert/strict';
-import { mkdir, readFile, rename, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, rename, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { PNG } from 'pngjs';
 
-import { crossCheck, isPackagePath, readPlugin } from '../tools/lib/plugins.mjs';
-import { repoRoot } from '../tools/lib/standard.mjs';
+import { crossCheck, entryPageOf, isPackagePath, readPlugin, readReserved } from '../tools/lib/plugins.mjs';
 import { validate } from '../tools/validate.mjs';
-import { makePlugin, NOTHING_RESERVED, tempDir } from './helpers/temp.mjs';
+import { makePlugin, NOTHING_RESERVED, readJson, tempDir, writeJson } from './helpers/temp.mjs';
 
-const reserved = JSON.parse(await readFile(join(repoRoot, 'reserved.json'), 'utf8'));
+const reserved = await readReserved();
 
-test('everything in plugins/ and examples/ conforms', async () => {
+test('everything in plugins/ and examples/ conforms and compiles', async () => {
   const { plugins, problems } = await validate();
   assert.deepEqual([...problems], []);
   assert.ok(plugins.length >= 3);
 });
 
-test('package paths: plain segments, no hidden files, _oih is the host', () => {
-  for (const path of ['index.html', 'js/app.min.js', 'a_b-c/d.E.png', '_assets/x.css']) {
+test('paths: plain segments of letters, digits, ".", "_" and "-", nothing hidden', () => {
+  for (const path of ['app.js', 'pages/index/index.wxml', 'a_b-c/d.E.png', '_assets/x.wxss', 'main/static/x_a.png']) {
     assert.ok(isPackagePath(path), path);
   }
   for (const path of [
     '',
-    '/index.html',
-    '../index.html',
-    'a/../b.html',
-    'a//b.html',
-    './a.html',
+    '/app.js',
+    '../app.js',
+    'a/../b.js',
+    'a//b.js',
+    './a.js',
     '.hidden',
     'a/.git/config',
-    'a b.html',
-    'a\\b.html',
-    'a?b.html',
-    '_oih/sdk.js',
-    'app/_oih/x.js',
-    'café.html',
+    'a b.js',
+    'a\\b.js',
+    'a?b.js',
+    'café.js',
     'a/',
   ]) {
     assert.ok(!isPackagePath(path), path);
   }
-  assert.ok(isPackagePath(`${'a'.repeat(250)}.html`));
-  assert.ok(!isPackagePath(`${'a'.repeat(251)}.html`));
+  assert.ok(isPackagePath(`${'a'.repeat(252)}.js`));
+  assert.ok(!isPackagePath(`${'a'.repeat(253)}.js`));
 });
 
-test('a conforming directory has no problems and lists its files in order', async (t) => {
+test('the entry page is entryPagePath or the first page', () => {
+  assert.equal(entryPageOf({ pages: ['pages/a/a', 'pages/b/b'] }), 'pages/a/a');
+  assert.equal(entryPageOf({ pages: ['pages/a/a'], entryPagePath: '/pages/b/b' }), 'pages/b/b');
+  assert.equal(entryPageOf({ pages: [] }), null);
+  assert.equal(entryPageOf({}), null);
+});
+
+test('a conforming directory has no problems and knows its appId and entry page', async (t) => {
   const directory = await makePlugin(await tempDir(t), 'org.test.fine');
   const plugin = await readPlugin(directory);
   assert.deepEqual(plugin.problems, []);
-  assert.equal(plugin.manifest.id, 'org.test.fine');
-  assert.deepEqual([...plugin.files.keys()], ['app.js', 'icon.png', 'index.html', 'manifest.json', 'style.css']);
+  assert.equal(plugin.declaration.id, 'org.test.fine');
+  assert.equal(plugin.appId, 'org_test_fine');
+  assert.equal(plugin.entry, 'pages/index/index');
+  assert.deepEqual([...plugin.files.keys()], [
+    'app.js',
+    'app.json',
+    'app.wxss',
+    'icon.png',
+    'oih.plugin.json',
+    'pages/index/index.js',
+    'pages/index/index.json',
+    'pages/index/index.wxml',
+    'project.config.json',
+    'utils/oih.js',
+  ]);
   assert.ok(plugin.bytes > 0);
 });
 
@@ -63,34 +80,46 @@ test('the directory is named after the id', async (t) => {
   await rename(directory, join(parent, 'something-else'));
   const { problems } = await readPlugin(join(parent, 'something-else'));
   assert.deepEqual(problems, [
-    'the directory is named "something-else" but manifest.json has id "org.test.named"',
+    'the directory is named "something-else" but oih.plugin.json has id "org.test.named"',
+  ]);
+});
+
+test('project.config.json names the appId', async (t) => {
+  const directory = await makePlugin(await tempDir(t), 'org.test.appid');
+  await writeJson(join(directory, 'project.config.json'), { appid: 'wx1234567890' });
+  assert.deepEqual((await readPlugin(directory)).problems, [
+    'project.config.json: "appid" must be "org_test_appid" (the id with "_" for "."), not "wx1234567890"',
   ]);
 });
 
 test('description, license and icon are required for a submission', async (t) => {
-  const directory = await makePlugin(await tempDir(t), 'org.test.bare', (manifest) => {
-    delete manifest.description;
-    delete manifest.license;
-    delete manifest.icon;
+  const directory = await makePlugin(await tempDir(t), 'org.test.bare', (declaration) => {
+    delete declaration.description;
+    delete declaration.license;
+    delete declaration.icon;
   });
   const { problems } = await readPlugin(directory);
   assert.deepEqual(problems, [
-    'manifest.json: "description" is required for a submitted mini program',
-    'manifest.json: "license" is required for a submitted mini program',
-    'manifest.json: "icon" is required for a submitted mini program',
+    'oih.plugin.json: "description" is required for a submitted mini program',
+    'oih.plugin.json: "license" is required for a submitted mini program',
+    'oih.plugin.json: "icon" is required for a submitted mini program',
   ]);
 });
 
 test('the entry page and the icon must be in the directory', async (t) => {
-  const directory = await makePlugin(await tempDir(t), 'org.test.missing', (manifest) => {
-    manifest.entry = 'app/main.html';
-    manifest.icon = 'logo.png';
+  const directory = await makePlugin(await tempDir(t), 'org.test.missing', (declaration) => {
+    declaration.icon = 'logo.png';
   });
+  const app = await readJson(join(directory, 'app.json'));
+  await writeJson(join(directory, 'app.json'), { ...app, pages: ['pages/main/main'] });
   const { problems } = await readPlugin(directory);
   assert.deepEqual(problems, [
-    'the entry page "app/main.html" is not in the directory',
+    'the entry page "pages/main/main" has no pages/main/main.js',
+    'the entry page "pages/main/main" has no pages/main/main.wxml',
     'the icon "logo.png" is not in the directory',
   ]);
+  await writeJson(join(directory, 'app.json'), { ...app, pages: [] });
+  assert.ok((await readPlugin(directory)).problems.includes('app.json: "pages" must list at least one page'));
 });
 
 test('the icon is a square PNG of a reasonable size', async (t) => {
@@ -111,44 +140,55 @@ test('the icon is a square PNG of a reasonable size', async (t) => {
   assert.match(problem, /^icon\.png: not a PNG image/);
 });
 
-test('a manifest that does not conform is reported with the place and a hint', async (t) => {
-  const directory = await makePlugin(await tempDir(t), 'org.test.badmanifest', (manifest) => {
-    manifest.version = '1.0';
-    manifest.mdnsTypes = ['_typo._tcp'];
-  });
-  const { manifest, problems } = await readPlugin(directory);
-  assert.equal(manifest, null);
-  assert.equal(problems.length, 2);
-  assert.match(problems.join('\n'), /manifest\.json \/version: .*\n\s+major\.minor\.patch/);
-  assert.match(problems.join('\n'), /manifest\.json \/mdnsTypes: is not a member the standard defines/);
+test('every copy of oih.js is the helper of this repository, unchanged', async (t) => {
+  const directory = await makePlugin(await tempDir(t), 'org.test.helper');
+  await writeFile(join(directory, 'utils', 'oih.js'), '// changed\n');
+  await mkdir(join(directory, 'lib'));
+  await writeFile(join(directory, 'lib', 'oih.js'), '');
+  assert.deepEqual((await readPlugin(directory)).problems, [
+    'lib/oih.js differs from sdk/oih.js; copy the current one unchanged',
+    'utils/oih.js differs from sdk/oih.js; copy the current one unchanged',
+  ]);
 });
 
-test('manifest.json must exist and be JSON', async (t) => {
+test('a declaration that does not conform is reported with the place and a hint', async (t) => {
+  const directory = await makePlugin(await tempDir(t), 'org.test.baddeclaration', (declaration) => {
+    declaration.version = '1.0';
+    declaration.mdnsTypes = ['_typo._tcp'];
+  });
+  const { declaration, problems } = await readPlugin(directory);
+  assert.equal(declaration, null);
+  assert.equal(problems.length, 2);
+  assert.match(problems.join('\n'), /oih\.plugin\.json \/version: .*\n\s+major\.minor\.patch/);
+  assert.match(problems.join('\n'), /oih\.plugin\.json \/mdnsTypes: is not a member the standard defines/);
+});
+
+test('oih.plugin.json, project.config.json and app.json must exist and be JSON', async (t) => {
   const parent = await tempDir(t);
   await mkdir(join(parent, 'org.test.empty'));
-  assert.deepEqual((await readPlugin(join(parent, 'org.test.empty'))).problems, ['manifest.json is missing']);
+  assert.deepEqual((await readPlugin(join(parent, 'org.test.empty'))).problems, ['oih.plugin.json is missing']);
 
   const broken = await makePlugin(parent, 'org.test.broken');
-  await writeFile(join(broken, 'manifest.json'), '{ "apiLevel": 1,');
+  await writeFile(join(broken, 'oih.plugin.json'), '{ "apiLevel": 2,');
   const [problem] = (await readPlugin(broken)).problems;
-  assert.match(problem, /^manifest\.json is not valid JSON/);
+  assert.match(problem, /^oih\.plugin\.json is not valid JSON/);
+
+  const bare = await makePlugin(parent, 'org.test.noproject');
+  await writeFile(join(bare, 'app.json'), '[');
+  await rename(join(bare, 'project.config.json'), join(bare, 'project.json'));
+  const problems = (await readPlugin(bare)).problems;
+  assert.ok(problems.includes('project.config.json is missing'));
+  assert.ok(problems.some((found) => found.startsWith('app.json is not valid JSON')));
 });
 
 test('links and names a package cannot hold are refused; system files are left out', async (t) => {
   const directory = await makePlugin(await tempDir(t), 'org.test.files');
   await symlink('/etc/hosts', join(directory, 'hosts.txt'));
   await writeFile(join(directory, 'my file.js'), '');
-  await mkdir(join(directory, '_oih'));
-  await writeFile(join(directory, '_oih', 'sdk.js'), '');
   await writeFile(join(directory, '.DS_Store'), '');
   await writeFile(join(directory, '.env'), 'SECRET=1');
   const { files, problems } = await readPlugin(directory);
-  assert.deepEqual(problems.map((problem) => problem.split(':')[0]).sort(), [
-    '.env',
-    '_oih/sdk.js',
-    'hosts.txt',
-    'my file.js',
-  ]);
+  assert.deepEqual(problems.map((problem) => problem.split(':')[0]).sort(), ['.env', 'hosts.txt', 'my file.js']);
   assert.match(problems.find((problem) => problem.startsWith('hosts.txt')), /symbolic links/);
   assert.ok(!files.has('.DS_Store'));
   assert.ok(!files.has('hosts.txt'));
@@ -168,8 +208,8 @@ test('a mini program cannot claim what a built-in plugin handles', async (t) => 
   const problems = await check(
     t,
     {
-      'org.test.ssh': (manifest) => {
-        manifest.match = {
+      'org.test.ssh': (declaration) => {
+        declaration.match = {
           mdnsTypes: ['_ssh._tcp', '_test-ssh._tcp'],
           txt: [{ model: 'com.iotserv.services.web' }, { model: 'com.iotserv.devices.*' }],
         };
@@ -187,7 +227,7 @@ test('a mini program cannot claim what a built-in plugin handles', async (t) => 
 test('the built-in type for devices of the app\'s own convention cannot be taken', async (t) => {
   const problems = await check(
     t,
-    { 'org.test.all': (manifest) => { manifest.match = { mdnsTypes: ['_iotdevice._tcp'] }; } },
+    { 'org.test.all': (declaration) => { declaration.match = { mdnsTypes: ['_iotdevice._tcp'] }; } },
     reserved,
   );
   assert.equal(problems['org.test.all'].length, 1);
@@ -195,11 +235,11 @@ test('the built-in type for devices of the app\'s own convention cannot be taken
 
 test('two mini programs cannot claim the same model or mDNS type', async (t) => {
   const problems = await check(t, {
-    'org.test.first': (manifest) => {
-      manifest.match = { mdnsTypes: ['_shared._tcp'], txt: [{ model: 'org.test.lamp' }] };
+    'org.test.first': (declaration) => {
+      declaration.match = { mdnsTypes: ['_shared._tcp'], txt: [{ model: 'org.test.lamp' }] };
     },
-    'org.test.second': (manifest) => {
-      manifest.match = { mdnsTypes: ['_shared._tcp'], txt: [{ model: 'org.test.lamp' }, { model: 'org.test.f*' }] };
+    'org.test.second': (declaration) => {
+      declaration.match = { mdnsTypes: ['_shared._tcp'], txt: [{ model: 'org.test.lamp' }, { model: 'org.test.f*' }] };
     },
   });
   assert.deepEqual(problems['org.test.first'], []);
@@ -210,10 +250,18 @@ test('two mini programs cannot claim the same model or mDNS type', async (t) => 
   ]);
 });
 
+test('two ids that give the same appId cannot both be submitted', async (t) => {
+  const problems = await check(t, { 'org.test_x.lamp': () => {}, 'org_test.x.lamp': () => {} });
+  assert.deepEqual(problems['org.test_x.lamp'], []);
+  assert.deepEqual(problems['org_test.x.lamp'], [
+    'appId "org_test_x_lamp" already belongs to org.test_x.lamp',
+  ]);
+});
+
 test('rules that look at more than the model may overlap; the more specific one wins in the app', async (t) => {
   const problems = await check(t, {
-    'org.test.v1': (manifest) => { manifest.match = { txt: [{ model: 'org.test.lamp', hw: 'v1' }] }; },
-    'org.test.v2': (manifest) => { manifest.match = { txt: [{ model: 'org.test.lamp', hw: 'v2' }] }; },
+    'org.test.v1': (declaration) => { declaration.match = { txt: [{ model: 'org.test.lamp', hw: 'v1' }] }; },
+    'org.test.v2': (declaration) => { declaration.match = { txt: [{ model: 'org.test.lamp', hw: 'v2' }] }; },
   });
   assert.deepEqual(problems, { 'org.test.v1': [], 'org.test.v2': [] });
 });

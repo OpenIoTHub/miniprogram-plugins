@@ -1,12 +1,12 @@
 {
   "name": "openiothub-miniprogram-plugins",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "Mini program plugins for the OpenIoTHub app: the plugin standard, the tools and the submitted plugins.",
+  "description": "Mini program plugins for the OpenIoTHub app: the plugin standard, the tools and the submitted plugins. Mini programs run in Dimina.",
   "license": "MIT",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.22.3"
   },
   "scripts": {
     "validate": "node tools/validate.mjs",
@@ -19,13 +19,11 @@
     "test": "node --test \"tests/*.test.mjs\""
   },
   "dependencies": {
+    "@dimina/compiler": "1.4.1",
     "ajv": "^8.20.0",
     "bonjour-service": "^1.4.4",
-    "http-proxy": "^1.18.1",
     "pngjs": "^7.0.0",
-    "semver": "^7.8.6",
     "sirv": "^3.0.2",
-    "tough-cookie": "^6.1.0",
     "ws": "^8.23.1",
     "yauzl": "^3.4.0",
     "yazl": "^3.3.1"

@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-// Builds the catalog that the app downloads: index.json, one zip per mini
-// program and its icon. Only plugins/ is published; examples/ is not.
+// Builds the catalog that the app downloads: index.json (indexVersion 2), one
+// Dimina package per mini program and its icon. Only plugins/ is published;
+// examples/ is not.
 //
 //   npm run build -- [--out dist] [--previous <directory>]
 //
 // --previous is the catalog published before (a checkout of the dist branch).
-// With it, a mini program whose files changed must carry a higher version, an
-// unchanged one keeps its published zip, and zips of earlier versions stay
-// available for apps that still hold an older index.
+// With it, a mini program whose source changed must carry a higher version, an
+// unchanged one keeps its published package, and packages of earlier versions
+// stay available for apps that still hold an older index.
 
 import { createHash } from 'node:crypto';
 import { copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
@@ -15,13 +16,11 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 
-import semver from 'semver';
+import { buildPackage, sourceDigest } from './lib/package.mjs';
+import { crossCheck, pluginDirectories, readPlugin, readReserved } from './lib/plugins.mjs';
+import { indexProblems, repoRoot, versionCodeOf } from './lib/standard.mjs';
 
-import { crossCheck, MAX_PACKAGE_BYTES, pluginDirectories, readPlugin } from './lib/plugins.mjs';
-import { indexProblems, repoRoot } from './lib/standard.mjs';
-import { unzip, zipFiles } from './lib/zip.mjs';
-
-export const INDEX_VERSION = 1;
+export const INDEX_VERSION = 2;
 
 /** The mini programs cannot be published as they are; `problems` says why. */
 export class PublishError extends Error {
@@ -45,6 +44,8 @@ async function readPrevious(directory, out) {
   return { directory, index };
 }
 
+const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
+
 /**
  * Builds the catalog from `source` (a directory of mini programs) into `out`.
  * Throws a [PublishError] listing every problem when something cannot be published.
@@ -56,10 +57,10 @@ export async function build({
   reserved,
   now = new Date(),
 } = {}) {
-  reserved ??= JSON.parse(await readFile(join(repoRoot, 'reserved.json'), 'utf8'));
+  reserved ??= await readReserved();
   const previous = await readPrevious(previousDirectory, out);
   const published = new Map(
-    (previous?.index.plugins ?? []).map((entry) => [entry.manifest.id, entry]),
+    (previous?.index.plugins ?? []).map((entry) => [entry.declaration.id, entry]),
   );
 
   const plugins = [];
@@ -70,7 +71,7 @@ export async function build({
   for (const plugin of plugins) {
     failures.push(...plugin.problems.map((problem) => `${plugin.id}: ${problem}`));
   }
-  const valid = plugins.filter((plugin) => plugin.manifest);
+  const valid = plugins.filter((plugin) => plugin.declaration);
   for (const [id, problems] of crossCheck(valid, reserved)) {
     failures.push(...problems.map((problem) => `${id}: ${problem}`));
   }
@@ -80,48 +81,49 @@ export async function build({
   await mkdir(join(out, 'icons'), { recursive: true });
 
   const entries = [];
-  for (const { manifest, files } of valid) {
-    const { id, version } = manifest;
-    const packagePath = `packages/${id}-${version}.zip`;
+  for (const plugin of valid) {
+    const { declaration, files, appId } = plugin;
+    const { id, version } = declaration;
+    const versionCode = versionCodeOf(version);
     const before = published.get(id);
-    let zip;
-    if (before && semver.lt(version, before.manifest.version)) {
-      failures.push(`${id}: version ${version} is lower than the published ${before.manifest.version}`);
+    let entry;
+    if (before && versionCode < before.versionCode) {
+      failures.push(`${id}: version ${version} is lower than the published ${before.declaration.version}`);
       continue;
-    } else if (before && before.manifest.version === version) {
-      // Same version as published: the files must be the same too.
-      zip = await readFile(join(previous.directory, before.package.path));
-      const publishedFiles = await unzip(zip);
-      const same =
-        publishedFiles.size === files.size &&
-        (await Promise.all(
-          [...files].map(async ([path, absolute]) =>
-            publishedFiles.get(path)?.equals(await readFile(absolute)),
-          ),
-        )).every(Boolean);
-      if (!same) {
+    } else if (before && versionCode === before.versionCode) {
+      // Same version as published: the source must be the same, and the
+      // published package stays exactly as it is.
+      const digest = await sourceDigest(files);
+      if (before.source?.sha256 !== digest || !isDeepStrictEqual(before.declaration, declaration)) {
         failures.push(`${id}: the files changed but the version is still ${version}; raise it`);
         continue;
       }
+      const zip = await readFile(join(previous.directory, before.package.path));
+      if (sha256(zip) !== before.package.sha256) {
+        throw new Error(`${previous.directory}/${before.package.path} does not match its index entry`);
+      }
+      entry = { ...before, package: { ...before.package } };
+      await writeFile(join(out, before.package.path), zip);
     } else {
-      zip = await zipFiles(files);
+      const built = await buildPackage(plugin);
+      if (built.problems) {
+        failures.push(...built.problems.map((problem) => `${id}: ${problem}`));
+        continue;
+      }
+      const packagePath = `packages/${id}-${version}.zip`;
+      await writeFile(join(out, packagePath), built.zip);
+      entry = {
+        declaration,
+        appId,
+        versionCode,
+        package: { path: packagePath, sha256: sha256(built.zip), size: built.zip.length },
+        source: { sha256: built.source },
+      };
     }
-    if (zip.length > MAX_PACKAGE_BYTES) {
-      failures.push(`${id}: the package is ${zip.length} bytes; the limit is ${MAX_PACKAGE_BYTES}`);
-      continue;
-    }
-    await writeFile(join(out, packagePath), zip);
     const iconPath = `icons/${id}-${version}.png`;
-    await copyFile(files.get(manifest.icon), join(out, iconPath));
-    entries.push({
-      manifest,
-      package: {
-        path: packagePath,
-        sha256: createHash('sha256').update(zip).digest('hex'),
-        size: zip.length,
-      },
-      icon: iconPath,
-    });
+    await copyFile(files.get(declaration.icon), join(out, iconPath));
+    entry.icon = iconPath;
+    entries.push(entry);
   }
   if (failures.length > 0) throw new PublishError(failures);
 
@@ -132,7 +134,7 @@ export async function build({
     }
   }
 
-  entries.sort((a, b) => (a.manifest.id < b.manifest.id ? -1 : 1));
+  entries.sort((a, b) => (a.declaration.id < b.declaration.id ? -1 : 1));
   const unchanged = previous && isDeepStrictEqual(previous.index.plugins, entries);
   const index = {
     indexVersion: INDEX_VERSION,
@@ -159,7 +161,7 @@ async function main() {
     process.exit(1);
   }
   for (const entry of index.plugins) {
-    console.log(`${entry.manifest.id} ${entry.manifest.version}  ${entry.package.size} bytes`);
+    console.log(`${entry.declaration.id} ${entry.declaration.version}  ${entry.package.size} bytes`);
   }
   console.log(`${index.plugins.length} mini programs in the catalog.`);
 }

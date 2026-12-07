@@ -21,6 +21,10 @@ import { WebSocketServer } from 'ws';
 
 export const DEMO_MODEL = 'com.example.demo-switch';
 export const DEMO_MDNS_TYPE = '_oih-demo._tcp';
+/** The port of the HTTP API when the device runs on its usual ports. */
+export const DEMO_HTTP_PORT = 8266;
+/** The port of the TCP console and the UDP responder on the usual ports. */
+export const DEMO_CONSOLE_PORT = DEMO_HTTP_PORT + 1;
 
 const PAGE = `<!doctype html>
 <meta charset="utf-8">
@@ -98,7 +102,7 @@ export class DemoDevice {
    * UDP). With port 0 the system picks the ports; read them from [port] and
    * [consolePort].
    */
-  async listen(port = 8266, host = '127.0.0.1') {
+  async listen(port = DEMO_HTTP_PORT, host = '127.0.0.1') {
     await listen(this.http, port, host);
     if (port !== 0) {
       await listen(this.console, port + 1, host);

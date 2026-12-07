@@ -1,0 +1,18 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="card">
+    <text class="muted">{{error}}</text>
+  </view>
+  <block wx:else>
+    <view class="card">
+      <text class="title">{{name}}</text>
+      <text class="muted">{{address}}</text>
+    </view>
+    <view class="card">
+      <button class="primary" bindtap="onRequest">{{requestLabel}}</button>
+      <text wx:if="{{answer}}" class="answer">{{answer}}</text>
+    </view>
+    <view class="card">
+      <text>{{opened}}</text>
+    </view>
+  </block>
+</view>

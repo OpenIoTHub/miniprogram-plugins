@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-// Runs a mini program in a desktop browser the way the app runs it: same
-// paths, same launch context, same permissions and the same host methods.
+// Runs a mini program on this computer the way the app runs it: compiled by
+// dmcc, opened in the Dimina Desktop runtime at its entry page with the
+// launch context the app would give it. Compiles again and reopens the window
+// whenever a file changes.
 //
 //   npm run dev -- <directory> --device <host:port> [options]
 //   npm run dev -- <directory> --demo [options]
@@ -13,40 +15,47 @@
 //   --txt <key=value>      a member of its TXT record; may be repeated
 //   --protocol tcp|udp     transport protocol of the port (default tcp)
 //   --match <way>          mdnsType, txt or manual; by default the way the
-//                          manifest would have been matched for this endpoint
+//                          declaration would have been matched for this endpoint
+//   --port <p>=<host:port> where port p of permissions.ports is reached; may be
+//                          repeated (default: port p of the device's host)
 //   --locale <tag>         language of the app (default en)
 //   --dark                 dark theme
-//   --listen <port>        port of the development server (default 5173)
+//   --runtime <path>       the Dimina Desktop executable (default: $DIMINA_RUNTIME)
+//   --no-runtime           only compile, and print the launch path
 //
-// The storage of the mini program is kept in .dev/storage/<id>.json.
+// Compiled packages and the runtime's data are kept in .dev/.
 
+import { watch } from 'node:fs';
+import { mkdir, mkdtemp, rename, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import { DemoDevice } from './lib/demo-device.mjs';
-import { DevHost } from './lib/host.mjs';
+import { runDmcc } from './lib/compile.mjs';
+import { buildContext, launchPath } from './lib/context.mjs';
+import { DEMO_CONSOLE_PORT, DemoDevice } from './lib/demo-device.mjs';
+import { DiminaDesktop, RUNTIME_VARIABLE } from './lib/dimina-desktop.mjs';
 import { readPlugin } from './lib/plugins.mjs';
-import { repoRoot, txtRuleMatches, txtRules } from './lib/standard.mjs';
+import { localize, matchOf, repoRoot } from './lib/standard.mjs';
 
-/** The way of the standard by which `manifest` is matched for an endpoint. */
-export function matchOf(manifest, { txt, mdnsType }) {
-  if (txtRules(manifest).some((rule) => txtRuleMatches(rule, txt))) return 'txt';
-  if (mdnsType !== null && (manifest.match?.mdnsTypes ?? []).includes(mdnsType)) return 'mdnsType';
-  return 'manual';
+const ADDRESS = /^(.+):(\d{1,5})$/;
+
+function parseAddress(text) {
+  const address = ADDRESS.exec(text ?? '');
+  const port = address ? Number(address[2]) : 0;
+  if (!address || port < 1 || port > 65535) return null;
+  return { host: address[1].replace(/^\[(.*)\]$/, '$1'), port };
 }
 
 /**
- * Builds `oih.endpoint` from the command line. Returns `{ endpoint }`, or
- * `{ problems }` when an option is not acceptable.
+ * Builds `endpoint` of the launch context from the command line. Returns
+ * `{ endpoint }`, or `{ problems }` when an option is not acceptable.
  */
 export function endpointFromOptions({ device, name, model, mdnsType, txt = [], protocol = 'tcp' }) {
   const problems = [];
-  const address = /^(.+):(\d{1,5})$/.exec(device ?? '');
-  const port = address ? Number(address[2]) : 0;
-  if (!address || port < 1 || port > 65535) {
-    problems.push('--device must be <host>:<port>, for example 192.168.1.20:80');
-  }
+  const address = parseAddress(device);
+  if (!address) problems.push('--device must be <host>:<port>, for example 192.168.1.20:80');
   if (protocol !== 'tcp' && protocol !== 'udp') problems.push('--protocol must be tcp or udp');
   const record = {};
   for (const item of txt) {
@@ -58,7 +67,7 @@ export function endpointFromOptions({ device, name, model, mdnsType, txt = [], p
     record[item.slice(0, equals)] = item.slice(equals + 1);
   }
   if (problems.length > 0) return { problems };
-  const host = address[1].replace(/^\[(.*)\]$/, '$1');
+  const { host, port } = address;
   if (model !== undefined) record.model = model;
   if (name !== undefined) record.name = name;
   return {
@@ -78,6 +87,50 @@ export function endpointFromOptions({ device, name, model, mdnsType, txt = [], p
   };
 }
 
+/**
+ * `ports` of the launch context: every port of permissions.ports reached on
+ * the device's host, unless `--port <p>=<host:port>` says otherwise. Ports
+ * that are not declared cannot be given. Returns `{ ports }` or `{ problems }`.
+ */
+export function portsFromOptions(declaration, endpoint, options = []) {
+  const declared = declaration.permissions?.ports ?? [];
+  const ports = Object.fromEntries(
+    declared.map((port) => [String(port), { host: endpoint.host, port }]),
+  );
+  const problems = [];
+  for (const option of options) {
+    const [devicePort, target] = option.split(/=(.*)/s);
+    const address = parseAddress(target);
+    if (!/^\d+$/.test(devicePort) || !address) {
+      problems.push(`--port ${option}: must be <device port>=<host>:<port>`);
+    } else if (!declared.includes(Number(devicePort))) {
+      problems.push(`--port ${option}: port ${devicePort} is not in permissions.ports`);
+    } else {
+      ports[devicePort] = address;
+    }
+  }
+  return problems.length > 0 ? { problems } : { ports };
+}
+
+/**
+ * Compiles `directory` into `<packagesDir>/<appId>/`, replacing what was there
+ * only when the compilation succeeds. Resolves to `{ ok, log }`.
+ */
+export async function compileInto(directory, packagesDir, appId) {
+  await mkdir(packagesDir, { recursive: true });
+  const staging = await mkdtemp(join(packagesDir, '.build-'));
+  try {
+    const result = await runDmcc(directory, staging);
+    if (result.ok) {
+      await rm(join(packagesDir, appId), { recursive: true, force: true });
+      await rename(join(staging, appId), join(packagesDir, appId));
+    }
+    return result;
+  } finally {
+    await rm(staging, { recursive: true, force: true });
+  }
+}
+
 function fail(problems, code) {
   for (const problem of problems) console.error(`  ✗ ${problem}`);
   process.exit(code);
@@ -94,9 +147,11 @@ async function main() {
       txt: { type: 'string', multiple: true },
       protocol: { type: 'string' },
       match: { type: 'string' },
+      port: { type: 'string', multiple: true },
       locale: { type: 'string', default: 'en' },
       dark: { type: 'boolean', default: false },
-      listen: { type: 'string', default: '5173' },
+      runtime: { type: 'string' },
+      'no-runtime': { type: 'boolean', default: false },
     },
     allowPositionals: true,
   });
@@ -108,17 +163,19 @@ async function main() {
   if (values.match && !['mdnsType', 'txt', 'manual'].includes(values.match)) {
     fail(['--match must be mdnsType, txt or manual'], 2);
   }
-  const listen = Number(values.listen);
-  if (!Number.isInteger(listen) || listen < 0 || listen > 65535) {
-    fail(['--listen must be a port number'], 2);
+  const runtimePath = values['no-runtime'] ? null : (values.runtime ?? process.env[RUNTIME_VARIABLE]);
+  if (!values['no-runtime'] && !runtimePath) {
+    fail([`name the Dimina Desktop executable with --runtime or ${RUNTIME_VARIABLE}, or use --no-runtime`], 2);
   }
 
   const directory = resolve(positionals[0]);
   const plugin = await readPlugin(directory);
-  if (!plugin.manifest) fail(plugin.problems, 1);
+  if (!plugin.declaration || !plugin.entry) fail(plugin.problems, 1);
   for (const problem of plugin.problems) console.warn(`  ! ${problem}`);
+  const { declaration, appId, entry } = plugin;
 
   let demo;
+  const portOptions = [...(values.port ?? [])];
   let options = {
     device: values.device,
     name: values.name,
@@ -130,37 +187,96 @@ async function main() {
   if (values.demo) {
     demo = new DemoDevice();
     await demo.listen(0);
-    const txt = demo.txt();
     options = {
       ...options,
       device: `127.0.0.1:${demo.port}`,
-      txt: [...Object.entries(txt).map(([key, value]) => `${key}=${value}`), ...(values.txt ?? [])],
+      txt: [...Object.entries(demo.txt()).map(([key, value]) => `${key}=${value}`), ...(values.txt ?? [])],
     };
+    if ((declaration.permissions?.ports ?? []).includes(DEMO_CONSOLE_PORT)) {
+      portOptions.unshift(`${DEMO_CONSOLE_PORT}=127.0.0.1:${demo.consolePort}`);
+    }
     console.log(`Simulated device: HTTP ${demo.port}, TCP and UDP ${demo.consolePort}`);
   }
   const { endpoint, problems } = endpointFromOptions(options);
   if (problems) fail(problems, 2);
+  const mapped = portsFromOptions(declaration, endpoint, portOptions);
+  if (mapped.problems) fail(mapped.problems, 2);
 
-  const host = new DevHost({
-    directory,
-    manifest: plugin.manifest,
+  const context = buildContext({
+    declaration,
     endpoint,
-    match: values.match ?? matchOf(plugin.manifest, endpoint),
+    match: values.match ?? matchOf(declaration, endpoint),
+    ports: mapped.ports,
     locale: values.locale,
     dark: values.dark,
-    storageFile: join(repoRoot, '.dev', 'storage', `${plugin.manifest.id}.json`),
   });
-  await host.listen(listen);
-  console.log(`${plugin.manifest.id} ${plugin.manifest.version} for ${endpoint.host}:${endpoint.port}`);
-  console.log(`Open ${host.shellUrl}`);
+  const path = launchPath(entry, context);
+  const packagesDir = join(repoRoot, '.dev', 'packages');
+  const dataDir = join(repoRoot, '.dev', 'data');
+  await mkdir(dataDir, { recursive: true });
+
+  let runtime = null;
+  const reopen = async () => {
+    if (!runtime || runtime.stopped) return;
+    for (const window of await runtime.windows()) {
+      if (window.appId === appId) await runtime.close(window.id);
+    }
+    await runtime.open({ appId, path, name: localize(declaration.name, values.locale) });
+  };
+  const rebuild = async () => {
+    const started = Date.now();
+    const { ok, log } = await compileInto(directory, packagesDir, appId);
+    if (!ok) {
+      console.error(`✗ the Dimina compiler failed:\n${log.trim()}`);
+      return false;
+    }
+    console.log(`✓ compiled in ${Date.now() - started} ms`);
+    await reopen().catch((error) => console.error(`✗ ${error.message}`));
+    return true;
+  };
+
+  console.log(`${declaration.id} ${declaration.version} (${appId}) for ${endpoint.host}:${endpoint.port}`);
+  if (!(await rebuild()) && !runtimePath) process.exit(1);
+  if (runtimePath) {
+    runtime = await DiminaDesktop.start({
+      runtimePath: resolve(runtimePath),
+      packagesDir,
+      dataDir,
+      onLog: (text) => process.stderr.write(text),
+    });
+    await reopen();
+    console.log('Press r and Enter to reopen the window, q and Enter to quit.');
+  } else {
+    console.log(`Launch path:\n${path}`);
+  }
+
+  let pending = null;
+  let running = Promise.resolve();
+  const watcher = watch(directory, { recursive: true }, (event, file) => {
+    if (file && /(^|[\\/])\./.test(file)) return;
+    clearTimeout(pending);
+    pending = setTimeout(() => {
+      running = running.then(rebuild);
+    }, 200);
+  });
 
   const stop = async () => {
-    await host.close();
+    watcher.close();
+    await runtime?.dispose();
     if (demo) await demo.close();
     process.exit(0);
   };
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);
+  runtime?.exited.then(() => {
+    console.log('The Dimina runtime has exited.');
+    stop();
+  });
+  createInterface({ input: process.stdin }).on('line', (line) => {
+    const command = line.trim().toLowerCase();
+    if (command === 'q') stop();
+    else if (command === 'r') reopen().catch((error) => console.error(`✗ ${error.message}`));
+  });
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

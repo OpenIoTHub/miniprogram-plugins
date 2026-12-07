@@ -9,27 +9,46 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import { manifestProblems, formatProblem, repoRoot } from './lib/standard.mjs';
+import {
+  appIdOf,
+  DECLARATION_FILE,
+  declarationProblems,
+  formatProblem,
+  repoRoot,
+} from './lib/standard.mjs';
 
 export const TEMPLATE = join(repoRoot, 'examples', 'com.example.template');
 
+const readJson = async (path) => JSON.parse(await readFile(path, 'utf8'));
+const writeJson = (path, value) => writeFile(path, `${JSON.stringify(value, null, 2)}\n`);
+
 /**
- * Copies the template to `parent/<id>` and fills in the manifest.
- * Returns the new directory, or `{ problems }` when the id or name is not acceptable.
+ * Copies the template to `parent/<id>` and fills in the declaration,
+ * project.config.json and the title of app.json. Returns `{ directory }`, or
+ * `{ problems }` when the id or name is not acceptable.
  */
 export async function scaffold({ id, name, author, parent = join(repoRoot, 'plugins') }) {
-  const manifest = JSON.parse(await readFile(join(TEMPLATE, 'manifest.json'), 'utf8'));
-  manifest.id = id;
-  manifest.version = '0.1.0';
-  manifest.name = name ?? id.split('.').at(-1);
-  manifest.author = { name: author };
-  const problems = manifestProblems(manifest, { closed: true });
+  const declaration = await readJson(join(TEMPLATE, DECLARATION_FILE));
+  declaration.id = id;
+  declaration.version = '0.1.0';
+  declaration.name = name ?? id.split('.').at(-1);
+  declaration.author = { name: author };
+  const problems = declarationProblems(declaration, { closed: true });
   if (problems.length > 0) return { problems: problems.map(formatProblem) };
 
   const directory = join(parent, id);
   if (existsSync(directory)) return { problems: [`${directory} already exists`] };
   await cp(TEMPLATE, directory, { recursive: true });
-  await writeFile(join(directory, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+  await writeJson(join(directory, DECLARATION_FILE), declaration);
+
+  const project = await readJson(join(directory, 'project.config.json'));
+  project.appid = appIdOf(id);
+  project.projectname = id;
+  await writeJson(join(directory, 'project.config.json'), project);
+
+  const app = await readJson(join(directory, 'app.json'));
+  app.window = { ...app.window, navigationBarTitleText: declaration.name };
+  await writeJson(join(directory, 'app.json'), app);
   return { directory };
 }
 

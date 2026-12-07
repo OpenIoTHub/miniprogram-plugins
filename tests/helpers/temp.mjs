@@ -4,7 +4,7 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { repoRoot } from '../../tools/lib/standard.mjs';
+import { appIdOf, DECLARATION_FILE, repoRoot } from '../../tools/lib/standard.mjs';
 
 export const TEMPLATE = join(repoRoot, 'examples', 'com.example.template');
 
@@ -15,19 +15,30 @@ export async function tempDir(t) {
   return directory;
 }
 
+export async function readJson(path) {
+  return JSON.parse(await readFile(path, 'utf8'));
+}
+
+export async function writeJson(path, value) {
+  await writeFile(path, `${JSON.stringify(value, null, 2)}\n`);
+}
+
 /**
- * Copies the template to `parent/<id>` and changes its manifest with `edit`.
+ * Copies the template to `parent/<id>`, gives it that id (declaration and
+ * project.config.json) and changes its declaration with `edit`.
  * Returns the directory.
  */
 export async function makePlugin(parent, id, edit = () => {}) {
   const directory = join(parent, id);
   await mkdir(parent, { recursive: true });
   await cp(TEMPLATE, directory, { recursive: true });
-  const file = join(directory, 'manifest.json');
-  const manifest = JSON.parse(await readFile(file, 'utf8'));
-  manifest.id = id;
-  edit(manifest);
-  await writeFile(file, `${JSON.stringify(manifest, null, 2)}\n`);
+  const file = join(directory, DECLARATION_FILE);
+  const declaration = await readJson(file);
+  declaration.id = id;
+  edit(declaration);
+  await writeJson(file, declaration);
+  const project = join(directory, 'project.config.json');
+  await writeJson(project, { ...(await readJson(project)), appid: appIdOf(id) });
   return directory;
 }
 

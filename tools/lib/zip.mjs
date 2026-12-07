@@ -1,4 +1,4 @@
-// Packages: a zip with manifest.json at its root.
+// Zips that are the same for the same files: fixed time and mode, given order.
 
 import { readFile } from 'node:fs/promises';
 
@@ -8,11 +8,15 @@ import yazl from 'yazl';
 /** Every entry gets this time, so that the same files always give the same zip. */
 const ENTRY_TIME = new Date('2020-01-01T00:00:00Z');
 
-/** Zips `files` (`Map<path, absolute path>`, in iteration order) into a Buffer. */
+/**
+ * Zips `files` (`Map<path, Buffer | absolute path>`, in iteration order)
+ * into a Buffer.
+ */
 export async function zipFiles(files) {
   const zip = new yazl.ZipFile();
-  for (const [path, absolute] of files) {
-    zip.addBuffer(await readFile(absolute), path, { mtime: ENTRY_TIME, mode: 0o100644 });
+  for (const [path, content] of files) {
+    const bytes = Buffer.isBuffer(content) ? content : await readFile(content);
+    zip.addBuffer(bytes, path, { mtime: ENTRY_TIME, mode: 0o100644 });
   }
   zip.end();
   const chunks = [];

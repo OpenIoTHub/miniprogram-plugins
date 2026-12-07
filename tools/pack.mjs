@@ -1,35 +1,31 @@
 #!/usr/bin/env node
-// Packs one mini program directory into a zip that the app installs with
-// "Install from file" (Profile → Mini programs).
+// Compiles one mini program and packs it into the Dimina package that the app
+// installs with "Install from file" (Profile → Mini programs).
 //
 //   npm run pack -- <directory> [--out <file.zip>]
 
-import { readFile, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import { crossCheck, MAX_PACKAGE_BYTES, readPlugin } from './lib/plugins.mjs';
-import { repoRoot } from './lib/standard.mjs';
-import { zipFiles } from './lib/zip.mjs';
+import { buildPackage } from './lib/package.mjs';
+import { crossCheck, readPlugin, readReserved } from './lib/plugins.mjs';
 
 /**
- * Checks and zips the mini program in `directory`. Returns
- * `{ manifest, zip }`, or `{ problems }` when it does not conform.
+ * Checks, compiles and zips the mini program in `directory`. Resolves to
+ * `{ declaration, zip, config }`, or `{ problems }` when it does not conform.
  */
 export async function pack(directory) {
   const plugin = await readPlugin(resolve(directory));
   const problems = [...plugin.problems];
-  if (plugin.manifest) {
-    const reserved = JSON.parse(await readFile(join(repoRoot, 'reserved.json'), 'utf8'));
-    problems.push(...crossCheck([plugin], reserved).get(plugin.manifest.id));
+  if (plugin.declaration) {
+    problems.push(...crossCheck([plugin], await readReserved()).get(plugin.declaration.id));
   }
   if (problems.length > 0) return { problems };
-  const zip = await zipFiles(plugin.files);
-  if (zip.length > MAX_PACKAGE_BYTES) {
-    return { problems: [`the package is ${zip.length} bytes; the limit is ${MAX_PACKAGE_BYTES}`] };
-  }
-  return { manifest: plugin.manifest, zip };
+  const built = await buildPackage(plugin);
+  if (built.problems) return built;
+  return { declaration: plugin.declaration, zip: built.zip, config: built.config };
 }
 
 async function main() {
@@ -46,9 +42,9 @@ async function main() {
     for (const problem of result.problems) console.error(`  ✗ ${problem}`);
     process.exit(1);
   }
-  const out = values.out ?? `${result.manifest.id}-${result.manifest.version}.zip`;
+  const out = values.out ?? `${result.declaration.id}-${result.declaration.version}.zip`;
   await writeFile(out, result.zip);
-  console.log(`${out}  ${result.zip.length} bytes`);
+  console.log(`${out}  ${result.config.appId} ${result.config.versionName}  ${result.zip.length} bytes`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

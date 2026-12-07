@@ -1,4 +1,5 @@
-// Reads mini program directories and checks them against the submission rules.
+// Reads mini program source directories and checks them against the standard
+// and the submission rules.
 
 import { lstat, readdir, readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
@@ -6,11 +7,13 @@ import { basename, join } from 'node:path';
 import { PNG } from 'pngjs';
 
 import {
-  API_LEVEL,
+  appIdOf,
+  DECLARATION_FILE,
+  declarationProblems,
+  declarationSchema,
   formatProblem,
   globMatch,
-  manifestProblems,
-  manifestSchema,
+  repoRoot,
   txtRules,
 } from './standard.mjs';
 
@@ -26,20 +29,24 @@ export const ICON_MIN_SIDE = 96;
 export const ICON_MAX_SIDE = 512;
 export const ICON_MAX_BYTES = 100 << 10;
 
-/** Files that tools leave behind and that never belong in a package. */
+/** The helper of this repository; every copy in a mini program must equal it. */
+export const HELPER_FILE = 'oih.js';
+export const HELPER_PATH = join(repoRoot, 'sdk', HELPER_FILE);
+
+/** Files that tools leave behind and that never belong in a mini program. */
 const JUNK = new Set(['.DS_Store', 'Thumbs.db']);
 
-const packagePathPattern = new RegExp(manifestSchema.$defs.packagePath.allOf[0].pattern);
-const hostPrefixPattern = new RegExp(manifestSchema.$defs.packagePath.allOf[1].not.pattern);
+const pathPattern = new RegExp(declarationSchema.$defs.sourcePath.pattern);
+const MAX_PATH = declarationSchema.$defs.sourcePath.maxLength;
 
-/** Whether `path` may be the path of a file inside a package. */
+/** Whether `path` may be the path of a file in a mini program or a package. */
 export function isPackagePath(path) {
-  return path.length <= 255 && packagePathPattern.test(path) && !hostPrefixPattern.test(path);
+  return path.length <= MAX_PATH && pathPattern.test(path);
 }
 
 /**
- * Lists the files of a mini program directory as `Map<path, absolute path>`,
- * sorted by path. Reports links and names a package cannot contain.
+ * Lists the files of a directory as `Map<path, absolute path>`, sorted by
+ * path. Reports links and names a package cannot contain.
  */
 export async function listFiles(directory) {
   const files = new Map();
@@ -59,7 +66,7 @@ export async function listFiles(directory) {
         problems.push(`${path}: not a regular file`);
       } else if (!isPackagePath(path)) {
         problems.push(
-          `${path}: file names use letters, digits, ".", "_" and "-", do not start with a dot, and "_oih" is reserved`,
+          `${path}: file names use letters, digits, ".", "_" and "-" and do not start with a dot`,
         );
       } else {
         files.set(path, target);
@@ -70,17 +77,51 @@ export async function listFiles(directory) {
   return { files, problems };
 }
 
+/** Reads a JSON file of the mini program; reports why it cannot. */
+async function readJson(files, path, problems) {
+  if (!files.has(path)) {
+    problems.push(`${path} is missing`);
+    return null;
+  }
+  try {
+    return JSON.parse(await readFile(files.get(path), 'utf8'));
+  } catch (error) {
+    problems.push(`${path} is not valid JSON: ${error.message}`);
+    return null;
+  }
+}
+
+/** The entry page of app.json: `entryPagePath`, else the first page. */
+export function entryPageOf(app) {
+  if (typeof app?.entryPagePath === 'string' && app.entryPagePath !== '') {
+    return app.entryPagePath.replace(/^\//, '');
+  }
+  const first = Array.isArray(app?.pages) ? app.pages[0] : undefined;
+  return typeof first === 'string' && first !== '' ? first.replace(/^\//, '') : null;
+}
+
 /**
- * Reads one mini program directory and checks it on its own:
- * the manifest against the standard, and the package against the submission rules.
+ * Reads one mini program directory and checks it on its own: the declaration
+ * against the standard, project.config.json and app.json against the
+ * declaration, and the files against the submission rules.
  *
- * Returns `{ directory, id, manifest, files, bytes, problems }`; `manifest` is
- * null when it could not be read.
+ * Returns `{ directory, id, declaration, declarationBytes, appId, entry,
+ * files, bytes, problems }`; `declaration` is null when it could not be read.
  */
 export async function readPlugin(directory) {
   const id = basename(directory);
   const { files, problems } = await listFiles(directory);
-  const result = { directory, id, manifest: null, files, bytes: 0, problems };
+  const result = {
+    directory,
+    id,
+    declaration: null,
+    declarationBytes: null,
+    appId: null,
+    entry: null,
+    files,
+    bytes: 0,
+    problems,
+  };
 
   for (const absolute of files.values()) result.bytes += (await lstat(absolute)).size;
   if (files.size > SUBMISSION_MAX_FILES) {
@@ -92,45 +133,69 @@ export async function readPlugin(directory) {
     );
   }
 
-  if (!files.has('manifest.json')) {
-    problems.push('manifest.json is missing');
-    return result;
-  }
-  let manifest;
-  try {
-    manifest = JSON.parse(await readFile(files.get('manifest.json'), 'utf8'));
-  } catch (error) {
-    problems.push(`manifest.json is not valid JSON: ${error.message}`);
-    return result;
-  }
-  const found = manifestProblems(manifest, { closed: true });
+  const declaration = await readJson(files, DECLARATION_FILE, problems);
+  if (!declaration) return result;
+  const found = declarationProblems(declaration, { closed: true });
   if (found.length > 0) {
-    problems.push(...found.map((problem) => `manifest.json ${formatProblem(problem)}`));
+    problems.push(...found.map((problem) => `${DECLARATION_FILE} ${formatProblem(problem)}`));
     return result;
   }
-  result.manifest = manifest;
+  result.declaration = declaration;
+  result.declarationBytes = await readFile(files.get(DECLARATION_FILE));
+  result.appId = appIdOf(declaration.id);
 
-  if (manifest.id !== id) {
-    problems.push(`the directory is named "${id}" but manifest.json has id "${manifest.id}"`);
-  }
-  if (manifest.apiLevel > API_LEVEL) {
-    problems.push(`apiLevel ${manifest.apiLevel} is newer than this repository (${API_LEVEL})`);
+  if (declaration.id !== id) {
+    problems.push(`the directory is named "${id}" but ${DECLARATION_FILE} has id "${declaration.id}"`);
   }
   for (const member of ['description', 'license', 'icon']) {
-    if (manifest[member] === undefined) {
-      problems.push(`manifest.json: "${member}" is required for a submitted mini program`);
+    if (declaration[member] === undefined) {
+      problems.push(`${DECLARATION_FILE}: "${member}" is required for a submitted mini program`);
     }
   }
-  const entry = manifest.entry ?? manifestSchema.properties.entry.default;
-  if (!files.has(entry)) problems.push(`the entry page "${entry}" is not in the directory`);
-  if (manifest.icon !== undefined) {
-    if (!files.has(manifest.icon)) {
-      problems.push(`the icon "${manifest.icon}" is not in the directory`);
+
+  const project = await readJson(files, 'project.config.json', problems);
+  if (project && project.appid !== result.appId) {
+    problems.push(
+      `project.config.json: "appid" must be "${result.appId}" (the id with "_" for "."), not ${JSON.stringify(project.appid)}`,
+    );
+  }
+
+  const app = await readJson(files, 'app.json', problems);
+  if (app) {
+    result.entry = entryPageOf(app);
+    if (!result.entry) {
+      problems.push('app.json: "pages" must list at least one page');
     } else {
-      problems.push(...(await iconProblems(files.get(manifest.icon), manifest.icon)));
+      for (const extension of ['js', 'wxml']) {
+        if (!files.has(`${result.entry}.${extension}`)) {
+          problems.push(`the entry page "${result.entry}" has no ${result.entry}.${extension}`);
+        }
+      }
     }
   }
+
+  if (declaration.icon !== undefined) {
+    if (!files.has(declaration.icon)) {
+      problems.push(`the icon "${declaration.icon}" is not in the directory`);
+    } else {
+      problems.push(...(await iconProblems(files.get(declaration.icon), declaration.icon)));
+    }
+  }
+  problems.push(...(await helperProblems(files)));
   return result;
+}
+
+/** Every file named oih.js must be the helper of this repository, unchanged. */
+async function helperProblems(files) {
+  const helper = await readFile(HELPER_PATH);
+  const problems = [];
+  for (const [path, absolute] of files) {
+    if (basename(path) !== HELPER_FILE) continue;
+    if (!(await readFile(absolute)).equals(helper)) {
+      problems.push(`${path} differs from sdk/${HELPER_FILE}; copy the current one unchanged`);
+    }
+  }
+  return problems;
 }
 
 async function iconProblems(absolute, path) {
@@ -156,53 +221,60 @@ async function iconProblems(absolute, path) {
   return problems;
 }
 
-/** The models a manifest claims by name: its id and every rule that is exactly one model. */
-function exactModels(manifest) {
-  return txtRules(manifest)
+/** The models a declaration claims by name: its id and every rule that is exactly one model. */
+function exactModels(declaration) {
+  return txtRules(declaration)
     .filter((rule) => Object.keys(rule).length === 1 && rule.model && !rule.model.includes('*'))
     .map((rule) => rule.model);
 }
 
 /**
  * Checks the mini programs against each other and against the plugins built
- * into the app: every model and every mDNS type has one owner.
+ * into the app: every appId, every model and every mDNS type has one owner.
  *
- * `plugins` are results of [readPlugin] with a manifest. Returns
+ * `plugins` are results of [readPlugin] with a declaration. Returns
  * `Map<id, string[]>` with the problems of each mini program.
  */
 export function crossCheck(plugins, reserved) {
-  const problems = new Map(plugins.map((plugin) => [plugin.manifest.id, []]));
+  const problems = new Map(plugins.map((plugin) => [plugin.declaration.id, []]));
   const report = (id, message) => problems.get(id).push(message);
 
   const modelOwner = new Map(reserved.models.map((model) => [model, null]));
   const typeOwner = new Map(reserved.mdnsTypes.map((type) => [type, null]));
+  const appIdOwner = new Map();
   const owner = (id) => (id === null ? 'a plugin built into the app' : id);
 
-  for (const { manifest } of plugins) {
-    for (const model of new Set(exactModels(manifest))) {
+  for (const { declaration } of plugins) {
+    const appId = appIdOf(declaration.id);
+    if (appIdOwner.has(appId) && appIdOwner.get(appId) !== declaration.id) {
+      report(declaration.id, `appId "${appId}" already belongs to ${appIdOwner.get(appId)}`);
+    } else {
+      appIdOwner.set(appId, declaration.id);
+    }
+    for (const model of new Set(exactModels(declaration))) {
       if (modelOwner.has(model)) {
-        report(manifest.id, `model "${model}" already belongs to ${owner(modelOwner.get(model))}`);
+        report(declaration.id, `model "${model}" already belongs to ${owner(modelOwner.get(model))}`);
       } else {
-        modelOwner.set(model, manifest.id);
+        modelOwner.set(model, declaration.id);
       }
     }
-    for (const type of manifest.match?.mdnsTypes ?? []) {
+    for (const type of declaration.match?.mdnsTypes ?? []) {
       if (typeOwner.has(type)) {
-        report(manifest.id, `mDNS type "${type}" already belongs to ${owner(typeOwner.get(type))}`);
+        report(declaration.id, `mDNS type "${type}" already belongs to ${owner(typeOwner.get(type))}`);
       } else {
-        typeOwner.set(type, manifest.id);
+        typeOwner.set(type, declaration.id);
       }
     }
   }
 
   // A rule that only looks at the model must not reach into models owned by others.
-  for (const { manifest } of plugins) {
-    for (const rule of manifest.match?.txt ?? []) {
+  for (const { declaration } of plugins) {
+    for (const rule of declaration.match?.txt ?? []) {
       if (Object.keys(rule).length !== 1 || !rule.model?.includes('*')) continue;
       for (const [model, id] of modelOwner) {
-        if (id !== manifest.id && globMatch(rule.model, model)) {
+        if (id !== declaration.id && globMatch(rule.model, model)) {
           report(
-            manifest.id,
+            declaration.id,
             `TXT rule model=${rule.model} also matches "${model}", which belongs to ${owner(id)}`,
           );
         }
@@ -219,4 +291,9 @@ export async function pluginDirectories(parent) {
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
     .map((entry) => join(parent, entry.name))
     .sort();
+}
+
+/** reserved.json: the models and mDNS types of the plugins built into the app. */
+export async function readReserved() {
+  return JSON.parse(await readFile(join(repoRoot, 'reserved.json'), 'utf8'));
 }
