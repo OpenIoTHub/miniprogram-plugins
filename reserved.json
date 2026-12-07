@@ -14,7 +14,6 @@
     "com.iotserv.services.vlc.player",
     "com.iotserv.services.vnc",
     "com.iotserv.services.web",
-    "com.zimaspace.casaos.webpage.v1",
     "com.zimaspace.zimaos.webpage.v1",
     "matter.dimmable",
     "matter.generic",
@@ -23,7 +22,6 @@
   ],
   "mdnsTypes": [
     "_CGI._tcp",
-    "_casaos._tcp",
     "_home-assistant._tcp",
     "_http._tcp",
     "_iotdevice._tcp",

@@ -1,0 +1,74 @@
+<view class="page" style="{{style}}">
+  <view class="tabs">
+    <view wx:for="{{tabs}}" wx:key="id" class="tab {{tab === item.id ? 'selected' : ''}}" data-id="{{item.id}}" bindtap="onTab">{{item.label}}</view>
+  </view>
+  <view wx:if="{{error}}" class="card"><text class="muted">{{error}}</text></view>
+
+  <block wx:if="{{tab === 'apps'}}">
+    <view wx:if="{{apps.length === 0}}" class="card"><text class="muted">{{labels.empty}}</text></view>
+    <view wx:for="{{apps}}" wx:key="name" class="card">
+      <view class="row"><text class="title">{{item.name}}</text><text class="chip">{{item.status}}</text></view>
+      <view class="actions">
+        <button class="plain" size="mini" data-action="start" data-name="{{item.name}}" bindtap="onApp">{{labels.start}}</button>
+        <button class="plain" size="mini" data-action="stop" data-name="{{item.name}}" bindtap="onApp">{{labels.stop}}</button>
+        <button class="plain" size="mini" data-action="restart" data-name="{{item.name}}" bindtap="onApp">{{labels.restart}}</button>
+        <button class="plain" size="mini" data-action="upgrade" data-name="{{item.name}}" bindtap="onApp">{{labels.upgrade}}</button>
+        <button class="plain danger" size="mini" data-action="remove" data-name="{{item.name}}" bindtap="onApp">{{labels.remove}}</button>
+        <button wx:if="{{item.port}}" class="plain" size="mini" data-action="open" data-name="{{item.name}}" data-port="{{item.port}}" bindtap="onApp">{{labels.open}}</button>
+      </view>
+    </view>
+  </block>
+
+  <block wx:if="{{tab === 'store'}}">
+    <view class="card"><input class="field" placeholder="{{labels.search}}" value="{{query}}" bindinput="onSearch" /></view>
+    <view wx:for="{{shownStore}}" wx:key="name" class="card row">
+      <view>
+        <text class="title">{{item.name}}</text>
+        <text class="muted"> {{item.category}}</text>
+      </view>
+      <text wx:if="{{item.installed}}" class="chip">{{labels.installed}}</text>
+      <button wx:else class="plain" size="mini" data-name="{{item.name}}" bindtap="onInstall">{{labels.install}}</button>
+    </view>
+  </block>
+
+  <block wx:if="{{tab === 'files'}}">
+    <scroll-view class="shortcuts" scroll-x="{{true}}">
+      <text wx:for="{{shortcuts}}" wx:key="path" class="chip link" data-path="{{item.path}}" bindtap="onShortcut">{{item.label}}</text>
+    </scroll-view>
+    <view class="row path">
+      <button class="plain" size="mini" bindtap="onUp">{{labels.up}}</button>
+      <text class="muted">{{path}}</text>
+    </view>
+    <view wx:if="{{files.length === 0}}" class="card"><text class="muted">{{labels.empty}}</text></view>
+    <view wx:for="{{files}}" wx:key="path" class="card row">
+      <text data-index="{{index}}" bindtap="onFile">{{item.isDir ? '▸ ' : ''}}{{item.name}}</text>
+      <button class="plain danger" size="mini" data-index="{{index}}" bindtap="onDelete">{{labels.remove}}</button>
+    </view>
+  </block>
+
+  <block wx:if="{{tab === 'system'}}">
+    <view wx:if="{{system}}" class="card">
+      <text>{{labels.cpu}} {{system.cpu}}%</text>
+      <text>{{labels.memory}} {{system.mem}}%</text>
+      <text>{{labels.disk}} {{system.disk}}%</text>
+    </view>
+    <view class="card">
+      <text class="title">{{labels.version}}</text>
+      <view wx:for="{{version}}" wx:key="key" class="row">
+        <text class="muted">{{item.label}}</text>
+        <text>{{item.value}}</text>
+      </view>
+    </view>
+  </block>
+
+  <block wx:if="{{tab === 'settings'}}">
+    <view class="card row">
+      <text>{{labels.usb}}</text>
+      <switch checked="{{usb}}" bindchange="onUsb" />
+    </view>
+    <view class="card">
+      <button class="plain" data-kind="restart" bindtap="onPower">{{labels.restart}}</button>
+      <button class="plain danger" data-kind="off" bindtap="onPower">{{labels.powerOff}}</button>
+    </view>
+  </block>
+</view>

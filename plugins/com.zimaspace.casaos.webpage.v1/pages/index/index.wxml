@@ -1,0 +1,9 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="card"><text class="muted">{{error}}</text></view>
+  <view class="card">
+    <input class="field" placeholder="{{usernameLabel}}" value="{{username}}" bindinput="onUsername" />
+    <input class="field" password="{{true}}" placeholder="{{passwordLabel}}" value="{{password}}" bindinput="onPassword" />
+    <button class="primary" loading="{{busy}}" disabled="{{busy}}" bindtap="onLogin">{{signInLabel}}</button>
+    <button class="plain" bindtap="onBrowser">{{browserLabel}}</button>
+  </view>
+</view>
