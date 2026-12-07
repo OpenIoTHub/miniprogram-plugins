@@ -1,13 +1,13 @@
 {
-  "indexVersion": 1,
-  "generatedAt": "2026-12-07T09:41:01.709Z",
+  "indexVersion": 2,
+  "generatedAt": "2026-12-07T15:46:14.566Z",
   "plugins": [
     {
-      "manifest": {
-        "$schema": "../../schema/manifest.schema.json",
-        "apiLevel": 1,
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
         "id": "cloud.iothub.tools.endpoint-inspector",
-        "version": "1.0.0",
+        "version": "2.0.0",
         "name": {
           "en": "Port inspector",
           "zh": "端口调试器"
@@ -24,7 +24,6 @@
         "license": "MIT",
         "category": "tool",
         "icon": "icon.png",
-        "entry": "index.html",
         "match": {
           "openWith": {
             "protocols": [
@@ -35,12 +34,17 @@
           }
         }
       },
+      "appId": "cloud_iothub_tools_endpoint-inspector",
+      "versionCode": 2000000,
       "package": {
-        "path": "packages/cloud.iothub.tools.endpoint-inspector-1.0.0.zip",
-        "sha256": "f409b16a40c957bb832b24066636b5c344482daec9fa34903337afc61453da1e",
-        "size": 10038
+        "path": "packages/cloud.iothub.tools.endpoint-inspector-2.0.0.zip",
+        "sha256": "69049d7c553c11f3acee5831ce010967dae9be9b2dea7dc967a7d8f5f6a6837e",
+        "size": 16024
       },
-      "icon": "icons/cloud.iothub.tools.endpoint-inspector-1.0.0.png"
+      "source": {
+        "sha256": "cb75f820bb885a06f0ab6f6c3e2c620d70c3e796ba017f6821c2355e97fe34b2"
+      },
+      "icon": "icons/cloud.iothub.tools.endpoint-inspector-2.0.0.png"
     }
   ]
 }
