@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.iotserv.services.aria2c",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "name": {
     "en": "Aria2",
     "zh": "Aria2"
@@ -21,8 +21,51 @@
   "icon": "icon.png",
   "match": {
     "openWith": {
-      "ports": [6800],
+      "ports": [
+        6800
+      ],
       "order": 50
     }
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "aria2",
+    "summary": "aria2 download manager",
+    "tools": [
+      {
+        "name": "add_download",
+        "description": "Start downloading a file to the machine aria2 runs on. Returns the gid that identifies the new download.",
+        "params": [
+          {
+            "name": "url",
+            "type": "string",
+            "description": "What to download: an http, https, ftp or sftp URL, or a magnet link.",
+            "maxLength": 4000
+          }
+        ]
+      },
+      {
+        "name": "list_downloads",
+        "description": "List the downloads in aria2: active, waiting or paused, and recently finished, each with its gid, name, status and progress.",
+        "readOnly": true
+      },
+      {
+        "name": "set_paused",
+        "description": "Pause or resume one download.",
+        "params": [
+          {
+            "name": "gid",
+            "type": "string",
+            "description": "The gid of the download, from list_downloads.",
+            "maxLength": 64
+          },
+          {
+            "name": "paused",
+            "type": "boolean",
+            "description": "true to pause it, false to resume it."
+          }
+        ]
+      }
+    ]
   }
 }
