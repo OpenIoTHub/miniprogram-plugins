@@ -1,0 +1,27 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error && !connected && !connecting}}" class="card">
+    <text class="muted">{{error}}</text>
+    <button class="primary" size="mini" bindtap="onRetry">{{t.retry}}</button>
+  </view>
+  <view wx:elif="{{connecting}}" class="card">
+    <text class="muted">{{t.connecting}}</text>
+  </view>
+  <block wx:else>
+    <view wx:if="{{error}}" class="banner">
+      <text class="muted">{{error}}</text>
+      <button size="mini" bindtap="onRetry">{{t.retry}}</button>
+    </view>
+    <view class="card log">
+      <view wx:for="{{lines}}" wx:for-index="index" wx:key="index" class="line">
+        <text class="{{item.mine ? 'value' : 'muted'}}">{{item.text}}</text>
+      </view>
+    </view>
+    <view class="card">
+      <input class="field" value="{{input}}" placeholder="{{t.hint}}" confirm-type="send" bindinput="onInput" bindconfirm="onSend" />
+      <view class="row">
+        <button class="primary" size="mini" bindtap="onSend">{{t.send}}</button>
+        <button class="plain" size="mini" bindtap="onDetails">{{t.details}}</button>
+      </view>
+    </view>
+  </block>
+</view>

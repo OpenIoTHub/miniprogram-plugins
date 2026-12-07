@@ -1,0 +1,5 @@
+{
+  "appid": "com_iotserv_devices_uart2tcp",
+  "projectname": "com.iotserv.devices.uart2tcp",
+  "compileType": "miniprogram"
+}

@@ -1,0 +1,27 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.iotserv.devices.uart2tcp",
+  "version": "1.0.0",
+  "name": {
+    "en": "UART to TCP",
+    "zh": "串口转 TCP"
+  },
+  "description": {
+    "en": "Text console for a UART-to-TCP bridge. What you send and what comes back are UTF-8 on one TCP connection. A failed connection can be opened again. Devices that advertise model com.iotserv.devices.UART2TCP open here too.",
+    "zh": "串口转 TCP 的文本控制台。发出和收到的内容都是这条 TCP 连接上的 UTF-8。连接失败后可以重试。仍广播型号 com.iotserv.devices.UART2TCP 的设备也会用这个小程序打开。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "txt": [
+      { "model": "com.iotserv.devices.UART2TCP" }
+    ]
+  }
+}

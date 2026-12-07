@@ -1,0 +1,144 @@
+page {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--oih-background, #f8f9ff);
+}
+
+.page {
+  min-height: 100vh;
+  padding: 16px;
+  box-sizing: border-box;
+  background: var(--oih-background);
+  color: var(--oih-on-surface);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 12px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--oih-surface-variant);
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--oih-surface-variant);
+}
+
+.muted {
+  color: var(--oih-on-surface-variant);
+  font-size: 13px;
+}
+
+.title {
+  margin-bottom: 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+
+.metrics {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.metric {
+  width: 50%;
+  box-sizing: border-box;
+  margin-bottom: 12px;
+  padding-right: 8px;
+}
+
+.value {
+  display: block;
+  margin-top: 4px;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 32px 0;
+}
+
+.power {
+  width: 160px;
+  height: 160px;
+  border-radius: 80px;
+  background: var(--oih-surface-variant);
+  color: var(--oih-on-surface-variant);
+  font-size: 22px;
+}
+
+.power-on {
+  background: var(--oih-primary);
+  color: var(--oih-on-primary);
+}
+
+.field {
+  height: 36px;
+  margin-bottom: 8px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--oih-surface);
+  color: var(--oih-on-surface);
+  font-size: 14px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+}
+
+.primary {
+  margin-right: 8px;
+  background: var(--oih-primary);
+  color: var(--oih-on-primary);
+  border-radius: 16px;
+  font-size: 14px;
+}
+
+.plain {
+  margin-right: 8px;
+  margin-top: 8px;
+  background: transparent;
+  color: var(--oih-primary);
+  font-size: 14px;
+}
+
+.danger {
+  color: var(--oih-error);
+}
+
+.pad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.shot {
+  width: 100%;
+  min-height: 180px;
+  background: var(--oih-surface);
+}
+
+.log {
+  min-height: 180px;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 13px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
