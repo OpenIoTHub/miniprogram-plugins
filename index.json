@@ -1,13 +1,13 @@
 {
   "indexVersion": 2,
-  "generatedAt": "2026-12-07T17:16:19.585Z",
+  "generatedAt": "2026-12-07T17:42:20.922Z",
   "plugins": [
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "cloud.iothub.tools.endpoint-inspector",
-        "version": "2.0.0",
+        "version": "2.0.1",
         "name": {
           "en": "Port inspector",
           "zh": "端口调试器"
@@ -35,23 +35,366 @@
         }
       },
       "appId": "cloud_iothub_tools_endpoint-inspector",
-      "versionCode": 2000000,
+      "versionCode": 2000001,
       "package": {
-        "path": "packages/cloud.iothub.tools.endpoint-inspector-2.0.0.zip",
-        "sha256": "69049d7c553c11f3acee5831ce010967dae9be9b2dea7dc967a7d8f5f6a6837e",
-        "size": 16024
+        "path": "packages/cloud.iothub.tools.endpoint-inspector-2.0.1.zip",
+        "sha256": "8dd24e64f6597299e947b2e7b1685261bafb6aacff2d0d67e1ad2a198fcc4ee2",
+        "size": 16147
       },
       "source": {
-        "sha256": "cb75f820bb885a06f0ab6f6c3e2c620d70c3e796ba017f6821c2355e97fe34b2"
+        "sha256": "1282372b845068d02b880549b88074f8bddf7b5e22174534e78cd9369ff43547"
       },
-      "icon": "icons/cloud.iothub.tools.endpoint-inspector-2.0.0.png"
+      "icon": "icons/cloud.iothub.tools.endpoint-inspector-2.0.1.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.iotserv.devices.dht",
+        "version": "1.0.1",
+        "name": {
+          "en": "Temperature and humidity",
+          "zh": "温湿度"
+        },
+        "description": {
+          "en": "Reads a DHT sensor. GET /status returns temperature in °C and humidity in percent. Rename is stored on the device. A firmware update downloads a URL you type and uploads it to /update.",
+          "zh": "读取 DHT 温湿度。GET /status 返回摄氏温度和百分比湿度。改名写入设备。固件升级会下载你填写的地址，再上传到 /update。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png"
+      },
+      "appId": "com_iotserv_devices_dht",
+      "versionCode": 1000001,
+      "package": {
+        "path": "packages/com.iotserv.devices.dht-1.0.1.zip",
+        "sha256": "aa241b519011060dff302b485aa7f16abb0b64ca9b64dc45ac5f8eb2e4d21b65",
+        "size": 13381
+      },
+      "source": {
+        "sha256": "4cd5e698e5831fa72221885b38061f62a0cfd1476c25f4371a0183137d5c2df1"
+      },
+      "icon": "icons/com.iotserv.devices.dht-1.0.1.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.iotserv.devices.light-level",
+        "version": "1.0.1",
+        "name": {
+          "en": "Light level",
+          "zh": "光照"
+        },
+        "description": {
+          "en": "Reads an ambient light sensor. GET /status returns lightLevel in lux. Devices that still advertise model com.iotserv.devices.lightLevel open here too. Rename is stored on the device. A firmware update downloads a URL you type and uploads it to /update.",
+          "zh": "读取光照传感器。GET /status 返回 lightLevel，单位勒克斯。仍广播型号 com.iotserv.devices.lightLevel 的设备也会用这个小程序打开。改名写入设备。固件升级会下载你填写的地址，再上传到 /update。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "txt": [
+            {
+              "model": "com.iotserv.devices.lightLevel"
+            }
+          ]
+        }
+      },
+      "appId": "com_iotserv_devices_light-level",
+      "versionCode": 1000001,
+      "package": {
+        "path": "packages/com.iotserv.devices.light-level-1.0.1.zip",
+        "sha256": "55919977f33b4ada23cb2030a28d1e140a1bb19a491c7e65372f5b36490b7148",
+        "size": 13383
+      },
+      "source": {
+        "sha256": "7b01b760d4f353d4534e271828dce6e49ddced10c34e4fd4a0e989d345c519ae"
+      },
+      "icon": "icons/com.iotserv.devices.light-level-1.0.1.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.iotserv.devices.one-key-switch",
+        "version": "1.0.1",
+        "name": {
+          "en": "One-key switch",
+          "zh": "一键开关"
+        },
+        "description": {
+          "en": "Turns a one-key switch on or off. The device reports led as on or off from GET /status, and GET /led?status=on|off changes it. This page can rename the device and does not update firmware.",
+          "zh": "控制一键开关。设备用 GET /status 返回 led 为 on 或 off，用 GET /led?status=on|off 切换。此页面可以改名，不升级固件。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png"
+      },
+      "appId": "com_iotserv_devices_one-key-switch",
+      "versionCode": 1000001,
+      "package": {
+        "path": "packages/com.iotserv.devices.one-key-switch-1.0.1.zip",
+        "sha256": "41784c98b8010a04d53a375d6b3b831434917458b5ac88be004b5ef1e469e844",
+        "size": 13136
+      },
+      "source": {
+        "sha256": "cf9732bf3f38349cb9035a70065fd4e2aafca8a6064694aa46c11f78c1279273"
+      },
+      "icon": "icons/com.iotserv.devices.one-key-switch-1.0.1.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.iotserv.devices.phicomm-r1-controler",
+        "version": "1.0.1",
+        "name": {
+          "en": "Phicomm R1",
+          "zh": "斐讯 R1"
+        },
+        "description": {
+          "en": "Controls a Phicomm R1 speaker through its HTTP proxy: volume and media keys, a screenshot with a D-pad, shell and adb commands, Bluetooth, and installing or removing apps. An APK is uploaded as the form field android.apk.",
+          "zh": "通过斐讯 R1 上的 HTTP 代理控制音箱：音量和媒体键、带方向键的截图、shell 和 adb 命令、蓝牙，以及安装或卸载应用。安装包以表单字段 android.apk 上传。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png"
+      },
+      "appId": "com_iotserv_devices_phicomm-r1-controler",
+      "versionCode": 1000001,
+      "package": {
+        "path": "packages/com.iotserv.devices.phicomm-r1-controler-1.0.1.zip",
+        "sha256": "4bd83e5b80533bf015d5f0309e1890d04b328b9e07112a8cfe4d8ca9bc49193f",
+        "size": 19223
+      },
+      "source": {
+        "sha256": "fbace1bd63f989adb07da6e6c7dd56b386e20cfd7de8981ec0d0b1da113ddde0"
+      },
+      "icon": "icons/com.iotserv.devices.phicomm-r1-controler-1.0.1.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.iotserv.devices.phicomm_dc1",
+        "version": "1.0.1",
+        "name": {
+          "en": "Phicomm DC1",
+          "zh": "斐讯 DC1"
+        },
+        "description": {
+          "en": "Phicomm DC1 power strip: six switches (logo, Wi-Fi, main and three outlets) reported as 1 or 0, plus electrical readings shown without units. GET /switch?on= or ?off= changes one switch. Rename is stored on the device. A firmware update downloads a URL you type and uploads it to /update.",
+          "zh": "斐讯 DC1 排插：标志灯、Wi-Fi 灯、总开关和三个插口，状态为 1 或 0，电量读数不附加单位。GET /switch?on= 或 ?off= 切换一路。改名写入设备。固件升级会下载你填写的地址，再上传到 /update。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png"
+      },
+      "appId": "com_iotserv_devices_phicomm_dc1",
+      "versionCode": 1000001,
+      "package": {
+        "path": "packages/com.iotserv.devices.phicomm_dc1-1.0.1.zip",
+        "sha256": "7a76dad30d964f9941e2463a9b0618d1ddf763f5aba547ecdb33649865572a92",
+        "size": 14006
+      },
+      "source": {
+        "sha256": "72fdc69cff755aef944babbab9abe2156b3b04cec1e833de9a8eee2dc208a699"
+      },
+      "icon": "icons/com.iotserv.devices.phicomm_dc1-1.0.1.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.iotserv.devices.phicomm_tc1_a1",
+        "version": "1.0.1",
+        "name": {
+          "en": "Phicomm TC1",
+          "zh": "斐讯 TC1"
+        },
+        "description": {
+          "en": "Phicomm TC1 power strip with six sockets. GET /status reports slot0 to slot5 as 1 or 0 and power in watts. Every change sends all six sockets to GET /switch. Also opens firmware that advertised model com#iotserv#devices#phicomm_tc1_a1. This page can rename the device and does not update firmware.",
+          "zh": "斐讯 TC1 六位排插。GET /status 用 slot0 到 slot5 表示开关（1 或 0），power 为功率（瓦）。每次切换都把六路一并发给 GET /switch。也打开型号为 com#iotserv#devices#phicomm_tc1_a1 的早期固件。此页面可以改名，不升级固件。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "txt": [
+            {
+              "model": "com#iotserv#devices#phicomm_tc1_a1"
+            }
+          ]
+        }
+      },
+      "appId": "com_iotserv_devices_phicomm_tc1_a1",
+      "versionCode": 1000001,
+      "package": {
+        "path": "packages/com.iotserv.devices.phicomm_tc1_a1-1.0.1.zip",
+        "sha256": "14d9b997333e1210174fa5ecf74db0919162dc5f4fbf146aa913a0f67e6a8fba",
+        "size": 13603
+      },
+      "source": {
+        "sha256": "4f4db64b432e241291cd4fe12a5f49b94274913ce4eda1ee9ac8394840f5c295"
+      },
+      "icon": "icons/com.iotserv.devices.phicomm_tc1_a1-1.0.1.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.iotserv.devices.rgba-led",
+        "version": "1.0.1",
+        "name": {
+          "en": "Color LED",
+          "zh": "彩色灯"
+        },
+        "description": {
+          "en": "WS2812FX light strip. GET /set uses c as RRGGBB without leading zeros, b as brightness 0–255, m as an effect index and s as + or -. The strip does not report its state. Rapid color changes send only the latest one. Devices that advertise model com.iotserv.devices.rgbaLed open here too. Rename is stored on the device. A firmware update downloads a URL you type and uploads it to /update.",
+          "zh": "WS2812FX 灯带。GET /set 的 c 是不补零的 RRGGBB，b 是亮度 0–255，m 是特效序号，s 是 + 或 -。灯带不回报状态。连续调色只发送最后一次。仍广播型号 com.iotserv.devices.rgbaLed 的设备也会用这个小程序打开。改名写入设备。固件升级会下载你填写的地址，再上传到 /update。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "txt": [
+            {
+              "model": "com.iotserv.devices.rgbaLed"
+            }
+          ]
+        }
+      },
+      "appId": "com_iotserv_devices_rgba-led",
+      "versionCode": 1000001,
+      "package": {
+        "path": "packages/com.iotserv.devices.rgba-led-1.0.1.zip",
+        "sha256": "fa199963d348b058bcc147559702febab2d6765822927c40a1dfb743d7699ea5",
+        "size": 14368
+      },
+      "source": {
+        "sha256": "09b95395839dc54d6d1dbf1020cecb51d5f978fb6ec856c2794e1d8f11c54c44"
+      },
+      "icon": "icons/com.iotserv.devices.rgba-led-1.0.1.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.iotserv.devices.serial-315-433",
+        "version": "1.0.1",
+        "name": {
+          "en": "315/433 remote",
+          "zh": "315/433 遥控"
+        },
+        "description": {
+          "en": "315/433 MHz remote with an up button and a down button. The command keeps the firmware spelling GET /botton?status=up|down. The device has no status to read. Rename is stored on the device. A firmware update downloads a URL you type and uploads it to /update.",
+          "zh": "315/433 遥控，有上、下两个按键。命令保持固件里的拼写 GET /botton?status=up|down。设备没有可读取的状态。改名写入设备。固件升级会下载你填写的地址，再上传到 /update。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png"
+      },
+      "appId": "com_iotserv_devices_serial-315-433",
+      "versionCode": 1000001,
+      "package": {
+        "path": "packages/com.iotserv.devices.serial-315-433-1.0.1.zip",
+        "sha256": "6fe8fb057b0b4b5ad582576788819ae4a69c30260d30ab2e9b1984afded9e4cc",
+        "size": 13387
+      },
+      "source": {
+        "sha256": "01bbaeda098ef3c07358a1820613775007541652f4efd997f5cbff2f4a537b3e"
+      },
+      "icon": "icons/com.iotserv.devices.serial-315-433-1.0.1.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.iotserv.devices.uart2tcp",
+        "version": "1.0.1",
+        "name": {
+          "en": "UART to TCP",
+          "zh": "串口转 TCP"
+        },
+        "description": {
+          "en": "Text console for a UART-to-TCP bridge. What you send and what comes back are UTF-8 on one TCP connection. A failed connection can be opened again. Devices that advertise model com.iotserv.devices.UART2TCP open here too.",
+          "zh": "串口转 TCP 的文本控制台。发出和收到的内容都是这条 TCP 连接上的 UTF-8。连接失败后可以重试。仍广播型号 com.iotserv.devices.UART2TCP 的设备也会用这个小程序打开。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "txt": [
+            {
+              "model": "com.iotserv.devices.UART2TCP"
+            }
+          ]
+        }
+      },
+      "appId": "com_iotserv_devices_uart2tcp",
+      "versionCode": 1000001,
+      "package": {
+        "path": "packages/com.iotserv.devices.uart2tcp-1.0.1.zip",
+        "sha256": "f34751126d4509fe4425faac80b493a3453c63b7cdd932428f0d48a0514b6566",
+        "size": 13867
+      },
+      "source": {
+        "sha256": "df50ca8dbe11468f5cdbd4d629a7695addca547b540886b3a2d56161e7be069f"
+      },
+      "icon": "icons/com.iotserv.devices.uart2tcp-1.0.1.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.services.aria2c",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "name": {
           "en": "Aria2",
           "zh": "Aria2"
@@ -78,16 +421,16 @@
         }
       },
       "appId": "com_iotserv_services_aria2c",
-      "versionCode": 1000000,
+      "versionCode": 1000001,
       "package": {
-        "path": "packages/com.iotserv.services.aria2c-1.0.0.zip",
-        "sha256": "657b1c2c2f1487842c09498ebfb0cd367fa6cf5309db50c33ef5064da70ec306",
-        "size": 12783
+        "path": "packages/com.iotserv.services.aria2c-1.0.1.zip",
+        "sha256": "28e792b553df57f3bbb3cf2698dd4160e52b2f46a0a4e47c8237fea0b67ea88a",
+        "size": 12983
       },
       "source": {
-        "sha256": "16a158a109882ae1addf5bde640aa27995ea327c9ad11baabbe277655293752f"
+        "sha256": "7efce5a19d1e72c76bdef7358d63d0062e62d8a9a498cbdee65e563353fbfda2"
       },
-      "icon": "icons/com.iotserv.services.aria2c-1.0.0.png"
+      "icon": "icons/com.iotserv.services.aria2c-1.0.1.png"
     }
   ]
 }
