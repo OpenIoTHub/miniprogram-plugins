@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.iotserv.devices.dht",
+  "version": "1.0.0",
+  "name": {
+    "en": "Temperature and humidity",
+    "zh": "温湿度"
+  },
+  "description": {
+    "en": "Reads a DHT sensor. GET /status returns temperature in °C and humidity in percent. Rename is stored on the device. A firmware update downloads a URL you type and uploads it to /update.",
+    "zh": "读取 DHT 温湿度。GET /status 返回摄氏温度和百分比湿度。改名写入设备。固件升级会下载你填写的地址，再上传到 /update。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png"
+}

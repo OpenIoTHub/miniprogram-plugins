@@ -1,0 +1,44 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{!ready && error}}" class="card">
+    <text class="muted">{{error}}</text>
+  </view>
+  <view wx:elif="{{!loaded && error === 'unreachable'}}" class="card">
+    <text class="muted">{{t.unreachable}}</text>
+    <button class="primary" size="mini" bindtap="onRetry">{{t.retry}}</button>
+  </view>
+  <view wx:elif="{{!loaded}}" class="card">
+    <text class="muted">{{t.loading}}</text>
+  </view>
+  <block wx:else>
+    <view wx:if="{{unreachable}}" class="banner">
+      <text class="muted">{{t.unreachable}}</text>
+      <button size="mini" bindtap="onRetry">{{t.retry}}</button>
+    </view>
+    <view class="metrics">
+      <view class="metric">
+        <text class="muted">{{t.temperature}}</text>
+        <text class="value">{{temperature}} ℃</text>
+      </view>
+      <view class="metric">
+        <text class="muted">{{t.humidity}}</text>
+        <text class="value">{{humidity}} %</text>
+      </view>
+    </view>
+    <view class="card">
+      <input class="field" value="{{name}}" bindinput="onName" />
+      <view class="row">
+        <button class="plain" size="mini" bindtap="onRename">{{t.rename}}</button>
+        <button class="plain" size="mini" bindtap="onDetails">{{t.details}}</button>
+        <button class="plain" size="mini" bindtap="onOtaOpen">{{t.ota}}</button>
+      </view>
+    </view>
+    <view wx:if="{{showOta}}" class="card">
+      <input class="field" value="{{otaUrl}}" placeholder="http://192.168.0.2/ota.bin" disabled="{{otaPhase === 'uploading' || otaPhase === 'downloading'}}" bindinput="onOtaUrl" />
+      <text wx:if="{{otaMessage}}" class="muted">{{otaMessage}}</text>
+      <view class="row">
+        <button wx:if="{{otaPhase !== 'done'}}" class="primary" size="mini" disabled="{{otaPhase === 'uploading' || otaPhase === 'downloading'}}" bindtap="onOtaStart">{{t.startOta}}</button>
+        <button class="plain" size="mini" disabled="{{otaPhase === 'uploading'}}" bindtap="onOtaClose">{{otaPhase === 'done' ? t.close : t.cancel}}</button>
+      </view>
+    </view>
+  </block>
+</view>
