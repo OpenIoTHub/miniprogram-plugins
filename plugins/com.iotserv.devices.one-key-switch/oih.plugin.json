@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.iotserv.devices.one-key-switch",
+  "version": "1.0.0",
+  "name": {
+    "en": "One-key switch",
+    "zh": "一键开关"
+  },
+  "description": {
+    "en": "Turns a one-key switch on or off. The device reports led as on or off from GET /status, and GET /led?status=on|off changes it. This page can rename the device and does not update firmware.",
+    "zh": "控制一键开关。设备用 GET /status 返回 led 为 on 或 off，用 GET /led?status=on|off 切换。此页面可以改名，不升级固件。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png"
+}
