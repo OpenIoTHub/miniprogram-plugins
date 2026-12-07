@@ -1,6 +1,6 @@
 {
   "indexVersion": 2,
-  "generatedAt": "2026-12-07T17:47:45.372Z",
+  "generatedAt": "2026-12-07T19:46:00.071Z",
   "plugins": [
     {
       "declaration": {
@@ -128,7 +128,7 @@
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.one-key-switch",
-        "version": "1.0.1",
+        "version": "1.0.2",
         "name": {
           "en": "One-key switch",
           "zh": "一键开关"
@@ -144,19 +144,42 @@
         "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
         "license": "MIT",
         "category": "device",
-        "icon": "icon.png"
+        "icon": "icon.png",
+        "mcp": {
+          "entry": "mcp/server.js",
+          "namespace": "switch",
+          "summary": "one-button smart switch",
+          "tools": [
+            {
+              "name": "get_status",
+              "description": "Read whether the switch is on.",
+              "readOnly": true
+            },
+            {
+              "name": "set_power",
+              "description": "Turn the switch on or off.",
+              "params": [
+                {
+                  "name": "on",
+                  "type": "boolean",
+                  "description": "true to turn it on, false to turn it off."
+                }
+              ]
+            }
+          ]
+        }
       },
       "appId": "com_iotserv_devices_one-key-switch",
-      "versionCode": 1000001,
+      "versionCode": 1000002,
       "package": {
-        "path": "packages/com.iotserv.devices.one-key-switch-1.0.1.zip",
-        "sha256": "41784c98b8010a04d53a375d6b3b831434917458b5ac88be004b5ef1e469e844",
-        "size": 13136
+        "path": "packages/com.iotserv.devices.one-key-switch-1.0.2.zip",
+        "sha256": "e7a2dc2e4453e770a5ea22425452dc70128e18aa8dccbed37f2232da62e4b1de",
+        "size": 20132
       },
       "source": {
-        "sha256": "cf9732bf3f38349cb9035a70065fd4e2aafca8a6064694aa46c11f78c1279273"
+        "sha256": "53b1fc3d8b94506364c2b7c5bd899ea7d954fece115c812617298ada2c9c8955"
       },
-      "icon": "icons/com.iotserv.devices.one-key-switch-1.0.1.png"
+      "icon": "icons/com.iotserv.devices.one-key-switch-1.0.2.png"
     },
     {
       "declaration": {
@@ -436,8 +459,103 @@
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
-        "id": "com.zimaspace.casaos.webpage.v1",
+        "id": "com.iotserv.services.ssh.server",
         "version": "1.0.0",
+        "name": {
+          "en": "SSH",
+          "zh": "SSH"
+        },
+        "description": {
+          "en": "Opens a password SSH shell on the device: modern key exchange, a host-key check, and an interactive terminal.",
+          "zh": "用密码打开设备上的 SSH 终端：现代密钥交换、主机密钥确认，以及交互式终端。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "service",
+        "icon": "icon.png",
+        "match": {
+          "mdnsTypes": [
+            "_ssh._tcp"
+          ],
+          "openWith": {
+            "ports": [
+              22,
+              2222
+            ],
+            "order": 20
+          }
+        }
+      },
+      "appId": "com_iotserv_services_ssh_server",
+      "versionCode": 1000000,
+      "package": {
+        "path": "packages/com.iotserv.services.ssh.server-1.0.0.zip",
+        "sha256": "7ba9efb5026631116980166d89e9c3c00bdd383b0d504ab493c5fde9fe1e8fd2",
+        "size": 37189
+      },
+      "source": {
+        "sha256": "22e985129b991b238ee4a542c67b9081634655273e18fa94ebd2231bcce03d7b"
+      },
+      "icon": "icons/com.iotserv.services.ssh.server-1.0.0.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.iotserv.services.vnc",
+        "version": "1.0.0",
+        "name": {
+          "en": "VNC",
+          "zh": "VNC"
+        },
+        "description": {
+          "en": "Opens a VNC (RFB) desktop over the raw TCP port: password sign-in, picture, pointer, keyboard and clipboard.",
+          "zh": "通过原始 TCP 打开 VNC（RFB）桌面：密码登录、画面、鼠标、键盘和剪贴板。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "service",
+        "icon": "icon.png",
+        "match": {
+          "mdnsTypes": [
+            "_rfb._tcp"
+          ],
+          "openWith": {
+            "ports": [
+              5900,
+              5901,
+              5902
+            ],
+            "order": 30
+          }
+        }
+      },
+      "appId": "com_iotserv_services_vnc",
+      "versionCode": 1000000,
+      "package": {
+        "path": "packages/com.iotserv.services.vnc-1.0.0.zip",
+        "sha256": "7a8fc2f7ccb6c777002bc62d3da79d08522d70b9432c09cdb0bac2fb8631ea74",
+        "size": 23970
+      },
+      "source": {
+        "sha256": "c85a3ab66066d699fa905f8b406156aeaa0d9e09c788670d4ee7204d2fc1233d"
+      },
+      "icon": "icons/com.iotserv.services.vnc-1.0.0.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.zimaspace.casaos.webpage.v1",
+        "version": "1.0.1",
         "name": {
           "en": "CasaOS",
           "zh": "CasaOS"
@@ -464,16 +582,59 @@
         }
       },
       "appId": "com_zimaspace_casaos_webpage_v1",
-      "versionCode": 1000000,
+      "versionCode": 1000001,
       "package": {
-        "path": "packages/com.zimaspace.casaos.webpage.v1-1.0.0.zip",
-        "sha256": "d079e20f5d6bf104fde6c54153beb6dc3437a0bcd0d7e7d04ff5ae8d50c37a80",
-        "size": 16590
+        "path": "packages/com.zimaspace.casaos.webpage.v1-1.0.1.zip",
+        "sha256": "697d598ecc7cb82d06b9efaf6e3b97421e759b7f2a784e047fcaacd680ca4be7",
+        "size": 16582
       },
       "source": {
-        "sha256": "3b1c8f6f6624d3dd61a189efb08d14a7bfbd463769532de574ba9c112e8ddbeb"
+        "sha256": "464878f18742cd4df72e9fa4f10ec074a03e9dd85468fd22509bb966236f89dc"
       },
-      "icon": "icons/com.zimaspace.casaos.webpage.v1-1.0.0.png"
+      "icon": "icons/com.zimaspace.casaos.webpage.v1-1.0.1.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.zimaspace.zimaos.webpage.v1",
+        "version": "1.0.0",
+        "name": {
+          "en": "ZimaOS",
+          "zh": "ZimaOS"
+        },
+        "description": {
+          "en": "Signs in to ZimaOS and manages apps, the app store, files, system usage and power. Opening an app uses that app's own port. Files and version information use the ZimaOS APIs.",
+          "zh": "登录 ZimaOS，管理应用、应用商店、文件、系统占用和电源。打开应用时使用应用自己的端口。文件和版本信息走 ZimaOS 的接口。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "service",
+        "icon": "icon.png",
+        "match": {
+          "mdnsTypes": [
+            "_zimaos._tcp"
+          ],
+          "openWith": {
+            "order": 61
+          }
+        }
+      },
+      "appId": "com_zimaspace_zimaos_webpage_v1",
+      "versionCode": 1000000,
+      "package": {
+        "path": "packages/com.zimaspace.zimaos.webpage.v1-1.0.0.zip",
+        "sha256": "2cc61e8da3d954fd86c7cfe1812da4f5cf2d9aa91a2c59986e125d6c09a89f14",
+        "size": 16636
+      },
+      "source": {
+        "sha256": "714c2fa9b7459e97390f65affc028f3745448d68b6632a6ff5c0fcae550c95ae"
+      },
+      "icon": "icons/com.zimaspace.zimaos.webpage.v1-1.0.0.png"
     },
     {
       "declaration": {
