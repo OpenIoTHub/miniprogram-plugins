@@ -1,0 +1,24 @@
+{
+  "$schema": "../../schema/manifest.schema.json",
+  "apiLevel": 1,
+  "id": "com.example.template",
+  "version": "0.1.0",
+  "name": {
+    "en": "Template",
+    "zh": "模板"
+  },
+  "description": {
+    "en": "The starting point of a new mini program: shows the endpoint it was opened for, sends one request to it and remembers a value.",
+    "zh": "新小程序的起点：显示被打开的端点，向它发一个请求，并记住一个值。"
+  },
+  "author": {
+    "name": "OpenIoTHub"
+  },
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "entry": "index.html",
+  "match": {
+    "openWith": {}
+  }
+}

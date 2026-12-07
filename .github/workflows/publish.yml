@@ -1,0 +1,79 @@
+name: Publish the catalog
+
+# Builds the catalog from plugins/ and commits it to the dist branch, which is
+# what the app reads (through jsDelivr and raw.githubusercontent.com).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run validate
+
+      # The catalog published before: unchanged mini programs keep their
+      # packages, and packages of earlier versions stay available.
+      - name: Check out the dist branch
+        id: published
+        run: |
+          if git fetch --depth 1 origin dist; then
+            git worktree add previous FETCH_HEAD
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build the catalog
+        run: |
+          if [ "${{ steps.published.outputs.exists }}" = "true" ]; then
+            npm run build -- --out dist --previous previous
+          else
+            npm run build -- --out dist
+          fi
+
+      - name: Commit to the dist branch
+        run: |
+          if [ "${{ steps.published.outputs.exists }}" = "true" ]; then
+            git worktree remove --force previous
+            git worktree add publish -B dist FETCH_HEAD
+          else
+            git worktree add --detach publish
+            git -C publish checkout --orphan dist
+            git -C publish rm -r --quiet --force .
+          fi
+          # The build is complete in itself: replace what was there.
+          find publish -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -R dist/. publish/
+          git -C publish add --all
+          if git -C publish diff --cached --quiet; then
+            echo "The catalog did not change."
+            exit 0
+          fi
+          git -C publish -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --quiet -m "Catalog of ${GITHUB_SHA}"
+          git -C publish push origin dist
+
+      # jsDelivr caches a branch for up to 12 hours; ask it to fetch the index again.
+      - name: Refresh the mirror
+        run: |
+          curl --silent --show-error --fail --max-time 30 \
+            "https://purge.jsdelivr.net/gh/${GITHUB_REPOSITORY}@dist/index.json" > /dev/null \
+            || echo "Could not purge jsDelivr; the mirror updates by itself later."

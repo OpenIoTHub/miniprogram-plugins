@@ -1,0 +1,32 @@
+{
+  "$schema": "../../schema/manifest.schema.json",
+  "apiLevel": 1,
+  "id": "com.example.demo-switch",
+  "version": "1.0.0",
+  "name": {
+    "en": "Demo switch",
+    "zh": "演示开关"
+  },
+  "description": {
+    "en": "Controls the simulated switch of the miniprogram-plugins repository (npm run demo-device). It shows a mini program that is matched by the TXT record or by an mDNS type and that uses HTTP, WebSocket and TCP.",
+    "zh": "控制 miniprogram-plugins 仓库里的模拟开关（npm run demo-device）。它演示了按 TXT 记录或 mDNS 类型匹配的小程序，以及 HTTP、WebSocket 和 TCP 的用法。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "entry": "index.html",
+  "match": {
+    "mdnsTypes": ["_oih-demo._tcp"],
+    "openWith": {
+      "ports": [8266]
+    }
+  },
+  "permissions": {
+    "ports": true
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "$schema": "../../schema/manifest.schema.json",
+  "apiLevel": 1,
+  "id": "cloud.iothub.tools.endpoint-inspector",
+  "version": "1.0.0",
+  "name": {
+    "en": "Port inspector",
+    "zh": "端口调试器"
+  },
+  "description": {
+    "en": "Shows what the app hands to a mini program and talks to the opened port over HTTP, raw TCP or UDP. Useful for trying out a port mapping and as a reference for mini program authors.",
+    "zh": "显示应用交给小程序的初始化参数，并通过 HTTP、原始 TCP 或 UDP 与被打开的端口通信。可以用来试一个端口映射，也是小程序作者的参考实现。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "tool",
+  "icon": "icon.png",
+  "entry": "index.html",
+  "match": {
+    "openWith": {
+      "protocols": ["tcp", "udp"],
+      "order": 900
+    }
+  }
+}

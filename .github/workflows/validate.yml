@@ -1,0 +1,46 @@
+name: Validate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # The standard, the tools, the SDK and the simulated device.
+      - run: npm test
+
+      # Every mini program against the standard and the submission rules.
+      - run: npm run validate
+
+      # The catalog must build on top of what is published: this is where a
+      # change without a higher version is caught before the merge.
+      - name: Fetch the published catalog
+        id: published
+        run: |
+          if git fetch --depth 1 origin dist; then
+            git worktree add previous FETCH_HEAD
+            echo "previous=previous" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build the catalog
+        run: |
+          if [ -n "${{ steps.published.outputs.previous }}" ]; then
+            npm run build -- --out "$RUNNER_TEMP/dist" --previous previous
+          else
+            npm run build -- --out "$RUNNER_TEMP/dist"
+          fi

@@ -1,0 +1,236 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/OpenIoTHub/miniprogram-plugins/main/schema/manifest.schema.json",
+  "title": "OpenIoTHub mini program manifest, apiLevel 1",
+  "description": "The manifest.json at the root of a mini program package. Hosts ignore members they do not know; the repository's validator reports them.",
+  "type": "object",
+  "required": ["apiLevel", "id", "version", "name", "author"],
+  "properties": {
+    "$schema": {
+      "description": "Lets editors validate and complete this file.",
+      "type": "string"
+    },
+    "apiLevel": {
+      "description": "Level of the plugin standard this mini program is written for. A host runs mini programs whose apiLevel is not higher than its own.",
+      "const": 1
+    },
+    "id": {
+      "description": "Unique identifier in reverse-domain form, using a domain you control. It is also the default model: a device whose TXT record has model=<id> is opened with this mini program.",
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[a-z0-9][a-z0-9_-]*(\\.[a-z0-9][a-z0-9_-]*)+$"
+    },
+    "version": {
+      "description": "major.minor.patch. Every change to a published mini program needs a higher version.",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})$"
+    },
+    "name": {
+      "description": "Display name: one string, or one string per language.",
+      "$ref": "#/$defs/name"
+    },
+    "description": {
+      "description": "What the mini program does and which devices it is for.",
+      "$ref": "#/$defs/description"
+    },
+    "author": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "$ref": "#/$defs/line80" },
+        "email": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+        },
+        "url": { "$ref": "#/$defs/webUrl" }
+      }
+    },
+    "homepage": {
+      "description": "Where users find documentation or the source code.",
+      "$ref": "#/$defs/webUrl"
+    },
+    "license": {
+      "description": "SPDX license identifier of the mini program, such as MIT.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "pattern": "^\\S(.*\\S)?$"
+    },
+    "category": {
+      "description": "Only used to group mini programs in lists.",
+      "enum": ["device", "service", "tool"],
+      "default": "service"
+    },
+    "icon": {
+      "description": "Path of a square PNG inside the package.",
+      "$ref": "#/$defs/packagePath",
+      "type": "string",
+      "pattern": "\\.png$"
+    },
+    "entry": {
+      "description": "Path of the page the host opens.",
+      "$ref": "#/$defs/packagePath",
+      "type": "string",
+      "pattern": "\\.html?$",
+      "default": "index.html"
+    },
+    "match": {
+      "description": "Which endpoints this mini program opens. The three members are the three ways of the plugin standard.",
+      "type": "object",
+      "properties": {
+        "mdnsTypes": {
+          "description": "Way 1. mDNS service types that map straight to this mini program, for devices that already advertise a type of their own.",
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^_[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\._(tcp|udp)$"
+          }
+        },
+        "txt": {
+          "description": "Way 2. TXT rules in addition to the built-in one (model equals the id). A rule matches when every listed key matches; values may contain * as a wildcard.",
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": 8,
+            "propertyNames": { "$ref": "#/$defs/txtKey" },
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          }
+        },
+        "openWith": {
+          "description": "Way 3. Lists this mini program under \"Open with\" for port mappings the user added by hand.",
+          "type": "object",
+          "properties": {
+            "ports": {
+              "description": "Remote ports on which this mini program is suggested first.",
+              "type": "array",
+              "maxItems": 32,
+              "uniqueItems": true,
+              "items": { "type": "integer", "minimum": 1, "maximum": 65535 }
+            },
+            "protocols": {
+              "description": "Transport protocols of the port mappings it can open.",
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "enum": ["tcp", "udp"] },
+              "default": ["tcp"]
+            },
+            "order": {
+              "description": "Position among the choices that are not suggested; lower comes first.",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000,
+              "default": 100
+            }
+          }
+        }
+      }
+    },
+    "requires": {
+      "type": "object",
+      "properties": {
+        "txt": {
+          "description": "TXT keys the endpoint must have before the mini program is opened.",
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/txtKey" }
+        }
+      }
+    },
+    "permissions": {
+      "description": "What the mini program may reach besides the endpoint it was opened for.",
+      "type": "object",
+      "properties": {
+        "ports": {
+          "description": "Other ports of the same device.",
+          "type": "boolean",
+          "default": false
+        },
+        "internet": {
+          "description": "Origins on the internet, such as https://api.example.com or wss://*.example.com.",
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^(https|wss)://(\\*\\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(:[0-9]{1,5})?$"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "name": {
+      "oneOf": [
+        { "$ref": "#/$defs/line60" },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "$ref": "#/$defs/languageTag" },
+          "additionalProperties": { "$ref": "#/$defs/line60" }
+        }
+      ]
+    },
+    "description": {
+      "oneOf": [
+        { "$ref": "#/$defs/text500" },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "$ref": "#/$defs/languageTag" },
+          "additionalProperties": { "$ref": "#/$defs/text500" }
+        }
+      ]
+    },
+    "line60": {
+      "type": "string",
+      "maxLength": 60,
+      "pattern": "^\\S(.*\\S)?$"
+    },
+    "line80": {
+      "type": "string",
+      "maxLength": 80,
+      "pattern": "^\\S(.*\\S)?$"
+    },
+    "text500": {
+      "type": "string",
+      "maxLength": 500,
+      "pattern": "\\S"
+    },
+    "languageTag": {
+      "description": "A language, optionally with script or region: en, zh, zh-TW, pt-BR.",
+      "type": "string",
+      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+    },
+    "webUrl": {
+      "type": "string",
+      "maxLength": 300,
+      "pattern": "^https?://[^\\s/?#]+\\.[^\\s/?#]+([/?#]\\S*)?$"
+    },
+    "txtKey": {
+      "description": "A TXT record key in lower case. Keys are compared without regard to case.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_.-]{0,62}$"
+    },
+    "packagePath": {
+      "description": "A path inside the package: segments of letters, digits, dot, underscore and hyphen, separated by /. No segment starts with a dot, and _oih is reserved for the host.",
+      "type": "string",
+      "maxLength": 255,
+      "allOf": [
+        { "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$" },
+        { "not": { "pattern": "(^|/)_oih(/|$)" } }
+      ]
+    }
+  }
+}
