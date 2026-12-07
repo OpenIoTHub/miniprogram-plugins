@@ -120,6 +120,15 @@ test('handshake: only the protocol of Dimina Desktop 1.9 is accepted', () => {
   }
 });
 
+/** Waits until `read()` matches `pattern`; fails with the last value after `timeout` ms. */
+async function eventually(read, pattern, timeout = 5000) {
+  const deadline = Date.now() + timeout;
+  while (!pattern.test(read()) && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  assert.match(read(), pattern);
+}
+
 /** A stand-in for the runtime: the handshake, then the control API in memory. */
 const FAKE_RUNTIME = `#!/usr/bin/env node
 const http = require('node:http');
@@ -191,8 +200,9 @@ test('the runtime client opens, lists and closes windows, and stops the runtime'
   assert.deepEqual(await runtime.windows(), []);
   await assert.rejects(runtime.close('42'), /no such window/);
 
-  // Native calls are refused: this host offers no native APIs.
-  assert.match(log, /stdin \{"type":"native-result","id":7,"error":"unsupported"\}/);
+  // Native calls are refused: this host offers no native APIs. The fake
+  // runtime echoes its stdin on stderr, which may arrive after the calls above.
+  await eventually(() => log, /stdin \{"type":"native-result","id":7,"error":"unsupported"\}/);
 
   await runtime.dispose();
   assert.equal(runtime.stopped, true);
