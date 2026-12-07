@@ -1,0 +1,4 @@
+{
+  "pages": ["pages/index/index", "pages/home/home", "pages/preview/preview"],
+  "window": { "navigationBarTitleText": "ZimaOS" }
+}

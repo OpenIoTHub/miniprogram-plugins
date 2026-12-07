@@ -1,0 +1,4 @@
+<view class="page">
+  <image wx:if="{{kind === 'image'}}" class="media" mode="widthFix" src="{{src}}" />
+  <video wx:else class="media" src="{{src}}" controls="{{true}}" />
+</view>

@@ -1,4 +1,5 @@
 const oih = require('../../utils/oih.js');
+const api = require('../../utils/api.js');
 const client = require('../../utils/client.js');
 const text = require('../../utils/text.js');
 
@@ -20,7 +21,7 @@ Page({
   },
   onLoad(query) {
     oih.ready(query).then(() => {
-      oih.ui.setTitle('CasaOS').catch(() => {});
+      oih.ui.setTitle(api.variant === 'zimaos' ? 'ZimaOS' : 'CasaOS').catch(() => {});
       this.setData({
         style: oih.themeStyle(),
         usernameLabel: t('username'),

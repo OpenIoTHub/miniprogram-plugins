@@ -14,7 +14,6 @@
     "com.iotserv.services.vlc.player",
     "com.iotserv.services.vnc",
     "com.iotserv.services.web",
-    "com.zimaspace.zimaos.webpage.v1",
     "matter.dimmable",
     "matter.generic",
     "matter.onoff",
@@ -27,7 +26,6 @@
     "_iotdevice._tcp",
     "_openiothub-gateway._tcp",
     "_rfb._tcp",
-    "_ssh._tcp",
-    "_zimaos._tcp"
+    "_ssh._tcp"
   ]
 }

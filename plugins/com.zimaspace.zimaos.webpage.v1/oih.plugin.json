@@ -1,0 +1,26 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.zimaspace.zimaos.webpage.v1",
+  "version": "1.0.0",
+  "name": {
+    "en": "ZimaOS",
+    "zh": "ZimaOS"
+  },
+  "description": {
+    "en": "Signs in to ZimaOS and manages apps, the app store, files, system usage and power. Opening an app uses that app's own port. Files and version information use the ZimaOS APIs.",
+    "zh": "登录 ZimaOS，管理应用、应用商店、文件、系统占用和电源。打开应用时使用应用自己的端口。文件和版本信息走 ZimaOS 的接口。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "service",
+  "icon": "icon.png",
+  "match": {
+    "mdnsTypes": ["_zimaos._tcp"],
+    "openWith": { "order": 61 }
+  }
+}
