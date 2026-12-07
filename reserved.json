@@ -19,8 +19,7 @@
     "matter.dimmable",
     "matter.generic",
     "matter.onoff",
-    "matter.sensor",
-    "net.unraid.nas.webpage"
+    "matter.sensor"
   ],
   "mdnsTypes": [
     "_CGI._tcp",

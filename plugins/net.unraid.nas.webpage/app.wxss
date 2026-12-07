@@ -1,0 +1,84 @@
+page {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--oih-background, #f8f9ff);
+}
+
+.page {
+  min-height: 100vh;
+  padding: 16px;
+  box-sizing: border-box;
+  background: var(--oih-background);
+  color: var(--oih-on-surface);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 12px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--oih-surface-variant);
+}
+
+.title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.muted {
+  color: var(--oih-on-surface-variant);
+  font-size: 14px;
+}
+
+.field {
+  height: 36px;
+  margin-bottom: 8px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--oih-surface);
+  color: var(--oih-on-surface);
+}
+
+.secret {
+  margin-bottom: 12px;
+}
+
+.primary {
+  background: var(--oih-primary);
+  color: var(--oih-on-primary);
+  border-radius: 18px;
+}
+
+.plain {
+  margin: 8px 8px 0 0;
+  background: transparent;
+  color: var(--oih-primary);
+  font-size: 13px;
+}
+
+.danger {
+  color: var(--oih-error);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.chip {
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--oih-surface);
+  font-size: 12px;
+}
+
+.chip.on {
+  background: var(--oih-secondary-container);
+  color: var(--oih-on-secondary-container);
+}

@@ -1,0 +1,27 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "net.unraid.nas.webpage",
+  "version": "1.0.0",
+  "name": {
+    "en": "Unraid",
+    "zh": "Unraid"
+  },
+  "description": {
+    "en": "Signs in to Unraid and manages its Docker containers: start, pause, resume, stop, restart, remove, and open a published web port.",
+    "zh": "登录 Unraid 并管理 Docker 容器：启动、暂停、继续、停止、重启、删除，以及打开已发布的网页端口。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "service",
+  "icon": "icon.png",
+  "match": {
+    "openWith": {
+      "order": 62
+    }
+  }
+}

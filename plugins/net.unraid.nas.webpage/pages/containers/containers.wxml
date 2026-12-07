@@ -1,0 +1,23 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="card">
+    <text class="muted">{{error}}</text>
+  </view>
+  <view wx:if="{{loaded && items.length === 0}}" class="card">
+    <text class="muted">{{empty}}</text>
+  </view>
+  <view wx:for="{{items}}" wx:key="id" class="card">
+    <view class="row">
+      <text class="title">{{item.name}}</text>
+      <text class="chip {{item.running ? 'on' : ''}}">{{item.status}}</text>
+    </view>
+    <view class="actions">
+      <button class="plain" size="mini" data-action="start" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="onAction">{{startLabel}}</button>
+      <button class="plain" size="mini" data-action="pause" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="onAction">{{pauseLabel}}</button>
+      <button class="plain" size="mini" data-action="resume" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="onAction">{{resumeLabel}}</button>
+      <button class="plain" size="mini" data-action="stop" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="onAction">{{stopLabel}}</button>
+      <button class="plain" size="mini" data-action="restart" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="onAction">{{restartLabel}}</button>
+      <button class="plain danger" size="mini" data-action="remove" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="onAction">{{removeLabel}}</button>
+      <button wx:if="{{item.port}}" class="plain" size="mini" data-port="{{item.port}}" bindtap="onOpen">{{openLabel}} {{item.port}}</button>
+    </view>
+  </view>
+</view>
