@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
@@ -174,6 +174,50 @@ test('build --previous: a version lower than the published one is refused', asyn
     (error) =>
       error instanceof PublishError &&
       error.problems.includes('org.test.fan: version 2.0.9 is lower than the published 2.1.0'),
+  );
+});
+
+test('build --previous: an index from before Dimina is replaced, not continued', async (t) => {
+  const { root, source } = await setUp(t);
+  const previous = join(root, 'previous');
+  await mkdir(join(previous, 'packages'), { recursive: true });
+  await writeFile(join(previous, 'packages', 'legacy.zip'), 'not a dimina package');
+  await writeJson(join(previous, 'index.json'), {
+    indexVersion: 1,
+    generatedAt: '2026-01-01T00:00:00.000Z',
+    plugins: [
+      {
+        manifest: { apiLevel: 1, id: 'org.test.lamp', version: '1.0.0', entry: 'index.html' },
+        package: { path: 'packages/legacy.zip', sha256: 'a'.repeat(64), size: 22 },
+      },
+    ],
+  });
+
+  const out = join(root, 'dist');
+  const index = await build(
+    options({ source, out, previous, now: new Date('2026-03-04T05:06:07Z') }),
+  );
+
+  assert.equal(index.indexVersion, 2);
+  assert.equal(index.generatedAt, '2026-03-04T05:06:07.000Z');
+  assert.deepEqual(indexProblems(index), []);
+  const names = await readdir(join(out, 'packages'));
+  assert.equal(names.includes('legacy.zip'), false);
+  assert.equal(names.includes('org.test.lamp-1.0.0.zip'), true);
+});
+
+test('build --previous: a newer index version is refused', async (t) => {
+  const { root, source } = await setUp(t);
+  const previous = join(root, 'previous');
+  await mkdir(previous, { recursive: true });
+  await writeJson(join(previous, 'index.json'), {
+    indexVersion: 3,
+    generatedAt: '2026-01-01T00:00:00.000Z',
+    plugins: [],
+  });
+  await assert.rejects(
+    build(options({ source, out: join(root, 'dist'), previous })),
+    /is not a catalog index/,
   );
 });
 

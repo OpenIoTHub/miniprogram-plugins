@@ -6,9 +6,11 @@
 //   npm run build -- [--out dist] [--previous <directory>]
 //
 // --previous is the catalog published before (a checkout of the dist branch).
-// With it, a mini program whose source changed must carry a higher version, an
-// unchanged one keeps its published package, and packages of earlier versions
-// stay available for apps that still hold an older index.
+// An older indexVersion (the HTML catalog, version 1) is not continued: those
+// packages are not Dimina packages, so the Dimina catalog starts fresh. With a
+// version-2 previous catalog, a mini program whose source changed must carry a
+// higher version, an unchanged one keeps its published package, and packages of
+// earlier versions stay available for apps that still hold an older index.
 
 import { createHash } from 'node:crypto';
 import { copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
@@ -37,6 +39,18 @@ async function readPrevious(directory, out) {
     throw new Error('--previous and --out must be different directories');
   }
   const index = JSON.parse(await readFile(join(directory, 'index.json'), 'utf8'));
+  // dist still carries the pre-Dimina catalog (indexVersion 1, HTML packages).
+  // Continuing it would refuse the publish, so the app keeps reading a catalog
+  // it no longer accepts. Start the Dimina catalog instead of copying those
+  // packages forward. A newer indexVersion is still an error: this builder
+  // must not replace a catalog it does not understand.
+  if (typeof index?.indexVersion === 'number' && index.indexVersion < INDEX_VERSION) {
+    console.warn(
+      `${directory}/index.json is indexVersion ${index.indexVersion}; ` +
+        `publishing indexVersion ${INDEX_VERSION} as a new catalog`,
+    );
+    return null;
+  }
   const problems = indexProblems(index);
   if (problems.length > 0) {
     throw new Error(`${directory}/index.json is not a catalog index: ${problems[0].message}`);
