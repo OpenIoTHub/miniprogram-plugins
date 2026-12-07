@@ -4,6 +4,8 @@
 
 小程序是任何人都可以为[云亿连（OpenIoTHub）](https://github.com/OpenIoTHub)应用编写的插件，用来控制一台设备或一个服务。它是一个标准的微信风格小程序（`app.json`，WXML、WXSS、JavaScript 页面），再加一个说明它打开什么的 `oih.plugin.json`。小程序用 [Dimina（星河）](https://github.com/didi/dimina)编译器编译，应用在 Dimina 容器里运行它：Android 和 iOS 上是原生容器，macOS、Windows、Linux 上是 Dimina Desktop 运行时。应用把被打开的设备交给小程序——地址、端口、TXT 记录——小程序用标准 `wx` API 经 HTTP、WebSocket、TCP、UDP 与它通信；设备在远程网络里、在 OpenIoTHub 网关后面时同样可用。
 
+小程序也可以把同一台设备交给应用里的 AI。`oih.plugin.json` 的可选成员 `mcp`（标准 3.4 节）列出工具，`mcp/server.js` 实现它们。应用按匹配到的设备启动这份服务，不必打开页面。
+
 本仓库包含：
 
 - **插件标准**：[docs/STANDARD.md](docs/STANDARD.md)、[`schema/`](schema) 里的 JSON Schema、[`tests/fixtures/`](tests/fixtures) 里的一致性用例；

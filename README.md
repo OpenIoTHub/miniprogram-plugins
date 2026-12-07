@@ -14,6 +14,11 @@ mini program talks to it with the standard `wx` API over HTTP, WebSocket, TCP
 or UDP, also when the device is in a remote network behind an OpenIoTHub
 gateway.
 
+A mini program may also expose the same device to the app's AI. The optional
+`mcp` member of `oih.plugin.json` (standard section 3.4) names the tools, and
+`mcp/server.js` implements them. The app runs that service for a matched
+device without opening the page.
+
 This repository is
 
 - **the plugin standard**: [docs/STANDARD.md](docs/STANDARD.md), the JSON
