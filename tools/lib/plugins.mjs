@@ -33,6 +33,10 @@ export const ICON_MAX_BYTES = 100 << 10;
 export const HELPER_FILE = 'oih.js';
 export const HELPER_PATH = join(repoRoot, 'sdk', HELPER_FILE);
 
+/** Shared HTTP device protocol. A mini program that ships it must copy this file. */
+export const DEVICE_FILE = 'device.js';
+export const DEVICE_PATH = join(repoRoot, 'sdk', DEVICE_FILE);
+
 /** Files that tools leave behind and that never belong in a mini program. */
 const JUNK = new Set(['.DS_Store', 'Thumbs.db']);
 
@@ -193,6 +197,13 @@ async function helperProblems(files) {
     if (basename(path) !== HELPER_FILE) continue;
     if (!(await readFile(absolute)).equals(helper)) {
       problems.push(`${path} differs from sdk/${HELPER_FILE}; copy the current one unchanged`);
+    }
+  }
+  const deviceCopy = files.get(`utils/${DEVICE_FILE}`);
+  if (deviceCopy) {
+    const device = await readFile(DEVICE_PATH);
+    if (!(await readFile(deviceCopy)).equals(device)) {
+      problems.push(`utils/${DEVICE_FILE} differs from sdk/${DEVICE_FILE}; copy the current one unchanged`);
     }
   }
   return problems;
