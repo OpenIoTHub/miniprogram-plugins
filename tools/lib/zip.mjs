@@ -5,8 +5,13 @@ import { readFile } from 'node:fs/promises';
 import yauzl from 'yauzl';
 import yazl from 'yazl';
 
-/** Every entry gets this time, so that the same files always give the same zip. */
-const ENTRY_TIME = new Date('2020-01-01T00:00:00Z');
+/**
+ * Every entry gets this time, so that the same files always give the same zip.
+ * The DOS time of a zip entry is written from the local fields of the date, so
+ * the date is made from local fields too, and the extended timestamp (an
+ * instant, which would differ between time zones) is left out.
+ */
+const ENTRY_TIME = new Date(2020, 0, 1);
 
 /**
  * Zips `files` (`Map<path, Buffer | absolute path>`, in iteration order)
@@ -16,7 +21,7 @@ export async function zipFiles(files) {
   const zip = new yazl.ZipFile();
   for (const [path, content] of files) {
     const bytes = Buffer.isBuffer(content) ? content : await readFile(content);
-    zip.addBuffer(bytes, path, { mtime: ENTRY_TIME, mode: 0o100644 });
+    zip.addBuffer(bytes, path, { mtime: ENTRY_TIME, mode: 0o100644, forceDosTimestamp: true });
   }
   zip.end();
   const chunks = [];
