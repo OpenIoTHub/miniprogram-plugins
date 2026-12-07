@@ -1,0 +1,27 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.iotserv.devices.rgba-led",
+  "version": "1.0.0",
+  "name": {
+    "en": "Color LED",
+    "zh": "彩色灯"
+  },
+  "description": {
+    "en": "WS2812FX light strip. GET /set uses c as RRGGBB without leading zeros, b as brightness 0–255, m as an effect index and s as + or -. The strip does not report its state. Rapid color changes send only the latest one. Devices that advertise model com.iotserv.devices.rgbaLed open here too. Rename is stored on the device. A firmware update downloads a URL you type and uploads it to /update.",
+    "zh": "WS2812FX 灯带。GET /set 的 c 是不补零的 RRGGBB，b 是亮度 0–255，m 是特效序号，s 是 + 或 -。灯带不回报状态。连续调色只发送最后一次。仍广播型号 com.iotserv.devices.rgbaLed 的设备也会用这个小程序打开。改名写入设备。固件升级会下载你填写的地址，再上传到 /update。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "txt": [
+      { "model": "com.iotserv.devices.rgbaLed" }
+    ]
+  }
+}
