@@ -1,0 +1,29 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.iotserv.services.vnc",
+  "version": "1.0.0",
+  "name": {
+    "en": "VNC",
+    "zh": "VNC"
+  },
+  "description": {
+    "en": "Opens a VNC (RFB) desktop over the raw TCP port: password sign-in, picture, pointer, keyboard and clipboard.",
+    "zh": "通过原始 TCP 打开 VNC（RFB）桌面：密码登录、画面、鼠标、键盘和剪贴板。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "service",
+  "icon": "icon.png",
+  "match": {
+    "mdnsTypes": ["_rfb._tcp"],
+    "openWith": {
+      "ports": [5900, 5901, 5902],
+      "order": 30
+    }
+  }
+}

@@ -12,7 +12,6 @@
     "com.iotserv.services.rdp",
     "com.iotserv.services.ssh.server",
     "com.iotserv.services.vlc.player",
-    "com.iotserv.services.vnc",
     "com.iotserv.services.web",
     "matter.dimmable",
     "matter.generic",
@@ -25,7 +24,6 @@
     "_http._tcp",
     "_iotdevice._tcp",
     "_openiothub-gateway._tcp",
-    "_rfb._tcp",
     "_ssh._tcp"
   ]
 }

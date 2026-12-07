@@ -1,0 +1,29 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="card">
+    <text class="muted">{{error}}</text>
+  </view>
+
+  <view wx:if="{{phase === 'login'}}" class="card">
+    <input class="field secret" password="{{true}}" placeholder="{{passwordLabel}}" value="{{password}}" bindinput="onPassword" />
+    <button class="primary" loading="{{busy}}" disabled="{{busy}}" bindtap="onConnect">{{connectLabel}}</button>
+  </view>
+
+  <block wx:if="{{phase === 'live'}}">
+    <view class="stage">
+      <canvas wx:if="{{!legacy}}" type="2d" id="screen" class="screen"
+        bindtouchstart="onDown" bindtouchmove="onMove" bindtouchend="onUp" bindtouchcancel="onUp"></canvas>
+      <scroll-view wx:else scroll-x scroll-y class="scroll">
+        <canvas canvas-id="legacy" id="legacy" style="width: {{fbWidth}}px; height: {{fbHeight}}px;"
+          bindtouchstart="onDown" bindtouchmove="onMove" bindtouchend="onUp" bindtouchcancel="onUp"></canvas>
+      </scroll-view>
+    </view>
+    <view class="keys">
+      <button class="plain {{ctrlOn ? 'on' : ''}}" data-key="ctrl" bindtap="onMod">{{ctrlLabel}}</button>
+      <button class="plain {{altOn ? 'on' : ''}}" data-key="alt" bindtap="onMod">{{altLabel}}</button>
+      <button class="plain {{shiftOn ? 'on' : ''}}" data-key="shift" bindtap="onMod">{{shiftLabel}}</button>
+      <button class="plain {{rightOn ? 'on' : ''}}" bindtap="onRight">{{rightLabel}}</button>
+      <button class="plain" bindtap="onPaste">{{pasteLabel}}</button>
+    </view>
+    <input class="field" placeholder="{{typeLabel}}" value="{{typed}}" bindinput="onType" bindconfirm="onEnter" confirm-type="send" />
+  </block>
+</view>

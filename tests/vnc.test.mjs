@@ -1,0 +1,149 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import vm from 'node:vm';
+import zlib from 'node:zlib';
+
+const cache = new Map();
+
+function load(path) {
+  const href = new URL(path, import.meta.url).href;
+  if (cache.has(href)) return cache.get(href);
+  const module = { exports: {} };
+  const dirname = href.slice(0, href.lastIndexOf('/') + 1);
+  function require(id) {
+    if (id.startsWith('.')) return load(new URL(id, dirname).pathname.replace(dirname, ''));
+    throw new Error('unexpected import ' + id);
+  }
+  // require paths above are wrong for nested files. Resolve from the file URL.
+  function localRequire(id) {
+    if (!id.startsWith('.')) throw new Error('unexpected import ' + id);
+    return load(new URL(id, href).href);
+  }
+  vm.runInThisContext(
+    `(function (module, exports, require) {${readFileSync(new URL(href), 'utf8')}\n})`,
+    { filename: href },
+  )(module, module.exports, localRequire);
+  cache.set(href, module.exports);
+  return module.exports;
+}
+
+const des = load('../plugins/com.iotserv.services.vnc/utils/des.js');
+const rfb = load('../plugins/com.iotserv.services.vnc/utils/rfb.js');
+
+function bytes(...parts) {
+  const list = parts.map((part) => (typeof part === 'string' ? Buffer.from(part) : Buffer.from(part)));
+  return new Uint8Array(Buffer.concat(list));
+}
+
+function u16(value) {
+  return [(value >> 8) & 0xff, value & 0xff];
+}
+
+function u32(value) {
+  return [(value >>> 24) & 0xff, (value >>> 16) & 0xff, (value >>> 8) & 0xff, value & 0xff];
+}
+
+test('DES matches the published single-block vector', () => {
+  const key = Uint8Array.from([0x13, 0x34, 0x57, 0x79, 0x9b, 0xbc, 0xdf, 0xf1]);
+  const plain = Uint8Array.from([0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef]);
+  assert.deepEqual(
+    Array.from(des.encryptBlock(key, plain)),
+    [0x85, 0xe8, 0x13, 0x54, 0x0f, 0x0a, 0xb4, 0x05],
+  );
+});
+
+test('VNC authentication encrypts with the bit-reversed password', () => {
+  const challenge = Uint8Array.from({ length: 16 }, (_, i) => i + 1);
+  const password = 'secret';
+  const key = new Uint8Array(8);
+  for (let i = 0; i < password.length; i++) {
+    let reversed = 0;
+    for (let bit = 0; bit < 8; bit++) {
+      if (password.charCodeAt(i) & (1 << bit)) reversed |= 1 << (7 - bit);
+    }
+    key[i] = reversed;
+  }
+  const expected = new Uint8Array(16);
+  expected.set(des.encryptBlock(key, challenge.subarray(0, 8)));
+  expected.set(des.encryptBlock(key, challenge.subarray(8)), 8);
+  assert.deepEqual(des.vncResponse(password, challenge), expected);
+});
+
+test('none security, then a raw rectangle', () => {
+  const seen = [];
+  const session = rfb.createSession({
+    onFrame(x, y, w, h) { seen.push([x, y, w, h]); },
+  });
+  const server = bytes(
+    'RFB 003.008\n',
+    [1, 1],
+    [0, 0, 0, 0],
+    u16(2), u16(1), new Uint8Array(16), u32(4), 'desk',
+    [0, 0], u16(1),
+    u16(0), u16(0), u16(2), u16(1), u32(0),
+    [10, 20, 30, 0, 40, 50, 60, 0],
+  );
+  session.push(server);
+  assert.equal(session.ready, true);
+  assert.equal(session.name, 'desk');
+  assert.equal(session.width, 2);
+  assert.equal(session.height, 1);
+  assert.deepEqual(Array.from(session.fb), [10, 20, 30, 255, 40, 50, 60, 255]);
+  assert.deepEqual(seen, [[0, 0, 2, 1]]);
+  const reply = Buffer.from(session.takeOutput());
+  assert.equal(reply.subarray(0, 12).toString(), 'RFB 003.008\n');
+  assert.equal(reply[12], 1);
+  assert.equal(reply[13], 1);
+});
+
+test('VNC auth is chosen when a password is set', () => {
+  const session = rfb.createSession({ password: 'secret' });
+  const challenge = Uint8Array.from({ length: 16 }, (_, i) => 255 - i);
+  session.push(bytes('RFB 003.008\n', [1, 2], challenge));
+  const reply = session.takeOutput();
+  assert.equal(reply[12], 2);
+  assert.deepEqual(reply.subarray(13), des.vncResponse('secret', challenge));
+});
+
+test('hextile background and a coloured subrect', () => {
+  const session = rfb.createSession({});
+  session.push(bytes(
+    'RFB 003.008\n',
+    [1, 1],
+    [0, 0, 0, 0],
+    u16(4), u16(4), new Uint8Array(16), u32(0),
+  ));
+  session.takeOutput();
+  const mask = 2 | 8 | 16;
+  session.push(bytes(
+    [0, 0], u16(1),
+    u16(0), u16(0), u16(4), u16(4), u32(5),
+    [mask],
+    [1, 2, 3, 0],
+    [1, 9, 8, 7, 0, 0x00, 0x11],
+  ));
+  assert.equal(session.fb[0], 9);
+  assert.equal(session.fb[1], 8);
+  assert.equal(session.fb[(3 * 4 + 3) * 4], 1);
+});
+
+test('ZRLE solid tile', () => {
+  const plain = Buffer.from([1, 200, 10, 20]);
+  const compressed = zlib.deflateSync(plain);
+  const session = rfb.createSession({});
+  session.push(bytes(
+    'RFB 003.008\n',
+    [1, 1],
+    [0, 0, 0, 0],
+    u16(1), u16(1), new Uint8Array(16), u32(0),
+  ));
+  session.takeOutput();
+  session.push(bytes(
+    [0, 0], u16(1),
+    u16(0), u16(0), u16(1), u16(1), u32(16),
+    u32(compressed.length),
+    compressed,
+  ));
+  assert.deepEqual(Array.from(session.fb.subarray(0, 3)), [200, 10, 20]);
+});
