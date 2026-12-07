@@ -1,4 +1,5 @@
-// The plugin standard as code: the two JSON Schemas and the matching rules.
+// The plugin standard as code: the two JSON Schemas, the Dimina names derived
+// from a declaration, and the matching rules.
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -6,7 +7,10 @@ import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
 
 /** Level of the standard this repository implements. */
-export const API_LEVEL = 1;
+export const API_LEVEL = 2;
+
+/** The file next to app.json that declares a mini program to the app. */
+export const DECLARATION_FILE = 'oih.plugin.json';
 
 export const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -14,7 +18,7 @@ function readJson(relative) {
   return JSON.parse(readFileSync(new URL(`../../${relative}`, import.meta.url), 'utf8'));
 }
 
-export const manifestSchema = readJson('schema/manifest.schema.json');
+export const declarationSchema = readJson('schema/oih-plugin.schema.json');
 export const indexSchema = readJson('schema/index.schema.json');
 
 /**
@@ -40,9 +44,11 @@ function closed(schema) {
 }
 
 const ajv = new Ajv2020({ allErrors: true });
-const validateManifest = ajv.compile(manifestSchema);
+const validateDeclaration = ajv.compile(declarationSchema);
 const validateIndex = ajv.compile(indexSchema);
-const validateManifestClosed = new Ajv2020({ allErrors: true }).compile(closed(manifestSchema));
+const validateDeclarationClosed = new Ajv2020({ allErrors: true }).compile(
+  closed(declarationSchema),
+);
 
 /** Follows a local `$ref` so that the members of the target are visible. */
 function resolved(schema, root) {
@@ -105,12 +111,12 @@ function problems(errors, schema) {
 }
 
 /**
- * Problems of a manifest; an empty list means it conforms.
+ * Problems of a declaration; an empty list means it conforms.
  * With `closed`, members the standard does not define are problems too.
  */
-export function manifestProblems(manifest, { closed: strict = false } = {}) {
-  const validate = strict ? validateManifestClosed : validateManifest;
-  return validate(manifest) ? [] : problems(validate.errors, manifestSchema);
+export function declarationProblems(declaration, { closed: strict = false } = {}) {
+  const validate = strict ? validateDeclarationClosed : validateDeclaration;
+  return validate(declaration) ? [] : problems(validate.errors, declarationSchema);
 }
 
 /** Problems of a catalog index. */
@@ -119,10 +125,23 @@ export function indexProblems(index) {
 }
 
 export function formatProblem(problem) {
-  const where = problem.at === '' ? '(manifest)' : problem.at;
+  const where = problem.at === '' ? '(declaration)' : problem.at;
   return problem.hint
     ? `${where}: ${problem.message}\n      ${problem.hint}`
     : `${where}: ${problem.message}`;
+}
+
+// ---------------------------------------------------------------- Dimina names
+
+/** The Dimina appId of a mini program: its id with every dot replaced by an underscore. */
+export function appIdOf(id) {
+  return id.replaceAll('.', '_');
+}
+
+/** The Dimina versionCode of `major.minor.patch`: major * 1000000 + minor * 1000 + patch. */
+export function versionCodeOf(version) {
+  const [major, minor, patch] = version.split('.').map(Number);
+  return major * 1_000_000 + minor * 1_000 + patch;
 }
 
 // ------------------------------------------------------------------ matching
@@ -150,12 +169,21 @@ export function txtRuleMatches(rule, txt) {
   );
 }
 
-/** The TXT rules of a manifest, including the built-in one (model equals the id). */
-export function txtRules(manifest) {
-  return [{ model: manifest.id }, ...(manifest.match?.txt ?? [])];
+/** The TXT rules of a declaration, including the built-in one (model equals the id). */
+export function txtRules(declaration) {
+  return [{ model: declaration.id }, ...(declaration.match?.txt ?? [])];
 }
 
-/** The name of a manifest in a language: exact tag, same language, English, any. */
+/** The way of the standard by which `declaration` is matched for an endpoint. */
+export function matchOf(declaration, { txt, mdnsType }) {
+  if (txtRules(declaration).some((rule) => txtRuleMatches(rule, txt))) return 'txt';
+  if (mdnsType != null && (declaration.match?.mdnsTypes ?? []).includes(mdnsType)) {
+    return 'mdnsType';
+  }
+  return 'manual';
+}
+
+/** The name of a declaration in a language: exact tag, same language, English, any. */
 export function localize(text, locale = 'en') {
   if (text == null) return '';
   if (typeof text === 'string') return text;

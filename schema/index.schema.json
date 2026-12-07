@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/OpenIoTHub/miniprogram-plugins/main/schema/index.schema.json",
-  "title": "OpenIoTHub mini program catalog index, indexVersion 1",
-  "description": "index.json on the dist branch: every published mini program with its manifest and package. A host reads the manifests whose apiLevel it supports and counts the others.",
+  "title": "OpenIoTHub mini program catalog index, indexVersion 2",
+  "description": "index.json on the dist branch: every published mini program with its declaration and its Dimina package. A host reads the declarations whose apiLevel it supports and counts the others.",
   "type": "object",
   "required": ["indexVersion", "generatedAt", "plugins"],
   "properties": {
-    "indexVersion": { "const": 1 },
+    "indexVersion": { "const": 2 },
     "generatedAt": {
       "description": "UTC time of the build, ISO 8601.",
       "type": "string",
@@ -17,10 +17,10 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["manifest", "package"],
+        "required": ["declaration", "appId", "versionCode", "package"],
         "properties": {
-          "manifest": {
-            "description": "The manifest.json of the package, verbatim.",
+          "declaration": {
+            "description": "The oih.plugin.json of the mini program, verbatim.",
             "type": "object",
             "required": ["apiLevel", "id", "version"],
             "properties": {
@@ -29,23 +29,38 @@
               "version": { "type": "string", "minLength": 1 }
             }
           },
+          "appId": {
+            "description": "The Dimina appId: the id with every dot replaced by an underscore.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,100}$"
+          },
+          "versionCode": {
+            "description": "The Dimina versionCode of the package.",
+            "type": "integer",
+            "minimum": 0
+          },
           "package": {
             "type": "object",
             "required": ["path", "sha256", "size"],
             "properties": {
               "path": {
-                "description": "The zip, relative to the index.",
+                "description": "The Dimina zip, relative to the index.",
                 "$ref": "#/$defs/relativePath"
               },
-              "sha256": {
-                "type": "string",
-                "pattern": "^[0-9a-f]{64}$"
-              },
+              "sha256": { "$ref": "#/$defs/sha256" },
               "size": {
                 "description": "Bytes of the zip.",
                 "type": "integer",
                 "minimum": 1
               }
+            }
+          },
+          "source": {
+            "description": "Digest of the source files the package was compiled from. A published version keeps it; a change of the source needs a higher version.",
+            "type": "object",
+            "required": ["sha256"],
+            "properties": {
+              "sha256": { "$ref": "#/$defs/sha256" }
             }
           },
           "icon": {
@@ -61,6 +76,10 @@
       "type": "string",
       "maxLength": 255,
       "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
     }
   }
 }

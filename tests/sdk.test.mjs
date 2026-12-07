@@ -1,207 +1,273 @@
-// The SDK (sdk/sdk.js) against the development host and the simulated device:
-// what a mini program does with `oih` must work from end to end.
+// The helper (sdk/oih.js) inside a fake mini program container: a `wx` that
+// records what the helper asks of it.
 
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 
-import { startSession } from './helpers/session.mjs';
+import { encodeContext } from '../tools/lib/context.mjs';
 
-/**
- * Loads the SDK as the host serves it into a fresh global object that has
- * what a browser page has and the SDK uses. Returns that global object.
- */
-async function loadSdk(base) {
-  const attributes = new Map();
-  const variables = new Map();
-  const page = {
-    fetch,
-    WebSocket,
-    document: {
-      documentElement: {
-        style: {
-          setProperty: (name, value) => variables.set(name, value),
-          colorScheme: '',
-        },
-        setAttribute: (name, value) => attributes.set(name, value),
-        getAttribute: (name) => attributes.get(name) ?? null,
+const SOURCE = readFileSync(new URL('../sdk/oih.js', import.meta.url), 'utf8');
+
+/** A value of the helper's realm as a plain value of this one. */
+const plain = (value) => JSON.parse(JSON.stringify(value));
+
+/** A fake `wx`: every call is recorded; `answers` decides how a call ends. */
+function fakeWx(answers = {}) {
+  const calls = [];
+  const storage = new Map();
+  const finish = (name, options) => {
+    const answer = answers[name];
+    const result = typeof answer === 'function' ? answer(options) : answer;
+    if (result && result.fail) options.fail?.(result.fail);
+    else options.success?.(result ?? {});
+  };
+  const wx = new Proxy(
+    {
+      setStorage(options) {
+        calls.push(['setStorage', options]);
+        storage.set(options.key, options.data);
+        options.success?.({});
+      },
+      getStorage(options) {
+        calls.push(['getStorage', options]);
+        if (storage.has(options.key)) options.success?.({ data: storage.get(options.key) });
+        else options.fail?.({ errMsg: 'getStorage:fail data not found' });
+      },
+      removeStorage(options) {
+        storage.delete(options.key);
+        options.success?.({});
+      },
+      getStorageInfo(options) {
+        options.success?.({ keys: [...storage.keys()] });
+      },
+      createTCPSocket() {
+        const socket = { connect: (target) => calls.push(['tcp.connect', target]) };
+        calls.push(['createTCPSocket']);
+        return socket;
+      },
+      createUDPSocket() {
+        calls.push(['createUDPSocket']);
+        return {
+          bind: () => calls.push(['udp.bind']),
+          send: (options) => calls.push(['udp.send', options]),
+          close: () => calls.push(['udp.close']),
+        };
+      },
+      connectSocket(options) {
+        calls.push(['connectSocket', options]);
+        return { task: true };
       },
     },
-    attributes,
-    variables,
-  };
-  page.window = page;
-  const source = await (await fetch(`${base}_oih/sdk.js`)).text();
-  vm.runInNewContext(source, page, { filename: '_oih/sdk.js' });
-  return page;
+    {
+      get(target, name) {
+        if (name in target) return target[name];
+        if (answers[name] === undefined && !['request', 'extBridge', 'extOnBridge'].includes(name)) {
+          return undefined;
+        }
+        return (options) => {
+          calls.push([name, options]);
+          if (name !== 'extOnBridge') finish(name, options);
+        };
+      },
+    },
+  );
+  return { wx, calls, storage };
 }
 
-const SWITCH = 'examples/com.example.demo-switch';
-const TEMPLATE = 'examples/com.example.template';
+/** Loads oih.js as a CommonJS module in a fresh context with `wx`. */
+function load(wx) {
+  const module = { exports: {} };
+  vm.runInNewContext(SOURCE, { module, exports: module.exports, wx, Promise, console }, {
+    filename: 'oih.js',
+  });
+  return module.exports;
+}
 
-test('oih is there as soon as the script has run, with the launch context', async (t) => {
-  const { host, base, device } = await startSession(t, SWITCH, { locale: 'zh-CN' });
-  const { oih } = await loadSdk(base);
-  assert.equal(oih.apiLevel, 1);
-  assert.deepEqual(JSON.parse(JSON.stringify(oih.context)), host.context());
-  assert.equal(oih.endpoint, oih.context.endpoint);
-  assert.equal(oih.endpoint.port, device.port);
+const CONTEXT = {
+  apiLevel: 2,
+  plugin: { id: 'com.example.devices.plug', version: '1.0.0' },
+  match: 'txt',
+  endpoint: {
+    id: 'plug-1',
+    name: '插座 Plug',
+    model: 'com.example.devices.plug',
+    mdnsType: '_iotdevice._tcp',
+    origin: 'tunnel',
+    protocol: 'tcp',
+    host: '127.0.0.1',
+    port: 40001,
+    remoteHost: '192.168.1.20',
+    remotePort: 80,
+    txt: { model: 'com.example.devices.plug', name: '插座 Plug' },
+  },
+  ports: { 23: { host: '127.0.0.1', port: 40002 } },
+  permissions: { ports: [23], internet: [] },
+  app: { name: 'openiothub', version: '2.0.0', platform: 'android', locale: 'zh-CN' },
+  theme: { dark: true, primary: '#112233', onSurfaceVariant: '#445566' },
+};
+
+function launched(answers) {
+  const fake = fakeWx(answers);
+  const oih = load(fake.wx);
+  oih.init({ query: { oih: encodeContext(CONTEXT) } });
+  return { oih, ...fake };
+}
+
+test('init reads the launch context from App.onLaunch options or a page query', () => {
+  const { wx } = fakeWx();
+  const oih = load(wx);
+  assert.equal(oih.apiLevel, 2);
+  const encoded = encodeContext(CONTEXT);
+  assert.deepEqual(JSON.parse(JSON.stringify(oih.init({ query: { oih: encoded } }))), CONTEXT);
+  assert.equal(oih.endpoint.name, '插座 Plug');
   assert.equal(oih.locale, 'zh-CN');
+  // A page query works too, and a second init without context keeps the first.
+  assert.equal(load(wx).init({ oih: encodeURIComponent(encoded) }).endpoint.id, 'plug-1');
+  assert.equal(oih.init({}).endpoint.id, 'plug-1');
 });
 
-test('the file of the repository is a template: without a host it refuses to load', () => {
-  const page = { document: {} };
-  page.window = page;
-  const source = readFileSync(new URL('../sdk/sdk.js', import.meta.url), 'utf8');
-  // Exactly one place for the launch context, as every host expects it.
-  assert.equal(source.split('/*__OIH_CONTEXT__*/null').length, 2);
-  assert.throws(() => vm.runInNewContext(source, page), /must be loaded from the host/);
-  assert.equal(page.oih, undefined);
-});
-
-test('a host that is gone is an OihError too', async (t) => {
-  const { host, base } = await startSession(t, SWITCH);
-  const { oih } = await loadSdk(base);
-  await host.close();
-  await assert.rejects(oih.ui.toast('late'), { name: 'OihError', code: 'failed' });
-});
-
-test('the colours and the language of the app are applied to the page', async (t) => {
-  const { base, host } = await startSession(t, SWITCH, { locale: 'zh_CN', dark: true });
-  const page = await loadSdk(base);
-  const theme = host.context().theme;
-  assert.equal(page.variables.get('--oih-primary'), theme.primary);
-  assert.equal(page.variables.get('--oih-on-surface-variant'), theme.onSurfaceVariant);
-  assert.equal(page.variables.get('--oih-secondary-container'), theme.secondaryContainer);
-  assert.ok(!page.variables.has('--oih-dark'));
-  assert.equal(page.attributes.get('data-oih-theme'), 'dark');
-  assert.equal(page.attributes.get('lang'), 'zh-CN');
-  assert.equal(page.document.documentElement.style.colorScheme, 'dark');
-});
-
-test('oih.localize picks the text for the language of the app', async (t) => {
-  const { base } = await startSession(t, SWITCH, { locale: 'zh-Hant-TW' });
-  const { oih } = await loadSdk(base);
-  assert.equal(oih.localize({ en: 'Lamp', zh: '灯', 'zh-TW': '燈' }), '燈');
-  assert.equal(oih.localize({ en: 'Lamp', zh: '灯' }), '灯');
-  assert.equal(oih.localize({ en: 'Lamp', 'zh-CN': '灯' }), '灯');
-  assert.equal(oih.localize({ en: 'Lamp', de: 'Lampe' }), 'Lamp');
-  assert.equal(oih.localize({ de: 'Lampe' }), 'Lampe');
-  assert.equal(oih.localize('Lamp'), 'Lamp');
-  assert.equal(oih.localize(null), '');
-});
-
-test('oih.device: HTTP requests and JSON', async (t) => {
-  const { base, device } = await startSession(t, SWITCH);
-  const { oih } = await loadSdk(base);
-  assert.equal(oih.device.url('/api/status'), `${base}_oih/http/api/status`);
-  assert.equal(oih.device.url('api/status', { https: true, port: 8443 }), `${base}_oih/https@8443/api/status`);
-  assert.equal(oih.device.url(), `${base}_oih/http/`);
-  assert.throws(() => oih.device.url('/', { port: 70000 }), { code: 'bad_request' });
-
-  assert.equal((await oih.device.json('/api/status')).on, false);
-  const status = await oih.device.json('/api/switch', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ on: true }),
+test('without a context: no_context; with a damaged one: bad_context', () => {
+  const oih = load(fakeWx().wx);
+  assert.throws(() => oih.init({ query: {} }), { code: 'no_context' });
+  assert.throws(() => oih.endpoint, { code: 'no_context' });
+  assert.throws(() => oih.init({ query: { oih: '***' } }), { code: 'bad_context' });
+  assert.throws(() => oih.init({ query: { oih: encodeContext({ apiLevel: 2 }) } }), {
+    code: 'bad_context',
   });
-  assert.equal(status.on, true);
-  assert.equal(device.on, true);
-
-  const response = await oih.device.fetch('/');
-  assert.equal(response.status, 200);
-  assert.match(await response.text(), /Demo switch/);
-
-  // A status outside 2xx rejects with the status in the code.
-  await assert.rejects(oih.device.json('/api/nothing'), { name: 'OihError', code: 'http_404' });
 });
 
-test('oih.device: WebSocket, TCP and UDP', async (t) => {
-  const { base, device } = await startSession(t, SWITCH);
-  const { oih } = await loadSdk(base);
+test('init subscribes to the session of the launch once', () => {
+  const { oih, calls } = launched();
+  oih.init({ query: { oih: encodeContext(CONTEXT) } });
+  const sessions = calls.filter(([name]) => name === 'extOnBridge');
+  assert.equal(sessions.length, 1);
+  assert.equal(sessions[0][1].module, 'oih');
+  assert.equal(sessions[0][1].event, 'session');
+});
 
-  const events = oih.device.webSocket('/events');
-  const [first] = await once(events, 'message');
-  assert.equal(JSON.parse(first.data).on, false);
-  events.close();
+test('ready asks the app when the query is empty', async () => {
+  const { wx } = fakeWx({ extBridge: (options) => (options.event === 'getContext' ? CONTEXT : {}) });
+  const oih = load(wx);
+  const context = await oih.ready({ query: {} });
+  assert.equal(context.endpoint.id, 'plug-1');
+});
 
-  const tcp = oih.device.tcp({ port: device.consolePort });
-  assert.equal(tcp.binaryType, 'arraybuffer');
-  await once(tcp, 'open');
-  tcp.send('on\n');
-  const [answer] = await once(tcp, 'message');
-  assert.ok(answer.data instanceof ArrayBuffer);
-  assert.equal(Buffer.from(answer.data).toString(), 'ok on\n');
-  assert.equal(device.on, true);
-  tcp.send('quit\n');
-  await once(tcp, 'message');
-  const [closed] = await once(tcp, 'close');
-  assert.equal(closed.code, 1000);
+test('addresses: the endpoint itself, a granted port, and nothing else', () => {
+  const { oih } = launched();
+  assert.deepEqual({ ...oih.device.address() }, { host: '127.0.0.1', port: 40001 });
+  // The device's own port number means the endpoint.
+  assert.deepEqual({ ...oih.device.address({ port: 80 }) }, { host: '127.0.0.1', port: 40001 });
+  assert.deepEqual({ ...oih.device.address({ port: 23 }) }, { host: '127.0.0.1', port: 40002 });
+  assert.throws(() => oih.device.address({ port: 8080 }), { code: 'permission_denied' });
+  assert.throws(() => oih.device.address({ port: 0 }), { code: 'bad_request' });
+  assert.equal(oih.device.url('status'), 'http://127.0.0.1:40001/status');
+  assert.equal(oih.device.url('/', { https: true, port: 23 }), 'https://127.0.0.1:40002/');
+});
 
-  const udp = oih.device.udp({ port: device.consolePort });
-  await once(udp, 'open');
-  udp.send('status');
-  const [datagram] = await once(udp, 'message');
-  assert.equal(JSON.parse(Buffer.from(datagram.data).toString()).on, true);
+test('IPv6 hosts are written in brackets', () => {
+  const fake = fakeWx();
+  const oih = load(fake.wx);
+  const endpoint = { ...CONTEXT.endpoint, origin: 'lan', host: 'fe80::1', port: 80, remoteHost: null, remotePort: null };
+  oih.init({ query: { oih: encodeContext({ ...CONTEXT, endpoint }) } });
+  assert.equal(oih.device.url('/a'), 'http://[fe80::1]:80/a');
+});
+
+test('request and json go to the device through wx.request', async () => {
+  const { oih, calls } = launched({
+    request: (options) =>
+      options.url.endsWith('/missing')
+        ? { statusCode: 404, header: {}, data: '' }
+        : options.url.endsWith('/down')
+          ? { fail: { errMsg: 'request:fail timeout' } }
+          : { statusCode: 200, header: {}, data: '{"on":true}' },
+  });
+  assert.deepEqual({ ...(await oih.device.json('/api/status')) }, { on: true });
+  const [, options] = calls.find(([name]) => name === 'request');
+  assert.equal(options.url, 'http://127.0.0.1:40001/api/status');
+  assert.equal(options.method, 'GET');
+  await assert.rejects(oih.device.json('/missing'), { code: 'http_404' });
+  await assert.rejects(oih.device.request('/down'), { code: 'unreachable' });
+  await assert.rejects(oih.device.request('/', {}, { port: 9 }), { code: 'permission_denied' });
+});
+
+test('WebSocket, TCP and UDP use the standard sockets with the device address', () => {
+  const { oih, calls } = launched();
+  oih.device.webSocket('/events', { tls: true, protocols: ['v1'] });
+  const [name, options] = calls.at(-1);
+  assert.equal(name, 'connectSocket');
+  assert.equal(options.url, 'wss://127.0.0.1:40001/events');
+  assert.deepEqual([...options.protocols], ['v1']);
+  oih.device.tcp({ port: 23 });
+  assert.deepEqual(plain(calls.at(-1)), ['tcp.connect', { address: '127.0.0.1', port: 40002 }]);
+  const udp = oih.device.udp();
+  udp.send('ping');
+  assert.deepEqual(plain(calls.at(-1)), ['udp.send', { address: '127.0.0.1', port: 40001, message: 'ping' }]);
   udp.close();
-  await once(udp, 'close');
+  assert.deepEqual(plain(calls.at(-1)), ['udp.close']);
 });
 
-test('oih.device: other ports without the permission are refused', async (t) => {
-  const { base, device } = await startSession(t, TEMPLATE);
-  const { oih } = await loadSdk(base);
-  await assert.rejects(oih.device.reach(device.consolePort), { name: 'OihError', code: 'permission_denied' });
-  assert.deepEqual({ ...(await oih.device.reach(device.port)) }, { port: device.port });
-  const response = await oih.device.fetch('/', undefined, { port: device.consolePort });
-  assert.equal(response.status, 403);
-});
-
-test('oih.device.rename gives the device a new name, here and in the app', async (t) => {
-  const { host, base } = await startSession(t, SWITCH);
-  const { oih } = await loadSdk(base);
-  assert.equal(await oih.device.rename('Desk lamp'), 'Desk lamp');
-  assert.equal(oih.endpoint.name, 'Desk lamp');
-  assert.equal(host.endpoint.name, 'Desk lamp');
-});
-
-test('oih.storage: for the mini program and per device', async (t) => {
-  const { base } = await startSession(t, SWITCH);
-  const { oih } = await loadSdk(base);
-  assert.equal(await oih.storage.get('settings'), null);
-  await oih.storage.set('settings', { unit: 'C' });
-  await oih.storage.device.set('settings', { unit: 'F' });
-  await oih.storage.device.set('seen', true);
-  assert.deepEqual({ ...(await oih.storage.get('settings')) }, { unit: 'C' });
-  assert.deepEqual({ ...(await oih.storage.device.get('settings')) }, { unit: 'F' });
-  assert.deepEqual([...(await oih.storage.keys())], ['settings']);
-  assert.deepEqual([...(await oih.storage.device.keys())], ['settings', 'seen']);
-  await oih.storage.device.remove('seen');
-  await oih.storage.clear();
-  assert.deepEqual([...(await oih.storage.keys())], []);
-  assert.deepEqual([...(await oih.storage.device.keys())], ['settings']);
-  // undefined cannot be stored as JSON; it is stored as null.
-  await oih.storage.set('nothing', undefined);
-  assert.equal(await oih.storage.get('nothing'), null);
-});
-
-test('oih.ui and oih.call: answers and errors of the host', async (t) => {
-  const { base } = await startSession(t, SWITCH);
-  const { oih } = await loadSdk(base);
-  assert.equal(await oih.ui.setTitle('Kitchen'), null);
-  assert.equal(await oih.ui.toast('Saved'), null);
-  assert.equal(await oih.ui.copy(''), null);
-  assert.equal(await oih.ui.showDeviceInfo(), null);
-  assert.equal(await oih.ui.close(), null);
-  assert.equal(await oih.ui.openExternal('https://example.com'), false);
-  await assert.rejects(oih.ui.openExternal('javascript:alert(1)'), { name: 'OihError', code: 'bad_request' });
-  await assert.rejects(oih.call('no.such.method'), {
-    name: 'OihError',
-    code: 'unknown_method',
-    message: 'no such method: no.such.method',
+test('extension events: result, error codes, and unsupported without the module', async () => {
+  const { oih, calls } = launched({
+    extBridge: (options) => {
+      if (options.event === 'rename') return { name: options.data.name.trim() };
+      if (options.event === 'openExternal') return { opened: true };
+      return { fail: { errMsg: 'oih.showDeviceInfo:fail permission_denied: not now' } };
+    },
   });
-  const error = oih.OihError('failed', 'something');
-  assert.ok(error instanceof Error || error.name === 'OihError');
-  assert.equal(error.code, 'failed');
+  assert.equal(await oih.device.rename(' Lamp '), 'Lamp');
+  assert.equal(oih.endpoint.name, 'Lamp');
+  assert.equal(await oih.ui.openExternal('https://example.com'), true);
+  await assert.rejects(oih.ui.showDeviceInfo(), { code: 'permission_denied', message: 'not now' });
+  assert.ok(calls.some(([name, options]) => name === 'extBridge' && options.module === 'oih'));
+
+  const desktop = load({});
+  await assert.rejects(desktop.call('rename', {}), { code: 'unsupported' });
+});
+
+test('ui wraps the standard wx calls', async () => {
+  const { oih, calls } = launched({
+    setNavigationBarTitle: {},
+    showToast: {},
+    setClipboardData: {},
+  });
+  await oih.ui.setTitle('Lamp');
+  await oih.ui.toast('Broken', { error: true });
+  await oih.ui.copy('text');
+  assert.deepEqual(
+    calls.filter(([name]) => name !== 'extOnBridge').map(([name, options]) => [name, options.title ?? options.data]),
+    [
+      ['setNavigationBarTitle', 'Lamp'],
+      ['showToast', 'Broken'],
+      ['setClipboardData', 'text'],
+    ],
+  );
+  await assert.rejects(oih.ui.close(), { code: 'unsupported' });
+});
+
+test('storage: plugin and device scopes are separate prefixes of wx storage', async () => {
+  const { oih, storage } = launched();
+  await oih.storage.set('unit', 'celsius');
+  await oih.storage.device.set('scene', 3);
+  assert.equal(await oih.storage.get('unit'), 'celsius');
+  assert.equal(await oih.storage.device.get('scene'), 3);
+  assert.equal(await oih.storage.device.get('unit'), null);
+  assert.deepEqual([...storage.keys()].sort(), ['d:plug-1:scene', 'p:unit']);
+  assert.deepEqual([...(await oih.storage.keys())], ['unit']);
+  await oih.storage.device.clear();
+  assert.deepEqual([...storage.keys()], ['p:unit']);
+  assert.throws(() => oih.storage.get(''), { code: 'bad_request' });
+});
+
+test('theme and language', () => {
+  const { oih } = launched();
+  assert.equal(
+    oih.themeStyle(),
+    '--oih-primary:#112233;--oih-on-surface-variant:#445566;color-scheme:dark',
+  );
+  assert.equal(oih.localize({ en: 'Plug', zh: '插座' }), '插座');
+  assert.equal(oih.localize({ en: 'Plug' }), 'Plug');
+  assert.equal(oih.localize('x'), 'x');
+  assert.equal(oih.localize(null), '');
 });

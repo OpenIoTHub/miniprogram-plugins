@@ -1,7 +1,12 @@
 # Writing a mini program
 
-You need Node.js 22 or later, a browser, and — for the last step — the
-OpenIoTHub app.
+A mini program is a standard mini program project (WXML, WXSS, JavaScript,
+JSON) that runs in [Dimina](https://github.com/didi/dimina), the engine of the
+OpenIoTHub app on Android, iOS, macOS, Windows and Linux.
+
+You need Node.js 22.22.3 or later (the Dimina compiler requires it) and, to
+see your mini program run on your computer, the Dimina Desktop runtime
+(below). For the last step you need the OpenIoTHub app.
 
 ```bash
 git clone https://github.com/OpenIoTHub/miniprogram-plugins
@@ -17,23 +22,31 @@ npm run new -- io.github.yourname.devices.lamp --author "Your Name" --name "My l
 
 The id is a reverse-domain name under a domain you control
 (`io.github.<your GitHub name>.…` works for everyone). It names the directory
-`plugins/<id>/`, and it is the `model` your device should advertise.
+`plugins/<id>/`, it is the `model` your device should advertise, and with `_`
+for `.` it is the Dimina appId (`io_github_yourname_devices_lamp`).
 
 A mini program is a directory:
 
 ```
 plugins/io.github.yourname.devices.lamp/
-  manifest.json     who you are and which devices you open
-  index.html        the page the app opens; loads _oih/sdk.js
-  app.js, style.css, icon.png, …
+  oih.plugin.json       who you are and which devices you open
+  project.config.json   "appid": the appId
+  app.json              pages, window; the first page is the entry page
+  app.js                App({ onLaunch(options) { oih.init(options) } })
+  app.wxss
+  pages/index/index.{js,json,wxml,wxss}
+  utils/oih.js          the helper, copied unchanged from sdk/oih.js
+  icon.png              the icon in the catalog (oih.plugin.json "icon")
 ```
 
-There is no build step. If you use a framework, build it into this directory;
-only what a browser needs belongs here.
+The Dimina compiler (`dmcc`) builds the directory; you never ship what it
+writes. Write the pages as for any mini program: `Page`, `Component`, `wx.*`,
+`setData`, WXML templates. The Dimina documentation lists which `wx` APIs and
+components it has.
 
 ## 2. Say which devices you open
 
-In `manifest.json`, `match` has the three ways a plugin is used
+In `oih.plugin.json`, `match` has the three ways a plugin is used
 ([STANDARD.md](STANDARD.md#2-the-three-ways-a-plugin-is-used)):
 
 ```jsonc
@@ -54,21 +67,31 @@ In `manifest.json`, `match` has the three ways a plugin is used
 For a new device the simplest is: advertise `_iotdevice._tcp` with
 `model=<your id>` in the TXT record and declare nothing in `match`.
 
-The schema is referenced from the template's manifest (`"$schema"`), so an
+The schema is referenced from the template's declaration (`"$schema"`), so an
 editor completes and checks it as you type.
 
-## 3. Run it in a browser
+## 3. Run it on your computer
+
+Get the Dimina Desktop runtime 1.9.2 for your system from the
+[Dimina releases](https://github.com/didi/dimina/releases/tag/v1.9.2)
+(`dimina-desktop-sdk-1.9.2-<os>-<arch>`), unpack it, and tell the tools where
+its executable is:
+
+```bash
+export DIMINA_RUNTIME="$HOME/dimina/runtime/darwin-arm64/Dimina Desktop.app/Contents/MacOS/Dimina Desktop"
+```
+
+Then:
 
 ```bash
 npm run dev -- plugins/io.github.yourname.devices.lamp --device 192.168.1.20:80
 ```
 
-and open the address it prints. The development host stands in for the app: it
-serves your files the way the app does, hands you the same launch context,
-applies the same content security policy and permissions, and forwards
-`oih.device.*` to the device you named. The page shows your mini program in a
-frame like the app's, the launch context, and every host method you call. Edit
-a file and press reload.
+compiles your mini program, opens it in a Dimina window with the launch
+context the app would give it for that device, and compiles again whenever you
+save a file; reopen the window (`r` and Enter in the terminal) to see the
+change. Without a runtime (`--no-runtime`) it only compiles and prints the
+launch path, which you can paste into any Dimina host.
 
 Options that change what your mini program is told:
 
@@ -96,8 +119,10 @@ npm run demo-device -- --advertise                          # _iotdevice._tcp, m
 npm run demo-device -- --advertise --type _oih-demo._tcp    # a type of its own, no model
 ```
 
-What the development host cannot show you: the web view of each platform. It
-runs your page in your desktop browser. Test in the app before you submit.
+What the desktop runtime does not have: the extension module of the app
+(`oih.device.rename`, `oih.ui.showDeviceInfo`, `oih.ui.openExternal` reject
+with `unsupported`), and the native parts of the mobile containers. Test in
+the app before you submit.
 
 ## 4. Look at the examples
 
@@ -107,7 +132,7 @@ runs your page in your desktop browser. Test in the app before you submit.
 | [`examples/com.example.demo-switch`](../examples/com.example.demo-switch) | Matched by TXT record (`model`) or by an mDNS type. HTTP, WebSocket push, a TCP console on another port (`permissions.ports`), renaming the device. |
 | [`plugins/cloud.iothub.tools.endpoint-inspector`](../plugins/cloud.iothub.tools.endpoint-inspector) | Opened by the user on any port mapping, TCP or UDP. HTTP requests, raw TCP and UDP, the launch context. This one is published in the catalog. |
 
-The SDK is described in [API.md](API.md).
+The helper is described in [API.md](API.md).
 
 ## 5. Check it
 
@@ -115,9 +140,9 @@ The SDK is described in [API.md](API.md).
 npm run validate -- plugins/io.github.yourname.devices.lamp
 ```
 
-checks the manifest against the standard and the package against the
-submission rules, and tells you what to change. The same check runs on your
-pull request.
+checks the declaration against the standard, compiles the project, and checks
+the package against the submission rules, and tells you what to change. The
+same check runs on your pull request.
 
 ## 6. Try it in the app
 
@@ -125,11 +150,9 @@ pull request.
 npm run pack -- plugins/io.github.yourname.devices.lamp
 ```
 
-writes `<id>-<version>.zip`. In the app: **Profile → Mini programs → Install
-from file**. A mini program installed this way can be inspected with the
-developer tools of a desktop browser (Safari for iOS and macOS,
-`chrome://inspect` for Android), and its `console` output appears in the log
-of a debug build of the app.
+writes `<id>-<version>.zip`, the package the app installs. In the app:
+**Profile → Mini programs → Install from file**. Its `console` output appears
+in the log of a debug build of the app.
 
 To test the whole path including the catalog, build one and point the app at
 it:

@@ -1,25 +1,53 @@
-# The SDK: `window.oih` (apiLevel 1)
+# The helper: `oih.js` (apiLevel 2)
 
-A mini program talks to the app through the SDK. Load it from the host, before
-your own scripts:
+A mini program is a standard WeChat-style mini program running in the
+[Dimina](https://github.com/didi/dimina) container; everything it does goes
+through the `wx` API of Dimina
+([API reference](https://github.com/didi/dimina/blob/main/docs/API-Reference.md)).
+What the OpenIoTHub app adds is the **launch context** (which device you were
+opened for, and how to reach it) and a few events of its extension module.
+[`sdk/oih.js`](../sdk/oih.js) wraps both.
 
-```html
-<script src="_oih/sdk.js"></script>
+Copy `sdk/oih.js` into your mini program, unchanged (the validator checks
+that every `oih.js` in a submission is the current one), and require it:
+
+```js
+// app.js
+const oih = require('./utils/oih.js');
+
+App({
+  onLaunch(options) {
+    oih.init(options);           // reads the launch context from options.query
+  },
+});
 ```
 
-(From a page in a subdirectory of the package the address is
-`../_oih/sdk.js`.) The file is served by the host with the launch context
-filled in, so `oih` is complete as soon as the script has run; there is nothing
-to wait for. Do not copy `sdk.js` into your package.
+```js
+// pages/index/index.js
+const oih = require('../../utils/oih.js');
+
+Page({
+  data: { name: '', theme: '' },
+  onLoad(query) {
+    oih.init(query);             // also works here; the second call reuses the context
+    this.setData({ name: oih.endpoint.name, theme: oih.themeStyle() });
+  },
+});
+```
 
 Types for editors and TypeScript are in [`sdk/oih.d.ts`](../sdk/oih.d.ts).
 What the host does behind each call is defined in
-[STANDARD.md](STANDARD.md#4-the-session).
+[STANDARD.md](STANDARD.md#4-the-launch).
+
+`oih.init` throws an error with the code `no_context` when the query has no
+context (the mini program was not opened by the app). `oih.ready(options)` is
+the asynchronous form: when the query is empty it asks the app
+(`getContext`, Android and iOS only).
 
 ## The launch context
 
 ```js
-oih.apiLevel            // 1
+oih.apiLevel            // 2
 oih.context             // everything the host handed over, see STANDARD.md 4.1
 oih.endpoint            // shorthand for oih.context.endpoint
 oih.locale              // language of the app, e.g. "zh-CN"
@@ -28,12 +56,13 @@ oih.locale              // language of the app, e.g. "zh-CN"
 ```js
 const { name, host, port, protocol, origin, model, mdnsType, txt } = oih.endpoint;
 oih.context.match        // "mdnsType" | "txt" | "manual": how you were chosen
-oih.context.permissions  // { ports: false, internet: [] }
+oih.context.permissions  // { ports: [], internet: [] }
+oih.context.ports        // { "8081": { host, port } }: other ports, ready to use
 ```
 
-`host` and `port` are where the app connects. You normally do not use them
-yourself: `oih.device` reaches the device for you, also when it is behind a
-gateway on the other side of the world.
+`host` and `port` are where you connect. For a device behind a gateway on the
+other side of the world they are a port of the app on `127.0.0.1`; the app
+keeps it open while your mini program runs.
 
 ## `oih.device`: the device you were opened for
 
@@ -44,85 +73,75 @@ const status = await oih.device.json('/api/status');
 
 await oih.device.json('/api/switch', {
   method: 'POST',
-  headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({ on: true }),
+  header: { 'content-type': 'application/json' },
+  data: { on: true },
 });
 
-const response = await oih.device.fetch('/snapshot.jpg');   // a normal Response
-image.src = oih.device.url('/stream.mjpeg');                // an address for <img>, <video>, <iframe>
+const result = await oih.device.request('/snapshot.jpg', { responseType: 'arraybuffer' });
+const src = oih.device.url('/snapshot.jpg');               // for <image src="{{src}}">
 ```
 
-- `oih.device.url(path, options?)` returns a same-origin address that leads to
-  `path` on the device.
-- `oih.device.fetch(path, init?, options?)` is `fetch()` against the device.
+- `oih.device.url(path, options?)` is the address of `path` on the device.
+- `oih.device.request(path, init?, options?)` is `wx.request` against the
+  device and resolves with its result `{ statusCode, header, data }`. `init`
+  takes the members of `wx.request` (`method`, `data`, `header`, `timeout`,
+  `dataType`, `responseType`).
 - `oih.device.json(path, init?, options?)` also parses the JSON body and
   rejects with an error whose `code` is `http_<status>` when the status is not
   2xx.
 
-`options` is `{ https?: boolean, port?: number }`. `https: true` talks TLS to
-the device (its certificate is not verified).
-
-The requests come from the app, not from a browser: the device sees no
-`Origin` and no CORS is involved. Cookies the device sets work and stay inside
-your session.
+`options` is `{ https?: boolean, port?: number }`.
 
 ### WebSocket
 
 ```js
-const socket = oih.device.webSocket('/events');            // a normal WebSocket
-const secure = oih.device.webSocket('/events', ['v1'], { tls: true });
+const socket = oih.device.webSocket('/events');           // a wx SocketTask
+socket.onMessage(({ data }) => console.log(data));
+const secure = oih.device.webSocket('/events', { tls: true, protocols: ['v1'] });
 ```
 
 ### Raw TCP
 
 ```js
-const tcp = oih.device.tcp();                 // the port you were opened for
-tcp.onopen = () => tcp.send('status\n');      // strings are sent as UTF-8, or send an ArrayBuffer
-tcp.onmessage = (message) => {
-  const bytes = new Uint8Array(message.data); // always an ArrayBuffer
-};
-tcp.onclose = (event) => {
-  // 1000: the device closed the connection
-  // 4500: the device could not be connected; 4501: connection error
-  console.log(event.code, event.reason);
-};
+const tcp = oih.device.tcp();                 // wx.createTCPSocket(), already connecting
+tcp.onConnect(() => tcp.write('status\n'));
+tcp.onMessage(({ message }) => {
+  const bytes = new Uint8Array(message);      // an ArrayBuffer
+});
+tcp.onClose(() => {});
+tcp.onError(({ errMsg }) => {});
 ```
 
-The result is a WebSocket that stands for one TCP connection. TCP is a stream:
-one `send` is not one message for the device, and what arrives may be split or
-joined differently.
+TCP is a stream: one `write` is not one message for the device, and what
+arrives may be split or joined differently.
 
 ### UDP
 
 ```js
-const udp = oih.device.udp();
-udp.onopen = () => udp.send(new Uint8Array([0x01, 0x02]));
-udp.onmessage = (message) => { /* one datagram from the device */ };
+const udp = oih.device.udp();                 // wx.createUDPSocket(), bound to a free port
+udp.socket.onMessage(({ message, remoteInfo }) => { /* one datagram */ });
+udp.send(new Uint8Array([0x01, 0x02]).buffer);
+udp.close();
 ```
-
-One message is one datagram. Only what the device's address and port send
-comes back.
 
 ### Other ports of the same device
 
-Declare it in the manifest:
+Declare them in `oih.plugin.json`:
 
 ```json
-"permissions": { "ports": true }
+"permissions": { "ports": [8081] }
 ```
 
 and pass `port` to any of the calls above:
 
 ```js
-const main = oih.endpoint.remotePort ?? oih.endpoint.port;  // the device's own port number
-const tcp = oih.device.tcp({ port: main + 1 });
-const page = oih.device.url('/', { port: 8080 });
-await oih.device.reach(8080);   // optional: sets the port up now and reports failure early
+const tcp = oih.device.tcp({ port: 8081 });
+const page = oih.device.url('/', { port: 8081 });
+const { host, port } = oih.device.address({ port: 8081 });
 ```
 
-`port` is always the port number on the device. (For a device behind a
-gateway, `oih.endpoint.port` is a port of the app; `remotePort` is the
-device's.) Without the permission these calls fail with `permission_denied`.
+`port` is always the port number on the device. A port that is not declared,
+or that the app could not make reachable, fails with `permission_denied`.
 
 ### Renaming
 
@@ -130,22 +149,23 @@ device's.) Without the permission these calls fail with `permission_denied`.
 const name = await oih.device.rename('Desk lamp');   // stored by the app, shown in its lists
 ```
 
-## `oih.ui`: the page of the app around you
+## `oih.ui`
 
 ```js
-await oih.ui.setTitle('Desk lamp');
-await oih.ui.toast('Saved');
+await oih.ui.setTitle('Desk lamp');                  // wx.setNavigationBarTitle
+await oih.ui.toast('Saved');                         // wx.showToast
 await oih.ui.toast('The device does not answer', { error: true });
-await oih.ui.copy(text);
-await oih.ui.showDeviceInfo();           // the app's page with the details of the device
+await oih.ui.copy(text);                             // wx.setClipboardData
+await oih.ui.close();                                // wx.exitMiniProgram
+await oih.ui.showDeviceInfo();                       // the app's page with the details of the device
 const opened = await oih.ui.openExternal('https://example.com/manual');  // asks the user first
-await oih.ui.close();                    // closes the mini program
 ```
 
-The app already draws a title bar with the name of the device, a reload button
-and a button for the device details. Do not draw your own.
+`showDeviceInfo`, `openExternal` and `oih.device.rename` use the extension
+module of the app, which the desktop runtime does not have: there they reject
+with `unsupported`.
 
-## `oih.storage`: remembering things
+## `oih.storage`
 
 ```js
 await oih.storage.set('unit', 'celsius');        // for the whole mini program
@@ -157,9 +177,10 @@ await oih.storage.clear();
 await oih.storage.device.set('lastScene', 3);    // the same API, separate for every device
 ```
 
-Values are anything JSON can hold; at most 1 MiB per mini program, removed
-when the mini program is uninstalled. `localStorage`, cookies and IndexedDB of
-the page do **not** survive: every launch has a new origin.
+This is `wx.setStorage` with the keys prefixed (`p:<key>` and
+`d:<endpoint id>:<key>`); you may use the `wx` storage API directly as well.
+Dimina keeps storage per mini program; it is removed when the mini program is
+uninstalled.
 
 ## Language and appearance
 
@@ -170,14 +191,18 @@ const title = oih.localize({ en: 'Brightness', zh: '亮度', 'zh-TW': '亮度' }
 `oih.localize` picks the text for the language of the app: the exact tag, the
 same language, English, anything.
 
-The SDK sets the colours of the app as CSS variables on the root element and
-`data-oih-theme="light|dark"`:
+`oih.themeStyle()` returns the colours of the app as CSS variables. Put it on
+the outermost view of a page and use the variables in WXSS:
+
+```html
+<view class="page" style="{{theme}}">…</view>
+```
 
 ```css
-body   { background: var(--oih-background); color: var(--oih-on-surface); }
-.card  { background: var(--oih-surface); }
-button { background: var(--oih-primary); color: var(--oih-on-primary); }
-.muted { color: var(--oih-on-surface-variant); }
+.page   { background: var(--oih-background); color: var(--oih-on-surface); min-height: 100vh; }
+.card   { background: var(--oih-surface); }
+button  { background: var(--oih-primary); color: var(--oih-on-primary); }
+.muted  { color: var(--oih-on-surface-variant); }
 ```
 
 `--oih-primary`, `--oih-on-primary`, `--oih-primary-container`,
@@ -188,32 +213,27 @@ button { background: var(--oih-primary); color: var(--oih-on-primary); }
 
 ## Errors
 
-Calls to the host reject with an `Error` whose `name` is `OihError` and whose
-`code` is one of:
+Calls reject with an `Error` whose `name` is `OihError` and whose `code` is
+one of:
 
 | Code | Meaning |
 | --- | --- |
+| `no_context` | The mini program was not opened by the app, or `oih.init` was not called. |
+| `bad_context` | The launch context cannot be read. |
 | `bad_request` | An argument is missing or wrong. |
-| `permission_denied` | The manifest does not declare the permission this needs. |
+| `permission_denied` | The declaration does not list the port, or the app refused. |
 | `unreachable` | The device (or the port) cannot be reached. |
-| `unsupported` | Not possible for this endpoint, e.g. another UDP port of a device behind a gateway. |
-| `quota_exceeded` | The storage is full. |
-| `unknown_method` | The host does not know this method (it implements an older revision). |
-| `failed` | The host failed, or is gone because the page outlived the session. |
+| `unsupported` | Not possible in this container, e.g. an extension event on the desktop. |
+| `unknown_event` | The app does not know this event (it implements an older revision). |
+| `failed` | Anything else; the message says more. |
 | `http_<status>` | Only from `oih.device.json`: the device answered with this status. |
 
-`oih.call(method, args)` calls a host method by name; use it to try a method
-that a later revision of the standard added and catch `unknown_method`.
+`oih.call(event, data)` calls an event of the extension module by name; use it
+to try an event that a later revision of the standard added and catch
+`unknown_event`.
 
-## What the page may load
+## What a mini program may reach
 
-Everything in your package, the device you were opened for, and the origins in
-`permissions.internet`:
-
-```json
-"permissions": { "internet": ["https://api.example.com", "wss://*.example.com"] }
-```
-
-Scripts, styles and fonts always come from the package: bundle your libraries,
-a `<script src="https://cdn…">` will not load. The exact policy is in
-[STANDARD.md](STANDARD.md#6-security-model).
+The container does not restrict addresses. Talk to your device and to the
+origins you declare in `permissions.internet`, nothing else — reviewers check
+this ([STANDARD.md](STANDARD.md#6-security-model)).

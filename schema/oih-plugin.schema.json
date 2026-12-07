@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/OpenIoTHub/miniprogram-plugins/main/schema/manifest.schema.json",
-  "title": "OpenIoTHub mini program manifest, apiLevel 1",
-  "description": "The manifest.json at the root of a mini program package. Hosts ignore members they do not know; the repository's validator reports them.",
+  "$id": "https://raw.githubusercontent.com/OpenIoTHub/miniprogram-plugins/main/schema/oih-plugin.schema.json",
+  "title": "OpenIoTHub mini program declaration, apiLevel 2",
+  "description": "oih.plugin.json next to app.json of a mini program: what the app needs to know about it besides the mini program itself. Hosts ignore members they do not know; the repository's validator reports them.",
   "type": "object",
   "required": ["apiLevel", "id", "version", "name", "author"],
   "properties": {
@@ -12,18 +12,18 @@
     },
     "apiLevel": {
       "description": "Level of the plugin standard this mini program is written for. A host runs mini programs whose apiLevel is not higher than its own.",
-      "const": 1
+      "const": 2
     },
     "id": {
-      "description": "Unique identifier in reverse-domain form, using a domain you control. It is also the default model: a device whose TXT record has model=<id> is opened with this mini program.",
+      "description": "Unique identifier in reverse-domain form, using a domain you control. It is also the default model: a device whose TXT record has model=<id> is opened with this mini program. The Dimina appId is the id with every dot replaced by an underscore.",
       "type": "string",
       "maxLength": 100,
       "pattern": "^[a-z0-9][a-z0-9_-]*(\\.[a-z0-9][a-z0-9_-]*)+$"
     },
     "version": {
-      "description": "major.minor.patch. Every change to a published mini program needs a higher version.",
+      "description": "major.minor.patch, each part 0 to 999. Every change to a published mini program needs a higher version. The Dimina versionCode is major * 1000000 + minor * 1000 + patch.",
       "type": "string",
-      "pattern": "^(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})$"
+      "pattern": "^(0|[1-9][0-9]{0,2})\\.(0|[1-9][0-9]{0,2})\\.(0|[1-9][0-9]{0,2})$"
     },
     "name": {
       "description": "Display name: one string, or one string per language.",
@@ -63,17 +63,10 @@
       "default": "service"
     },
     "icon": {
-      "description": "Path of a square PNG inside the package.",
-      "$ref": "#/$defs/packagePath",
+      "description": "Path of a square PNG in the directory of the mini program. The package carries it as oih.icon.png.",
+      "$ref": "#/$defs/sourcePath",
       "type": "string",
       "pattern": "\\.png$"
-    },
-    "entry": {
-      "description": "Path of the page the host opens.",
-      "$ref": "#/$defs/packagePath",
-      "type": "string",
-      "pattern": "\\.html?$",
-      "default": "index.html"
     },
     "match": {
       "description": "Which endpoints this mini program opens. The three members are the three ways of the plugin standard.",
@@ -114,7 +107,7 @@
               "type": "array",
               "maxItems": 32,
               "uniqueItems": true,
-              "items": { "type": "integer", "minimum": 1, "maximum": 65535 }
+              "items": { "$ref": "#/$defs/port" }
             },
             "protocols": {
               "description": "Transport protocols of the port mappings it can open.",
@@ -152,12 +145,14 @@
       "type": "object",
       "properties": {
         "ports": {
-          "description": "Other ports of the same device.",
-          "type": "boolean",
-          "default": false
+          "description": "Other TCP ports of the same device. The host makes each of them reachable before the launch and lists the addresses in the launch context.",
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/port" }
         },
         "internet": {
-          "description": "Origins on the internet, such as https://api.example.com or wss://*.example.com.",
+          "description": "Origins on the internet, such as https://api.example.com or wss://*.example.com. Shown to the user and checked by review; the container does not enforce them.",
           "type": "array",
           "maxItems": 16,
           "uniqueItems": true,
@@ -218,19 +213,21 @@
       "maxLength": 300,
       "pattern": "^https?://[^\\s/?#]+\\.[^\\s/?#]+([/?#]\\S*)?$"
     },
+    "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
     "txtKey": {
       "description": "A TXT record key in lower case. Keys are compared without regard to case.",
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9_.-]{0,62}$"
     },
-    "packagePath": {
-      "description": "A path inside the package: segments of letters, digits, dot, underscore and hyphen, separated by /. No segment starts with a dot, and _oih is reserved for the host.",
+    "sourcePath": {
+      "description": "A path inside the directory of the mini program: segments of letters, digits, dot, underscore and hyphen, separated by /. No segment starts with a dot.",
       "type": "string",
       "maxLength": 255,
-      "allOf": [
-        { "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$" },
-        { "not": { "pattern": "(^|/)_oih(/|$)" } }
-      ]
+      "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
     }
   }
 }
