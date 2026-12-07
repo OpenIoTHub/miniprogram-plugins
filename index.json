@@ -1,6 +1,6 @@
 {
   "indexVersion": 2,
-  "generatedAt": "2026-12-07T19:46:00.071Z",
+  "generatedAt": "2026-12-07T19:50:54.381Z",
   "plugins": [
     {
       "declaration": {
@@ -51,7 +51,7 @@
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.dht",
-        "version": "1.0.1",
+        "version": "1.0.2",
         "name": {
           "en": "Temperature and humidity",
           "zh": "温湿度"
@@ -67,26 +67,38 @@
         "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
         "license": "MIT",
         "category": "device",
-        "icon": "icon.png"
+        "icon": "icon.png",
+        "mcp": {
+          "entry": "mcp/server.js",
+          "namespace": "dht",
+          "summary": "temperature and humidity sensor",
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read the current temperature (°C) and relative humidity (%).",
+              "readOnly": true
+            }
+          ]
+        }
       },
       "appId": "com_iotserv_devices_dht",
-      "versionCode": 1000001,
+      "versionCode": 1000002,
       "package": {
-        "path": "packages/com.iotserv.devices.dht-1.0.1.zip",
-        "sha256": "aa241b519011060dff302b485aa7f16abb0b64ca9b64dc45ac5f8eb2e4d21b65",
-        "size": 13381
+        "path": "packages/com.iotserv.devices.dht-1.0.2.zip",
+        "sha256": "c8330c8c0d4a109c8761efe6d615cf9e0791f662407146fe4b133c3ccf0e2c70",
+        "size": 14432
       },
       "source": {
-        "sha256": "4cd5e698e5831fa72221885b38061f62a0cfd1476c25f4371a0183137d5c2df1"
+        "sha256": "64bfe2582e46759ff7ed8a7e82601f8976d3ee673d74c5de0b876efd096cb1da"
       },
-      "icon": "icons/com.iotserv.devices.dht-1.0.1.png"
+      "icon": "icons/com.iotserv.devices.dht-1.0.2.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.light-level",
-        "version": "1.0.1",
+        "version": "1.0.2",
         "name": {
           "en": "Light level",
           "zh": "光照"
@@ -109,19 +121,31 @@
               "model": "com.iotserv.devices.lightLevel"
             }
           ]
+        },
+        "mcp": {
+          "entry": "mcp/server.js",
+          "namespace": "light_sensor",
+          "summary": "ambient light sensor",
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read the current illuminance in lux.",
+              "readOnly": true
+            }
+          ]
         }
       },
       "appId": "com_iotserv_devices_light-level",
-      "versionCode": 1000001,
+      "versionCode": 1000002,
       "package": {
-        "path": "packages/com.iotserv.devices.light-level-1.0.1.zip",
-        "sha256": "55919977f33b4ada23cb2030a28d1e140a1bb19a491c7e65372f5b36490b7148",
-        "size": 13383
+        "path": "packages/com.iotserv.devices.light-level-1.0.2.zip",
+        "sha256": "3ecc44271c03eb5a3b6f6aaf272e8a206630bdef2046fa1560ce738d9debfc9c",
+        "size": 14337
       },
       "source": {
-        "sha256": "7b01b760d4f353d4534e271828dce6e49ddced10c34e4fd4a0e989d345c519ae"
+        "sha256": "575e79d9793515ed7d1bacc15f937ab6fa7100aee92369a034893d1187bc9967"
       },
-      "icon": "icons/com.iotserv.devices.light-level-1.0.1.png"
+      "icon": "icons/com.iotserv.devices.light-level-1.0.2.png"
     },
     {
       "declaration": {
@@ -186,7 +210,7 @@
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.phicomm-r1-controler",
-        "version": "1.0.1",
+        "version": "1.0.2",
         "name": {
           "en": "Phicomm R1",
           "zh": "斐讯 R1"
@@ -202,26 +226,67 @@
         "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
         "license": "MIT",
         "category": "device",
-        "icon": "icon.png"
+        "icon": "icon.png",
+        "mcp": {
+          "entry": "mcp/server.js",
+          "namespace": "r1_speaker",
+          "summary": "Phicomm R1 smart speaker",
+          "tools": [
+            {
+              "name": "volume",
+              "description": "Change the speaker volume by one step, or toggle mute. Call it several times for a bigger change.",
+              "params": [
+                {
+                  "name": "action",
+                  "type": "string",
+                  "description": "What to do.",
+                  "options": [
+                    "up",
+                    "down",
+                    "mute"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "media",
+              "description": "Control what the speaker is playing.",
+              "params": [
+                {
+                  "name": "action",
+                  "type": "string",
+                  "description": "What to do.",
+                  "options": [
+                    "play",
+                    "pause",
+                    "stop",
+                    "next",
+                    "previous"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
       },
       "appId": "com_iotserv_devices_phicomm-r1-controler",
-      "versionCode": 1000001,
+      "versionCode": 1000002,
       "package": {
-        "path": "packages/com.iotserv.devices.phicomm-r1-controler-1.0.1.zip",
-        "sha256": "4bd83e5b80533bf015d5f0309e1890d04b328b9e07112a8cfe4d8ca9bc49193f",
-        "size": 19223
+        "path": "packages/com.iotserv.devices.phicomm-r1-controler-1.0.2.zip",
+        "sha256": "e430811b592d73c0b7a2e478acf74550a8354d7dd20ff8d206757424a9f9c2a3",
+        "size": 20864
       },
       "source": {
-        "sha256": "fbace1bd63f989adb07da6e6c7dd56b386e20cfd7de8981ec0d0b1da113ddde0"
+        "sha256": "a4294c0d3b4bcf64c3d96b001a38a35d319edad15025a000412a07352736985d"
       },
-      "icon": "icons/com.iotserv.devices.phicomm-r1-controler-1.0.1.png"
+      "icon": "icons/com.iotserv.devices.phicomm-r1-controler-1.0.2.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.phicomm_dc1",
-        "version": "1.0.1",
+        "version": "1.0.2",
         "name": {
           "en": "Phicomm DC1",
           "zh": "斐讯 DC1"
@@ -237,26 +302,62 @@
         "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
         "license": "MIT",
         "category": "device",
-        "icon": "icon.png"
+        "icon": "icon.png",
+        "mcp": {
+          "entry": "mcp/server.js",
+          "namespace": "dc1",
+          "summary": "Phicomm DC1 power strip (main switch, 3 sockets, 2 indicator LEDs)",
+          "tools": [
+            {
+              "name": "get_status",
+              "description": "Read which switches are on and the electrical readings (the firmware reports the readings without units).",
+              "readOnly": true
+            },
+            {
+              "name": "set_switch",
+              "description": "Turn one switch of the power strip on or off. \"main\" cuts power to all three sockets.",
+              "params": [
+                {
+                  "name": "switch",
+                  "type": "string",
+                  "description": "Which switch.",
+                  "options": [
+                    "main",
+                    "socket1",
+                    "socket2",
+                    "socket3",
+                    "logo_led",
+                    "wifi_led"
+                  ]
+                },
+                {
+                  "name": "on",
+                  "type": "boolean",
+                  "description": "true to turn it on, false to turn it off."
+                }
+              ]
+            }
+          ]
+        }
       },
       "appId": "com_iotserv_devices_phicomm_dc1",
-      "versionCode": 1000001,
+      "versionCode": 1000002,
       "package": {
-        "path": "packages/com.iotserv.devices.phicomm_dc1-1.0.1.zip",
-        "sha256": "7a76dad30d964f9941e2463a9b0618d1ddf763f5aba547ecdb33649865572a92",
-        "size": 14006
+        "path": "packages/com.iotserv.devices.phicomm_dc1-1.0.2.zip",
+        "sha256": "91cc010f45bbb2fc7349598db2a340cf37f100f31a1a845dbd6833c5d8aaeb76",
+        "size": 21333
       },
       "source": {
-        "sha256": "72fdc69cff755aef944babbab9abe2156b3b04cec1e833de9a8eee2dc208a699"
+        "sha256": "91df361e3225305cf8143aede472588402518824860fb9744c0acb6dc5608fd6"
       },
-      "icon": "icons/com.iotserv.devices.phicomm_dc1-1.0.1.png"
+      "icon": "icons/com.iotserv.devices.phicomm_dc1-1.0.2.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.phicomm_tc1_a1",
-        "version": "1.0.1",
+        "version": "1.0.2",
         "name": {
           "en": "Phicomm TC1",
           "zh": "斐讯 TC1"
@@ -279,26 +380,56 @@
               "model": "com#iotserv#devices#phicomm_tc1_a1"
             }
           ]
+        },
+        "mcp": {
+          "entry": "mcp/server.js",
+          "namespace": "tc1",
+          "summary": "Phicomm TC1 power strip (6 sockets)",
+          "tools": [
+            {
+              "name": "get_status",
+              "description": "Read which of the 6 sockets are on and the total power draw in watts.",
+              "readOnly": true
+            },
+            {
+              "name": "set_socket",
+              "description": "Turn one socket of the power strip on or off.",
+              "params": [
+                {
+                  "name": "socket",
+                  "type": "integer",
+                  "description": "Socket number.",
+                  "min": 1,
+                  "max": 6
+                },
+                {
+                  "name": "on",
+                  "type": "boolean",
+                  "description": "true to turn it on, false to turn it off."
+                }
+              ]
+            }
+          ]
         }
       },
       "appId": "com_iotserv_devices_phicomm_tc1_a1",
-      "versionCode": 1000001,
+      "versionCode": 1000002,
       "package": {
-        "path": "packages/com.iotserv.devices.phicomm_tc1_a1-1.0.1.zip",
-        "sha256": "14d9b997333e1210174fa5ecf74db0919162dc5f4fbf146aa913a0f67e6a8fba",
-        "size": 13603
+        "path": "packages/com.iotserv.devices.phicomm_tc1_a1-1.0.2.zip",
+        "sha256": "5c4a3463ea7aca41b355e8f0d3c660270ddd4b221178773a84d071629fdd78e2",
+        "size": 20694
       },
       "source": {
-        "sha256": "4f4db64b432e241291cd4fe12a5f49b94274913ce4eda1ee9ac8394840f5c295"
+        "sha256": "801e024ab41f17369b489063bf72876da92d183de89023e81401ab2ed0b96c87"
       },
-      "icon": "icons/com.iotserv.devices.phicomm_tc1_a1-1.0.1.png"
+      "icon": "icons/com.iotserv.devices.phicomm_tc1_a1-1.0.2.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.rgba-led",
-        "version": "1.0.1",
+        "version": "1.0.2",
         "name": {
           "en": "Color LED",
           "zh": "彩色灯"
@@ -321,26 +452,167 @@
               "model": "com.iotserv.devices.rgbaLed"
             }
           ]
+        },
+        "mcp": {
+          "entry": "mcp/server.js",
+          "namespace": "rgb_led",
+          "summary": "RGB LED light strip with animated effects",
+          "tools": [
+            {
+              "name": "set_power",
+              "description": "Turn the light on (full brightness) or off. The light cannot report its state, so the result only confirms the command was sent.",
+              "params": [
+                {
+                  "name": "on",
+                  "type": "boolean",
+                  "description": "true to turn it on, false to turn it off."
+                }
+              ]
+            },
+            {
+              "name": "set_color",
+              "description": "Set the color of the light, and optionally its brightness.",
+              "params": [
+                {
+                  "name": "red",
+                  "type": "integer",
+                  "description": "Red, 0–255.",
+                  "min": 0,
+                  "max": 255
+                },
+                {
+                  "name": "green",
+                  "type": "integer",
+                  "description": "Green, 0–255.",
+                  "min": 0,
+                  "max": 255
+                },
+                {
+                  "name": "blue",
+                  "type": "integer",
+                  "description": "Blue, 0–255.",
+                  "min": 0,
+                  "max": 255
+                },
+                {
+                  "name": "brightness",
+                  "type": "integer",
+                  "description": "Brightness, 0 (off) to 255 (full). Leave out to keep the current brightness.",
+                  "required": false,
+                  "min": 0,
+                  "max": 255
+                }
+              ]
+            },
+            {
+              "name": "set_effect",
+              "description": "Switch the light to one of its built-in animation effects. \"Static\" is a steady color.",
+              "params": [
+                {
+                  "name": "effect",
+                  "type": "string",
+                  "description": "Effect name.",
+                  "options": [
+                    "Static",
+                    "Blink",
+                    "Breath",
+                    "Color Wipe",
+                    "Color Wipe Inverse",
+                    "Color Wipe Reverse",
+                    "Color Wipe Reverse Inverse",
+                    "Color Wipe Random",
+                    "Random Color",
+                    "Single Dynamic",
+                    "Multi Dynamic",
+                    "Rainbow",
+                    "Rainbow Cycle",
+                    "Scan",
+                    "Dual Scan",
+                    "Fade",
+                    "Theater Chase",
+                    "Theater Chase Rainbow",
+                    "Running Lights",
+                    "Twinkle",
+                    "Twinkle Random",
+                    "Twinkle Fade",
+                    "Twinkle Fade Random",
+                    "Sparkle",
+                    "Flash Sparkle",
+                    "Hyper Sparkle",
+                    "Strobe",
+                    "Strobe Rainbow",
+                    "Multi Strobe",
+                    "Blink Rainbow",
+                    "Chase White",
+                    "Chase Color",
+                    "Chase Random",
+                    "Chase Rainbow",
+                    "Chase Flash",
+                    "Chase Flash Random",
+                    "Chase Rainbow White",
+                    "Chase Blackout",
+                    "Chase Blackout Rainbow",
+                    "Color Sweep Random",
+                    "Running Color",
+                    "Running Red Blue",
+                    "Running Random",
+                    "Larson Scanner",
+                    "Comet",
+                    "Fireworks",
+                    "Fireworks Random",
+                    "Merry Christmas",
+                    "Fire Flicker",
+                    "Fire Flicker (soft)",
+                    "Fire Flicker (intense)",
+                    "Circus Combustus",
+                    "Halloween",
+                    "Bicolor Chase",
+                    "Tricolor Chase",
+                    "ICU",
+                    "Custom 0",
+                    "Custom 1",
+                    "Custom 2",
+                    "Custom 3"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "change_speed",
+              "description": "Make the current animation effect one step faster or slower.",
+              "params": [
+                {
+                  "name": "direction",
+                  "type": "string",
+                  "description": "Which way.",
+                  "options": [
+                    "faster",
+                    "slower"
+                  ]
+                }
+              ]
+            }
+          ]
         }
       },
       "appId": "com_iotserv_devices_rgba-led",
-      "versionCode": 1000001,
+      "versionCode": 1000002,
       "package": {
-        "path": "packages/com.iotserv.devices.rgba-led-1.0.1.zip",
-        "sha256": "fa199963d348b058bcc147559702febab2d6765822927c40a1dfb743d7699ea5",
-        "size": 14368
+        "path": "packages/com.iotserv.devices.rgba-led-1.0.2.zip",
+        "sha256": "954ee5250729cbd8cc381148c50bf12f4be4c3f7015a05d30337a43cb1341140",
+        "size": 22125
       },
       "source": {
-        "sha256": "09b95395839dc54d6d1dbf1020cecb51d5f978fb6ec856c2794e1d8f11c54c44"
+        "sha256": "b391839c8684223d8ca169b695eb7c7fb8b9cbe26a322584d69c92209006780c"
       },
-      "icon": "icons/com.iotserv.devices.rgba-led-1.0.1.png"
+      "icon": "icons/com.iotserv.devices.rgba-led-1.0.2.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.serial-315-433",
-        "version": "1.0.1",
+        "version": "1.0.2",
         "name": {
           "en": "315/433 remote",
           "zh": "315/433 遥控"
@@ -356,19 +628,41 @@
         "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
         "license": "MIT",
         "category": "device",
-        "icon": "icon.png"
+        "icon": "icon.png",
+        "mcp": {
+          "entry": "mcp/server.js",
+          "namespace": "rf_remote",
+          "summary": "315/433 MHz radio remote with an up button and a down button",
+          "tools": [
+            {
+              "name": "press",
+              "description": "Press one button of the remote. The device has no feedback, so the result only confirms the command was sent.",
+              "params": [
+                {
+                  "name": "button",
+                  "type": "string",
+                  "description": "Which button.",
+                  "options": [
+                    "up",
+                    "down"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
       },
       "appId": "com_iotserv_devices_serial-315-433",
-      "versionCode": 1000001,
+      "versionCode": 1000002,
       "package": {
-        "path": "packages/com.iotserv.devices.serial-315-433-1.0.1.zip",
-        "sha256": "6fe8fb057b0b4b5ad582576788819ae4a69c30260d30ab2e9b1984afded9e4cc",
-        "size": 13387
+        "path": "packages/com.iotserv.devices.serial-315-433-1.0.2.zip",
+        "sha256": "9e288b9680ed371800160b10b54f57c63ab5fb93b0260a4f3438839e16aa8741",
+        "size": 20265
       },
       "source": {
-        "sha256": "01bbaeda098ef3c07358a1820613775007541652f4efd997f5cbff2f4a537b3e"
+        "sha256": "69b670aaf7d58d42d709532003835aa36ba1afb5d97ce7256ca2fd7bcbc95800"
       },
-      "icon": "icons/com.iotserv.devices.serial-315-433-1.0.1.png"
+      "icon": "icons/com.iotserv.devices.serial-315-433-1.0.2.png"
     },
     {
       "declaration": {
@@ -417,7 +711,7 @@
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.services.aria2c",
-        "version": "1.0.1",
+        "version": "1.0.2",
         "name": {
           "en": "Aria2",
           "zh": "Aria2"
@@ -441,19 +735,60 @@
             ],
             "order": 50
           }
+        },
+        "mcp": {
+          "entry": "mcp/server.js",
+          "namespace": "aria2",
+          "summary": "aria2 download manager",
+          "tools": [
+            {
+              "name": "add_download",
+              "description": "Start downloading a file to the machine aria2 runs on. Returns the gid that identifies the new download.",
+              "params": [
+                {
+                  "name": "url",
+                  "type": "string",
+                  "description": "What to download: an http, https, ftp or sftp URL, or a magnet link.",
+                  "maxLength": 4000
+                }
+              ]
+            },
+            {
+              "name": "list_downloads",
+              "description": "List the downloads in aria2: active, waiting or paused, and recently finished, each with its gid, name, status and progress.",
+              "readOnly": true
+            },
+            {
+              "name": "set_paused",
+              "description": "Pause or resume one download.",
+              "params": [
+                {
+                  "name": "gid",
+                  "type": "string",
+                  "description": "The gid of the download, from list_downloads.",
+                  "maxLength": 64
+                },
+                {
+                  "name": "paused",
+                  "type": "boolean",
+                  "description": "true to pause it, false to resume it."
+                }
+              ]
+            }
+          ]
         }
       },
       "appId": "com_iotserv_services_aria2c",
-      "versionCode": 1000001,
+      "versionCode": 1000002,
       "package": {
-        "path": "packages/com.iotserv.services.aria2c-1.0.1.zip",
-        "sha256": "28e792b553df57f3bbb3cf2698dd4160e52b2f46a0a4e47c8237fea0b67ea88a",
-        "size": 12983
+        "path": "packages/com.iotserv.services.aria2c-1.0.2.zip",
+        "sha256": "778f122a2ccd488cf2a37965e65a7f07604a6c6f5b08b63660785dee91e5f334",
+        "size": 15478
       },
       "source": {
-        "sha256": "7efce5a19d1e72c76bdef7358d63d0062e62d8a9a498cbdee65e563353fbfda2"
+        "sha256": "972eebd1a6de9c7257dfee1ae16c196adc9c5011922f657501d9a59a95d99d2b"
       },
-      "icon": "icons/com.iotserv.services.aria2c-1.0.1.png"
+      "icon": "icons/com.iotserv.services.aria2c-1.0.2.png"
     },
     {
       "declaration": {
