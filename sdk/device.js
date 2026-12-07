@@ -119,13 +119,18 @@ function clampByte(value) {
   return Math.round(number);
 }
 
+function formEncode(value) {
+  // The previous device client used Dart's queryParameters, which encodes a space as "+".
+  return encodeURIComponent(String(value)).replace(/%20/g, '+');
+}
+
 function withQuery(path, query) {
   const base = String(path || '/');
   const text = base.charAt(0) === '/' ? base : `/${base}`;
   if (!query) return text;
   const keys = Object.keys(query);
   if (keys.length === 0) return text;
-  const parts = keys.map((key) => `${encodeURIComponent(key)}=${encodeURIComponent(String(query[key]))}`);
+  const parts = keys.map((key) => `${formEncode(key)}=${formEncode(query[key])}`);
   return `${text}?${parts.join('&')}`;
 }
 

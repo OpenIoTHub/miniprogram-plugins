@@ -40,6 +40,7 @@ test('one-key switch reads led and toggles /led', () => {
   assert.deepEqual(device.oneKeyCommand(true), { path: '/led', query: { status: 'on' } });
   assert.deepEqual(device.oneKeyCommand(false), { path: '/led', query: { status: 'off' } });
   assert.equal(device.withQuery('/led', { status: 'on' }), '/led?status=on');
+  assert.equal(device.withQuery('/do-cmd', { cmd: 'a b' }), '/do-cmd?cmd=a+b');
 });
 
 test('DC1 switches are 1 or 0 and the query uses on or off', () => {
