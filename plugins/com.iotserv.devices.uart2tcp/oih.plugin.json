@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.iotserv.devices.uart2tcp",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "name": {
     "en": "UART to TCP",
     "zh": "串口转 TCP"

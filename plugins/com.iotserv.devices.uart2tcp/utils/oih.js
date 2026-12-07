@@ -210,7 +210,8 @@ function devicePort() {
 /**
  * The address the mini program connects to for a port of the device:
  * `{ host, port }`. Without `options.port`, the endpoint itself. Another port
- * must be listed in permissions.ports of oih.plugin.json.
+ * must already be reachable: declared in permissions.ports, or opened with
+ * reach() during this launch.
  */
 function address(options) {
   var endpoint = context().endpoint;
@@ -707,6 +708,49 @@ function call(event, data) {
   });
 }
 
+
+function remember(port, address) {
+  var current = context();
+  if (!current.ports || typeof current.ports !== 'object') current.ports = {};
+  current.ports[String(port)] = { host: address.host, port: address.port };
+}
+
+/**
+ * Another TCP port of this same device: `{ host, port }` to connect to.
+ * `port` is the port on the device. A port of a device on the local network
+ * is that device's own address. A port behind a gateway is mapped by the app
+ * for this launch (at most eight). The endpoint's own port, and a port already
+ * granted, do not ask the app again.
+ */
+function reach(port) {
+  try {
+    var endpoint = context().endpoint;
+    if (port === endpoint.port || port === devicePort()) {
+      return Promise.resolve({ host: endpoint.host, port: endpoint.port });
+    }
+    checkPort(port);
+    var granted = (context().ports || {})[String(port)];
+    if (granted && granted.host) return Promise.resolve({ host: granted.host, port: granted.port });
+    if (endpoint.origin === 'lan') {
+      var local = { host: endpoint.host, port: port };
+      remember(port, local);
+      return Promise.resolve(local);
+    }
+  } catch (error) {
+    return Promise.reject(error);
+  }
+  return call('reach', { port: port }).then(function (result) {
+    var host = result && result.host;
+    var mapped = result && result.port;
+    if (typeof host !== 'string' || host === '' || typeof mapped !== 'number') {
+      throw OihError('failed', 'the app did not return an address');
+    }
+    var address = { host: host, port: mapped };
+    remember(port, address);
+    return address;
+  });
+}
+
 function rename(name) {
   return call('rename', { name: name }).then(function (result) {
     var stored = result && result.name !== undefined ? result.name : name;
@@ -844,6 +888,7 @@ var oih = {
     webSocket: webSocket,
     tcp: tcp,
     udp: udp,
+    reach: reach,
     rename: rename,
   },
   ui: ui,
