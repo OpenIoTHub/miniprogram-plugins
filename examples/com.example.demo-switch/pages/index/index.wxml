@@ -1,0 +1,39 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="card">
+    <text class="muted">{{error}}</text>
+  </view>
+  <block wx:else>
+    <view class="card power">
+      <button class="power-button {{on ? 'on' : ''}}" bindtap="onToggle">⏻</button>
+      <text class="state">{{t.state}}</text>
+    </view>
+
+    <view class="card">
+      <text>{{t.brightness}}</text>
+      <slider min="0" max="100" step="1" value="{{brightness}}" bindchanging="onBrightnessChanging" bindchange="onBrightnessChange" />
+    </view>
+
+    <view class="card">
+      <view class="row"><text class="muted">{{t.liveLabel}}</text><text>{{t.live}}</text></view>
+      <view class="row"><text class="muted">{{t.uptimeLabel}}</text><text>{{t.uptime}}</text></view>
+      <view class="row"><text class="muted">{{t.matchedLabel}}</text><text>{{t.matched}}</text></view>
+    </view>
+
+    <view class="card">
+      <text class="heading">{{t.console}}</text>
+      <view class="line">
+        <input class="field" value="{{command}}" bindinput="onCommandInput" confirm-type="send" bindconfirm="onSend" />
+        <button class="primary" size="mini" bindtap="onSend">{{t.send}}</button>
+      </view>
+      <text wx:if="{{log}}" class="log">{{log}}</text>
+    </view>
+
+    <view class="card">
+      <view class="line">
+        <input class="field" value="{{name}}" maxlength="60" bindinput="onNameInput" />
+        <button class="plain" size="mini" bindtap="onRename">{{t.rename}}</button>
+      </view>
+      <button class="plain" bindtap="onDetails">{{t.details}}</button>
+    </view>
+  </block>
+</view>

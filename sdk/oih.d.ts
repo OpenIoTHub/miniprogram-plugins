@@ -78,12 +78,35 @@ declare namespace Oih {
     close(): void;
   }
 
+  interface WebSocketCallbacks {
+    success?(result: { errMsg: string }): void;
+    fail?(result: { errMsg: string }): void;
+    complete?(result: { errMsg: string }): void;
+  }
+
+  /**
+   * A WebSocket with the events of wx.SocketTask. Without `tls` it is the
+   * helper's own client over wx.createTCPSocket (the containers only open
+   * wss://); with `tls` it is the container's wx.connectSocket task.
+   */
+  interface WebSocket {
+    /** 0 connecting, 1 open, 2 closing, 3 closed. */
+    readonly readyState: number;
+    onOpen(listener: (result: { header: Record<string, string> }) => void): void;
+    onMessage(listener: (result: { data: string | ArrayBuffer }) => void): void;
+    onError(listener: (result: { errMsg: string }) => void): void;
+    onClose(listener: (result: { code: number; reason: string }) => void): void;
+    send(options: WebSocketCallbacks & { data: string | ArrayBuffer }): void;
+    close(options?: WebSocketCallbacks & { code?: number; reason?: string }): void;
+  }
+
   interface Device {
     address(options?: PortOption): Address;
     url(path?: string, options?: PortOption & { https?: boolean }): string;
     request(path?: string, init?: RequestInit, options?: PortOption & { https?: boolean }): Promise<RequestResult>;
     json<T = unknown>(path?: string, init?: RequestInit, options?: PortOption & { https?: boolean }): Promise<T>;
-    webSocket(path?: string, options?: PortOption & { tls?: boolean; protocols?: string[]; header?: Record<string, string> }): any;
+    webSocket(path?: string, options?: PortOption & { tls?: boolean; protocols?: string[]; header?: Record<string, string> }): WebSocket;
+    /** A wx.TCPSocket that connects after the current task, so listeners added right away see every event. */
     tcp(options?: PortOption): any;
     udp(options?: PortOption): Udp;
     rename(name: string): Promise<string>;

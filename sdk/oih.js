@@ -290,23 +290,368 @@ function json(path, init, options) {
   });
 }
 
-/** wx.connectSocket to the device; returns the SocketTask. */
+/**
+ * A WebSocket to the device with the interface of a wx SocketTask (onOpen,
+ * onMessage, onError, onClose, send, close). With `tls` it is
+ * wx.connectSocket to wss://; without, a WebSocket client over
+ * wx.createTCPSocket, because containers only open wss:// themselves.
+ */
 function webSocket(path, options) {
   var settings = options || {};
   var target = address(settings);
-  var scheme = settings.tls ? 'wss' : 'ws';
-  return wxApi().connectSocket({
-    url: scheme + '://' + authority(target) + devicePath(path),
-    protocols: settings.protocols,
-    header: settings.header,
-  });
+  if (settings.tls) {
+    var task = wxApi().connectSocket({
+      url: 'wss://' + authority(target) + devicePath(path),
+      protocols: settings.protocols,
+      header: settings.header,
+      success: function () {},
+      fail: function () {},
+    });
+    if (!task) throw OihError('unsupported', 'wx.connectSocket did not return a SocketTask');
+    return task;
+  }
+  return tcpWebSocket(target, devicePath(path), settings);
 }
 
-/** wx.createTCPSocket connected to the device; returns the TCPSocket. */
+// ------------------------------------------- WebSocket over TCP (RFC 6455)
+
+var WS_CONNECTING = 0;
+var WS_OPEN = 1;
+var WS_CLOSING = 2;
+var WS_CLOSED = 3;
+var WS_MAX_MESSAGE = 16 * 1024 * 1024;
+var WS_MAX_HANDSHAKE = 16 * 1024;
+var WS_CLOSE_TIMEOUT_MS = 3000;
+
+function encodeUtf8(text) {
+  var bytes = [];
+  var source = String(text);
+  for (var i = 0; i < source.length; i++) {
+    var code = source.codePointAt(i);
+    if (code > 0xffff) i++;
+    if (code < 0x80) {
+      bytes.push(code);
+    } else if (code < 0x800) {
+      bytes.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
+    } else if (code < 0x10000) {
+      bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
+    } else {
+      bytes.push(
+        0xf0 | (code >> 18),
+        0x80 | ((code >> 12) & 0x3f),
+        0x80 | ((code >> 6) & 0x3f),
+        0x80 | (code & 0x3f),
+      );
+    }
+  }
+  return new Uint8Array(bytes);
+}
+
+var BASE64_STANDARD = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+function encodeBase64(bytes) {
+  var out = '';
+  for (var i = 0; i < bytes.length; i += 3) {
+    var chunk = (bytes[i] << 16) | ((bytes[i + 1] || 0) << 8) | (bytes[i + 2] || 0);
+    out += BASE64_STANDARD.charAt((chunk >> 18) & 63) + BASE64_STANDARD.charAt((chunk >> 12) & 63);
+    out += i + 1 < bytes.length ? BASE64_STANDARD.charAt((chunk >> 6) & 63) : '=';
+    out += i + 2 < bytes.length ? BASE64_STANDARD.charAt(chunk & 63) : '=';
+  }
+  return out;
+}
+
+function randomBytes(count) {
+  var bytes = new Uint8Array(count);
+  for (var i = 0; i < count; i++) bytes[i] = Math.floor(Math.random() * 256);
+  return bytes;
+}
+
+function concatBytes(a, b) {
+  var out = new Uint8Array(a.length + b.length);
+  out.set(a, 0);
+  out.set(b, a.length);
+  return out;
+}
+
+/** Bytes of what a container hands over or a caller sends: ArrayBuffer, view or string. */
+function bytesOf(data) {
+  if (Object.prototype.toString.call(data) === '[object ArrayBuffer]') return new Uint8Array(data);
+  if (ArrayBuffer.isView(data)) return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+  if (typeof data === 'string') return encodeUtf8(data);
+  return new Uint8Array(0);
+}
+
+function toArrayBuffer(bytes) {
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+}
+
+/** One masked frame from the client (RFC 6455 5.2). Payloads stay below 4 GiB. */
+function wsFrame(opcode, payload) {
+  var length = payload.length;
+  var extra = length > 0xffff ? 8 : length > 125 ? 2 : 0;
+  var out = new Uint8Array(2 + extra + 4 + length);
+  out[0] = 0x80 | opcode;
+  var offset = 2;
+  if (extra === 8) {
+    out[1] = 0x80 | 127;
+    out[6] = (length >>> 24) & 0xff;
+    out[7] = (length >>> 16) & 0xff;
+    out[8] = (length >>> 8) & 0xff;
+    out[9] = length & 0xff;
+    offset = 10;
+  } else if (extra === 2) {
+    out[1] = 0x80 | 126;
+    out[2] = (length >> 8) & 0xff;
+    out[3] = length & 0xff;
+    offset = 4;
+  } else {
+    out[1] = 0x80 | length;
+  }
+  var mask = randomBytes(4);
+  out.set(mask, offset);
+  offset += 4;
+  for (var i = 0; i < length; i++) out[offset + i] = payload[i] ^ mask[i & 3];
+  return out;
+}
+
+function settle(options, errMsg) {
+  if (errMsg) {
+    if (typeof options.fail === 'function') options.fail({ errMsg: errMsg });
+  } else if (typeof options.success === 'function') {
+    options.success({ errMsg: 'ok' });
+  }
+  if (typeof options.complete === 'function') options.complete({ errMsg: errMsg || 'ok' });
+}
+
+/** A ws:// client on a wx TCPSocket, with the interface of a SocketTask. */
+function tcpWebSocket(target, path, settings) {
+  var socket = wxApi().createTCPSocket();
+  var listeners = { open: [], message: [], error: [], close: [] };
+  var state = WS_CONNECTING;
+  var buffer = new Uint8Array(0);
+  var fragments = null;
+  var fragmentOpcode = 0;
+  var closeSent = false;
+  var closeTimer = null;
+
+  function emit(name, value) {
+    var list = listeners[name].slice();
+    for (var i = 0; i < list.length; i++) {
+      try {
+        list[i](value);
+      } catch (error) {
+        console.error(error);
+      }
+    }
+  }
+
+  function write(bytes) {
+    socket.write(toArrayBuffer(bytes));
+  }
+
+  function finish(code, reason) {
+    if (state === WS_CLOSED) return;
+    state = WS_CLOSED;
+    if (closeTimer !== null) clearTimeout(closeTimer);
+    try {
+      socket.close();
+    } catch (error) {
+      // Already closed.
+    }
+    emit('close', { code: code, reason: reason });
+  }
+
+  function fail(message) {
+    if (state === WS_CLOSED) return;
+    emit('error', { errMsg: message });
+    finish(1006, message);
+  }
+
+  function sendClose(code, reason) {
+    if (closeSent) return;
+    closeSent = true;
+    var text = encodeUtf8(reason || '');
+    var payload = new Uint8Array(2 + text.length);
+    payload[0] = (code >> 8) & 0xff;
+    payload[1] = code & 0xff;
+    payload.set(text, 2);
+    write(wsFrame(8, payload));
+  }
+
+  function handshake() {
+    var lines = [
+      'GET ' + path + ' HTTP/1.1',
+      'Host: ' + authority(target),
+      'Upgrade: websocket',
+      'Connection: Upgrade',
+      'Sec-WebSocket-Key: ' + encodeBase64(randomBytes(16)),
+      'Sec-WebSocket-Version: 13',
+    ];
+    if (settings.protocols && settings.protocols.length > 0) {
+      lines.push('Sec-WebSocket-Protocol: ' + settings.protocols.join(', '));
+    }
+    var header = settings.header || {};
+    var names = Object.keys(header);
+    for (var i = 0; i < names.length; i++) {
+      if (/^[A-Za-z0-9-]+$/.test(names[i]) && !/[\r\n]/.test(String(header[names[i]]))) {
+        lines.push(names[i] + ': ' + header[names[i]]);
+      }
+    }
+    write(encodeUtf8(lines.join('\r\n') + '\r\n\r\n'));
+  }
+
+  /** Reads the answer to the handshake; true once the WebSocket is open. */
+  function readHandshake() {
+    for (var i = 3; i < buffer.length; i++) {
+      if (buffer[i - 3] === 13 && buffer[i - 2] === 10 && buffer[i - 1] === 13 && buffer[i] === 10) {
+        var head = decodeUtf8(buffer.subarray(0, i + 1));
+        buffer = buffer.subarray(i + 1);
+        var status = /^HTTP\/1\.[01] (\d{3})/.exec(head);
+        if (!status || status[1] !== '101') {
+          fail('the device refused the WebSocket: ' + head.split('\r\n')[0]);
+          return false;
+        }
+        state = WS_OPEN;
+        emit('open', { header: {} });
+        return true;
+      }
+    }
+    if (buffer.length > WS_MAX_HANDSHAKE) fail('the answer to the WebSocket handshake is too long');
+    return false;
+  }
+
+  function handleFrame(fin, opcode, payload) {
+    if (opcode === 8) {
+      var code = payload.length >= 2 ? (payload[0] << 8) | payload[1] : 1005;
+      var reason = payload.length > 2 ? decodeUtf8(payload.subarray(2)) : '';
+      sendClose(code === 1005 ? 1000 : code, '');
+      finish(code, reason);
+      return;
+    }
+    if (opcode === 9) {
+      write(wsFrame(10, payload));
+      return;
+    }
+    if (opcode === 10) return;
+    if (opcode === 0) {
+      if (!fragments) return fail('a continuation frame without a message');
+      fragments = concatBytes(fragments, payload);
+    } else if (opcode === 1 || opcode === 2) {
+      if (fragments) return fail('a new message inside a fragmented one');
+      fragments = payload;
+      fragmentOpcode = opcode;
+    } else {
+      return fail('unknown WebSocket opcode ' + opcode);
+    }
+    if (fragments.length > WS_MAX_MESSAGE) return fail('a WebSocket message larger than 16 MiB');
+    if (!fin) return;
+    var data = fragments;
+    fragments = null;
+    emit('message', { data: fragmentOpcode === 1 ? decodeUtf8(data) : toArrayBuffer(data) });
+  }
+
+  function readFrames() {
+    while (state === WS_OPEN || state === WS_CLOSING) {
+      if (buffer.length < 2) return;
+      var fin = (buffer[0] & 0x80) !== 0;
+      var opcode = buffer[0] & 0x0f;
+      var masked = (buffer[1] & 0x80) !== 0;
+      var length = buffer[1] & 0x7f;
+      var offset = 2;
+      if (length === 126) {
+        if (buffer.length < 4) return;
+        length = (buffer[2] << 8) | buffer[3];
+        offset = 4;
+      } else if (length === 127) {
+        if (buffer.length < 10) return;
+        if (buffer[2] || buffer[3] || buffer[4] || buffer[5]) return fail('a WebSocket frame larger than 4 GiB');
+        length = buffer[6] * 0x1000000 + ((buffer[7] << 16) | (buffer[8] << 8) | buffer[9]);
+        offset = 10;
+      }
+      if (length > WS_MAX_MESSAGE) return fail('a WebSocket message larger than 16 MiB');
+      var maskOffset = offset;
+      if (masked) offset += 4;
+      if (buffer.length < offset + length) return;
+      var payload = buffer.slice(offset, offset + length);
+      if (masked) {
+        for (var i = 0; i < length; i++) payload[i] ^= buffer[maskOffset + (i & 3)];
+      }
+      buffer = buffer.subarray(offset + length);
+      handleFrame(fin, opcode, payload);
+    }
+  }
+
+  socket.onConnect(handshake);
+  socket.onMessage(function (result) {
+    if (state === WS_CLOSED) return;
+    buffer = concatBytes(buffer, bytesOf(result && result.message));
+    if (state === WS_CONNECTING && !readHandshake()) return;
+    readFrames();
+  });
+  socket.onError(function (result) {
+    fail((result && result.errMsg) || 'the TCP connection failed');
+  });
+  socket.onClose(function () {
+    finish(1006, 'the connection was closed');
+  });
+  socket.connect({ address: target.host, port: target.port });
+
+  function subscribe(name) {
+    return function (listener) {
+      if (typeof listener === 'function') listeners[name].push(listener);
+    };
+  }
+
+  var task = {
+    onOpen: subscribe('open'),
+    onMessage: subscribe('message'),
+    onError: subscribe('error'),
+    onClose: subscribe('close'),
+    send: function (options) {
+      var settings = options || {};
+      if (state !== WS_OPEN) {
+        settle(settings, 'sendSocketMessage:fail WebSocket is not connected');
+        return;
+      }
+      var text = typeof settings.data === 'string';
+      write(wsFrame(text ? 1 : 2, bytesOf(settings.data)));
+      settle(settings);
+    },
+    close: function (options) {
+      var settings = options || {};
+      var code = settings.code || 1000;
+      if (state === WS_OPEN) {
+        state = WS_CLOSING;
+        sendClose(code, settings.reason);
+        closeTimer = setTimeout(function () {
+          finish(code, settings.reason || '');
+        }, WS_CLOSE_TIMEOUT_MS);
+      } else if (state === WS_CONNECTING) {
+        finish(code, settings.reason || '');
+      }
+      settle(settings);
+    },
+  };
+  Object.defineProperty(task, 'readyState', {
+    enumerable: true,
+    get: function () {
+      return state;
+    },
+  });
+  return task;
+}
+
+/**
+ * wx.createTCPSocket to the device; returns the TCPSocket. It connects after
+ * the current task, so that listeners registered right away (onConnect,
+ * onMessage, onError, onClose) are in place before the container answers.
+ */
 function tcp(options) {
   var target = address(options);
   var socket = wxApi().createTCPSocket();
-  socket.connect({ address: target.host, port: target.port });
+  setTimeout(function () {
+    socket.connect({ address: target.host, port: target.port });
+  }, 0);
   return socket;
 }
 

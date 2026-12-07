@@ -11,18 +11,23 @@ and what the reviewers look at. How to write one is in
    touches nothing else. (Changes to the standard, the SDK or the tools go
    into a pull request of their own.)
 2. `npm run validate -- plugins/<id>` passes. It checks, among other things:
-   - the manifest conforms to the standard, with no members the standard does
-     not define;
-   - the directory is named after the `id`;
+   - `oih.plugin.json` conforms to the standard, with no members the standard
+     does not define;
+   - the directory is named after the `id`, and `appid` in
+     `project.config.json` is the `id` with `.` replaced by `_`;
+   - `app.json` lists the pages, and the first page exists;
+   - every `utils/oih.js` (or wherever you keep it) is an unchanged copy of
+     `sdk/oih.js`;
+   - the mini program compiles with the Dimina compiler;
    - `description`, `license` and `icon` are there; the icon is a square PNG of
      96 to 512 pixels and at most 100 KiB;
    - the package has at most 500 files and 8 MiB, and only file names the
      standard allows;
    - no model or mDNS type that you claim belongs to a plugin built into the
      app ([`reserved.json`](reserved.json)) or to another mini program.
-3. You tried it in the app (`npm run pack`, then *Install from file*), on at
-   least one platform, against the real device or service. Say which in the
-   pull request.
+3. You tried it in Dimina Desktop (`npm run dev`) and in the app
+   (`npm run pack`, then *Install from file*), on at least one platform,
+   against the real device or service. Say which in the pull request.
 4. For an update: `version` is higher than the published one. A published
    version never changes.
 
@@ -42,10 +47,13 @@ and what the reviewers look at. How to write one is in
 
 **Content**
 
-- Everything the page needs is in the package: no scripts, styles or fonts
-  from the internet (the app would not load them anyway). Commit the built
-  files; if they are minified or generated, link the source in `homepage`.
-- Ask only for the permissions you use. `permissions.internet` needs a reason
+- Everything the mini program needs is in the package: no scripts, styles or
+  fonts from the internet. Commit the source (WXML, WXSS, JavaScript); if
+  parts of it are minified or generated, link their source in `homepage`.
+- Ask only for the permissions you use. The Dimina container does not enforce
+  them: a mini program can reach any address, so the review does. Talk only
+  to the device you were opened for (and its `permissions.ports`) and to the
+  origins of `permissions.internet`. `permissions.internet` needs a reason
   in the pull request: which service, what is sent to it, and why the mini
   program cannot work without it. Mini programs that only talk to the device
   are reviewed much faster.
@@ -65,10 +73,13 @@ and what the reviewers look at. How to write one is in
 - It copes with a device that does not answer: a message, not a blank page.
 - Texts the user sees go through `oih.localize` when you provide more than one
   language.
+- It works where the extension module is missing (the desktop runtime):
+  `oih.device.rename` and `oih.ui.showDeviceInfo` fail with `unsupported`
+  there.
 
 ## Review
 
-A maintainer reads the manifest and the code, and tries the mini program when
+A maintainer reads `oih.plugin.json` and the code, and tries the mini program when
 a device or a simulator for it is available. Expect questions about
 permissions and about anything that is hard to read; unreadable (obfuscated)
 code is not accepted. We may ask for changes, and we may decline a mini
@@ -81,7 +92,7 @@ index).
 ## Changing or removing a mini program
 
 - The author of a mini program — whoever submitted it, or whoever the
-  `author` in its manifest names — may update it or ask for its removal at any
+  `author` in its `oih.plugin.json` names — may update it or ask for its removal at any
   time.
 - The maintainers remove a mini program that breaks these rules, that is
   reported to misbehave, or whose device makers ask for it with good reason.

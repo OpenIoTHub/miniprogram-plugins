@@ -2,13 +2,13 @@
 
 [English](README.md)
 
-小程序是任何人都可以为[云亿连（OpenIoTHub）](https://github.com/OpenIoTHub)应用编写的插件：一个小网页（HTML、CSS、JavaScript），应用在需要时下载，在沙箱里运行，用来控制一台设备或一个服务。应用把被打开的设备交给小程序——地址、端口、TXT 记录——并提供经 HTTP、WebSocket、TCP、UDP 与它通信的通道；设备在远程网络里、在 OpenIoTHub 网关后面时同样可用。
+小程序是任何人都可以为[云亿连（OpenIoTHub）](https://github.com/OpenIoTHub)应用编写的插件，用来控制一台设备或一个服务。它是一个标准的微信风格小程序（`app.json`，WXML、WXSS、JavaScript 页面），再加一个说明它打开什么的 `oih.plugin.json`。小程序用 [Dimina（星河）](https://github.com/didi/dimina)编译器编译，应用在 Dimina 容器里运行它：Android 和 iOS 上是原生容器，macOS、Windows、Linux 上是 Dimina Desktop 运行时。应用把被打开的设备交给小程序——地址、端口、TXT 记录——小程序用标准 `wx` API 经 HTTP、WebSocket、TCP、UDP 与它通信；设备在远程网络里、在 OpenIoTHub 网关后面时同样可用。
 
 本仓库包含：
 
 - **插件标准**：[docs/STANDARD.md](docs/STANDARD.md)、[`schema/`](schema) 里的 JSON Schema、[`tests/fixtures/`](tests/fixtures) 里的一致性用例；
-- 小程序使用的 **SDK**：[`sdk/sdk.js`](sdk/sdk.js)，说明见 [docs/API.md](docs/API.md)；
-- 编写、校验、打包小程序的**工具**：[`tools/`](tools)；
+- 小程序复制进自己包里使用的**辅助库**：[`sdk/oih.js`](sdk/oih.js) 及其类型 [`sdk/oih.d.ts`](sdk/oih.d.ts)，说明见 [docs/API.md](docs/API.md)；
+- 编写、编译、校验、打包小程序的**工具**：[`tools/`](tools)；
 - **小程序本身**：[`plugins/`](plugins) 下每个目录都是经 Pull Request 提交、审核通过的，并发布在应用读取的目录里。
 
 文档正文是英文的（与 Schema、工具的输出一致）；本页是中文概览。
@@ -25,9 +25,12 @@
 
 ## 写一个小程序
 
+需要 Node.js 22.22.3 或更高版本（Dimina 编译器的要求）；要看到小程序运行，还需要 Dimina Desktop 运行时 1.9.2（获取方式见 [DEVELOPING.md](docs/DEVELOPING.md#3-run-it-on-your-computer)）。
+
 ```bash
 npm install
 npm run new -- io.github.yourname.devices.lamp --author "你的名字"
+export DIMINA_RUNTIME="/path/to/Dimina Desktop"
 npm run dev -- plugins/io.github.yourname.devices.lamp --device 192.168.1.20:80
 ```
 
@@ -36,17 +39,17 @@ npm run dev -- plugins/io.github.yourname.devices.lamp --device 192.168.1.20:80
 | 命令 | 作用 |
 | --- | --- |
 | `npm run new -- <id> --author <名字>` | 从模板新建一个小程序 |
-| `npm run dev -- <目录> --device <主机:端口>` | 在浏览器里对着一台设备运行它（开发宿主代替应用） |
+| `npm run dev -- <目录> --device <主机:端口>` | 编译后在 Dimina Desktop 里对着一台设备运行它（带上应用会给的启动上下文），改动后自动重新构建 |
 | `npm run demo-device` | 一台用来开发的模拟设备 |
-| `npm run validate [-- <目录>…]` | 按标准和提交规则校验 |
-| `npm run pack -- <目录>` | 打成应用可以"从文件安装"的 zip |
+| `npm run validate [-- <目录>…]` | 按标准和提交规则校验，并编译 |
+| `npm run pack -- <目录>` | 打成应用可以"从文件安装"的 Dimina 包（zip） |
 | `npm run build` | 构建目录（`dist/`：`index.json`、包、图标） |
 | `npm run serve` | 在本机发布构建好的目录，供应用指向它 |
-| `npm test` | 工具、SDK、模拟设备的测试 |
+| `npm test` | 工具、辅助库、模拟设备的测试 |
 
 ## 目录与应用
 
-`npm run build` 把 `plugins/` 构建成目录：`index.json`（全部清单）加上每个小程序的 zip 与图标。[发布流程](.github/workflows/publish.yml)在每次推送到 `main` 时构建并提交到 `dist` 分支；已发布的包不会被改动，只会增加。
+`npm run build` 把 `plugins/` 构建成目录：`index.json`（`indexVersion` 2，含全部声明）加上每个小程序的 Dimina 包（zip）与图标。[发布流程](.github/workflows/publish.yml)在每次推送到 `main` 时构建并提交到 `dist` 分支；已发布的包不会被改动，只会增加。
 
 应用从该分支的几个地址读取 `index.json`（先 jsDelivr 镜像，最后 GitHub）。地址可以更换：构建应用时用 `--dart-define=OIH_MINIPROGRAM_CATALOG=<地址>[,<地址>…]`，或在应用里「我的 → 小程序 → 目录地址」。任何能发布 `npm run build` 输出的静态文件服务都可以当目录。
 
@@ -58,4 +61,4 @@ npm run dev -- plugins/io.github.yourname.devices.lamp --device 192.168.1.20:80
 
 ## 许可证
 
-标准、SDK、工具与示例采用 [MIT 许可证](LICENSE)。`plugins/` 下的每个小程序采用它自己的清单里写明的许可证。
+标准、辅助库、工具与示例采用 [MIT 许可证](LICENSE)。`plugins/` 下的每个小程序采用它自己的 `oih.plugin.json` 里写明的许可证。

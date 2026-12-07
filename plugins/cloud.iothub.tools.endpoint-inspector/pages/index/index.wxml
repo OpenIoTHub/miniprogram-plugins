@@ -1,0 +1,71 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="card">
+    <text class="muted">{{error}}</text>
+  </view>
+  <block wx:else>
+    <view class="card">
+      <text class="title">{{name}}</text>
+      <view wx:for="{{facts}}" wx:key="label" class="row">
+        <text class="muted">{{item.label}}</text>
+        <text class="value">{{item.value}}</text>
+      </view>
+    </view>
+
+    <view class="tabs">
+      <view wx:for="{{tabs}}" wx:key="id" class="tab {{item.id === tab ? 'selected' : ''}}" data-tab="{{item.id}}" bindtap="onTab">{{item.label}}</view>
+    </view>
+
+    <view wx:if="{{tab === 'http'}}" class="card">
+      <view class="line">
+        <picker mode="selector" range="{{methods}}" value="{{methodIndex}}" bindchange="onMethod">
+          <view class="picker">{{methods[methodIndex]}}</view>
+        </picker>
+        <input class="field" value="{{path}}" bindinput="onPath" confirm-type="send" bindconfirm="onHttpSend" />
+        <button class="primary" size="mini" bindtap="onHttpSend">{{t.send}}</button>
+      </view>
+      <view class="option">
+        <text>{{t.tls}}</text>
+        <switch checked="{{https}}" bindchange="onHttps" />
+      </view>
+      <textarea class="body" value="{{body}}" placeholder="{{t.bodyHint}}" bindinput="onBody" />
+      <text wx:if="{{answer}}" class="log">{{answer}}</text>
+    </view>
+
+    <view wx:if="{{tab === 'tcp'}}" class="card">
+      <view class="line">
+        <button class="primary" size="mini" bindtap="onTcpConnect">{{tcpState === 'closed' ? t.connect : t.disconnect}}</button>
+        <text class="chip">{{t[tcpState]}}</text>
+      </view>
+      <view class="line">
+        <input class="field" value="{{tcpInput}}" bindinput="onTcpInput" confirm-type="send" bindconfirm="onTcpSend" />
+        <button class="primary" size="mini" bindtap="onTcpSend">{{t.send}}</button>
+      </view>
+      <view class="option">
+        <text>{{t.hex}}</text>
+        <switch checked="{{tcpHex}}" bindchange="onTcpHex" />
+      </view>
+      <view class="option">
+        <text>{{t.newline}}</text>
+        <switch checked="{{tcpNewline}}" bindchange="onTcpNewline" />
+      </view>
+      <text wx:if="{{tcpLog}}" class="log">{{tcpLog}}</text>
+    </view>
+
+    <view wx:if="{{tab === 'udp'}}" class="card">
+      <view class="line">
+        <input class="field" value="{{udpInput}}" bindinput="onUdpInput" confirm-type="send" bindconfirm="onUdpSend" />
+        <button class="primary" size="mini" bindtap="onUdpSend">{{t.send}}</button>
+      </view>
+      <view class="option">
+        <text>{{t.hex}}</text>
+        <switch checked="{{udpHex}}" bindchange="onUdpHex" />
+      </view>
+      <text wx:if="{{udpLog}}" class="log">{{udpLog}}</text>
+    </view>
+
+    <view wx:if="{{tab === 'context'}}" class="card">
+      <button class="plain" size="mini" bindtap="onCopy">{{t.copy}}</button>
+      <text class="log">{{contextText}}</text>
+    </view>
+  </block>
+</view>

@@ -2,16 +2,52 @@
 // records what the helper asks of it.
 
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
+import { createConnection, createServer } from 'node:net';
 import { test } from 'node:test';
 import vm from 'node:vm';
 
 import { encodeContext } from '../tools/lib/context.mjs';
+import { DemoDevice } from '../tools/lib/demo-device.mjs';
 
 const SOURCE = readFileSync(new URL('../sdk/oih.js', import.meta.url), 'utf8');
 
 /** A value of the helper's realm as a plain value of this one. */
 const plain = (value) => JSON.parse(JSON.stringify(value));
+
+/**
+ * A wx TCPSocket on a real TCP connection (node:net), with the events of the
+ * container: onConnect, onMessage({ message: ArrayBuffer }), onError, onClose.
+ */
+function netSocket(calls) {
+  const listeners = { connect: [], message: [], error: [], close: [] };
+  const emit = (name, value) => listeners[name].forEach((listener) => listener(value));
+  let connection = null;
+  return {
+    onConnect: (listener) => listeners.connect.push(listener),
+    onMessage: (listener) => listeners.message.push(listener),
+    onError: (listener) => listeners.error.push(listener),
+    onClose: (listener) => listeners.close.push(listener),
+    connect(target) {
+      calls.push(['tcp.connect', target]);
+      connection = createConnection(target.port, target.address, () => emit('connect', {}));
+      connection.on('data', (data) => {
+        emit('message', { message: data.buffer.slice(data.byteOffset, data.byteOffset + data.length) });
+      });
+      connection.on('error', (error) => emit('error', { errMsg: error.message }));
+      connection.on('close', () => emit('close', {}));
+    },
+    write(data) {
+      calls.push(['tcp.write']);
+      connection.write(Buffer.from(typeof data === 'string' ? data : new Uint8Array(data)));
+    },
+    close() {
+      calls.push(['tcp.close']);
+      connection?.end();
+    },
+  };
+}
 
 /** A fake `wx`: every call is recorded; `answers` decides how a call ends. */
 function fakeWx(answers = {}) {
@@ -43,9 +79,8 @@ function fakeWx(answers = {}) {
         options.success?.({ keys: [...storage.keys()] });
       },
       createTCPSocket() {
-        const socket = { connect: (target) => calls.push(['tcp.connect', target]) };
         calls.push(['createTCPSocket']);
-        return socket;
+        return netSocket(calls);
       },
       createUDPSocket() {
         calls.push(['createUDPSocket']);
@@ -79,9 +114,11 @@ function fakeWx(answers = {}) {
 /** Loads oih.js as a CommonJS module in a fresh context with `wx`. */
 function load(wx) {
   const module = { exports: {} };
-  vm.runInNewContext(SOURCE, { module, exports: module.exports, wx, Promise, console }, {
-    filename: 'oih.js',
-  });
+  vm.runInNewContext(
+    SOURCE,
+    { module, exports: module.exports, wx, Promise, console, setTimeout, clearTimeout },
+    { filename: 'oih.js' },
+  );
   return module.exports;
 }
 
@@ -192,20 +229,161 @@ test('request and json go to the device through wx.request', async () => {
   await assert.rejects(oih.device.request('/', {}, { port: 9 }), { code: 'permission_denied' });
 });
 
-test('WebSocket, TCP and UDP use the standard sockets with the device address', () => {
+/** Launches with the endpoint (and granted ports) at the given addresses. */
+function launchedAt(port, ports = {}) {
+  const fake = fakeWx();
+  const oih = load(fake.wx);
+  const endpoint = { ...CONTEXT.endpoint, port, remoteHost: null, remotePort: null, origin: 'lan' };
+  oih.init({ query: { oih: encodeContext({ ...CONTEXT, endpoint, ports }) } });
+  return { oih, ...fake };
+}
+
+/** A TCP server on 127.0.0.1 that hands every connection to `handle`. */
+async function tcpServer(t, handle) {
+  const server = createServer(handle);
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  return server.address().port;
+}
+
+test('wss:// is the container\'s own WebSocket', () => {
   const { oih, calls } = launched();
-  oih.device.webSocket('/events', { tls: true, protocols: ['v1'] });
+  const task = oih.device.webSocket('/events', { tls: true, protocols: ['v1'] });
+  assert.equal(task.task, true);
   const [name, options] = calls.at(-1);
   assert.equal(name, 'connectSocket');
   assert.equal(options.url, 'wss://127.0.0.1:40001/events');
   assert.deepEqual([...options.protocols], ['v1']);
-  oih.device.tcp({ port: 23 });
-  assert.deepEqual(plain(calls.at(-1)), ['tcp.connect', { address: '127.0.0.1', port: 40002 }]);
+});
+
+test('TCP connects after the current task, to a granted port', async (t) => {
+  const port = await tcpServer(t, (connection) => connection.end('hello\n'));
+  const { oih, calls } = launchedAt(40001, { 23: { host: '127.0.0.1', port } });
+  const socket = oih.device.tcp({ port: 23 });
+  assert.ok(!calls.some(([name]) => name === 'tcp.connect'), 'not connected yet');
+  const received = await new Promise((resolve) => {
+    // Registered after tcp() returned, and still in time.
+    socket.onConnect(() => calls.push(['connected']));
+    socket.onMessage((result) => resolve(Buffer.from(result.message).toString()));
+  });
+  assert.equal(received, 'hello\n');
+  assert.deepEqual(plain(calls.find(([name]) => name === 'tcp.connect')), [
+    'tcp.connect',
+    { address: '127.0.0.1', port },
+  ]);
+  assert.ok(calls.some(([name]) => name === 'connected'));
+});
+
+test('UDP sends datagrams to the device', () => {
+  const { oih, calls } = launched();
   const udp = oih.device.udp();
   udp.send('ping');
   assert.deepEqual(plain(calls.at(-1)), ['udp.send', { address: '127.0.0.1', port: 40001, message: 'ping' }]);
   udp.close();
   assert.deepEqual(plain(calls.at(-1)), ['udp.close']);
+});
+
+test('ws:// runs over TCP: the demo device pushes its state', async (t) => {
+  const device = new DemoDevice();
+  await device.listen(0);
+  t.after(() => device.close());
+  const { oih } = launchedAt(device.port);
+  const socket = oih.device.webSocket('/events', { protocols: [] });
+  assert.equal(socket.readyState, 0);
+  const messages = [];
+  await new Promise((resolve, reject) => {
+    socket.onError((error) => reject(new Error(error.errMsg)));
+    socket.onMessage((message) => {
+      messages.push(JSON.parse(message.data));
+      if (messages.length === 1) device.setOn(true);
+      if (messages.length === 2) resolve();
+    });
+  });
+  assert.equal(socket.readyState, 1);
+  assert.deepEqual(messages.map((status) => status.on), [false, true]);
+  const closed = new Promise((resolve) => socket.onClose(resolve));
+  socket.close({ code: 1000, reason: 'bye' });
+  assert.equal((await closed).code, 1000);
+  assert.equal(socket.readyState, 3);
+});
+
+/** Masked client frames with short payloads in `data`: `[opcode, payload hex]`. */
+function clientFrames(data) {
+  const frames = [];
+  for (let at = 0; at < data.length; ) {
+    assert.equal(data[at + 1] & 0x80, 0x80, 'client frames are masked');
+    const length = data[at + 1] & 0x7f;
+    assert.ok(length < 126);
+    const mask = data.subarray(at + 2, at + 6);
+    const payload = Buffer.from(data.subarray(at + 6, at + 6 + length).map((byte, i) => byte ^ mask[i & 3]));
+    frames.push([data[at] & 0x0f, payload.toString('hex')]);
+    at += 6 + length;
+  }
+  return frames;
+}
+
+test('ws:// frames: fragments, binary, ping and the closing handshake', async (t) => {
+  let request = '';
+  let frames = Buffer.alloc(0);
+  let ended;
+  const deviceSawEnd = new Promise((resolve) => (ended = resolve));
+  const port = await tcpServer(t, (connection) => {
+    let handshaken = false;
+    connection.on('end', () => {
+      connection.end();
+      ended();
+    });
+    connection.on('data', (data) => {
+      if (!handshaken) {
+        handshaken = true;
+        request = data.toString().split('\r\n')[0];
+        connection.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n');
+        // "héllo" in two fragments, a ping, 300 bytes of binary data (16-bit length), a close.
+        const text = Buffer.from('héllo');
+        connection.write(Buffer.concat([Buffer.from([0x01, 3]), text.subarray(0, 3)]));
+        connection.write(Buffer.from([0x89, 2, 0x61, 0x62]));
+        connection.write(Buffer.concat([Buffer.from([0x80, text.length - 3]), text.subarray(3)]));
+        const binary = Buffer.alloc(300, 7);
+        connection.write(Buffer.concat([Buffer.from([0x82, 126, 1, 44]), binary]));
+        connection.write(Buffer.from([0x88, 5, 0x0f, 0xa0, 0x62, 0x79, 0x65]));
+        return;
+      }
+      frames = Buffer.concat([frames, data]);
+    });
+  });
+  const { oih } = launchedAt(port);
+  const socket = oih.device.webSocket('/x');
+  const messages = [];
+  socket.onMessage((message) => {
+    messages.push(typeof message.data === 'string' ? message.data : Buffer.from(message.data).length);
+  });
+  const closed = await new Promise((resolve) => socket.onClose(resolve));
+  assert.deepEqual(messages, ['héllo', 300]);
+  assert.deepEqual(plain(closed), { code: 4000, reason: 'bye' });
+  await deviceSawEnd;
+  assert.equal(request, 'GET /x HTTP/1.1');
+  // The pong echoes the ping; the close is answered with the same code.
+  assert.deepEqual(clientFrames(frames), [
+    [10, '6162'],
+    [8, '0fa0'],
+  ]);
+});
+
+test('ws:// refused by the device: error, then close with 1006', async (t) => {
+  const port = await tcpServer(t, (connection) => {
+    connection.once('data', () => connection.end('HTTP/1.1 404 Not Found\r\n\r\n'));
+  });
+  const { oih } = launchedAt(port);
+  const socket = oih.device.webSocket('/missing');
+  const errors = [];
+  socket.onError((error) => errors.push(error.errMsg));
+  const closed = await new Promise((resolve) => socket.onClose(resolve));
+  assert.equal(closed.code, 1006);
+  assert.deepEqual(errors, ['the device refused the WebSocket: HTTP/1.1 404 Not Found']);
+  const failures = [];
+  socket.send({ data: 'late', fail: (result) => failures.push(result.errMsg) });
+  assert.deepEqual(failures, ['sendSocketMessage:fail WebSocket is not connected']);
 });
 
 test('extension events: result, error codes, and unsupported without the module', async () => {

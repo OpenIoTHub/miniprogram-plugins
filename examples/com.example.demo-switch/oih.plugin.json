@@ -1,8 +1,8 @@
 {
-  "$schema": "../../schema/manifest.schema.json",
-  "apiLevel": 1,
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
   "id": "com.example.demo-switch",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "name": {
     "en": "Demo switch",
     "zh": "演示开关"
@@ -19,7 +19,6 @@
   "license": "MIT",
   "category": "device",
   "icon": "icon.png",
-  "entry": "index.html",
   "match": {
     "mdnsTypes": ["_oih-demo._tcp"],
     "openWith": {
@@ -27,6 +26,6 @@
     }
   },
   "permissions": {
-    "ports": true
+    "ports": [8267]
   }
 }

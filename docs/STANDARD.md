@@ -287,6 +287,12 @@ opens the mini program:
 
 The mappings live as long as the mini program runs (5.3).
 
+The Dimina containers (1.9.2) open only `wss://` with `wx.connectSocket`.
+A WebSocket without TLS, which is what devices on a local network and
+tunnelled ports have, runs over `wx.createTCPSocket` instead; the helper's
+`oih.device.webSocket` does this (API.md). A TCP socket delivers its events
+only to listeners registered before `connect` is called.
+
 ### 4.3 The extension module `oih`
 
 On Android and iOS the app registers a Dimina extension module named `oih`,

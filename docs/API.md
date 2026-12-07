@@ -95,15 +95,27 @@ const src = oih.device.url('/snapshot.jpg');               // for <image src="{{
 ### WebSocket
 
 ```js
-const socket = oih.device.webSocket('/events');           // a wx SocketTask
-socket.onMessage(({ data }) => console.log(data));
+const socket = oih.device.webSocket('/events');           // ws:// over TCP
+socket.onOpen(() => socket.send({ data: 'hello' }));
+socket.onMessage(({ data }) => console.log(data));        // string or ArrayBuffer
+socket.onClose(({ code, reason }) => {});
+socket.close({ code: 1000 });
 const secure = oih.device.webSocket('/events', { tls: true, protocols: ['v1'] });
 ```
+
+The containers open only `wss://` with `wx.connectSocket`, and devices on
+the local network rarely have a certificate. So without `tls` the helper
+speaks WebSocket (RFC 6455) itself over `wx.createTCPSocket`. The object it
+returns has the events and methods of a wx `SocketTask` (`onOpen`,
+`onMessage`, `onError`, `onClose`, `send`, `close`) and a `readyState`.
+Messages are limited to 16 MiB; pings are answered. With `tls: true` the
+result is the container's own `wx.connectSocket` task to `wss://`; it throws
+an `unsupported` error when the container cannot open it.
 
 ### Raw TCP
 
 ```js
-const tcp = oih.device.tcp();                 // wx.createTCPSocket(), already connecting
+const tcp = oih.device.tcp();                 // wx.createTCPSocket(); connects after this task
 tcp.onConnect(() => tcp.write('status\n'));
 tcp.onMessage(({ message }) => {
   const bytes = new Uint8Array(message);      // an ArrayBuffer

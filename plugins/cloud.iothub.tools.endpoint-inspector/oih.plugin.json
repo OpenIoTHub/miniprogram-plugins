@@ -1,8 +1,8 @@
 {
-  "$schema": "../../schema/manifest.schema.json",
-  "apiLevel": 1,
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
   "id": "cloud.iothub.tools.endpoint-inspector",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "name": {
     "en": "Port inspector",
     "zh": "端口调试器"
@@ -19,7 +19,6 @@
   "license": "MIT",
   "category": "tool",
   "icon": "icon.png",
-  "entry": "index.html",
   "match": {
     "openWith": {
       "protocols": ["tcp", "udp"],

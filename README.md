@@ -3,21 +3,27 @@
 [简体中文](README.zh-CN.md)
 
 Mini programs are plugins for the [OpenIoTHub](https://github.com/OpenIoTHub)
-app that anyone can write: a small web page (HTML, CSS, JavaScript) that the
-app downloads when it is needed and runs in a sandbox to control one device or
-service. The app gives the mini program the device it was opened for — its
-address, its port, its TXT record — and a way to talk to it over HTTP,
-WebSocket, TCP or UDP, also when the device is in a remote network behind an
-OpenIoTHub gateway.
+app that anyone can write to control one device or service. A mini program
+is a standard WeChat-style mini program (`app.json`, pages of WXML, WXSS and
+JavaScript) plus an `oih.plugin.json` that says what it opens. It is compiled
+with the [Dimina](https://github.com/didi/dimina) compiler, and the app runs
+it in the Dimina container: natively on Android and iOS, in the Dimina
+Desktop runtime on macOS, Windows and Linux. The app hands the mini program
+the device it was opened for — its address, its port, its TXT record — and the
+mini program talks to it with the standard `wx` API over HTTP, WebSocket, TCP
+or UDP, also when the device is in a remote network behind an OpenIoTHub
+gateway.
 
 This repository is
 
 - **the plugin standard**: [docs/STANDARD.md](docs/STANDARD.md), the JSON
   Schemas in [`schema/`](schema) and the conformance cases in
   [`tests/fixtures/`](tests/fixtures);
-- **the SDK** that mini programs use: [`sdk/sdk.js`](sdk/sdk.js), described in
-  [docs/API.md](docs/API.md);
-- **the tools** to write, check and package a mini program, in [`tools/`](tools);
+- **the helper library** that mini programs copy into their package:
+  [`sdk/oih.js`](sdk/oih.js) with its types [`sdk/oih.d.ts`](sdk/oih.d.ts),
+  described in [docs/API.md](docs/API.md);
+- **the tools** to write, compile, check and package a mini program, in
+  [`tools/`](tools);
 - **the mini programs themselves**: every directory in [`plugins/`](plugins)
   was submitted by pull request, reviewed, and is published in the catalog the
   app reads.
@@ -42,9 +48,15 @@ every model and mDNS type has exactly one owner. The details are in
 
 ## Write one
 
+You need Node.js 22.22.3 or later (the Dimina compiler requires it) and, to
+see the mini program run, the Dimina Desktop runtime 1.9.2
+([DEVELOPING.md](docs/DEVELOPING.md#3-run-it-on-your-computer) says where to
+get it).
+
 ```bash
 npm install
 npm run new -- io.github.yourname.devices.lamp --author "Your Name"
+export DIMINA_RUNTIME="/path/to/Dimina Desktop"
 npm run dev -- plugins/io.github.yourname.devices.lamp --device 192.168.1.20:80
 ```
 
@@ -55,18 +67,19 @@ to start (`--demo` brings a simulated one). When it works, open a pull request
 | Command | |
 | --- | --- |
 | `npm run new -- <id> --author <name>` | Start a mini program from the template. |
-| `npm run dev -- <directory> --device <host:port>` | Run it in a browser against a device, with a stand-in for the app. |
+| `npm run dev -- <directory> --device <host:port>` | Compile it, run it in Dimina Desktop against a device with the launch context the app would give, and rebuild on every change. |
 | `npm run demo-device` | A simulated device to develop against. |
-| `npm run validate [-- <directory>…]` | Check mini programs against the standard and the submission rules. |
-| `npm run pack -- <directory>` | Make the zip that the app installs from a file. |
+| `npm run validate [-- <directory>…]` | Check mini programs against the standard and the submission rules, and compile them. |
+| `npm run pack -- <directory>` | Make the Dimina package (zip) that the app installs from a file. |
 | `npm run build` | Build the catalog (`dist/`: `index.json`, packages, icons). |
 | `npm run serve` | Serve a built catalog on this computer, to point the app at it. |
-| `npm test` | The tests of the tools, the SDK and the examples' device. |
+| `npm test` | The tests of the tools, the helper library and the examples' device. |
 
 ## The catalog and the app
 
-`npm run build` turns `plugins/` into the catalog: `index.json` with every
-manifest, and one zip and one icon per mini program. The
+`npm run build` turns `plugins/` into the catalog: `index.json`
+(`indexVersion` 2) with every declaration, and one Dimina package (zip) and
+one icon per mini program. The
 [publish workflow](.github/workflows/publish.yml) builds it on every push to
 `main` and commits it to the `dist` branch; published packages are never
 changed, only added.
@@ -101,4 +114,4 @@ the app is not next to it.
 
 The standard, the SDK, the tools and the examples are under the
 [MIT license](LICENSE). Every mini program in `plugins/` is under the license
-its manifest names.
+its `oih.plugin.json` names.
