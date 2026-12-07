@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.iotserv.devices.light-level",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "name": {
     "en": "Light level",
     "zh": "光照"
@@ -21,7 +21,21 @@
   "icon": "icon.png",
   "match": {
     "txt": [
-      { "model": "com.iotserv.devices.lightLevel" }
+      {
+        "model": "com.iotserv.devices.lightLevel"
+      }
+    ]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "light_sensor",
+    "summary": "ambient light sensor",
+    "tools": [
+      {
+        "name": "read",
+        "description": "Read the current illuminance in lux.",
+        "readOnly": true
+      }
     ]
   }
 }

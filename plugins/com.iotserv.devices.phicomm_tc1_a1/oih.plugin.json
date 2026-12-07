@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.iotserv.devices.phicomm_tc1_a1",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "name": {
     "en": "Phicomm TC1",
     "zh": "斐讯 TC1"
@@ -21,7 +21,39 @@
   "icon": "icon.png",
   "match": {
     "txt": [
-      { "model": "com#iotserv#devices#phicomm_tc1_a1" }
+      {
+        "model": "com#iotserv#devices#phicomm_tc1_a1"
+      }
+    ]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "tc1",
+    "summary": "Phicomm TC1 power strip (6 sockets)",
+    "tools": [
+      {
+        "name": "get_status",
+        "description": "Read which of the 6 sockets are on and the total power draw in watts.",
+        "readOnly": true
+      },
+      {
+        "name": "set_socket",
+        "description": "Turn one socket of the power strip on or off.",
+        "params": [
+          {
+            "name": "socket",
+            "type": "integer",
+            "description": "Socket number.",
+            "min": 1,
+            "max": 6
+          },
+          {
+            "name": "on",
+            "type": "boolean",
+            "description": "true to turn it on, false to turn it off."
+          }
+        ]
+      }
     ]
   }
 }

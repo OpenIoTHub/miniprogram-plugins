@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.iotserv.devices.rgba-led",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "name": {
     "en": "Color LED",
     "zh": "彩色灯"
@@ -21,7 +21,150 @@
   "icon": "icon.png",
   "match": {
     "txt": [
-      { "model": "com.iotserv.devices.rgbaLed" }
+      {
+        "model": "com.iotserv.devices.rgbaLed"
+      }
+    ]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "rgb_led",
+    "summary": "RGB LED light strip with animated effects",
+    "tools": [
+      {
+        "name": "set_power",
+        "description": "Turn the light on (full brightness) or off. The light cannot report its state, so the result only confirms the command was sent.",
+        "params": [
+          {
+            "name": "on",
+            "type": "boolean",
+            "description": "true to turn it on, false to turn it off."
+          }
+        ]
+      },
+      {
+        "name": "set_color",
+        "description": "Set the color of the light, and optionally its brightness.",
+        "params": [
+          {
+            "name": "red",
+            "type": "integer",
+            "description": "Red, 0–255.",
+            "min": 0,
+            "max": 255
+          },
+          {
+            "name": "green",
+            "type": "integer",
+            "description": "Green, 0–255.",
+            "min": 0,
+            "max": 255
+          },
+          {
+            "name": "blue",
+            "type": "integer",
+            "description": "Blue, 0–255.",
+            "min": 0,
+            "max": 255
+          },
+          {
+            "name": "brightness",
+            "type": "integer",
+            "description": "Brightness, 0 (off) to 255 (full). Leave out to keep the current brightness.",
+            "required": false,
+            "min": 0,
+            "max": 255
+          }
+        ]
+      },
+      {
+        "name": "set_effect",
+        "description": "Switch the light to one of its built-in animation effects. \"Static\" is a steady color.",
+        "params": [
+          {
+            "name": "effect",
+            "type": "string",
+            "description": "Effect name.",
+            "options": [
+              "Static",
+              "Blink",
+              "Breath",
+              "Color Wipe",
+              "Color Wipe Inverse",
+              "Color Wipe Reverse",
+              "Color Wipe Reverse Inverse",
+              "Color Wipe Random",
+              "Random Color",
+              "Single Dynamic",
+              "Multi Dynamic",
+              "Rainbow",
+              "Rainbow Cycle",
+              "Scan",
+              "Dual Scan",
+              "Fade",
+              "Theater Chase",
+              "Theater Chase Rainbow",
+              "Running Lights",
+              "Twinkle",
+              "Twinkle Random",
+              "Twinkle Fade",
+              "Twinkle Fade Random",
+              "Sparkle",
+              "Flash Sparkle",
+              "Hyper Sparkle",
+              "Strobe",
+              "Strobe Rainbow",
+              "Multi Strobe",
+              "Blink Rainbow",
+              "Chase White",
+              "Chase Color",
+              "Chase Random",
+              "Chase Rainbow",
+              "Chase Flash",
+              "Chase Flash Random",
+              "Chase Rainbow White",
+              "Chase Blackout",
+              "Chase Blackout Rainbow",
+              "Color Sweep Random",
+              "Running Color",
+              "Running Red Blue",
+              "Running Random",
+              "Larson Scanner",
+              "Comet",
+              "Fireworks",
+              "Fireworks Random",
+              "Merry Christmas",
+              "Fire Flicker",
+              "Fire Flicker (soft)",
+              "Fire Flicker (intense)",
+              "Circus Combustus",
+              "Halloween",
+              "Bicolor Chase",
+              "Tricolor Chase",
+              "ICU",
+              "Custom 0",
+              "Custom 1",
+              "Custom 2",
+              "Custom 3"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "change_speed",
+        "description": "Make the current animation effect one step faster or slower.",
+        "params": [
+          {
+            "name": "direction",
+            "type": "string",
+            "description": "Which way.",
+            "options": [
+              "faster",
+              "slower"
+            ]
+          }
+        ]
+      }
     ]
   }
 }

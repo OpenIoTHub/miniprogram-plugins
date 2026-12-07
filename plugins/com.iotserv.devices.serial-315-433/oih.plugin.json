@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.iotserv.devices.serial-315-433",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "name": {
     "en": "315/433 remote",
     "zh": "315/433 遥控"
@@ -18,5 +18,27 @@
   "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
   "license": "MIT",
   "category": "device",
-  "icon": "icon.png"
+  "icon": "icon.png",
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "rf_remote",
+    "summary": "315/433 MHz radio remote with an up button and a down button",
+    "tools": [
+      {
+        "name": "press",
+        "description": "Press one button of the remote. The device has no feedback, so the result only confirms the command was sent.",
+        "params": [
+          {
+            "name": "button",
+            "type": "string",
+            "description": "Which button.",
+            "options": [
+              "up",
+              "down"
+            ]
+          }
+        ]
+      }
+    ]
+  }
 }

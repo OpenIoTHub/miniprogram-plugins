@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.iotserv.devices.phicomm-r1-controler",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "name": {
     "en": "Phicomm R1",
     "zh": "斐讯 R1"
@@ -18,5 +18,46 @@
   "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
   "license": "MIT",
   "category": "device",
-  "icon": "icon.png"
+  "icon": "icon.png",
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "r1_speaker",
+    "summary": "Phicomm R1 smart speaker",
+    "tools": [
+      {
+        "name": "volume",
+        "description": "Change the speaker volume by one step, or toggle mute. Call it several times for a bigger change.",
+        "params": [
+          {
+            "name": "action",
+            "type": "string",
+            "description": "What to do.",
+            "options": [
+              "up",
+              "down",
+              "mute"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "media",
+        "description": "Control what the speaker is playing.",
+        "params": [
+          {
+            "name": "action",
+            "type": "string",
+            "description": "What to do.",
+            "options": [
+              "play",
+              "pause",
+              "stop",
+              "next",
+              "previous"
+            ]
+          }
+        ]
+      }
+    ]
+  }
 }

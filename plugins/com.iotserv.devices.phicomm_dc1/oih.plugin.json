@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.iotserv.devices.phicomm_dc1",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "name": {
     "en": "Phicomm DC1",
     "zh": "斐讯 DC1"
@@ -18,5 +18,41 @@
   "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
   "license": "MIT",
   "category": "device",
-  "icon": "icon.png"
+  "icon": "icon.png",
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "dc1",
+    "summary": "Phicomm DC1 power strip (main switch, 3 sockets, 2 indicator LEDs)",
+    "tools": [
+      {
+        "name": "get_status",
+        "description": "Read which switches are on and the electrical readings (the firmware reports the readings without units).",
+        "readOnly": true
+      },
+      {
+        "name": "set_switch",
+        "description": "Turn one switch of the power strip on or off. \"main\" cuts power to all three sockets.",
+        "params": [
+          {
+            "name": "switch",
+            "type": "string",
+            "description": "Which switch.",
+            "options": [
+              "main",
+              "socket1",
+              "socket2",
+              "socket3",
+              "logo_led",
+              "wifi_led"
+            ]
+          },
+          {
+            "name": "on",
+            "type": "boolean",
+            "description": "true to turn it on, false to turn it off."
+          }
+        ]
+      }
+    ]
+  }
 }

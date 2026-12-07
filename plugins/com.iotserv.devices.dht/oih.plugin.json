@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.iotserv.devices.dht",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "name": {
     "en": "Temperature and humidity",
     "zh": "温湿度"
@@ -18,5 +18,17 @@
   "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
   "license": "MIT",
   "category": "device",
-  "icon": "icon.png"
+  "icon": "icon.png",
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "dht",
+    "summary": "temperature and humidity sensor",
+    "tools": [
+      {
+        "name": "read",
+        "description": "Read the current temperature (°C) and relative humidity (%).",
+        "readOnly": true
+      }
+    ]
+  }
 }
