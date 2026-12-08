@@ -9,6 +9,10 @@ const HEXTILE = 5;
 const ZRLE = 16;
 const DESKTOP_SIZE = -223;
 
+// Ask for the desktop in short bands. One full retina frame is tens of
+// megabytes and the picture stays black until it has all arrived.
+const SCAN_ROWS = 160;
+
 const RAW_TILE = 1;
 const BG = 2;
 const FG = 4;
@@ -57,6 +61,7 @@ function createSession(options) {
   const onClipboard = options.onClipboard || function () {};
   const onBell = options.onBell || function () {};
   const fail = options.onError || function (error) { throw error; };
+  const cooperative = options.cooperative === true;
 
   let data = new Uint8Array(0);
   let offset = 0;
@@ -72,6 +77,11 @@ function createSession(options) {
   let ready = false;
   let failed = false;
   let rectsLeft = 0;
+  let scanY = 0;
+  let scanning = true;
+  let scanReset = false;
+  let yielded = false;
+  let job = null;
 
   function send(bytes) {
     output.push(bytes);
@@ -103,7 +113,10 @@ function createSession(options) {
     width = w;
     height = h;
     fb = new Uint8Array(w * h * 4);
-    for (let i = 3; i < fb.length; i += 4) fb[i] = 255;
+    new Uint32Array(fb.buffer).fill(0xff000000);
+    scanY = 0;
+    scanning = true;
+    if (ready) scanReset = true;
     onResize(w, h);
   }
 
@@ -117,8 +130,18 @@ function createSession(options) {
   }
 
   function fill(x, y, w, h, rgb) {
-    for (let row = 0; row < h; row++) {
-      for (let col = 0; col < w; col++) pixelAt(x + col, y + row, rgb);
+    if (w <= 0 || h <= 0 || x >= width || y >= height) return;
+    const left = x < 0 ? 0 : x;
+    const top = y < 0 ? 0 : y;
+    const right = Math.min(width, x + w);
+    const bottom = Math.min(height, y + h);
+    if (right <= left || bottom <= top) return;
+    const pixel = (rgb[0] | (rgb[1] << 8) | (rgb[2] << 16) | 0xff000000) >>> 0;
+    const view32 = new Uint32Array(fb.buffer, fb.byteOffset, fb.byteLength >>> 2);
+    const span = right - left;
+    for (let row = top; row < bottom; row++) {
+      const start = row * width + left;
+      view32.fill(pixel, start, start + span);
     }
   }
 
@@ -127,14 +150,46 @@ function createSession(options) {
   }
 
   function request(incremental) {
+    let y = 0;
+    let h = height;
+    let inc = incremental ? 1 : 0;
+    if (!incremental && scanning) {
+      y = scanY;
+      h = Math.min(SCAN_ROWS, height - scanY);
+      if (h <= 0) {
+        scanning = false;
+        y = 0;
+        h = height;
+        inc = 1;
+      }
+    }
     const msg = new Uint8Array(10);
     msg[0] = 3;
-    msg[1] = incremental ? 1 : 0;
+    msg[1] = inc;
     msg.set(put16(0), 2);
-    msg.set(put16(0), 4);
+    msg.set(put16(y), 4);
     msg.set(put16(width), 6);
-    msg.set(put16(height), 8);
+    msg.set(put16(h), 8);
     send(msg);
+  }
+
+  function finishedUpdate() {
+    if (scanReset) {
+      scanReset = false;
+      request(false);
+      return;
+    }
+    if (scanning) {
+      scanY += Math.min(SCAN_ROWS, height - scanY);
+      if (scanY >= height) {
+        scanning = false;
+        request(true);
+      } else {
+        request(false);
+      }
+      return;
+    }
+    request(true);
   }
 
   function setFormat() {
@@ -288,8 +343,10 @@ function createSession(options) {
     return values;
   }
 
-  function decodeZrle(x, y, w, h, plain) {
-    let at = 0;
+  function decodeZrle(x, y, w, h, plain, resume) {
+    let at = resume ? resume.at : 0;
+    const started = Date.now();
+    let tiles = 0;
     function byte() {
       if (at >= plain.length) throw new Error('truncated ZRLE');
       return plain[at++];
@@ -300,21 +357,28 @@ function createSession(options) {
       if (at > plain.length) throw new Error('truncated ZRLE');
       return rgb;
     }
-    for (let ty = 0; ty < h; ty += 64) {
-      for (let tx = 0; tx < w; tx += 64) {
+    function pause(tx, ty) {
+      let nextTx = tx + 64;
+      let nextTy = ty;
+      if (nextTx >= w) {
+        nextTx = 0;
+        nextTy = ty + 64;
+      }
+      return { done: false, at: at, tx: nextTx, ty: nextTy };
+    }
+    const ty0 = resume ? resume.ty : 0;
+    const tx0 = resume ? resume.tx : 0;
+    for (let ty = ty0; ty < h; ty += 64) {
+      for (let tx = ty === ty0 ? tx0 : 0; tx < w; tx += 64) {
         const tw = Math.min(64, w - tx);
         const th = Math.min(64, h - ty);
         const mode = plain[at++];
         const count = tw * th;
         if (mode === 0) {
           for (let i = 0; i < count; i++) pixelAt(x + tx + (i % tw), y + ty + ((i / tw) | 0), cpixel());
-          continue;
-        }
-        if (mode === 1) {
+        } else if (mode === 1) {
           fill(x + tx, y + ty, tw, th, cpixel());
-          continue;
-        }
-        if (mode >= 2 && mode <= 16) {
+        } else if (mode >= 2 && mode <= 16) {
           const palette = [];
           for (let i = 0; i < mode; i++) palette.push(cpixel());
           const bits = mode === 2 ? 1 : mode <= 4 ? 2 : 4;
@@ -335,14 +399,10 @@ function createSession(options) {
           for (let i = 0; i < count; i++) {
             pixelAt(x + tx + (i % tw), y + ty + ((i / tw) | 0), palette[indexes[i]]);
           }
-          continue;
-        }
-        if (mode === 128) {
+        } else if (mode === 128) {
           const values = readRun(count, cpixel, byte);
           for (let i = 0; i < count; i++) pixelAt(x + tx + (i % tw), y + ty + ((i / tw) | 0), values[i]);
-          continue;
-        }
-        if (mode >= 130) {
+        } else if (mode >= 130) {
           const size = mode - 128;
           const palette = [];
           for (let i = 0; i < size; i++) palette.push(cpixel());
@@ -350,11 +410,14 @@ function createSession(options) {
           for (let i = 0; i < count; i++) {
             pixelAt(x + tx + (i % tw), y + ty + ((i / tw) | 0), palette[values[i]]);
           }
-          continue;
+        } else {
+          throw new Error('unsupported ZRLE tile ' + mode);
         }
-        throw new Error('unsupported ZRLE tile ' + mode);
+        tiles += 1;
+        if (cooperative && tiles >= 4 && Date.now() - started > 16) return pause(tx, ty);
       }
     }
+    return { done: true, at: at, tx: 0, ty: h };
   }
 
   function rectangle(encoding, x, y, w, h) {
@@ -364,10 +427,22 @@ function createSession(options) {
       return 0;
     }
     if (encoding === RAW) {
-      const size = w * h * 4;
-      if (!need(size)) return -1;
-      decodeRaw(x, y, w, h, take(size));
-      onFrame(x, y, w, h);
+      if (!job || job.encoding !== 'raw') {
+        const size = w * h * 4;
+        if (!need(size)) return -1;
+        if (!cooperative) {
+          decodeRaw(x, y, w, h, take(size));
+          onFrame(x, y, w, h);
+          return 0;
+        }
+        job = { encoding: 'raw', x: x, y: y, w: w, h: h, rows: 0, bytes: take(size) };
+      }
+      const rows = Math.min(job.h - job.rows, 40);
+      decodeRaw(job.x, job.y + job.rows, job.w, rows, job.bytes.subarray(job.rows * job.w * 4));
+      onFrame(job.x, job.y + job.rows, job.w, rows);
+      job.rows += rows;
+      if (job.rows < job.h) return 1;
+      job = null;
       return 0;
     }
     if (encoding === COPY_RECT) {
@@ -385,22 +460,51 @@ function createSession(options) {
       return 0;
     }
     if (encoding === ZRLE) {
-      if (!need(4)) return -1;
-      const length = u32(data, offset);
-      if (!need(4 + length)) return -1;
-      offset += 4;
-      const chunk = take(length);
-      if (!zlib) zlib = inflate.createInflate();
-      const plain = zlib.push(chunk);
-      decodeZrle(x, y, w, h, plain);
-      onFrame(x, y, w, h);
+      if (!job || job.encoding !== 'zrle') {
+        if (!need(4)) return -1;
+        const length = u32(data, offset);
+        if (!need(4 + length)) return -1;
+        offset += 4;
+        const chunk = take(length);
+        if (!zlib) zlib = inflate.createInflate();
+        const plain = zlib.push(chunk);
+        if (!cooperative) {
+          decodeZrle(x, y, w, h, plain);
+          onFrame(x, y, w, h);
+          return 0;
+        }
+        job = { encoding: 'zrle', x: x, y: y, w: w, h: h, plain: plain, at: 0, tx: 0, ty: 0, painted: 0 };
+      }
+      const state = decodeZrle(job.x, job.y, job.w, job.h, job.plain, job);
+      job.at = state.at;
+      job.tx = state.tx;
+      job.ty = state.ty;
+      if (state.ty > job.painted) {
+        onFrame(job.x, job.y + job.painted, job.w, Math.min(job.h, state.ty) - job.painted);
+        job.painted = state.ty;
+      }
+      if (!state.done) return 1;
+      if (job.painted < job.h) onFrame(job.x, job.y + job.painted, job.w, job.h - job.painted);
+      job = null;
       return 0;
     }
     die('unsupported encoding ' + encoding);
     return 0;
   }
 
+  function finishRect() {
+    rectsLeft -= 1;
+    if (rectsLeft === 0) finishedUpdate();
+  }
+
   function oneRect() {
+    if (job) {
+      const result = rectangle(job.encoding === 'raw' ? RAW : ZRLE, job.x, job.y, job.w, job.h);
+      if (result < 0) return false;
+      if (result > 0) return true;
+      finishRect();
+      return true;
+    }
     if (!need(12)) return false;
     const x = u16(data, offset);
     const y = u16(data, offset + 2);
@@ -414,8 +518,8 @@ function createSession(options) {
       offset = mark;
       return false;
     }
-    rectsLeft -= 1;
-    if (rectsLeft === 0) request(true);
+    if (result > 0) return true;
+    finishRect();
     return true;
   }
 
@@ -427,7 +531,7 @@ function createSession(options) {
       if (!need(4)) return false;
       rectsLeft = u16(data, offset + 2);
       offset += 4;
-      if (rectsLeft === 0) request(true);
+      if (rectsLeft === 0) finishedUpdate();
       return true;
     }
     if (type === 1) {
@@ -590,8 +694,15 @@ function createSession(options) {
   }
 
   function pump() {
+    yielded = false;
+    const started = Date.now();
     try {
-      while (step()) {}
+      while (step()) {
+        if (cooperative && Date.now() - started > 16) {
+          yielded = true;
+          break;
+        }
+      }
     } catch (error) {
       die(error.message || 'protocol error');
     }
@@ -604,6 +715,12 @@ function createSession(options) {
       data = concat(data.subarray(offset), bytes);
       offset = 0;
       pump();
+    },
+    work() {
+      pump();
+    },
+    pending() {
+      return yielded || job !== null;
     },
     takeOutput() {
       let length = 0;
@@ -619,6 +736,8 @@ function createSession(options) {
     },
     refresh() {
       if (!ready || width <= 0 || height <= 0) return;
+      scanY = 0;
+      scanning = true;
       request(false);
     },
     pointer(x, y, mask) {
@@ -683,4 +802,4 @@ function ascii(text) {
   return out;
 }
 
-module.exports = { createSession };
+module.exports = { createSession: createSession, SCAN_ROWS: SCAN_ROWS };

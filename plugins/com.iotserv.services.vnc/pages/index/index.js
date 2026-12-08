@@ -29,6 +29,9 @@ Page({
     fbHeight: 1,
     typed: '',
     boxStyle: '',
+    cursorOn: false,
+    cursorX: 0,
+    cursorY: 0,
     mouse: 'left',
     extraOn: false,
     ctrlOn: false,
@@ -61,6 +64,8 @@ Page({
     this._mods = { ctrl: false, alt: false, shift: false, win: false };
     this._button = 'left';
     this._typed = '';
+    this._queue = [];
+    this._drawQueued = false;
     oih
       .ready(query)
       .then(() => {
@@ -108,11 +113,14 @@ Page({
     this._shown = false;
     this._canvasReady = false;
     this._box = null;
+    this._queue = [];
+    this._drawQueued = false;
     this._drawTries = 0;
     this._bindTries = 0;
     this._ctx = null;
     const session = rfb.createSession({
       password: this.data.password,
+      cooperative: true,
       onResize(w, h) {
         page._view = screen.fitSize(w, h);
         page._touch = touch.createTouch({
@@ -148,14 +156,7 @@ Page({
     socket.onConnect(() => {});
     socket.onMessage((result) => {
       session.push(result.message);
-      page._flush();
-      if (session.ready && !page._shown) {
-        clearTimeout(page._timer);
-        page._shown = true;
-        page._show();
-      } else if (page._canvasReady) {
-        page._flushDraw();
-      }
+      page._afterData();
     });
     socket.onError((result) => page._fail(messageOf(result)));
     socket.onClose(() => {
@@ -176,6 +177,35 @@ Page({
     if (socket) {
       try { socket.close(); } catch (error) { /* already closed */ }
     }
+  },
+
+  _afterData() {
+    const session = this._session;
+    if (!session) return;
+    this._flush();
+    this._scheduleDraw();
+    if (session.ready && !this._shown) {
+      clearTimeout(this._timer);
+      this._shown = true;
+      this._show();
+    }
+    if (!session.pending()) return;
+    const page = this;
+    setTimeout(() => {
+      if (page._session !== session) return;
+      session.work();
+      page._afterData();
+    }, 0);
+  },
+
+  _scheduleDraw() {
+    if (this._drawQueued) return;
+    this._drawQueued = true;
+    const page = this;
+    setTimeout(() => {
+      page._drawQueued = false;
+      if (page._canvasReady) page._flushDraw();
+    }, 16);
   },
 
   _flush() {
@@ -218,7 +248,7 @@ Page({
           page.setData({ legacy: true }, () => {
             page._canvasReady = true;
             page._paintAll();
-            page._refresh();
+            page._layout(() => page._drain());
           });
           return;
         }
@@ -234,11 +264,10 @@ Page({
       // canvas copies it while it is still empty, and a still desktop never
       // sends another frame to try again.
       page._paintAll();
-      page._layout();
+      page._layout(() => page._drain());
       setTimeout(() => {
         if (page._canvasReady) page._paintAll();
       }, 80);
-      page._refresh();
     });
   },
 
@@ -325,13 +354,6 @@ Page({
     this._flushDraw();
   },
 
-  _refresh() {
-    const session = this._session;
-    if (!session || typeof session.refresh !== 'function') return;
-    session.refresh();
-    this._flush();
-  },
-
   _flushDraw() {
     const session = this._session;
     const view = this._view;
@@ -408,30 +430,76 @@ Page({
     if (paint) this._paintAll();
   },
 
-  onDown(event) {
-    const touches = event.touches || [];
-    const now = Date.now();
-    const ratio = this._ratio();
-    this._layout(() => {
-      const pointer = this._touch;
-      const frame = this._frame();
-      if (!pointer || !frame) return;
-      this._apply(pointer.down(touches, frame, now, ratio));
+  _copyTouches(list) {
+    const out = [];
+    const src = list || [];
+    for (let i = 0; i < src.length; i++) {
+      out.push({
+        identifier: src[i].identifier,
+        clientX: src[i].clientX,
+        clientY: src[i].clientY,
+      });
+    }
+    return out;
+  },
+
+  _placeCursor(list) {
+    const point = list && list[0];
+    if (!point || !this._stage) return;
+    this.setData({
+      cursorOn: true,
+      cursorX: point.clientX - this._stage.left,
+      cursorY: point.clientY - this._stage.top,
     });
   },
 
-  onMove(event) {
+  _enqueue(kind, event) {
+    const point = (event.touches && event.touches[0]) || (event.changedTouches && event.changedTouches[0]) || {};
+    const mark = kind + ':' + (event.timeStamp || 0) + ':' + point.identifier + ':' + point.clientX + ':' + point.clientY;
+    if (this._lastTouch === mark) return;
+    this._lastTouch = mark;
+    this._queue.push({
+      kind: kind,
+      touches: this._copyTouches(event.touches),
+      changed: this._copyTouches(event.changedTouches),
+      now: Date.now(),
+      ratio: this._ratio(),
+    });
+    this._placeCursor(event.touches && event.touches.length ? event.touches : event.changedTouches);
+    if (this._touch && this._frame()) {
+      this._drain();
+      return;
+    }
+    this._layout(() => this._drain());
+  },
+
+  _drain() {
     const pointer = this._touch;
     const frame = this._frame();
-    if (!pointer || !frame || !event.touches || !event.touches.length) return;
-    this._apply(pointer.move(event.touches, frame));
+    if (!pointer || !frame || !this._queue.length) return;
+    const queue = this._queue;
+    this._queue = [];
+    for (let i = 0; i < queue.length; i++) {
+      const item = queue[i];
+      let actions = [];
+      if (item.kind === 'down') actions = pointer.down(item.touches, frame, item.now, item.ratio);
+      else if (item.kind === 'move') actions = pointer.move(item.touches, frame);
+      else actions = pointer.up(item.touches, item.changed, frame);
+      this._apply(actions);
+      this._placeCursor(item.touches.length ? item.touches : item.changed);
+    }
+  },
+
+  onDown(event) {
+    this._enqueue('down', event);
+  },
+
+  onMove(event) {
+    this._enqueue('move', event);
   },
 
   onUp(event) {
-    const pointer = this._touch;
-    const frame = this._frame();
-    if (!pointer || !frame) return;
-    this._apply(pointer.up(event.touches || [], event.changedTouches || [], frame));
+    this._enqueue('up', event);
   },
 
   onMouse(event) {
@@ -527,6 +595,7 @@ Page({
       busy: false,
       error: '',
       typed: '',
+      cursorOn: false,
       extraOn: false,
       ctrlOn: false,
       altOn: false,

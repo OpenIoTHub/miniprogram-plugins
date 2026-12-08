@@ -9,13 +9,15 @@
   </view>
 
   <block wx:if="{{phase === 'live'}}">
-    <view class="stage" id="stage">
+    <view class="stage" id="stage"
+      bindtouchstart="onDown" catchtouchmove="onMove" bindtouchend="onUp" bindtouchcancel="onUp">
       <canvas wx:if="{{!legacy}}" type="2d" id="screen" class="screen" style="{{boxStyle}}"
-        bindtouchstart="onDown" bindtouchmove="onMove" bindtouchend="onUp" bindtouchcancel="onUp"></canvas>
+        bindtouchstart="onDown" catchtouchmove="onMove" bindtouchend="onUp" bindtouchcancel="onUp"></canvas>
       <scroll-view wx:else scroll-x scroll-y class="scroll">
         <canvas canvas-id="legacy" id="legacy" style="width: {{fbWidth}}px; height: {{fbHeight}}px;"
-          bindtouchstart="onDown" bindtouchmove="onMove" bindtouchend="onUp" bindtouchcancel="onUp"></canvas>
+          bindtouchstart="onDown" catchtouchmove="onMove" bindtouchend="onUp" bindtouchcancel="onUp"></canvas>
       </scroll-view>
+      <view wx:if="{{cursorOn}}" class="cursor" style="left: {{cursorX}}px; top: {{cursorY}}px;"></view>
     </view>
     <view class="keys">
       <button class="plain {{mouse === 'move' ? 'on' : ''}}" data-mouse="move" bindtap="onMouse">{{moveLabel}}</button>

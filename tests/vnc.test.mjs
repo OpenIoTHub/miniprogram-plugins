@@ -74,8 +74,8 @@ test('a retina desktop is uploaded in strips the canvas bridge can carry', () =>
 
 test('a retina desktop is shown smaller than the canvas limit', () => {
   const view = screen.fitSize(5120, 2880);
-  assert.ok(view.width <= 960);
-  assert.ok(view.height <= 960);
+  assert.ok(view.width <= 480);
+  assert.ok(view.height <= 270);
   assert.ok(view.width * view.height <= screen.MAX_PIXELS);
   assert.ok(view.width <= 4096 && view.height <= 4096);
   const full = screen.displayRect(
@@ -140,6 +140,28 @@ test('none security, then a raw rectangle', () => {
   assert.equal(reply.subarray(0, 12).toString(), 'RFB 003.008\n');
   assert.equal(reply[12], 1);
   assert.equal(reply[13], 1);
+});
+
+test('a tall desktop arrives in bands instead of one huge frame', () => {
+  const session = rfb.createSession({});
+  session.push(bytes(
+    'RFB 003.008\n',
+    [1, 1],
+    [0, 0, 0, 0],
+    u16(100), u16(400), new Uint8Array(16), u32(0),
+  ));
+  const first = session.takeOutput();
+  const req = first.subarray(first.length - 10);
+  assert.equal(req[0], 3);
+  assert.equal(req[1], 0);
+  assert.equal((req[4] << 8) | req[5], 0);
+  assert.equal((req[8] << 8) | req[9], rfb.SCAN_ROWS);
+  session.push(bytes([0, 0, 0, 0]));
+  const next = session.takeOutput();
+  assert.equal(next[0], 3);
+  assert.equal(next[1], 0);
+  assert.equal((next[4] << 8) | next[5], rfb.SCAN_ROWS);
+  assert.equal((next[8] << 8) | next[9], rfb.SCAN_ROWS);
 });
 
 test('refresh asks for the whole desktop again', () => {

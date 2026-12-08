@@ -5,8 +5,11 @@
 // than both, so the picture shown on screen is a smaller copy of the
 // framebuffer. Pointers are still mapped onto the real desktop size.
 
-const MAX_SIDE = 960;
-const MAX_PIXELS = 960 * 540;
+// The picture is shown at about the size of a phone screen. A larger bitmap
+// only makes putImageData copy millions of channel numbers across the bridge,
+// which leaves the stage black for seconds.
+const MAX_SIDE = 480;
+const MAX_PIXELS = 480 * 270;
 
 // putImageData crosses the mini program bridge as a JSON array of channel
 // values. One full picture is large enough for that copy to be dropped, and
