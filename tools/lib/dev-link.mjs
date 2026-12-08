@@ -1,0 +1,893 @@
+// The link (STANDARD.md 4.4) as `npm run dev` provides it: an HTTP/1.1
+// service on 127.0.0.1 that hands this computer's network to the mini
+// program, the way the app does for a device on the phone's own network. It
+// follows the app's link service request by request (openiothub_app
+// lib/plugins/miniprogram/link/link.dart with its LanLinkBackend); where the
+// two differ, the app is right.
+//
+//   CONNECT host:port                        tcp       a TCP connection from this computer
+//   GET /v1/datagram, Upgrade: oih-datagram  datagram  UDP sockets of this computer, broadcast on
+//   POST /v1/mdns {type, timeout}            mdns      an mDNS browse on this computer's networks
+//   GET /v1/gateway                          always    {gateway: "", lan: true, network, capabilities}
+//   GET|PUT|DELETE /v1/config[/<name>]       always    values of the mini program (dev-link-store.mjs)
+//   GET|POST /v1/devices, GET|PUT|DELETE /v1/devices/<id>
+//                                            always    device records of the mini program
+//
+// A connection carries one request; after CONNECT and the datagram upgrade it
+// is the channel.
+
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { createSocket } from 'node:dgram';
+import { connect, createServer, isIPv4, isIPv6 } from 'node:net';
+import { networkInterfaces } from 'node:os';
+
+import { Bonjour } from 'bonjour-service';
+
+import { LinkError } from './dev-link-store.mjs';
+
+export { LinkError };
+
+/** The channels of `permissions.network`, in the order the app lists them. */
+export const LINK_CHANNELS = ['tcp', 'datagram', 'ble', 'serial', 'mdns'];
+
+export const MAX_HEAD_BYTES = 8 * 1024;
+/** A body: one config value of 32 KiB and its JSON around it. */
+export const MAX_BODY_BYTES = 64 * 1024;
+export const MAX_CONNECTIONS = 64;
+export const REQUEST_TIMEOUT_MS = 10_000;
+export const MIN_MDNS_TIMEOUT_MS = 500;
+export const MAX_MDNS_TIMEOUT_MS = 10_000;
+/** Bytes waiting to be written to the mini program; newer datagrams are dropped beyond it. */
+export const DATAGRAM_QUEUE_LIMIT = 256 * 1024;
+/** The largest payload of a datagram frame: an IPv6 header of 19 bytes and the payload fit in 16 bits. */
+export const DATAGRAM_MAX_PAYLOAD = 0xffff - 19;
+
+/** What this computer offers, written like a gateway's capability list (PROTOCOL.md 6.1). */
+export const LAN_CAPABILITIES = [{ id: 'mdns' }, { id: 'datagram', broadcast: true, multicast: true }];
+
+const CONNECT_TIMEOUT_MS = 10_000;
+const MDNS_TYPE = /^_[A-Za-z0-9-]{1,63}\._(tcp|udp)$/;
+const INTEGER = /^[+-]?\d+$/;
+
+const REASONS = {
+  101: 'Switching Protocols',
+  200: 'OK',
+  204: 'No Content',
+  400: 'Bad Request',
+  401: 'Unauthorized',
+  403: 'Forbidden',
+  404: 'Not Found',
+  405: 'Method Not Allowed',
+  408: 'Request Timeout',
+  413: 'Payload Too Large',
+  426: 'Upgrade Required',
+  431: 'Request Header Fields Too Large',
+  501: 'Not Implemented',
+  502: 'Bad Gateway',
+  507: 'Insufficient Storage',
+};
+
+/** A primitive the backend does not have; answered with 501. */
+export class LinkUnavailableError extends Error {
+  constructor(channel) {
+    super(`link: ${channel} is not available here`);
+    this.channel = channel;
+  }
+}
+
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+// ------------------------------------------------------------------ addresses
+
+/** The 4 or 16 bytes of an IP address in text (an IPv6 zone is dropped), or null. */
+export function ipBytes(text) {
+  const bare = String(text).replace(/%.*$/, '');
+  if (isIPv4(bare)) return Uint8Array.from(bare.split('.').map(Number));
+  if (!isIPv6(bare)) return null;
+  const groups = (part) => {
+    if (part === '') return [];
+    const out = [];
+    for (const item of part.split(':')) {
+      if (item.includes('.')) {
+        const [a, b, c, d] = item.split('.').map(Number);
+        out.push((a << 8) | b, (c << 8) | d);
+      } else {
+        out.push(parseInt(item, 16));
+      }
+    }
+    return out;
+  };
+  const halves = bare.split('::');
+  const head = groups(halves[0]);
+  const tail = halves.length === 2 ? groups(halves[1]) : [];
+  const all = [...head, ...new Array(8 - head.length - tail.length).fill(0), ...tail];
+  const bytes = new Uint8Array(16);
+  all.forEach((group, i) => {
+    bytes[2 * i] = group >> 8;
+    bytes[2 * i + 1] = group & 0xff;
+  });
+  const mapped = bytes.subarray(0, 10).every((byte) => byte === 0) && bytes[10] === 0xff && bytes[11] === 0xff;
+  return mapped ? bytes.slice(12) : bytes;
+}
+
+/** The text of 4 or 16 address bytes. */
+export function ipText(bytes) {
+  if (bytes.length === 4) return Array.from(bytes).join('.');
+  const groups = [];
+  for (let i = 0; i < 16; i += 2) groups.push(((bytes[i] << 8) | bytes[i + 1]).toString(16));
+  return groups.join(':');
+}
+
+const isLinkLocal = (ip) => ip.length === 16 && ip[0] === 0xfe && (ip[1] & 0xc0) === 0x80;
+
+/** The zones of the interfaces with an IPv6 link-local address, loopback left out. */
+function linkLocalZones() {
+  const zones = [];
+  for (const [name, entries] of Object.entries(networkInterfaces())) {
+    const entry = (entries ?? []).find(
+      (item) => !item.internal && (item.family === 'IPv6' || item.family === 6) && /^fe[89ab]/i.test(item.address),
+    );
+    if (entry) zones.push(process.platform === 'win32' ? String(entry.scopeid) : name);
+  }
+  return zones;
+}
+
+// ------------------------------------------------------------ datagram frames
+
+/** A frame of PROTOCOL.md 6.4: `[u16 N][family 4 or 6][address][u16 port][payload]`; null when too large. */
+export function encodeDatagramFrame(ip, port, data) {
+  if (data.length > DATAGRAM_MAX_PAYLOAD) return null;
+  const length = 1 + ip.length + 2 + data.length;
+  const frame = Buffer.alloc(2 + length);
+  frame.writeUInt16BE(length, 0);
+  frame[2] = ip.length === 4 ? 4 : 6;
+  frame.set(ip, 3);
+  frame.writeUInt16BE(port, 3 + ip.length);
+  frame.set(data, 5 + ip.length);
+  return frame;
+}
+
+/**
+ * Calls `onPacket({ ip, port, data })` for every whole frame at the start of
+ * `buffer` and returns `{ rest }`, the bytes of an incomplete frame, or
+ * `{ error }` when a frame is malformed. Unknown address families are skipped.
+ */
+export function readDatagramFrames(buffer, onPacket) {
+  let rest = buffer;
+  while (rest.length >= 2) {
+    const length = rest.readUInt16BE(0);
+    if (length < 1) return { error: 'datagram frame without a body' };
+    if (rest.length < 2 + length) break;
+    const body = rest.subarray(2, 2 + length);
+    rest = rest.subarray(2 + length);
+    const size = body[0] === 4 ? 4 : body[0] === 6 ? 16 : -1;
+    if (size < 0) continue;
+    if (length < 1 + size + 2) return { error: 'datagram frame shorter than its header' };
+    onPacket({ ip: body.subarray(1, 1 + size), port: body.readUInt16BE(1 + size), data: body.subarray(3 + size) });
+  }
+  return { rest };
+}
+
+// ------------------------------------------------------------- the backend
+
+function bindUdp(type) {
+  return new Promise((resolve, reject) => {
+    const socket = createSocket(type === 'udp6' ? { type, ipv6Only: true } : { type });
+    const fail = (error) => {
+      try {
+        socket.close();
+      } catch {
+        // never bound
+      }
+      reject(error);
+    };
+    socket.once('error', fail);
+    socket.bind(0, () => {
+      socket.off('error', fail);
+      socket.on('error', () => {});
+      resolve(socket);
+    });
+  });
+}
+
+/**
+ * One UDP socket per address family, bound to a port the system picks. IPv4
+ * may send to broadcast addresses; multicast goes out of the default
+ * interface. An IPv6 link-local target without a zone is sent on every
+ * interface that has a link-local address.
+ */
+export class UdpDatagramChannel {
+  /** Called with `{ ip, port, data }` for every datagram received. */
+  onPacket = null;
+  /** Called once when the channel closes. */
+  onClose = null;
+  #v4 = null;
+  #v6 = null;
+  #closed = false;
+
+  static async open() {
+    const channel = new UdpDatagramChannel();
+    let failure = null;
+    for (const type of ['udp4', 'udp6']) {
+      try {
+        const socket = await bindUdp(type);
+        if (type === 'udp4') {
+          socket.setBroadcast(true);
+          channel.#v4 = socket;
+        } else {
+          channel.#v6 = socket;
+        }
+        socket.on('message', (data, from) => channel.#received(data, from));
+        socket.on('close', () => channel.close());
+      } catch (error) {
+        failure ??= error;
+      }
+    }
+    if (!channel.#v4 && !channel.#v6) throw failure;
+    return channel;
+  }
+
+  /** The local ports of the two sockets (0 when a family is missing). */
+  get ports() {
+    return { v4: this.#v4?.address().port ?? 0, v6: this.#v6?.address().port ?? 0 };
+  }
+
+  #received(data, from) {
+    if (this.#closed || data.length > DATAGRAM_MAX_PAYLOAD) return;
+    const ip = ipBytes(from.address);
+    if (ip) this.onPacket?.({ ip, port: from.port, data });
+  }
+
+  /** Sends one datagram; one that cannot be sent is dropped, as UDP does. */
+  send(ip, port, data) {
+    const socket = ip.length === 16 ? this.#v6 : this.#v4;
+    if (this.#closed || !socket || port < 1 || port > 65535) return;
+    const host = ipText(ip);
+    const targets = isLinkLocal(ip) ? linkLocalZones().map((zone) => `${host}%${zone}`) : [host];
+    for (const target of targets) {
+      try {
+        socket.send(data, port, target, () => {});
+      } catch {
+        // the socket is closing
+      }
+    }
+  }
+
+  close() {
+    if (this.#closed) return;
+    this.#closed = true;
+    for (const socket of [this.#v4, this.#v6]) {
+      try {
+        socket?.close();
+      } catch {
+        // already closed
+      }
+    }
+    this.onClose?.();
+  }
+}
+
+/** A service found by bonjour-service, as the gateway's mDNSFind reports it (MDNSResult). */
+function mdnsResult(service, type) {
+  const suffix = `.${type}.local`;
+  const fqdn = typeof service.fqdn === 'string' ? service.fqdn : '';
+  const name = fqdn.toLowerCase().endsWith(suffix.toLowerCase())
+    ? fqdn.slice(0, fqdn.length - suffix.length)
+    : (service.name ?? '');
+  const raw = service.rawTxt === undefined ? [] : [].concat(service.rawTxt);
+  const text =
+    raw.length > 0
+      ? raw.map((item) => Buffer.from(item).toString('utf8')).filter((item) => item !== '')
+      : Object.entries(service.txt ?? {}).map(([key, value]) => `${key}=${value}`);
+  const host = typeof service.host === 'string' ? service.host : '';
+  const addresses = service.addresses ?? [];
+  return {
+    name,
+    type,
+    domain: 'local',
+    hostname: host === '' || host.endsWith('.') ? host : `${host}.`,
+    port: service.port ?? 0,
+    text,
+    ttl: service.ttl ?? 0,
+    addripv4: addresses.filter((address) => isIPv4(address)),
+    addripv6: addresses.filter((address) => isIPv6(address)),
+  };
+}
+
+/** Browses `type` (`_name._tcp`) for `timeoutMs` with bonjour-service; [] when it cannot. */
+export function browseMdns(type, timeoutMs) {
+  const [, name, protocol] = /^_(.+)\._(tcp|udp)$/.exec(type);
+  return new Promise((resolve) => {
+    let bonjour;
+    let browser;
+    try {
+      bonjour = new Bonjour({}, () => {});
+      bonjour.server.mdns.on('error', () => {});
+      bonjour.server.mdns.on('warning', () => {});
+      browser = bonjour.find({ type: name, protocol });
+    } catch {
+      resolve([]);
+      return;
+    }
+    setTimeout(() => {
+      resolve(browser.services.map((service) => mdnsResult(service, type)));
+      try {
+        browser.stop();
+        bonjour.destroy();
+      } catch {
+        // the multicast socket never opened
+      }
+    }, timeoutMs);
+  });
+}
+
+/** The primitives of this computer's network (the app's LanLinkBackend). */
+export class LanBackend {
+  gateway = '';
+  lan = true;
+  #browse;
+
+  /** `mdns(type, timeoutMs)` replaces the browse, for tests. */
+  constructor({ mdns = browseMdns } = {}) {
+    this.#browse = mdns;
+  }
+
+  async capabilities() {
+    return structuredClone(LAN_CAPABILITIES);
+  }
+
+  /** Resolves with a connected socket of node:net. */
+  connectTcp(host, port) {
+    return new Promise((resolve, reject) => {
+      const socket = connect({ host, port });
+      const fail = (error) => {
+        clearTimeout(timer);
+        socket.destroy();
+        reject(error);
+      };
+      const timer = setTimeout(() => fail(new Error('connection timed out')), CONNECT_TIMEOUT_MS);
+      socket.once('error', fail);
+      socket.once('connect', () => {
+        clearTimeout(timer);
+        socket.off('error', fail);
+        socket.on('error', () => {});
+        resolve(socket);
+      });
+    });
+  }
+
+  openDatagram() {
+    return UdpDatagramChannel.open();
+  }
+
+  browseMdns(type, timeoutMs) {
+    return this.#browse(type, timeoutMs);
+  }
+}
+
+// --------------------------------------------------------------- the service
+
+/** The bytes a connection has sent so far, read up to the request head and body. */
+class Incoming {
+  #socket;
+  #buffer = Buffer.alloc(0);
+  #ended = false;
+  #wake = null;
+  #onData = (chunk) => {
+    this.#buffer = Buffer.concat([this.#buffer, chunk]);
+    this.#notify();
+  };
+  #onEnd = () => {
+    this.#ended = true;
+    this.#notify();
+  };
+
+  constructor(socket) {
+    this.#socket = socket;
+    socket.on('data', this.#onData);
+    socket.on('end', this.#onEnd);
+    socket.on('close', this.#onEnd);
+  }
+
+  #notify() {
+    const wake = this.#wake;
+    this.#wake = null;
+    wake?.();
+  }
+
+  #wait(deadline, error) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.#wake = null;
+        reject(error);
+      }, Math.max(0, deadline - Date.now()));
+      this.#wake = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+    });
+  }
+
+  /** The request head as latin1 text, without the blank line. */
+  async head(deadline) {
+    for (;;) {
+      const end = this.#buffer.indexOf('\r\n\r\n');
+      if (end >= 0) {
+        if (end > MAX_HEAD_BYTES) throw new LinkError(431, 'request head too large');
+        const head = this.#buffer.subarray(0, end).toString('latin1');
+        this.#buffer = this.#buffer.subarray(end + 4);
+        return head;
+      }
+      if (this.#buffer.length > MAX_HEAD_BYTES) throw new LinkError(431, 'request head too large');
+      if (this.#ended) throw new LinkError(400, 'connection closed');
+      await this.#wait(deadline, new LinkError(408, 'request head timed out'));
+    }
+  }
+
+  async exactly(length, deadline) {
+    while (this.#buffer.length < length) {
+      if (this.#ended) throw new Error('the connection closed in the middle of the body');
+      await this.#wait(deadline, new Error('the request body timed out'));
+    }
+    const out = this.#buffer.subarray(0, length);
+    this.#buffer = this.#buffer.subarray(length);
+    return out;
+  }
+
+  /** Stops reading and returns what came after the head; the socket stays paused. */
+  release() {
+    this.#socket.pause();
+    this.#socket.off('data', this.#onData);
+    this.#socket.off('end', this.#onEnd);
+    this.#socket.off('close', this.#onEnd);
+    const rest = this.#buffer;
+    this.#buffer = Buffer.alloc(0);
+    return rest;
+  }
+}
+
+function parseHead(text) {
+  const lines = text.split('\r\n');
+  const parts = lines[0].split(' ');
+  if (parts.length !== 3 || !parts[2].startsWith('HTTP/1.')) throw new LinkError(400, 'bad request line');
+  const headers = {};
+  for (const line of lines.slice(1)) {
+    const colon = line.indexOf(':');
+    if (colon <= 0) throw new LinkError(400, 'bad header line');
+    headers[line.slice(0, colon).trim().toLowerCase()] = line.slice(colon + 1).trim();
+  }
+  return { method: parts[0].toUpperCase(), target: parts[1], headers };
+}
+
+/** `host:port` or `[v6]:port` of a CONNECT. */
+export function parseAuthority(authority) {
+  let host;
+  let portText;
+  if (authority.startsWith('[')) {
+    const close = authority.indexOf(']');
+    if (close < 0 || !authority.startsWith(']:', close)) {
+      throw new LinkError(400, 'CONNECT target must be host:port');
+    }
+    host = authority.slice(1, close);
+    portText = authority.slice(close + 2);
+  } else {
+    const colon = authority.lastIndexOf(':');
+    if (colon <= 0) throw new LinkError(400, 'CONNECT target must be host:port');
+    host = authority.slice(0, colon);
+    portText = authority.slice(colon + 1);
+  }
+  const port = INTEGER.test(portText) ? Number(portText) : NaN;
+  if (!Number.isInteger(port) || port < 1 || port > 0xffff || host === '') {
+    throw new LinkError(400, 'CONNECT target must be host:port');
+  }
+  return { host, port };
+}
+
+function write(socket, bytes) {
+  return new Promise((resolve) => {
+    if (socket.destroyed || !socket.writable) {
+      resolve();
+      return;
+    }
+    socket.write(bytes, () => resolve());
+  });
+}
+
+function respond(socket, status, json) {
+  const body = json == null ? Buffer.alloc(0) : Buffer.from(JSON.stringify(json), 'utf8');
+  let head =
+    `HTTP/1.1 ${status} ${REASONS[status] ?? 'Status'}\r\n` +
+    'Access-Control-Allow-Origin: *\r\n' +
+    'Access-Control-Allow-Headers: Authorization, Content-Type\r\n' +
+    'Access-Control-Allow-Methods: GET, PUT, POST, DELETE\r\n' +
+    'Connection: close\r\n' +
+    `Content-Length: ${body.length}\r\n`;
+  if (json != null) head += 'Content-Type: application/json; charset=utf-8\r\n';
+  return write(socket, Buffer.concat([Buffer.from(`${head}\r\n`, 'latin1'), body]));
+}
+
+/** Both directions until both sides have closed; an error on one side ends both. */
+function join(a, b) {
+  return new Promise((resolve) => {
+    let closed = 0;
+    for (const [from, to] of [
+      [a, b],
+      [b, a],
+    ]) {
+      from.pipe(to);
+      from.on('error', () => to.destroy());
+      from.once('close', () => {
+        to.end();
+        setTimeout(() => to.destroy(), 1000).unref();
+        if (++closed === 2) resolve();
+      });
+    }
+    a.resume();
+  });
+}
+
+const decoder = new TextDecoder('utf-8', { fatal: true });
+
+/** The link of one `npm run dev` session. */
+export class DevLink {
+  #server;
+  #backend;
+  #store;
+  #onRequest;
+  #open = new Set();
+  #closed = false;
+
+  /** The token the mini program sends: `Authorization: Bearer <token>`. */
+  token;
+  /** The id of the mini program: it sees its own config and device records only. */
+  pluginId;
+  /** The channels it declared in permissions.network, in the order of [LINK_CHANNELS]. */
+  network;
+
+  constructor({ server, token, pluginId, network, backend, store, onRequest }) {
+    this.#server = server;
+    this.token = token;
+    this.pluginId = pluginId;
+    this.network = LINK_CHANNELS.filter((channel) => network.includes(channel));
+    this.#backend = backend;
+    this.#store = store;
+    this.#onRequest = onRequest;
+  }
+
+  /**
+   * Starts the link on 127.0.0.1 for the mini program `pluginId`. `network`
+   * is its permissions.network; `store` a DevAccountStore; `backend` the
+   * primitives (this computer's network by default). `onRequest(line)`
+   * receives one line per request and its status.
+   */
+  static async start({ pluginId, network = [], store, backend = new LanBackend(), onRequest } = {}) {
+    const server = createServer();
+    const link = new DevLink({
+      server,
+      token: randomBytes(24).toString('base64url'),
+      pluginId,
+      network,
+      backend,
+      store,
+      onRequest,
+    });
+    server.on('connection', (socket) => link.#accept(socket));
+    await new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(0, '127.0.0.1', () => {
+        server.off('error', reject);
+        resolve();
+      });
+    });
+    return link;
+  }
+
+  get port() {
+    return this.#server.address().port;
+  }
+
+  get url() {
+    return `http://127.0.0.1:${this.port}`;
+  }
+
+  /** `link` of the launch context. `device` is the record the mini program was opened from, or ''. */
+  launchContext({ device = '' } = {}) {
+    return {
+      url: this.url,
+      token: this.token,
+      gateway: this.#backend.gateway,
+      lan: this.#backend.lan,
+      network: [...this.network],
+      device,
+    };
+  }
+
+  /** Closes the service and everything it connected. */
+  async close() {
+    if (this.#closed) return;
+    this.#closed = true;
+    const stopped = new Promise((resolve) => this.#server.close(() => resolve()));
+    for (const item of this.#open) {
+      if (typeof item.destroy === 'function') item.destroy();
+      else item.close();
+    }
+    this.#open.clear();
+    await stopped;
+  }
+
+  #track(item) {
+    this.#open.add(item);
+    const forget = () => this.#open.delete(item);
+    if (typeof item.once === 'function') item.once('close', forget);
+    return forget;
+  }
+
+  #accept(socket) {
+    if (this.#closed || this.#open.size >= MAX_CONNECTIONS) {
+      socket.destroy();
+      return;
+    }
+    socket.on('error', () => {});
+    this.#track(socket);
+    this.#serve(socket)
+      .catch(() => {})
+      .finally(() => {
+        if (!socket.destroyed) socket.end(() => socket.destroy());
+      });
+  }
+
+  #log(request, status) {
+    if (!this.#onRequest) return;
+    this.#onRequest(request ? `${request.method} ${request.target} ${status}` : `- ${status}`);
+  }
+
+  async #serve(socket) {
+    const incoming = new Incoming(socket);
+    let request;
+    try {
+      request = parseHead(await incoming.head(Date.now() + REQUEST_TIMEOUT_MS));
+    } catch (error) {
+      if (error instanceof LinkError) {
+        this.#log(null, error.status);
+        await respond(socket, error.status, { error: error.message });
+      }
+      return;
+    }
+    const reply = (status, json) => {
+      this.#log(request, status);
+      return respond(socket, status, json);
+    };
+    try {
+      if (request.method === 'OPTIONS') {
+        await reply(204, null);
+        return;
+      }
+      if (!this.#authorized(request)) throw new LinkError(401, 'missing or wrong link token');
+      if (request.method === 'CONNECT') {
+        await this.#connect(socket, incoming, request);
+        return;
+      }
+      let url;
+      let segments;
+      try {
+        url = new URL(request.target, 'http://127.0.0.1');
+        segments = url.pathname.split('/').slice(1).map(decodeURIComponent);
+      } catch {
+        throw new LinkError(400, 'bad request target');
+      }
+      const path = url.pathname;
+      if (path === '/v1/datagram') {
+        await this.#datagram(socket, incoming, request);
+      } else if (path === '/v1/mdns') {
+        this.#method(request, ['POST']);
+        await this.#mdns(incoming, request, reply);
+      } else if (path === '/v1/gateway') {
+        this.#method(request, ['GET']);
+        await reply(200, {
+          gateway: this.#backend.gateway,
+          lan: this.#backend.lan,
+          network: [...this.network],
+          capabilities: await this.#backend.capabilities(),
+        });
+      } else if (path === '/v1/config' || path.startsWith('/v1/config/')) {
+        await this.#config(incoming, request, url, segments, reply);
+      } else if (path === '/v1/devices' || path.startsWith('/v1/devices/')) {
+        await this.#devices(incoming, request, segments, reply);
+      } else {
+        throw new LinkError(404, 'no such link resource');
+      }
+    } catch (error) {
+      if (error instanceof LinkError) await reply(error.status, { error: error.message });
+      else if (error instanceof LinkUnavailableError) await reply(501, { error: error.message });
+      else await reply(502, { error: String(error?.message ?? error) });
+    }
+  }
+
+  #authorized(request) {
+    for (const name of ['authorization', 'proxy-authorization']) {
+      const value = request.headers[name];
+      if (value?.startsWith('Bearer ') && this.#sameToken(value.slice(7).trim())) return true;
+    }
+    return false;
+  }
+
+  #sameToken(given) {
+    const a = Buffer.from(given, 'utf8');
+    const b = Buffer.from(this.token, 'utf8');
+    return a.length === b.length && timingSafeEqual(a, b);
+  }
+
+  #permit(channel) {
+    if (!this.network.includes(channel)) {
+      throw new LinkError(403, `the mini program did not declare "${channel}" in permissions.network`);
+    }
+  }
+
+  #method(request, allowed) {
+    if (!allowed.includes(request.method)) throw new LinkError(405, 'method not allowed');
+  }
+
+  async #jsonBody(incoming, request) {
+    const header = request.headers['content-length'] ?? '0';
+    const length = INTEGER.test(header) ? Number(header) : NaN;
+    if (!Number.isSafeInteger(length) || length < 0) throw new LinkError(400, 'bad Content-Length');
+    if (length > MAX_BODY_BYTES) throw new LinkError(413, 'request body too large');
+    if (length === 0) return null;
+    const body = await incoming.exactly(length, Date.now() + REQUEST_TIMEOUT_MS);
+    try {
+      return JSON.parse(decoder.decode(body));
+    } catch {
+      throw new LinkError(400, 'request body is not JSON');
+    }
+  }
+
+  async #connect(socket, incoming, request) {
+    this.#permit('tcp');
+    const target = parseAuthority(request.target);
+    let remote;
+    try {
+      remote = await this.#backend.connectTcp(target.host, target.port);
+    } catch (error) {
+      if (error instanceof LinkUnavailableError) throw error;
+      throw new LinkError(502, `cannot reach ${request.target}: ${error?.message ?? error}`);
+    }
+    remote.on('error', () => {});
+    this.#track(remote);
+    if (this.#closed) {
+      remote.destroy();
+      return;
+    }
+    const rest = incoming.release();
+    this.#log(request, 200);
+    await write(socket, Buffer.from('HTTP/1.1 200 Connection Established\r\n\r\n', 'latin1'));
+    if (rest.length > 0) remote.write(rest);
+    await join(socket, remote);
+  }
+
+  async #datagram(socket, incoming, request) {
+    this.#method(request, ['GET']);
+    this.#permit('datagram');
+    if ((request.headers.upgrade ?? '').toLowerCase() !== 'oih-datagram') {
+      throw new LinkError(426, 'use Upgrade: oih-datagram');
+    }
+    const channel = await this.#backend.openDatagram();
+    const forget = this.#track(channel);
+    try {
+      let buffer = incoming.release();
+      this.#log(request, 101);
+      const head = 'HTTP/1.1 101 Switching Protocols\r\nUpgrade: oih-datagram\r\nConnection: Upgrade\r\n\r\n';
+      await write(socket, Buffer.from(head, 'latin1'));
+      channel.onPacket = ({ ip, port, data }) => {
+        const frame = encodeDatagramFrame(ip, port, data);
+        if (!frame || socket.destroyed || socket.writableLength + frame.length > DATAGRAM_QUEUE_LIMIT) return;
+        socket.write(frame);
+      };
+      channel.onClose = () => socket.destroy();
+      await new Promise((resolve) => {
+        const take = () => {
+          const { rest, error } = readDatagramFrames(buffer, (packet) =>
+            channel.send(packet.ip, packet.port, packet.data),
+          );
+          if (error) {
+            socket.destroy();
+            return;
+          }
+          buffer = Buffer.from(rest);
+        };
+        socket.on('data', (chunk) => {
+          buffer = buffer.length === 0 ? chunk : Buffer.concat([buffer, chunk]);
+          take();
+        });
+        socket.once('close', resolve);
+        if (socket.destroyed) resolve();
+        take();
+        socket.resume();
+      });
+    } finally {
+      forget();
+      channel.close();
+    }
+  }
+
+  async #mdns(incoming, request, reply) {
+    this.#permit('mdns');
+    const body = await this.#jsonBody(incoming, request);
+    if (!isObject(body)) throw new LinkError(400, 'body must be {"type": …}');
+    if (typeof body.type !== 'string' || !MDNS_TYPE.test(body.type)) {
+      throw new LinkError(400, 'type must look like _name._tcp');
+    }
+    let timeout = typeof body.timeout === 'number' ? Math.trunc(body.timeout) : 3000;
+    timeout = Math.min(MAX_MDNS_TIMEOUT_MS, Math.max(MIN_MDNS_TIMEOUT_MS, timeout));
+    const services = await this.#backend.browseMdns(body.type, timeout);
+    await reply(200, { services });
+  }
+
+  async #config(incoming, request, url, segments, reply) {
+    const store = this.#store;
+    if (!store) throw new LinkError(501, 'config storage is not available');
+    const device = url.searchParams.get('device');
+    if (segments.length > 3) throw new LinkError(404, 'no such link resource');
+    const name = segments.length === 3 ? segments[2] : null;
+    if (name === null) {
+      this.#method(request, ['GET']);
+      await reply(200, { values: await store.configAll(this.pluginId, device) });
+      return;
+    }
+    switch (request.method) {
+      case 'GET': {
+        const { found, value } = await store.configGet(this.pluginId, name, device);
+        if (!found) throw new LinkError(404, 'no such config key');
+        await reply(200, { value });
+        return;
+      }
+      case 'PUT': {
+        const body = await this.#jsonBody(incoming, request);
+        if (!isObject(body) || !Object.hasOwn(body, 'value')) {
+          throw new LinkError(400, 'body must be {"value": …}');
+        }
+        await store.configSet(this.pluginId, name, body.value, device);
+        await reply(204, null);
+        return;
+      }
+      case 'DELETE':
+        await store.configRemove(this.pluginId, name, device);
+        await reply(204, null);
+        return;
+      default:
+        throw new LinkError(405, 'method not allowed');
+    }
+  }
+
+  async #devices(incoming, request, segments, reply) {
+    const store = this.#store;
+    if (!store) throw new LinkError(501, 'config storage is not available');
+    if (segments.length > 3) throw new LinkError(404, 'no such link resource');
+    if (segments.length === 2) {
+      this.#method(request, ['GET', 'POST']);
+      if (request.method === 'GET') {
+        await reply(200, { devices: await store.devicesList(this.pluginId) });
+      } else {
+        const body = await this.#jsonBody(incoming, request);
+        await reply(200, { device: await store.devicesAdd(this.pluginId, this.#backend.gateway, body) });
+      }
+      return;
+    }
+    const id = segments[2];
+    switch (request.method) {
+      case 'GET':
+        await reply(200, { device: await store.devicesGet(this.pluginId, id) });
+        return;
+      case 'PUT': {
+        const body = await this.#jsonBody(incoming, request);
+        await reply(200, { device: await store.devicesUpdate(this.pluginId, id, body) });
+        return;
+      }
+      case 'DELETE':
+        await store.devicesRemove(this.pluginId, id);
+        await reply(200, {});
+        return;
+      default:
+        throw new LinkError(405, 'method not allowed');
+    }
+  }
+}

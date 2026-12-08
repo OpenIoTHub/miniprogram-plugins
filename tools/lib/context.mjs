@@ -62,13 +62,15 @@ export function launchPath(entry, context) {
 /**
  * The launch context for `declaration` and `endpoint`. `ports` maps device
  * ports of permissions.ports to the address to connect to; on the local
- * network that is the device itself.
+ * network that is the device itself. `link`, when given, is the `link`
+ * member (STANDARD.md 4.4): `{ url, token, gateway, lan, network, device }`.
  */
 export function buildContext({
   declaration,
   endpoint,
   match,
   ports,
+  link,
   locale = 'en',
   dark = false,
   platform = 'dev',
@@ -80,7 +82,7 @@ export function buildContext({
       granted[String(port)] = { host: endpoint.host, port };
     }
   }
-  return {
+  const context = {
     apiLevel: API_LEVEL,
     plugin: { id: declaration.id, version: declaration.version },
     match,
@@ -93,4 +95,6 @@ export function buildContext({
     app: { name: 'openiothub-dev', version: appVersion, platform, locale },
     theme: dark ? THEMES.dark : THEMES.light,
   };
+  if (link) context.link = link;
+  return context;
 }

@@ -22,7 +22,14 @@
 //   --dark                 dark theme
 //   --runtime <path>       the Dimina Desktop executable (default: $DIMINA_RUNTIME)
 //   --no-runtime           only compile, and print the launch path
+//   --no-link              launch without `link`, as an app older than the link
+//   --link-store <file>    where /v1/config and /v1/devices keep their values
+//                          (default .dev/link/account.json)
+//   --link-device <id>     `link.device`: as if opened from that device record
+//   --link-log             print every request to the link
 //
+// The link (STANDARD.md 4.4) runs on 127.0.0.1 and hands the mini program this
+// computer's network, as the app does for a device on the phone's network.
 // Compiled packages and the runtime's data are kept in .dev/.
 
 import { watch } from 'node:fs';
@@ -35,6 +42,8 @@ import { parseArgs } from 'node:util';
 import { runDmcc } from './lib/compile.mjs';
 import { buildContext, launchPath } from './lib/context.mjs';
 import { DEMO_CONSOLE_PORT, DemoDevice } from './lib/demo-device.mjs';
+import { DevLink } from './lib/dev-link.mjs';
+import { DevAccountStore, isDeviceId } from './lib/dev-link-store.mjs';
 import { DiminaDesktop, RUNTIME_VARIABLE } from './lib/dimina-desktop.mjs';
 import { readPlugin } from './lib/plugins.mjs';
 import { localize, matchOf, repoRoot } from './lib/standard.mjs';
@@ -131,6 +140,24 @@ export async function compileInto(directory, packagesDir, appId) {
   }
 }
 
+/** Where the link of `npm run dev` keeps config values and device records. */
+export const LINK_STORE = join(repoRoot, '.dev', 'link', 'account.json');
+
+/**
+ * Starts the link of a dev session for `declaration`: the channels of its
+ * permissions.network on this computer's network (or on `backend`), values
+ * and device records in `storeFile`. Resolves to the DevLink.
+ */
+export function startLink(declaration, { storeFile = LINK_STORE, backend, onRequest } = {}) {
+  return DevLink.start({
+    pluginId: declaration.id,
+    network: declaration.permissions?.network ?? [],
+    store: new DevAccountStore(storeFile),
+    backend,
+    onRequest,
+  });
+}
+
 function fail(problems, code) {
   for (const problem of problems) console.error(`  ✗ ${problem}`);
   process.exit(code);
@@ -152,6 +179,10 @@ async function main() {
       dark: { type: 'boolean', default: false },
       runtime: { type: 'string' },
       'no-runtime': { type: 'boolean', default: false },
+      'no-link': { type: 'boolean', default: false },
+      'link-store': { type: 'string' },
+      'link-device': { type: 'string' },
+      'link-log': { type: 'boolean', default: false },
     },
     allowPositionals: true,
   });
@@ -162,6 +193,9 @@ async function main() {
   }
   if (values.match && !['mdnsType', 'txt', 'manual'].includes(values.match)) {
     fail(['--match must be mdnsType, txt or manual'], 2);
+  }
+  if (values['link-device'] !== undefined && !isDeviceId(values['link-device'])) {
+    fail(['--link-device must be 1 to 64 letters, digits, "_" or "-"'], 2);
   }
   const runtimePath = values['no-runtime'] ? null : (values.runtime ?? process.env[RUNTIME_VARIABLE]);
   if (!values['no-runtime'] && !runtimePath) {
@@ -202,11 +236,19 @@ async function main() {
   const mapped = portsFromOptions(declaration, endpoint, portOptions);
   if (mapped.problems) fail(mapped.problems, 2);
 
+  let link = null;
+  if (!values['no-link']) {
+    link = await startLink(declaration, {
+      storeFile: values['link-store'] ? resolve(values['link-store']) : LINK_STORE,
+      onRequest: values['link-log'] ? (line) => console.error(`link: ${line}`) : undefined,
+    });
+  }
   const context = buildContext({
     declaration,
     endpoint,
     match: values.match ?? matchOf(declaration, endpoint),
     ports: mapped.ports,
+    link: link?.launchContext({ device: values['link-device'] ?? '' }),
     locale: values.locale,
     dark: values.dark,
   });
@@ -236,6 +278,10 @@ async function main() {
   };
 
   console.log(`${declaration.id} ${declaration.version} (${appId}) for ${endpoint.host}:${endpoint.port}`);
+  if (link) {
+    const channels = link.network.length > 0 ? link.network.join(', ') : 'none declared';
+    console.log(`Link: ${link.url}, channels: ${channels}; values in ${values['link-store'] ?? LINK_STORE}`);
+  }
   if (!(await rebuild()) && !runtimePath) process.exit(1);
   if (runtimePath) {
     runtime = await DiminaDesktop.start({
@@ -263,6 +309,7 @@ async function main() {
   const stop = async () => {
     watcher.close();
     await runtime?.dispose();
+    await link?.close();
     if (demo) await demo.close();
     process.exit(0);
   };
