@@ -1,6 +1,6 @@
 {
   "indexVersion": 2,
-  "generatedAt": "2026-12-08T08:17:02.692Z",
+  "generatedAt": "2026-12-08T08:27:12.094Z",
   "plugins": [
     {
       "declaration": {
@@ -1658,7 +1658,7 @@
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.services.vnc",
-        "version": "1.0.6",
+        "version": "1.0.7",
         "name": {
           "en": "VNC",
           "zh": "VNC",
@@ -1758,16 +1758,16 @@
         }
       },
       "appId": "com_iotserv_services_vnc",
-      "versionCode": 1000006,
+      "versionCode": 1000007,
       "package": {
-        "path": "packages/com.iotserv.services.vnc-1.0.6.zip",
-        "sha256": "bd4d716bd6dab061610b5e6897b3c9614cc0a13c901c42a893f6b32fe7f9c031",
-        "size": 130460
+        "path": "packages/com.iotserv.services.vnc-1.0.7.zip",
+        "sha256": "927ec744121077de83067881a613bed5df4616a3670be45a8feb4229d275e08e",
+        "size": 134067
       },
       "source": {
-        "sha256": "147136904676a1fd41ec32ecd4673ade7ce68202cf2e7b083707dc1abc0f274e"
+        "sha256": "6ee9ff2ae1b377f22bfb12db05a10f0f7903a99681b9ddb66e19b1d5e0d5ec77"
       },
-      "icon": "icons/com.iotserv.services.vnc-1.0.6.png"
+      "icon": "icons/com.iotserv.services.vnc-1.0.7.png"
     },
     {
       "declaration": {
