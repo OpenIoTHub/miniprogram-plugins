@@ -1,4 +1,5 @@
-/* pako 1.0.11 nodeca/pako */(function(f){if(typeof exports==="object"&&typeof module!=="undefined"){module.exports=f()}else if(typeof define==="function"&&define.amd){define([],f)}else{var g;if(typeof window!=="undefined"){g=window}else if(typeof global!=="undefined"){g=global}else if(typeof self!=="undefined"){g=self}else{g=this}g.pako = f()}})(function(){var define,module,exports;return (function(){function r(e,n,t){function o(i,f){if(!n[i]){if(!e[i]){var c="function"==typeof require&&require;if(!f&&c)return c(i,!0);if(u)return u(i,!0);var a=new Error("Cannot find module '"+i+"'");throw a.code="MODULE_NOT_FOUND",a}var p=n[i]={exports:{}};e[i][0].call(p.exports,function(r){var n=e[i][1][r];return o(n||r)},p,p.exports,r,e,n,t)}return n[i].exports}for(var u="function"==typeof require&&require,i=0;i<t.length;i++)o(t[i]);return o}return r})()({1:[function(require,module,exports){
+/* pako 1.0.11 inflate bundle. Internal require is named pakoRequire so the Dimina compiler does not rewrite those paths. */
+/* pako 1.0.11 nodeca/pako */(function(f){if(typeof exports==="object"&&typeof module!=="undefined"){module.exports=f()}else if(typeof define==="function"&&define.amd){define([],f)}else{var g;if(typeof window!=="undefined"){g=window}else if(typeof global!=="undefined"){g=global}else if(typeof self!=="undefined"){g=self}else{g=this}g.pako = f()}})(function(){var define,module,exports;return (function(){function r(e,n,t){function o(i,f){if(!n[i]){if(!e[i]){var c="function"==typeof pakoRequire&&pakoRequire;if(!f&&c)return c(i,!0);if(u)return u(i,!0);var a=new Error("Cannot find module '"+i+"'");throw a.code="MODULE_NOT_FOUND",a}var p=n[i]={exports:{}};e[i][0].call(p.exports,function(r){var n=e[i][1][r];return o(n||r)},p,p.exports,r,e,n,t)}return n[i].exports}for(var u="function"==typeof pakoRequire&&pakoRequire,i=0;i<t.length;i++)o(t[i]);return o}return r})()({1:[function(pakoRequire,module,exports){
 'use strict';
 
 
@@ -105,12 +106,12 @@ exports.setTyped = function (on) {
 
 exports.setTyped(TYPED_OK);
 
-},{}],2:[function(require,module,exports){
+},{}],2:[function(pakoRequire,module,exports){
 // String encode/decode helpers
 'use strict';
 
 
-var utils = require('./common');
+var utils = pakoRequire('./common');
 
 
 // Quick check if we can use fast array to bin string conversion
@@ -294,7 +295,7 @@ exports.utf8border = function (buf, max) {
   return (pos + _utf8len[buf[pos]] > max) ? pos : max;
 };
 
-},{"./common":1}],3:[function(require,module,exports){
+},{"./common":1}],3:[function(pakoRequire,module,exports){
 'use strict';
 
 // Note: adler32 takes 12% for level 0 and 2% for level 6.
@@ -347,7 +348,7 @@ function adler32(adler, buf, len, pos) {
 
 module.exports = adler32;
 
-},{}],4:[function(require,module,exports){
+},{}],4:[function(pakoRequire,module,exports){
 'use strict';
 
 // (C) 1995-2013 Jean-loup Gailly and Mark Adler
@@ -417,7 +418,7 @@ module.exports = {
   //Z_NULL:                 null // Use -1 or null inline, depending on var type
 };
 
-},{}],5:[function(require,module,exports){
+},{}],5:[function(pakoRequire,module,exports){
 'use strict';
 
 // Note: we can't get significant speed boost here.
@@ -478,7 +479,7 @@ function crc32(crc, buf, len, pos) {
 
 module.exports = crc32;
 
-},{}],6:[function(require,module,exports){
+},{}],6:[function(pakoRequire,module,exports){
 'use strict';
 
 // (C) 1995-2013 Jean-loup Gailly and Mark Adler
@@ -538,7 +539,7 @@ function GZheader() {
 
 module.exports = GZheader;
 
-},{}],7:[function(require,module,exports){
+},{}],7:[function(pakoRequire,module,exports){
 'use strict';
 
 // (C) 1995-2013 Jean-loup Gailly and Mark Adler
@@ -885,7 +886,7 @@ module.exports = function inflate_fast(strm, start) {
   return;
 };
 
-},{}],8:[function(require,module,exports){
+},{}],8:[function(pakoRequire,module,exports){
 'use strict';
 
 // (C) 1995-2013 Jean-loup Gailly and Mark Adler
@@ -907,11 +908,11 @@ module.exports = function inflate_fast(strm, start) {
 //   misrepresented as being the original software.
 // 3. This notice may not be removed or altered from any source distribution.
 
-var utils         = require('../utils/common');
-var adler32       = require('./adler32');
-var crc32         = require('./crc32');
-var inflate_fast  = require('./inffast');
-var inflate_table = require('./inftrees');
+var utils         = pakoRequire('../utils/common');
+var adler32       = pakoRequire('./adler32');
+var crc32         = pakoRequire('./crc32');
+var inflate_fast  = pakoRequire('./inffast');
+var inflate_table = pakoRequire('./inftrees');
 
 var CODES = 0;
 var LENS = 1;
@@ -2443,7 +2444,7 @@ exports.inflateSyncPoint = inflateSyncPoint;
 exports.inflateUndermine = inflateUndermine;
 */
 
-},{"../utils/common":1,"./adler32":3,"./crc32":5,"./inffast":7,"./inftrees":9}],9:[function(require,module,exports){
+},{"../utils/common":1,"./adler32":3,"./crc32":5,"./inffast":7,"./inftrees":9}],9:[function(pakoRequire,module,exports){
 'use strict';
 
 // (C) 1995-2013 Jean-loup Gailly and Mark Adler
@@ -2465,7 +2466,7 @@ exports.inflateUndermine = inflateUndermine;
 //   misrepresented as being the original software.
 // 3. This notice may not be removed or altered from any source distribution.
 
-var utils = require('../utils/common');
+var utils = pakoRequire('../utils/common');
 
 var MAXBITS = 15;
 var ENOUGH_LENS = 852;
@@ -2788,7 +2789,7 @@ module.exports = function inflate_table(type, lens, lens_index, codes, table, ta
   return 0;
 };
 
-},{"../utils/common":1}],10:[function(require,module,exports){
+},{"../utils/common":1}],10:[function(pakoRequire,module,exports){
 'use strict';
 
 // (C) 1995-2013 Jean-loup Gailly and Mark Adler
@@ -2822,7 +2823,7 @@ module.exports = {
   '-6':   'incompatible version' /* Z_VERSION_ERROR (-6) */
 };
 
-},{}],11:[function(require,module,exports){
+},{}],11:[function(pakoRequire,module,exports){
 'use strict';
 
 // (C) 1995-2013 Jean-loup Gailly and Mark Adler
@@ -2871,17 +2872,17 @@ function ZStream() {
 
 module.exports = ZStream;
 
-},{}],"/lib/inflate.js":[function(require,module,exports){
+},{}],"/lib/inflate.js":[function(pakoRequire,module,exports){
 'use strict';
 
 
-var zlib_inflate = require('./zlib/inflate');
-var utils        = require('./utils/common');
-var strings      = require('./utils/strings');
-var c            = require('./zlib/constants');
-var msg          = require('./zlib/messages');
-var ZStream      = require('./zlib/zstream');
-var GZheader     = require('./zlib/gzheader');
+var zlib_inflate = pakoRequire('./zlib/inflate');
+var utils        = pakoRequire('./utils/common');
+var strings      = pakoRequire('./utils/strings');
+var c            = pakoRequire('./zlib/constants');
+var msg          = pakoRequire('./zlib/messages');
+var ZStream      = pakoRequire('./zlib/zstream');
+var GZheader     = pakoRequire('./zlib/gzheader');
 
 var toString = Object.prototype.toString;
 

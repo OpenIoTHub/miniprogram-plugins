@@ -44,6 +44,16 @@ function u32(value) {
   return [(value >>> 24) & 0xff, (value >>> 16) & 0xff, (value >>> 8) & 0xff, value & 0xff];
 }
 
+test('the pako bundle keeps its own loader so the page can start', () => {
+  const source = readFileSync(
+    new URL('../plugins/com.iotserv.services.vnc/utils/pako_inflate.js', import.meta.url),
+    'utf8',
+  );
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+  assert.equal(/\brequire\b/.test(code), false);
+  assert.equal(typeof load('../plugins/com.iotserv.services.vnc/utils/inflate.js').createInflate, 'function');
+});
+
 test('DES matches the published single-block vector', () => {
   const key = Uint8Array.from([0x13, 0x34, 0x57, 0x79, 0x9b, 0xbc, 0xdf, 0xf1]);
   const plain = Uint8Array.from([0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef]);
