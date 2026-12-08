@@ -16,18 +16,38 @@
   </view>
 
   <block wx:if="{{phase === 'live' || phase === 'closed'}}">
-    <scroll-view scroll-y enable-flex class="screen" scroll-into-view="{{scrollInto}}">
-      <view class="screen-body" bindtap="onCompose">
-        <view wx:for="{{above}}" wx:key="index" class="row">
-          <text class="term">{{item}}</text>
-        </view>
-        <view id="cursor-line" class="row current" bindtap="onCompose">
-          <text class="term">{{prompt}}</text>
-          <view wx:if="{{phase === 'live'}}" class="compose">
+    <scroll-view
+      scroll-y="{{scrollable}}"
+      enable-flex
+      class="screen"
+      scroll-into-view="{{scrollInto}}"
+      bindtouchstart="onTouchStart"
+      bindtouchmove="onTouchMove"
+      bindtouchend="onTouchEnd"
+    >
+      <view class="screen-body">
+        <view
+          wx:for="{{lines}}"
+          wx:for-item="line"
+          wx:for-index="row"
+          wx:key="row"
+          id="line-{{row}}"
+          class="row"
+          data-index="{{row}}"
+          bindtap="onRowTap"
+          bindlongpress="onRowLong"
+        >
+          <text
+            wx:for="{{line.runs}}"
+            wx:for-item="run"
+            wx:for-index="runIndex"
+            wx:key="runIndex"
+            class="term"
+            style="{{run.style}}"
+          >{{run.text}}</text>
+          <view wx:if="{{line.cursor && phase === 'live'}}" class="compose" style="left: {{cursorLeft}}ch; width: {{inputCh}}ch;">
             <input
               class="term-input"
-              placeholder="{{typeLabel}}"
-              placeholder-style="color:#8b9bab;font-size:12px"
               value="{{typed}}"
               focus="{{inputFocus}}"
               maxlength="-1"
@@ -44,20 +64,33 @@
             />
           </view>
         </view>
-        <view wx:for="{{below}}" wx:key="index" class="row">
-          <text class="term">{{item}}</text>
-        </view>
-        <view class="filler"></view>
       </view>
     </scroll-view>
     <view wx:if="{{phase === 'closed'}}" class="card">
       <text class="muted">{{closedLabel}}</text>
       <button class="plain" bindtap="onAgain">{{backLabel}}</button>
     </view>
-    <view wx:else class="keys">
-      <view class="plain key {{ctrlOn ? 'on' : ''}}" data-key="ctrl" bindtap="onMod">{{ctrlLabel}}</view>
-      <view class="plain key {{altOn ? 'on' : ''}}" data-key="alt" bindtap="onMod">{{altLabel}}</view>
-      <view class="plain key {{shiftOn ? 'on' : ''}}" data-key="shift" bindtap="onMod">{{shiftLabel}}</view>
-    </view>
+    <block wx:else>
+      <view class="keys">
+        <view class="plain key" data-key="esc" bindtap="onKey">{{escLabel}}</view>
+        <view class="plain key" data-key="tab" bindtap="onKey">{{tabLabel}}</view>
+        <view class="plain key" data-key="backspace" bindtap="onKey">{{bsLabel}}</view>
+        <view class="plain key {{ctrlOn ? 'on' : ''}}" data-key="ctrl" bindtap="onMod">{{ctrlLabel}}</view>
+        <view class="plain key {{altOn ? 'on' : ''}}" data-key="alt" bindtap="onMod">{{altLabel}}</view>
+        <view class="plain key {{shiftOn ? 'on' : ''}}" data-key="shift" bindtap="onMod">{{shiftLabel}}</view>
+      </view>
+      <view class="keys">
+        <view class="plain key" data-key="left" bindtap="onKey">←</view>
+        <view class="plain key" data-key="down" bindtap="onKey">↓</view>
+        <view class="plain key" data-key="up" bindtap="onKey">↑</view>
+        <view class="plain key" data-key="right" bindtap="onKey">→</view>
+        <view class="plain key" data-key="home" bindtap="onKey">Home</view>
+        <view class="plain key" data-key="end" bindtap="onKey">End</view>
+        <view class="plain key" data-key="pgup" bindtap="onKey">PgUp</view>
+        <view class="plain key" data-key="pgdn" bindtap="onKey">PgDn</view>
+        <view wx:if="{{hasSelection}}" class="plain key" bindtap="onCopy">{{copyLabel}}</view>
+        <view class="plain key" bindtap="onPaste">{{pasteLabel}}</view>
+      </view>
+    </block>
   </block>
 </view>

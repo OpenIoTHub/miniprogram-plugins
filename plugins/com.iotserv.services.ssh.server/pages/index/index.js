@@ -1,6 +1,8 @@
 const oih = require('../../utils/oih.js');
 const ssh = require('../../utils/client.js');
 const term = require('../../utils/term.js');
+const keys = require('../../utils/keys.js');
+const select = require('../../utils/select.js');
 const text = require('../../utils/text.js');
 
 function t(key) {
@@ -15,10 +17,29 @@ function messageOf(error) {
   return message;
 }
 
-function repeatChar(ch, count) {
+function repeatBackspace(count) {
   let out = '';
-  for (let i = 0; i < count; i++) out += ch;
+  for (let i = 0; i < count; i++) out += '\u007f';
   return out;
+}
+
+function touchPoint(event) {
+  const touches = event && (event.touches || event.changedTouches);
+  const point = (touches && touches[0]) || (event && event.detail) || {};
+  return {
+    x: point.clientX || point.pageX || point.x || 0,
+    y: point.clientY || point.pageY || point.y || 0,
+  };
+}
+
+function showRuns(runs) {
+  const out = [];
+  for (let i = 0; i < runs.length; i++) out.push({ text: runs[i].text, style: runs[i].style });
+  return out;
+}
+
+function hasRange(range) {
+  return !!range && (range.start.row !== range.end.row || range.start.col !== range.end.col);
 }
 
 Page({
@@ -30,12 +51,15 @@ Page({
     password: '',
     busy: false,
     fingerprint: '',
-    above: [],
-    below: [],
-    prompt: '',
+    lines: [],
+    cursorLeft: 0,
+    inputCh: 8,
+    alt: false,
+    scrollable: true,
+    scrollInto: '',
+    hasSelection: false,
     typed: '',
     inputFocus: false,
-    scrollInto: '',
     ctrlOn: false,
     altOn: false,
     shiftOn: false,
@@ -49,7 +73,11 @@ Page({
     ctrlLabel: '',
     altLabel: '',
     shiftLabel: '',
-    typeLabel: '',
+    escLabel: '',
+    tabLabel: '',
+    bsLabel: '',
+    copyLabel: '',
+    pasteLabel: '',
   },
 
   onLoad(query) {
@@ -65,6 +93,14 @@ Page({
     this._inset = 0;
     this._lastKeyboard = 0;
     this._theme = '';
+    this._sel = null;
+    this._word = null;
+    this._press = null;
+    this._selecting = false;
+    this._ignoreTap = false;
+    this._cols = 40;
+    this._rows = 16;
+    this._phase = 'login';
     this._onKeyboard = function (res) {
       page._applyKeyboard(res && res.height);
     };
@@ -75,9 +111,9 @@ Page({
     } catch (error) { /* focus still reserves room */ }
     oih
       .ready(query)
-      .then(() => {
+      .then(function () {
         const txt = oih.endpoint.txt || {};
-        oih.ui.setTitle(t('title')).catch(() => {});
+        oih.ui.setTitle(t('title')).catch(function () {});
         page._theme = oih.themeStyle();
         page.setData({
           pageStyle: page._theme,
@@ -92,10 +128,14 @@ Page({
           ctrlLabel: t('ctrl'),
           altLabel: t('alt'),
           shiftLabel: t('shift'),
-          typeLabel: t('type'),
+          escLabel: t('esc'),
+          tabLabel: t('tab'),
+          bsLabel: t('bs'),
+          copyLabel: t('copy'),
+          pasteLabel: t('paste'),
         });
       })
-      .catch((error) => this.setData({ error: messageOf(error) }));
+      .catch(function (error) { page.setData({ error: messageOf(error) }); });
   },
 
   onUnload() {
@@ -126,17 +166,29 @@ Page({
     this._open(username, this.data.password);
   },
 
+  _size(inset) {
+    const metrics = this._metrics();
+    return {
+      cols: Math.max(20, Math.floor((metrics.width - 24) / term.CELL_W)),
+      rows: Math.max(8, Math.floor((metrics.height - inset - 168) / term.CELL_H)),
+    };
+  },
+
   _open(username, password) {
     const page = this;
-    const info = wx.getSystemInfoSync();
-    const cols = Math.max(40, Math.floor((info.windowWidth - 24) / 7));
-    const rows = Math.max(16, Math.floor((info.windowHeight - 160) / 16));
-    this._term = term.createTerm(cols, rows);
+    const size = this._size(0);
+    this._cols = size.cols;
+    this._rows = size.rows;
+    this._term = term.createTerm(size.cols, size.rows, {
+      onTitle: function (title) {
+        oih.ui.setTitle(title).catch(function () {});
+      },
+    });
     const client = ssh.createClient({
       username: username,
       password: password,
-      cols: cols,
-      rows: rows,
+      cols: size.cols,
+      rows: size.rows,
       write: function (bytes) {
         const copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
         if (page._socket) page._socket.write(copy);
@@ -145,6 +197,7 @@ Page({
         return oih.storage.device.get('hostkey').then(function (saved) {
           if (saved === fingerprint) return true;
           if (saved) return Promise.reject(new Error('host key changed'));
+          page._phase = 'trust';
           page.setData({ phase: 'trust', fingerprint: fingerprint, busy: false });
           return new Promise(function (resolve) { page._trust = resolve; });
         });
@@ -155,7 +208,9 @@ Page({
       },
       onReady: function () {
         clearTimeout(page._timer);
+        page._phase = 'live';
         page.setData({ phase: 'live', busy: false });
+        page._syncSize();
         page._paint();
       },
       onClose: function () {
@@ -201,11 +256,14 @@ Page({
     this._focused = false;
     this._sawKeyboard = false;
     this._inset = 0;
+    this._phase = 'login';
+    this._sel = null;
     this.setData({
       phase: 'login',
       busy: false,
       error: message,
       inputFocus: false,
+      hasSelection: false,
       pageStyle: this._pageStyle(0),
     });
   },
@@ -214,9 +272,12 @@ Page({
     this._focused = false;
     this._sawKeyboard = false;
     this._inset = 0;
+    this._phase = 'closed';
+    this._sel = null;
     this.setData({
       phase: 'closed',
       inputFocus: false,
+      hasSelection: false,
       pageStyle: this._pageStyle(0),
     });
   },
@@ -240,16 +301,17 @@ Page({
     this._focused = false;
     this._sawKeyboard = false;
     this._inset = 0;
+    this._phase = 'login';
+    this._sel = null;
     this._term = null;
     this.setData({
       phase: 'login',
       error: '',
       password: '',
-      above: [],
-      below: [],
-      prompt: '',
+      lines: [],
       typed: '',
       inputFocus: false,
+      hasSelection: false,
       pageStyle: this._pageStyle(0),
     });
   },
@@ -263,21 +325,34 @@ Page({
   _metrics() {
     if (this._metricsCache) return this._metricsCache;
     let height = 640;
+    let width = 360;
     let platform = '';
     try {
       const info = wx.getSystemInfoSync() || {};
       if (info.windowHeight) height = info.windowHeight;
+      if (info.windowWidth) width = info.windowWidth;
       platform = info.platform || '';
     } catch (error) { /* use the fallback */ }
     this._metricsCache = {
       height: height,
+      width: width,
       reserve: term.reserveFor(height, platform),
     };
     return this._metricsCache;
   },
 
+  _syncSize() {
+    if (!this._term || this._phase !== 'live') return;
+    const size = this._size(this._inset);
+    if (size.cols === this._cols && size.rows === this._rows) return;
+    this._cols = size.cols;
+    this._rows = size.rows;
+    this._term.resize(size.cols, size.rows);
+    if (this._client) this._client.resize(size.cols, size.rows);
+  },
+
   _applyKeyboard(reported) {
-    if (this.data.phase !== 'live') return;
+    if (this._phase !== 'live') return;
     const height = Math.max(0, Math.round(Number(reported) || 0));
     this._lastKeyboard = height;
     if (height >= 80) this._sawKeyboard = true;
@@ -286,13 +361,12 @@ Page({
     let inset = term.keyboardInset(height, this._focused, metrics.reserve, this._sawKeyboard);
     const cap = Math.round(metrics.height * 0.72);
     if (inset > cap) inset = cap;
-    if (inset === this._inset) {
-      this._follow();
-      return;
+    if (inset !== this._inset) {
+      this._inset = inset;
+      this.setData({ pageStyle: this._pageStyle(inset) });
+      this._syncSize();
     }
-    this._inset = inset;
-    this.setData({ pageStyle: this._pageStyle(inset) });
-    this._follow();
+    this._paint();
   },
 
   onKeyboard(event) {
@@ -326,18 +400,36 @@ Page({
     }, 40);
   },
 
+  _sendRaw(text) {
+    if (text && this._client) this._client.send(text);
+  },
+
   _paint() {
-    const screen = this._term;
-    if (!screen) return;
-    const view = term.present(screen.snapshot(), this._typed);
-    const patch = {
-      above: view.above,
-      below: view.below,
-      prompt: view.prompt,
-    };
-    if (this.data.typed !== this._typed) patch.typed = this._typed;
-    this.setData(patch);
-    this._follow();
+    const view = this._term;
+    if (!view) return;
+    const snap = view.snapshot(hasRange(this._sel) ? this._sel : null);
+    const lines = [];
+    for (let i = 0; i < snap.history.length; i++) {
+      lines.push({ runs: showRuns(snap.history[i].runs), cursor: false });
+    }
+    for (let y = 0; y < snap.rows.length; y++) {
+      lines.push({
+        runs: showRuns(snap.rows[y].runs),
+        cursor: snap.cursorVisible && y === snap.cursor.y,
+      });
+    }
+    this._cursorId = 'line-' + (snap.history.length + snap.cursor.y);
+    const typedCols = keys.columns(this._typed);
+    this.setData({
+      lines: lines,
+      cursorLeft: Math.max(0, snap.cursor.x - typedCols),
+      inputCh: Math.max(8, typedCols + 4),
+      alt: snap.alt,
+      scrollable: !snap.alt && !this._selecting,
+      hasSelection: hasRange(this._sel),
+      typed: this._typed,
+    });
+    if (!snap.alt && !this._selecting) this._follow();
   },
 
   _follow() {
@@ -345,11 +437,132 @@ Page({
     if (page._followTimer) return;
     page._followTimer = setTimeout(function () {
       page._followTimer = null;
-      page.setData({ scrollInto: 'cursor-line' });
+      page.setData({ scrollInto: page._cursorId || 'cursor-line' });
       setTimeout(function () {
-        if (page.data.scrollInto === 'cursor-line') page.setData({ scrollInto: '' });
+        if (page.data.scrollInto) page.setData({ scrollInto: '' });
       }, 60);
     }, 16);
+  },
+
+  _column(x) {
+    return Math.max(0, Math.floor((x - 20) / term.CELL_W));
+  },
+
+  _clampRow(row) {
+    const count = this._term ? this._term.lineCount() : 1;
+    if (row < 0) return 0;
+    if (row > count - 1) return Math.max(0, count - 1);
+    return row;
+  },
+
+  onRowTap(event) {
+    if (this._ignoreTap) {
+      this._ignoreTap = false;
+      return;
+    }
+    if (this.data.phase !== 'live') return;
+    const row = Number(event.currentTarget.dataset.index);
+    if (!isFinite(row)) return;
+    const now = Date.now();
+    const col = this._column(touchPoint(event).x);
+    if (this._lastTap && now - this._lastTap.time < 300 && this._lastTap.row === row) {
+      this._selectWord(row, col);
+      this._lastTap = null;
+      return;
+    }
+    this._lastTap = { time: now, row: row };
+    if (this._sel) {
+      this._sel = null;
+      this._word = null;
+      this._paint();
+      return;
+    }
+    this.onCompose();
+  },
+
+  onRowLong(event) {
+    if (this.data.phase !== 'live' || !this._term) return;
+    this._ignoreTap = true;
+    this._selecting = true;
+    const row = Number(event.currentTarget.dataset.index);
+    if (!isFinite(row)) return;
+    const point = touchPoint(event);
+    const col = this._column(point.x);
+    this._press = { x: point.x, y: point.y, row: row, col: col };
+    this._selectWord(row, col);
+  },
+
+  _selectWord(row, col) {
+    const word = this._term.wordAt(this._clampRow(row), col);
+    this._word = word;
+    this._sel = select.cover(word, { row: word.row, col: word.start });
+    this._paint();
+  },
+
+  onTouchStart(event) {
+    const point = touchPoint(event);
+    this._drag = { y: point.y, sent: 0 };
+  },
+
+  onTouchMove(event) {
+    const point = touchPoint(event);
+    if (this._selecting && this._press && this._word && this._term) {
+      const row = this._clampRow(this._press.row + Math.round((point.y - this._press.y) / term.CELL_H));
+      const col = Math.max(0, this._press.col + Math.round((point.x - this._press.x) / term.CELL_W));
+      this._sel = select.cover(this._word, { row: row, col: col });
+      this._paint();
+      return;
+    }
+    this._altDrag(point);
+  },
+
+  onTouchEnd() {
+    this._selecting = false;
+    this._drag = null;
+    if (this._term && this.data.phase === 'live') {
+      this.setData({ scrollable: !this._term.state().alt });
+    }
+  },
+
+  _altDrag(point) {
+    if (!this._term || !this._term.state().alt) return;
+    if (!this._drag) this._drag = { y: point.y, sent: 0 };
+    const lines = Math.trunc((point.y - this._drag.y) / term.CELL_H);
+    while (this._drag.sent < lines) {
+      this._wheel(true);
+      this._drag.sent += 1;
+    }
+    while (this._drag.sent > lines) {
+      this._wheel(false);
+      this._drag.sent -= 1;
+    }
+  },
+
+  _wheel(down) {
+    const state = this._term.state();
+    if (state.mouse) this._sendRaw(this._term.pointer(down ? 65 : 64, true, 0, 0));
+    else this._sendRaw(keys.encodeKey(down ? 'down' : 'up', this._mods, state.appCursor));
+  },
+
+  onCopy() {
+    if (!this._sel || !this._term) return;
+    const value = this._term.copy(this._sel.start, this._sel.end);
+    try {
+      if (typeof wx !== 'undefined' && wx.setClipboardData) wx.setClipboardData({ data: value });
+    } catch (error) { /* clipboard is unavailable */ }
+  },
+
+  onPaste() {
+    const page = this;
+    if (typeof wx === 'undefined' || !wx.getClipboardData) return;
+    wx.getClipboardData({
+      success: function (res) {
+        const value = res && res.data ? String(res.data) : '';
+        if (!value || !page._term) return;
+        const state = page._term.state();
+        page._sendRaw(state.bracketed ? keys.bracketPaste(value) : value);
+      },
+    });
   },
 
   onMod(event) {
@@ -363,14 +576,11 @@ Page({
     this._keepFocus();
   },
 
-  _send(text) {
-    let out = '';
-    for (let i = 0; i < text.length; i++) {
-      let code = text.charCodeAt(i);
-      if (this._mods.ctrl && code >= 64 && code < 128) code = code & 31;
-      out += String.fromCharCode(code);
-    }
-    if (this._client) this._client.send(out);
+  onKey(event) {
+    const name = event.currentTarget.dataset.key;
+    if (!name || !this._term) return;
+    this._sendRaw(keys.encodeKey(name, this._mods, this._term.state().appCursor));
+    this._keepFocus();
   },
 
   onType(event) {
@@ -379,25 +589,21 @@ Page({
     if (value === previous) return;
     const added = value.length > previous.length ? value.slice(previous.length) : '';
     if (this._mods.ctrl && added) {
-      this._send(added);
-      this._typed = previous;
+      this._sendRaw(keys.encodeText(added, this._mods));
       this.setData({ typed: previous });
       return;
     }
+    if (previous.startsWith(value)) this._sendRaw(repeatBackspace(previous.length - value.length));
+    else if (value.startsWith(previous)) this._sendRaw(keys.encodeText(value.slice(previous.length), this._mods));
+    else this._sendRaw(repeatBackspace(previous.length) + keys.encodeText(value, this._mods));
     this._typed = value;
-    if (previous.startsWith(value)) {
-      this._send(repeatChar('\x7f', previous.length - value.length));
-    } else if (value.startsWith(previous)) {
-      this._send(value.slice(previous.length));
-    } else {
-      this._send(repeatChar('\x7f', previous.length) + value);
-    }
     this._paint();
   },
 
   onEnter() {
-    this._send('\r');
+    this._sendRaw(keys.encodeKey('enter', this._mods, false));
     this._typed = '';
+    this.setData({ typed: '' });
     this._paint();
   },
 });

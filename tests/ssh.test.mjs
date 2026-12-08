@@ -28,6 +28,8 @@ function load(href) {
 
 const ssh = load(new URL('../plugins/com.iotserv.services.ssh.server/utils/client.js', import.meta.url));
 const term = load(new URL('../plugins/com.iotserv.services.ssh.server/utils/term.js', import.meta.url));
+const keys = load(new URL('../plugins/com.iotserv.services.ssh.server/utils/keys.js', import.meta.url));
+const select = load(new URL('../plugins/com.iotserv.services.ssh.server/utils/select.js', import.meta.url));
 
 function listen(server) {
   return new Promise((resolve) => {
@@ -91,27 +93,91 @@ test('the terminal wraps a prompt and a reply', () => {
   assert.match(screen.lines().join('\n'), /ready\n\$/);
 });
 
-test('the cursor line is the last line a tap edits', () => {
-  const screen = term.createTerm(8, 4);
-  screen.write('ready\r\n$ ');
-  const snap = screen.snapshot();
-  assert.deepEqual(snap.above, ['ready']);
-  assert.deepEqual(snap.below, []);
-  assert.equal(snap.before + snap.after, '$ ');
-  assert.equal(term.present(snap, '').prompt, '$ ');
-  assert.equal(term.present(snap, 'ls').prompt, '$ ');
-  screen.write('l');
-  assert.equal(term.present(screen.snapshot(), 'ls').prompt, '$ ');
-  assert.equal(term.peelEcho('Password:', 'secret'), 'Password:');
-  assert.equal(term.peelEcho('$ ls', 'ls'), '$ ');
-});
-
 test('text below the cursor stays on the screen', () => {
   const screen = term.createTerm(4, 3);
   screen.write('ab\r\ncd\x1b[A');
   const snap = screen.snapshot();
-  assert.equal(snap.before, 'ab');
-  assert.deepEqual(snap.below, ['cd']);
+  assert.equal(snap.cursor.y, 0);
+  assert.equal(snap.cursor.x, 2);
+  assert.match(screen.lines().join('\n'), /ab\ncd/);
+});
+
+test('the alternate screen restores the shell', () => {
+  const screen = term.createTerm(8, 3);
+  screen.write('hello');
+  screen.write('\x1b[?1049h');
+  assert.equal(screen.state().alt, true);
+  screen.write('\x1b[Hvim');
+  assert.match(screen.lines().join('\n'), /^vim/);
+  screen.write('\x1b[?1049l');
+  assert.equal(screen.state().alt, false);
+  assert.match(screen.lines().join('\n'), /hello/);
+});
+
+test('a scroll region leaves the line above it in place', () => {
+  const screen = term.createTerm(4, 4);
+  screen.write('A\r\nB\r\nC\r\nD');
+  screen.write('\x1b[2;4r\x1b[4;1H\n');
+  const lines = screen.lines();
+  assert.equal(lines[0], 'A');
+  assert.equal(lines[1], 'C');
+  assert.equal(lines[2], 'D');
+});
+
+test('resize keeps the scrollback', () => {
+  const screen = term.createTerm(6, 2);
+  screen.write('one\r\ntwo\r\nthree\r\n');
+  assert.match(screen.lines().join('\n'), /one/);
+  screen.resize(8, 3);
+  assert.match(screen.lines().join('\n'), /one/);
+  assert.match(screen.lines().join('\n'), /three/);
+});
+
+test('wide characters advance the cursor two columns', () => {
+  const screen = term.createTerm(8, 2);
+  screen.write('中');
+  assert.equal(screen.snapshot().cursor.x, 2);
+});
+
+test('reverse video is kept as a run', () => {
+  const screen = term.createTerm(8, 2);
+  screen.write('\x1b[7mX\x1b[0m');
+  assert.equal(screen.snapshot().rows[0].runs[0].style.includes('background-color'), true);
+  assert.match(screen.lines()[0], /^X/);
+});
+
+test('application cursor keys and modifiers', () => {
+  const screen = term.createTerm(8, 2);
+  assert.equal(keys.encodeKey('up', {}, false), '\u001b[A');
+  assert.equal(keys.encodeKey('up', { shift: true }, false), '\u001b[1;2A');
+  screen.write('\x1b[?1h');
+  assert.equal(keys.encodeKey('up', {}, screen.state().appCursor), '\u001bOA');
+  assert.equal(keys.encodeText('c', { ctrl: true }), '\u0003');
+  assert.equal(keys.encodeText('x', { alt: true }), '\u001bx');
+  assert.equal(keys.encodeKey('backspace', {}, false), '\u007f');
+  assert.equal(keys.encodeKey('enter', {}, false), '\r');
+  assert.equal(keys.columns('中'), 2);
+});
+
+test('a drag extends the selected word', () => {
+  const range = select.cover({ row: 0, start: 0, end: 5 }, { row: 1, col: 2 });
+  assert.deepEqual(range.start, { row: 0, col: 0 });
+  assert.deepEqual(range.end, { row: 1, col: 3 });
+});
+
+test('a long press can copy the word under the finger', () => {
+  const screen = term.createTerm(20, 2);
+  screen.write('hello world');
+  const word = screen.wordAt(0, 1);
+  assert.equal(screen.copy({ row: 0, col: word.start }, { row: 0, col: word.end }), 'hello');
+});
+
+test('SGR mouse tracking reports the cell', () => {
+  const screen = term.createTerm(8, 2);
+  assert.equal(screen.pointer(0, true, 0, 0), '');
+  screen.write('\x1b[?1006h');
+  assert.equal(screen.state().mouse, true);
+  assert.equal(screen.pointer(64, true, 1, 0), '\u001b[<64;2;1M');
 });
 
 test('keyboard inset keeps the cursor line above the IME', () => {

@@ -70,43 +70,28 @@ page {
 }
 
 .row {
+  position: relative;
   min-height: 16px;
-}
-
-.current {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  min-height: 28px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.06);
-}
-
-.current .term {
-  line-height: 22px;
+  white-space: pre;
 }
 
 .compose {
-  flex: 1;
-  min-width: 6em;
-  height: 22px;
+  position: absolute;
+  top: 0;
+  height: 16px;
+  z-index: 2;
 }
 
 .term-input {
   width: 100%;
-  height: 22px;
+  height: 16px;
   margin: 0;
   padding: 0;
-  background: transparent;
+  background: #111111;
   color: #e8eef2;
   caret-color: #e8eef2;
   font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   font-size: 12px;
-}
-
-.filler {
-  flex: 1;
-  min-height: 24px;
 }
 
 .term {
@@ -134,7 +119,7 @@ page {
 }
 
 .key {
-  min-width: 52px;
+  min-width: 36px;
   text-align: center;
 }
 

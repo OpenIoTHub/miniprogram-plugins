@@ -14,7 +14,11 @@ const texts = {
   ctrl: { en: 'Ctrl', zh: 'Ctrl' },
   alt: { en: 'Alt', zh: 'Alt' },
   shift: { en: 'Shift', zh: 'Shift' },
-  type: { en: 'Tap to type', zh: '点击输入' },
+  esc: { en: 'Esc', zh: 'Esc' },
+  tab: { en: 'Tab', zh: 'Tab' },
+  bs: { en: 'Del', zh: '退格' },
+  copy: { en: 'Copy', zh: '复制' },
+  paste: { en: 'Paste', zh: '粘贴' },
 };
 
 module.exports = { texts: texts };
