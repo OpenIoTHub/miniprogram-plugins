@@ -35,6 +35,40 @@ function listen(server) {
   });
 }
 
+test('a runtime without Web Crypto can still fill random bytes', () => {
+  const random = load(
+    new URL('../plugins/com.iotserv.services.ssh.server/utils/random.js', import.meta.url),
+  );
+  const key = Uint8Array.from({ length: 32 }, (_, i) => i);
+  const nonce = Uint8Array.from([0x00, 0x00, 0x00, 0x09, 0x00, 0x00, 0x00, 0x4a, 0x00, 0x00, 0x00, 0x00]);
+  const block = random.chachaBlock(key, 1, nonce);
+  assert.deepEqual(
+    Array.from(block.subarray(0, 16)),
+    [0x10, 0xf1, 0xe7, 0xe4, 0xd1, 0x3b, 0x59, 0x15, 0x50, 0x0f, 0xdd, 0x1f, 0xa3, 0x20, 0x71, 0xc4],
+  );
+
+  const root = {};
+  random.installCrypto(root);
+  const out = root.crypto.getRandomValues(new Uint8Array(32));
+  const again = root.crypto.getRandomValues(new Uint8Array(32));
+  assert.equal(out.length, 32);
+  assert.equal(again.length, 32);
+  assert.ok(out.some((byte, index) => byte !== again[index]));
+
+  const calls = [];
+  const existing = {
+    crypto: {
+      getRandomValues(array) {
+        calls.push(array.length);
+        return array;
+      },
+    },
+  };
+  random.installCrypto(existing);
+  existing.crypto.getRandomValues(new Uint8Array(4));
+  assert.deepEqual(calls, [4]);
+});
+
 test('the terminal wraps a prompt and a reply', () => {
   const screen = term.createTerm(8, 3);
   screen.write('ready\r\n$ ');

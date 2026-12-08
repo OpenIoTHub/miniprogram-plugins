@@ -3,6 +3,7 @@
 // https://github.com/paulmillr/noble-ciphers
 // https://github.com/paulmillr/noble-curves
 // Bundled so the mini program does not fetch a script.
+require('./random.js');
 
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
