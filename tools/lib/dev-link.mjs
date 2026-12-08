@@ -674,8 +674,8 @@ export class DevLink {
       try {
         url = new URL(request.target, 'http://127.0.0.1');
         segments = url.pathname.split('/').slice(1).map(decodeURIComponent);
-      } catch {
-        throw new LinkError(400, 'bad request target');
+      } catch (error) {
+        throw new Error(`bad request target: ${error.message}`);
       }
       const path = url.pathname;
       if (path === '/v1/datagram') {
