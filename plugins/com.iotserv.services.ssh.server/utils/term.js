@@ -126,9 +126,31 @@ function createTerm(cols, rows) {
     return scrollback.concat(visible);
   }
 
+  function snapshot() {
+    const above = scrollback.slice();
+    for (let y = 0; y < cy; y++) above.push(trimRight(screen[y]));
+    let last = cy;
+    for (let y = height - 1; y > cy; y--) {
+      if (trimRight(screen[y]) !== '') {
+        last = y;
+        break;
+      }
+    }
+    const below = [];
+    for (let y = cy + 1; y <= last; y++) below.push(trimRight(screen[y]));
+    const line = screen[cy];
+    return {
+      above: above,
+      below: below,
+      before: line.slice(0, cx),
+      after: trimRight(line.slice(cx)),
+    };
+  }
+
   return {
     write: write,
     lines: lines,
+    snapshot: snapshot,
     resize: function (nextCols, nextRows) {
       width = nextCols;
       height = nextRows;
@@ -139,4 +161,56 @@ function createTerm(cols, rows) {
   };
 }
 
-module.exports = { createTerm: createTerm };
+function trimRight(line) {
+  return line.replace(/\s+$/, '');
+}
+
+/** Drop the characters the shell has already echoed from the cursor line. */
+function peelEcho(line, typed) {
+  const text = String(line || '');
+  const local = String(typed || '');
+  if (!local) return text;
+  if (text.endsWith(local)) return text.slice(0, text.length - local.length);
+  const max = Math.min(text.length, local.length);
+  for (let n = max; n > 0; n--) {
+    if (text.endsWith(local.slice(0, n))) return text.slice(0, text.length - n);
+  }
+  return text;
+}
+
+function present(snapshot, typed) {
+  return {
+    above: snapshot.above,
+    below: snapshot.below,
+    prompt: peelEcho(snapshot.before + snapshot.after, typed || ''),
+  };
+}
+
+/**
+ * Space to keep under the terminal while the IME is open.
+ * A measured keyboard (at least 80px) wins. Before the first measurement,
+ * a focused field keeps `reserve` so the cursor line is not covered.
+ * After a real keyboard has been seen, a later 0 means it closed.
+ */
+function keyboardInset(reported, focused, reserve, seen) {
+  const height = Math.max(0, Math.round(Number(reported) || 0));
+  if (height >= 80) return height + 48;
+  if (focused && !seen) return Math.max(0, Math.round(Number(reserve) || 0));
+  return 0;
+}
+
+function reserveFor(windowHeight, platform) {
+  const height = Number(windowHeight) > 0 ? Number(windowHeight) : 640;
+  const name = String(platform || '').toLowerCase();
+  const desktop = name === 'devtools' || name === 'mac' || name === 'windows' || name === 'linux';
+  const portion = desktop ? 0.34 : 0.42;
+  return Math.max(160, Math.min(360, Math.round(height * portion)));
+}
+
+module.exports = {
+  createTerm: createTerm,
+  peelEcho: peelEcho,
+  present: present,
+  keyboardInset: keyboardInset,
+  reserveFor: reserveFor,
+};

@@ -1,4 +1,4 @@
-<view class="page" style="{{style}}">
+<view class="page" style="{{pageStyle}}">
   <view wx:if="{{error}}" class="card">
     <text class="muted">{{error}}</text>
   </view>
@@ -16,21 +16,48 @@
   </view>
 
   <block wx:if="{{phase === 'live' || phase === 'closed'}}">
-    <scroll-view scroll-y class="screen" scroll-into-view="end">
-      <text class="term">{{screen}}</text>
-      <view id="end"></view>
+    <scroll-view scroll-y enable-flex class="screen" scroll-into-view="{{scrollInto}}">
+      <view class="screen-body" bindtap="onCompose">
+        <view wx:for="{{above}}" wx:key="index" class="row">
+          <text class="term">{{item}}</text>
+        </view>
+        <view id="cursor-line" class="row current" bindtap="onCompose">
+          <text class="term">{{prompt}}</text>
+          <view wx:if="{{phase === 'live'}}" class="compose">
+            <input
+              class="term-input"
+              placeholder="{{typeLabel}}"
+              placeholder-style="color:#8b9bab;font-size:12px"
+              value="{{typed}}"
+              focus="{{inputFocus}}"
+              maxlength="-1"
+              confirm-type="send"
+              confirm-hold="{{true}}"
+              adjust-position="{{false}}"
+              hold-keyboard="{{true}}"
+              cursor-spacing="{{16}}"
+              bindinput="onType"
+              bindconfirm="onEnter"
+              bindfocus="onInputFocus"
+              bindblur="onInputBlur"
+              bindkeyboardheightchange="onKeyboard"
+            />
+          </view>
+        </view>
+        <view wx:for="{{below}}" wx:key="index" class="row">
+          <text class="term">{{item}}</text>
+        </view>
+        <view class="filler"></view>
+      </view>
     </scroll-view>
     <view wx:if="{{phase === 'closed'}}" class="card">
       <text class="muted">{{closedLabel}}</text>
       <button class="plain" bindtap="onAgain">{{backLabel}}</button>
     </view>
-    <block wx:else>
-      <view class="keys">
-        <button class="plain {{ctrlOn ? 'on' : ''}}" data-key="ctrl" bindtap="onMod">{{ctrlLabel}}</button>
-        <button class="plain {{altOn ? 'on' : ''}}" data-key="alt" bindtap="onMod">{{altLabel}}</button>
-        <button class="plain {{shiftOn ? 'on' : ''}}" data-key="shift" bindtap="onMod">{{shiftLabel}}</button>
-      </view>
-      <input class="field" placeholder="{{typeLabel}}" value="{{typed}}" bindinput="onType" bindconfirm="onEnter" confirm-type="send" />
-    </block>
+    <view wx:else class="keys">
+      <view class="plain key {{ctrlOn ? 'on' : ''}}" data-key="ctrl" bindtap="onMod">{{ctrlLabel}}</view>
+      <view class="plain key {{altOn ? 'on' : ''}}" data-key="alt" bindtap="onMod">{{altLabel}}</view>
+      <view class="plain key {{shiftOn ? 'on' : ''}}" data-key="shift" bindtap="onMod">{{shiftLabel}}</view>
+    </view>
   </block>
 </view>

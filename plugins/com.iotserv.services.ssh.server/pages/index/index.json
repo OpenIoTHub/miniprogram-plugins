@@ -1,3 +1,4 @@
 {
-  "navigationBarTitleText": "SSH"
+  "navigationBarTitleText": "SSH",
+  "disableScroll": true
 }

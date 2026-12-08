@@ -8,22 +8,34 @@ function t(key) {
 }
 
 function messageOf(error) {
-  const message = error && error.message ? String(error.message) : '';
+  const message = error
+    ? String(error.message || error.errMsg || '')
+    : '';
   if (!message || message === 'unreachable') return t('unreachable');
   return message;
 }
 
+function repeatChar(ch, count) {
+  let out = '';
+  for (let i = 0; i < count; i++) out += ch;
+  return out;
+}
+
 Page({
   data: {
-    style: '',
+    pageStyle: '',
     phase: 'login',
     error: '',
     username: '',
     password: '',
     busy: false,
     fingerprint: '',
-    screen: '',
+    above: [],
+    below: [],
+    prompt: '',
     typed: '',
+    inputFocus: false,
+    scrollInto: '',
     ctrlOn: false,
     altOn: false,
     shiftOn: false,
@@ -41,19 +53,34 @@ Page({
   },
 
   onLoad(query) {
+    const page = this;
     this._socket = null;
     this._client = null;
     this._term = null;
     this._mods = { ctrl: false, alt: false, shift: false };
     this._typed = '';
     this._trust = null;
+    this._focused = false;
+    this._sawKeyboard = false;
+    this._inset = 0;
+    this._lastKeyboard = 0;
+    this._theme = '';
+    this._onKeyboard = function (res) {
+      page._applyKeyboard(res && res.height);
+    };
+    try {
+      if (typeof wx !== 'undefined' && wx.onKeyboardHeightChange) {
+        wx.onKeyboardHeightChange(this._onKeyboard);
+      }
+    } catch (error) { /* focus still reserves room */ }
     oih
       .ready(query)
       .then(() => {
         const txt = oih.endpoint.txt || {};
         oih.ui.setTitle(t('title')).catch(() => {});
-        this.setData({
-          style: oih.themeStyle(),
+        page._theme = oih.themeStyle();
+        page.setData({
+          pageStyle: page._theme,
           username: txt.username || '',
           usernameLabel: t('username'),
           passwordLabel: t('password'),
@@ -72,6 +99,12 @@ Page({
   },
 
   onUnload() {
+    try {
+      if (typeof wx !== 'undefined' && wx.offKeyboardHeightChange) {
+        wx.offKeyboardHeightChange(this._onKeyboard);
+      }
+    } catch (error) { /* page is leaving */ }
+    clearTimeout(this._followTimer);
     this._close();
   },
 
@@ -117,15 +150,16 @@ Page({
         });
       },
       onData: function (value) {
-        page._term.write(value);
-        page.setData({ screen: page._term.lines().join('\n') });
+        if (page._term) page._term.write(value);
+        page._paint();
       },
       onReady: function () {
         clearTimeout(page._timer);
-        page.setData({ phase: 'live', busy: false, screen: page._term.lines().join('\n') });
+        page.setData({ phase: 'live', busy: false });
+        page._paint();
       },
       onClose: function () {
-        if (page.data.phase === 'live') page.setData({ phase: 'closed' });
+        if (page.data.phase === 'live') page._showClosed();
       },
       onError: function (error) {
         page._fail(messageOf(error));
@@ -147,8 +181,8 @@ Page({
     socket.onMessage(function (result) { client.receive(result.message); });
     socket.onError(function (result) { page._fail(messageOf(result)); });
     socket.onClose(function () {
-      if (page.data.phase === 'live') page.setData({ phase: 'closed' });
-      else if (page.data.phase !== 'login') page._fail(t('failed'));
+      if (page.data.phase === 'live') page._showClosed();
+      else if (page.data.busy) page._fail(t('unreachable'));
     });
   },
 
@@ -164,7 +198,27 @@ Page({
   _fail(message) {
     clearTimeout(this._timer);
     this._close();
-    this.setData({ phase: 'login', busy: false, error: message });
+    this._focused = false;
+    this._sawKeyboard = false;
+    this._inset = 0;
+    this.setData({
+      phase: 'login',
+      busy: false,
+      error: message,
+      inputFocus: false,
+      pageStyle: this._pageStyle(0),
+    });
+  },
+
+  _showClosed() {
+    this._focused = false;
+    this._sawKeyboard = false;
+    this._inset = 0;
+    this.setData({
+      phase: 'closed',
+      inputFocus: false,
+      pageStyle: this._pageStyle(0),
+    });
   },
 
   _close() {
@@ -182,16 +236,131 @@ Page({
   },
 
   onAgain() {
-    this.setData({ phase: 'login', error: '', screen: '', password: '' });
+    this._typed = '';
+    this._focused = false;
+    this._sawKeyboard = false;
+    this._inset = 0;
+    this._term = null;
+    this.setData({
+      phase: 'login',
+      error: '',
+      password: '',
+      above: [],
+      below: [],
+      prompt: '',
+      typed: '',
+      inputFocus: false,
+      pageStyle: this._pageStyle(0),
+    });
+  },
+
+  _pageStyle(inset) {
+    const theme = this._theme || '';
+    if (!inset) return theme;
+    return theme + ';padding-bottom:' + inset + 'px';
+  },
+
+  _metrics() {
+    if (this._metricsCache) return this._metricsCache;
+    let height = 640;
+    let platform = '';
+    try {
+      const info = wx.getSystemInfoSync() || {};
+      if (info.windowHeight) height = info.windowHeight;
+      platform = info.platform || '';
+    } catch (error) { /* use the fallback */ }
+    this._metricsCache = {
+      height: height,
+      reserve: term.reserveFor(height, platform),
+    };
+    return this._metricsCache;
+  },
+
+  _applyKeyboard(reported) {
+    if (this.data.phase !== 'live') return;
+    const height = Math.max(0, Math.round(Number(reported) || 0));
+    this._lastKeyboard = height;
+    if (height >= 80) this._sawKeyboard = true;
+    else if (!this._focused) this._sawKeyboard = false;
+    const metrics = this._metrics();
+    let inset = term.keyboardInset(height, this._focused, metrics.reserve, this._sawKeyboard);
+    const cap = Math.round(metrics.height * 0.72);
+    if (inset > cap) inset = cap;
+    if (inset === this._inset) {
+      this._follow();
+      return;
+    }
+    this._inset = inset;
+    this.setData({ pageStyle: this._pageStyle(inset) });
+    this._follow();
+  },
+
+  onKeyboard(event) {
+    const detail = event && event.detail ? event.detail : {};
+    this._applyKeyboard(detail.height);
+  },
+
+  onCompose() {
+    if (this.data.phase !== 'live' || this._focused) return;
+    this.setData({ inputFocus: true });
+  },
+
+  onInputFocus() {
+    this._focused = true;
+    this.setData({ inputFocus: true });
+    this._applyKeyboard(this._lastKeyboard || 0);
+  },
+
+  onInputBlur() {
+    this._focused = false;
+    this.setData({ inputFocus: false });
+    this._applyKeyboard(this._lastKeyboard || 0);
+  },
+
+  _keepFocus() {
+    if (this.data.phase !== 'live') return;
+    const page = this;
+    setTimeout(function () {
+      if (page._focused || page.data.phase !== 'live') return;
+      page.setData({ inputFocus: true });
+    }, 40);
+  },
+
+  _paint() {
+    const screen = this._term;
+    if (!screen) return;
+    const view = term.present(screen.snapshot(), this._typed);
+    const patch = {
+      above: view.above,
+      below: view.below,
+      prompt: view.prompt,
+    };
+    if (this.data.typed !== this._typed) patch.typed = this._typed;
+    this.setData(patch);
+    this._follow();
+  },
+
+  _follow() {
+    const page = this;
+    if (page._followTimer) return;
+    page._followTimer = setTimeout(function () {
+      page._followTimer = null;
+      page.setData({ scrollInto: 'cursor-line' });
+      setTimeout(function () {
+        if (page.data.scrollInto === 'cursor-line') page.setData({ scrollInto: '' });
+      }, 60);
+    }, 16);
   },
 
   onMod(event) {
     const name = event.currentTarget.dataset.key;
+    if (!name || !Object.prototype.hasOwnProperty.call(this._mods, name)) return;
     const down = !this._mods[name];
     this._mods[name] = down;
     const patch = {};
     patch[name + 'On'] = down;
     this.setData(patch);
+    this._keepFocus();
   },
 
   _send(text) {
@@ -207,18 +376,28 @@ Page({
   onType(event) {
     const value = event.detail.value || '';
     const previous = this._typed;
-    this._typed = value;
-    this.setData({ typed: value });
-    if (value.length < previous.length) {
-      this._send('\x7f');
+    if (value === previous) return;
+    const added = value.length > previous.length ? value.slice(previous.length) : '';
+    if (this._mods.ctrl && added) {
+      this._send(added);
+      this._typed = previous;
+      this.setData({ typed: previous });
       return;
     }
-    this._send(value.slice(previous.length));
+    this._typed = value;
+    if (previous.startsWith(value)) {
+      this._send(repeatChar('\x7f', previous.length - value.length));
+    } else if (value.startsWith(previous)) {
+      this._send(value.slice(previous.length));
+    } else {
+      this._send(repeatChar('\x7f', previous.length) + value);
+    }
+    this._paint();
   },
 
   onEnter() {
     this._send('\r');
     this._typed = '';
-    this.setData({ typed: '' });
+    this._paint();
   },
 });

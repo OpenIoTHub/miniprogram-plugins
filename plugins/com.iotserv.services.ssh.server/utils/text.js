@@ -14,7 +14,7 @@ const texts = {
   ctrl: { en: 'Ctrl', zh: 'Ctrl' },
   alt: { en: 'Alt', zh: 'Alt' },
   shift: { en: 'Shift', zh: 'Shift' },
-  type: { en: 'Type', zh: '输入' },
+  type: { en: 'Tap to type', zh: '点击输入' },
 };
 
 module.exports = { texts: texts };

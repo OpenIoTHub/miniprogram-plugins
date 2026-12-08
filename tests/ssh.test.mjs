@@ -91,6 +91,41 @@ test('the terminal wraps a prompt and a reply', () => {
   assert.match(screen.lines().join('\n'), /ready\n\$/);
 });
 
+test('the cursor line is the last line a tap edits', () => {
+  const screen = term.createTerm(8, 4);
+  screen.write('ready\r\n$ ');
+  const snap = screen.snapshot();
+  assert.deepEqual(snap.above, ['ready']);
+  assert.deepEqual(snap.below, []);
+  assert.equal(snap.before + snap.after, '$ ');
+  assert.equal(term.present(snap, '').prompt, '$ ');
+  assert.equal(term.present(snap, 'ls').prompt, '$ ');
+  screen.write('l');
+  assert.equal(term.present(screen.snapshot(), 'ls').prompt, '$ ');
+  assert.equal(term.peelEcho('Password:', 'secret'), 'Password:');
+  assert.equal(term.peelEcho('$ ls', 'ls'), '$ ');
+});
+
+test('text below the cursor stays on the screen', () => {
+  const screen = term.createTerm(4, 3);
+  screen.write('ab\r\ncd\x1b[A');
+  const snap = screen.snapshot();
+  assert.equal(snap.before, 'ab');
+  assert.deepEqual(snap.below, ['cd']);
+});
+
+test('keyboard inset keeps the cursor line above the IME', () => {
+  assert.equal(term.keyboardInset(0, false, 240, false), 0);
+  assert.equal(term.keyboardInset(0, true, 240, false), 240);
+  assert.equal(term.keyboardInset(300, true, 240, false), 348);
+  assert.equal(term.keyboardInset(300, false, 240, true), 348);
+  assert.equal(term.keyboardInset(0, true, 240, true), 0);
+  assert.equal(term.keyboardInset(40, true, 240, false), 240);
+  assert.ok(term.reserveFor(800, 'mac') < term.reserveFor(800, 'ios'));
+  assert.equal(term.reserveFor(2000, 'ios'), 360);
+  assert.equal(term.reserveFor(200, 'android'), 160);
+});
+
 test('password login reaches a shell and echoes a command', async () => {
   const { privateKey } = generateKeyPairSync('rsa', {
     modulusLength: 2048,
