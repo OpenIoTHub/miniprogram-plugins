@@ -11,6 +11,7 @@ var random = require('./random.js');
 var hash = require('./hash.js');
 var aes = require('./aes.js');
 var chacha = require('./chacha.js');
+var curve25519 = require('./curve25519.js');
 
 module.exports = {
   version: '1.0.0',
@@ -39,4 +40,6 @@ module.exports = {
   chacha20: chacha.chacha20,
   poly1305: chacha.poly1305,
   chacha20poly1305: chacha.chacha20poly1305,
+  x25519: curve25519.x25519,
+  ed25519: curve25519.ed25519,
 };
