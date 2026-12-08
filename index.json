@@ -1,20 +1,88 @@
 {
   "indexVersion": 2,
-  "generatedAt": "2026-12-07T19:50:54.381Z",
+  "generatedAt": "2026-12-08T04:21:04.573Z",
   "plugins": [
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "cloud.iothub.tools.endpoint-inspector",
-        "version": "2.0.1",
+        "version": "2.0.2",
         "name": {
           "en": "Port inspector",
-          "zh": "端口调试器"
+          "zh": "端口调试器",
+          "ar": "فاحص المنفذ",
+          "bg": "Проверка на порт",
+          "bn": "পোর্ট পরীক্ষক",
+          "ca": "Inspector de ports",
+          "cs": "Kontrola portu",
+          "da": "Portinspektør",
+          "de": "Portprüfung",
+          "el": "Έλεγχος θύρας",
+          "es": "Inspector de puertos",
+          "fi": "Portin tarkastus",
+          "fil": "Tagasuri ng port",
+          "fr": "Inspecteur de port",
+          "he": "בודק יציאות",
+          "hi": "पोर्ट निरीक्षक",
+          "hr": "Provjera porta",
+          "hu": "Portellenőrző",
+          "id": "Pemeriksa port",
+          "it": "Controllo porta",
+          "ja": "ポート検査",
+          "ko": "포트 검사",
+          "ms": "Pemeriksa port",
+          "nb": "Portkontroll",
+          "nl": "Poortcontrole",
+          "pl": "Inspektor portu",
+          "pt": "Inspetor de porta",
+          "ro": "Inspector de port",
+          "ru": "Проверка порта",
+          "sk": "Kontrola portu",
+          "sv": "Portkontroll",
+          "th": "ตัวตรวจสอบพอร์ต",
+          "tr": "Bağlantı noktası denetimi",
+          "uk": "Перевірка порту",
+          "vi": "Trình kiểm tra cổng",
+          "zh-Hant": "連接埠偵錯器"
         },
         "description": {
           "en": "Shows what the app hands to a mini program and talks to the opened port over HTTP, raw TCP or UDP. Useful for trying out a port mapping and as a reference for mini program authors.",
-          "zh": "显示应用交给小程序的初始化参数，并通过 HTTP、原始 TCP 或 UDP 与被打开的端口通信。可以用来试一个端口映射，也是小程序作者的参考实现。"
+          "zh": "显示应用交给小程序的初始化参数，并通过 HTTP、原始 TCP 或 UDP 与被打开的端口通信。可以用来试一个端口映射，也是小程序作者的参考实现。",
+          "ar": "يعرض ما يسلّمه التطبيق ويعمل مع المنفذ عبر HTTP أو TCP أو UDP.",
+          "bg": "Показва какво подава приложението и говори с порта по HTTP, TCP или UDP.",
+          "bn": "অ্যাপ যা দেয় তা দেখায় এবং HTTP, TCP বা UDP-তে পোর্টের সঙ্গে কথা বলে।",
+          "ca": "Mostra què lliura l'aplicació i parla amb el port per HTTP, TCP o UDP.",
+          "cs": "Ukáže, co aplikace předá, a mluví s portem přes HTTP, TCP nebo UDP.",
+          "da": "Viser, hvad appen giver, og taler med porten over HTTP, TCP eller UDP.",
+          "de": "Zeigt, was die App übergibt, und spricht den Port über HTTP, TCP oder UDP an.",
+          "el": "Δείχνει τι δίνει η εφαρμογή και μιλά στη θύρα μέσω HTTP, TCP ή UDP.",
+          "es": "Muestra lo que entrega la aplicación y habla con el puerto por HTTP, TCP o UDP.",
+          "fi": "Näyttää, mitä sovellus antaa, ja puhuu portille HTTP:llä, TCP:llä tai UDP:llä.",
+          "fil": "Ipinapakita ang ibinibigay ng app at nakikipag-usap sa port sa HTTP, TCP o UDP.",
+          "fr": "Montre ce que l'application fournit et parle au port en HTTP, TCP ou UDP.",
+          "he": "מציג מה האפליקציה מוסרת ומדבר עם היציאה ב-HTTP, ב-TCP או ב-UDP.",
+          "hi": "ऐप जो देता है उसे दिखाता है और HTTP, TCP या UDP पर पोर्ट से बात करता है।",
+          "hr": "Pokazuje što aplikacija predaje i razgovara s portom preko HTTP, TCP ili UDP.",
+          "hu": "Megmutatja, mit ad át az alkalmazás, és HTTP, TCP vagy UDP kapcsolaton beszél a porttal.",
+          "id": "Menampilkan apa yang diberikan aplikasi dan berbicara dengan port lewat HTTP, TCP, atau UDP.",
+          "it": "Mostra ciò che l'app consegna e parla con la porta via HTTP, TCP o UDP.",
+          "ja": "アプリが渡す内容を表示し、HTTP、TCP、UDP でポートと通信します。",
+          "ko": "앱이 넘기는 내용을 보여주고 HTTP, TCP, UDP로 포트와 통신합니다.",
+          "ms": "Menunjukkan apa yang diberikan apl dan bercakap dengan port melalui HTTP, TCP atau UDP.",
+          "nb": "Viser hva appen gir, og snakker med porten over HTTP, TCP eller UDP.",
+          "nl": "Toont wat de app meegeeft en praat met de poort via HTTP, TCP of UDP.",
+          "pl": "Pokazuje, co przekazuje aplikacja, i rozmawia z portem przez HTTP, TCP lub UDP.",
+          "pt": "Mostra o que o aplicativo entrega e fala com a porta por HTTP, TCP ou UDP.",
+          "ro": "Arată ce predă aplicația și vorbește cu portul prin HTTP, TCP sau UDP.",
+          "ru": "Показывает, что передаёт приложение, и говорит с портом по HTTP, TCP или UDP.",
+          "sk": "Ukáže, čo aplikácia odovzdá, a hovorí s portom cez HTTP, TCP alebo UDP.",
+          "sv": "Visar vad appen lämnar och pratar med porten över HTTP, TCP eller UDP.",
+          "th": "แสดงสิ่งที่แอปส่งให้ และคุยกับพอร์ตผ่าน HTTP, TCP หรือ UDP",
+          "tr": "Uygulamanın verdiğini gösterir ve bağlantı noktasıyla HTTP, TCP veya UDP üzerinden konuşur.",
+          "uk": "Показує, що передає застосунок, і говорить із портом через HTTP, TCP або UDP.",
+          "vi": "Cho xem ứng dụng giao gì và nói với cổng qua HTTP, TCP hoặc UDP.",
+          "zh-Hant": "顯示應用交給小程式的初始化參數，並透過 HTTP、TCP 或 UDP 與連接埠通訊。"
         },
         "author": {
           "name": "OpenIoTHub",
@@ -35,30 +103,98 @@
         }
       },
       "appId": "cloud_iothub_tools_endpoint-inspector",
-      "versionCode": 2000001,
+      "versionCode": 2000002,
       "package": {
-        "path": "packages/cloud.iothub.tools.endpoint-inspector-2.0.1.zip",
-        "sha256": "8dd24e64f6597299e947b2e7b1685261bafb6aacff2d0d67e1ad2a198fcc4ee2",
-        "size": 16147
+        "path": "packages/cloud.iothub.tools.endpoint-inspector-2.0.2.zip",
+        "sha256": "551049546242f581f3ce73fde3c0bfb0d1c3364b5166e6808ecd732461f981b2",
+        "size": 120779
       },
       "source": {
-        "sha256": "1282372b845068d02b880549b88074f8bddf7b5e22174534e78cd9369ff43547"
+        "sha256": "41a549883ac10e0fd30a2ed0ca39eebaaae88231bb2b6eb5edb055b7cde979fb"
       },
-      "icon": "icons/cloud.iothub.tools.endpoint-inspector-2.0.1.png"
+      "icon": "icons/cloud.iothub.tools.endpoint-inspector-2.0.2.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.dht",
-        "version": "1.0.2",
+        "version": "1.0.3",
         "name": {
           "en": "Temperature and humidity",
-          "zh": "温湿度"
+          "zh": "温湿度",
+          "ar": "درجة الحرارة والرطوبة",
+          "bg": "Температура и влажност",
+          "bn": "তাপমাত্রা ও আর্দ্রতা",
+          "ca": "Temperatura i humitat",
+          "cs": "Teplota a vlhkost",
+          "da": "Temperatur og luftfugtighed",
+          "de": "Temperatur und Luftfeuchtigkeit",
+          "el": "Θερμοκρασία και υγρασία",
+          "es": "Temperatura y humedad",
+          "fi": "Lämpötila ja kosteus",
+          "fil": "Temperatura at halumigmig",
+          "fr": "Température et humidité",
+          "he": "טמפרטורה ולחות",
+          "hi": "तापमान और आर्द्रता",
+          "hr": "Temperatura i vlažnost",
+          "hu": "Hőmérséklet és páratartalom",
+          "id": "Suhu dan kelembapan",
+          "it": "Temperatura e umidità",
+          "ja": "温度と湿度",
+          "ko": "온도와 습도",
+          "ms": "Suhu dan kelembapan",
+          "nb": "Temperatur og luftfuktighet",
+          "nl": "Temperatuur en vochtigheid",
+          "pl": "Temperatura i wilgotność",
+          "pt": "Temperatura e umidade",
+          "ro": "Temperatură și umiditate",
+          "ru": "Температура и влажность",
+          "sk": "Teplota a vlhkosť",
+          "sv": "Temperatur och luftfuktighet",
+          "th": "อุณหภูมิและความชื้น",
+          "tr": "Sıcaklık ve nem",
+          "uk": "Температура і вологість",
+          "vi": "Nhiệt độ và độ ẩm",
+          "zh-Hant": "溫濕度"
         },
         "description": {
           "en": "Reads a DHT sensor. GET /status returns temperature in °C and humidity in percent. Rename is stored on the device. A firmware update downloads a URL you type and uploads it to /update.",
-          "zh": "读取 DHT 温湿度。GET /status 返回摄氏温度和百分比湿度。改名写入设备。固件升级会下载你填写的地址，再上传到 /update。"
+          "zh": "读取 DHT 温湿度。GET /status 返回摄氏温度和百分比湿度。改名写入设备。固件升级会下载你填写的地址，再上传到 /update。",
+          "ar": "يقرأ مستشعر DHT: الحرارة بالمئوية والرطوبة بالنسبة المئوية. يمكن تغيير الاسم وتحديث البرنامج الثابت.",
+          "bg": "Чете DHT: температура в °C и влажност в проценти. Името се записва, фърмуерът се обновява от адрес.",
+          "bn": "DHT পড়ে: তাপমাত্রা °C এবং আর্দ্রতা শতাংশে। নাম বদলানো যায়, ফার্মওয়্যার ঠিকানা থেকে আপডেট হয়।",
+          "ca": "Llegeix un DHT: temperatura en °C i humitat en percentatge. Es pot canviar el nom i actualitzar el microprogramari.",
+          "cs": "Čte DHT: teplota ve °C a vlhkost v procentech. Název se uloží, firmware se aktualizuje z adresy.",
+          "da": "Læser en DHT: temperatur i °C og luftfugtighed i procent. Navnet gemmes, og firmwaren opdateres fra en adresse.",
+          "de": "Liest einen DHT: Temperatur in °C und Luftfeuchtigkeit in Prozent. Der Name wird gespeichert, die Firmware aus einer Adresse aktualisiert.",
+          "el": "Διαβάζει DHT: θερμοκρασία σε °C και υγρασία σε ποσοστό. Το όνομα αποθηκεύεται και το υλικολογισμικό ενημερώνεται από διεύθυνση.",
+          "es": "Lee un DHT: temperatura en °C y humedad en porcentaje. El nombre se guarda y el firmware se actualiza desde una dirección.",
+          "fi": "Lukee DHT-anturin: lämpötila °C ja kosteus prosentteina. Nimi tallennetaan ja laiteohjelmisto päivitetään osoitteesta.",
+          "fil": "Binabasa ang DHT: temperatura sa °C at halumigmig sa porsyento. Maaaring palitan ang pangalan at i-update ang firmware.",
+          "fr": "Lit un DHT : température en °C et humidité en pourcentage. Le nom est enregistré et le micrologiciel se met à jour depuis une adresse.",
+          "he": "קורא DHT: טמפרטורה בצלזיוס ולחות באחוזים. אפשר לשנות שם ולעדכן קושחה מכתובת.",
+          "hi": "DHT पढ़ता है: तापमान °C में और आर्द्रता प्रतिशत में। नाम बदला जा सकता है और फ़र्मवेयर पते से अपडेट होता है।",
+          "hr": "Čita DHT: temperatura u °C i vlažnost u postotku. Ime se sprema, a firmver se ažurira s adrese.",
+          "hu": "DHT-t olvas: hőmérséklet °C-ban, páratartalom százalékban. A név menthető, a firmware címről frissül.",
+          "id": "Membaca DHT: suhu dalam °C dan kelembapan dalam persen. Nama dapat diubah dan firmware diperbarui dari alamat.",
+          "it": "Legge un DHT: temperatura in °C e umidità in percentuale. Il nome si salva e il firmware si aggiorna da un indirizzo.",
+          "ja": "DHT を読みます。温度は °C、湿度はパーセントです。名前の変更と、アドレスからのファームウェア更新ができます。",
+          "ko": "DHT를 읽습니다. 온도는 °C, 습도는 백분율입니다. 이름을 바꾸고 주소에서 펌웨어를 업데이트할 수 있습니다.",
+          "ms": "Membaca DHT: suhu dalam °C dan kelembapan dalam peratus. Nama boleh ditukar dan perisian tegar dikemas kini dari alamat.",
+          "nb": "Leser en DHT: temperatur i °C og luftfuktighet i prosent. Navnet lagres, og fastvaren oppdateres fra en adresse.",
+          "nl": "Leest een DHT: temperatuur in °C en vochtigheid in procenten. De naam wordt opgeslagen en de firmware bijgewerkt vanaf een adres.",
+          "pl": "Odczytuje DHT: temperatura w °C i wilgotność w procentach. Nazwę można zapisać, a oprogramowanie zaktualizować z adresu.",
+          "pt": "Lê um DHT: temperatura em °C e umidade em porcentagem. O nome é salvo e o firmware é atualizado a partir de um endereço.",
+          "ro": "Citește un DHT: temperatură în °C și umiditate în procente. Numele se salvează, iar firmware-ul se actualizează dintr-o adresă.",
+          "ru": "Читает DHT: температура в °C и влажность в процентах. Имя сохраняется, прошивка обновляется по адресу.",
+          "sk": "Číta DHT: teplota v °C a vlhkosť v percentách. Názov sa uloží a firmvér sa aktualizuje z adresy.",
+          "sv": "Läser en DHT: temperatur i °C och luftfuktighet i procent. Namnet sparas och programvaran uppdateras från en adress.",
+          "th": "อ่าน DHT: อุณหภูมิเป็น °C และความชื้นเป็นเปอร์เซ็นต์ เปลี่ยนชื่อได้ และอัปเดตเฟิร์มแวร์จากที่อยู่",
+          "tr": "DHT okur: sıcaklık °C, nem yüzde. Ad kaydedilir ve ürün yazılımı bir adresten güncellenir.",
+          "uk": "Читає DHT: температура в °C і вологість у відсотках. Назву можна зберегти, прошивку оновити з адреси.",
+          "vi": "Đọc DHT: nhiệt độ theo °C và độ ẩm theo phần trăm. Đổi tên được và cập nhật firmware từ một địa chỉ.",
+          "zh-Hant": "讀取 DHT：溫度為 °C，濕度為百分比。可以改名，並從位址更新韌體。"
         },
         "author": {
           "name": "OpenIoTHub",
@@ -82,26 +218,60 @@
         }
       },
       "appId": "com_iotserv_devices_dht",
-      "versionCode": 1000002,
+      "versionCode": 1000003,
       "package": {
-        "path": "packages/com.iotserv.devices.dht-1.0.2.zip",
-        "sha256": "c8330c8c0d4a109c8761efe6d615cf9e0791f662407146fe4b133c3ccf0e2c70",
-        "size": 14432
+        "path": "packages/com.iotserv.devices.dht-1.0.3.zip",
+        "sha256": "ea689b320b60abbaa6bd6481f7fa1e742e539edb9f351f1ab5c8e400559b968a",
+        "size": 120078
       },
       "source": {
-        "sha256": "64bfe2582e46759ff7ed8a7e82601f8976d3ee673d74c5de0b876efd096cb1da"
+        "sha256": "95e56164092e9af4369a767ce8530761d76cb9d8f2873a1efe7096e356436600"
       },
-      "icon": "icons/com.iotserv.devices.dht-1.0.2.png"
+      "icon": "icons/com.iotserv.devices.dht-1.0.3.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.light-level",
-        "version": "1.0.2",
+        "version": "1.0.3",
         "name": {
           "en": "Light level",
-          "zh": "光照"
+          "zh": "光照",
+          "ar": "مستوى الضوء",
+          "bg": "Осветеност",
+          "bn": "আলোর মাত্রা",
+          "ca": "Nivell de llum",
+          "cs": "Osvětlení",
+          "da": "Lysniveau",
+          "de": "Helligkeit",
+          "el": "Ένταση φωτός",
+          "es": "Nivel de luz",
+          "fi": "Valoisuus",
+          "fil": "Antas ng liwanag",
+          "fr": "Luminosité",
+          "he": "רמת אור",
+          "hi": "प्रकाश स्तर",
+          "hr": "Razina svjetla",
+          "hu": "Fényszint",
+          "id": "Tingkat cahaya",
+          "it": "Livello di luce",
+          "ja": "照度",
+          "ko": "조도",
+          "ms": "Paras cahaya",
+          "nb": "Lysnivå",
+          "nl": "Lichtniveau",
+          "pl": "Natężenie światła",
+          "pt": "Nível de luz",
+          "ro": "Nivel de lumină",
+          "ru": "Освещённость",
+          "sk": "Osvetlenie",
+          "sv": "Ljusnivå",
+          "th": "ระดับแสง",
+          "tr": "Işık düzeyi",
+          "uk": "Освітленість",
+          "vi": "Mức sáng",
+          "zh-Hant": "光照"
         },
         "description": {
           "en": "Reads an ambient light sensor. GET /status returns lightLevel in lux. Devices that still advertise model com.iotserv.devices.lightLevel open here too. Rename is stored on the device. A firmware update downloads a URL you type and uploads it to /update.",
@@ -136,26 +306,60 @@
         }
       },
       "appId": "com_iotserv_devices_light-level",
-      "versionCode": 1000002,
+      "versionCode": 1000003,
       "package": {
-        "path": "packages/com.iotserv.devices.light-level-1.0.2.zip",
-        "sha256": "3ecc44271c03eb5a3b6f6aaf272e8a206630bdef2046fa1560ce738d9debfc9c",
-        "size": 14337
+        "path": "packages/com.iotserv.devices.light-level-1.0.3.zip",
+        "sha256": "c29de0a3793be957b64fa3b552c4aa7163a2cdb53c98ed22436beebf5d6c9229",
+        "size": 117284
       },
       "source": {
-        "sha256": "575e79d9793515ed7d1bacc15f937ab6fa7100aee92369a034893d1187bc9967"
+        "sha256": "1db4673890945f0f606b552a9a008627663930e3f2ff822e0fc3d30013693765"
       },
-      "icon": "icons/com.iotserv.devices.light-level-1.0.2.png"
+      "icon": "icons/com.iotserv.devices.light-level-1.0.3.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.one-key-switch",
-        "version": "1.0.2",
+        "version": "1.0.3",
         "name": {
           "en": "One-key switch",
-          "zh": "一键开关"
+          "zh": "一键开关",
+          "ar": "مفتاح بزر واحد",
+          "bg": "Ключ с един бутон",
+          "bn": "এক বোতামের সুইচ",
+          "ca": "Interruptor d'un botó",
+          "cs": "Jednotlačítkový spínač",
+          "da": "Enkelt tryk",
+          "de": "Ein-Tasten-Schalter",
+          "el": "Διακόπτης ενός κουμπιού",
+          "es": "Interruptor de un botón",
+          "fi": "Yhden painikkeen kytkin",
+          "fil": "Isang pindutang switch",
+          "fr": "Interrupteur à un bouton",
+          "he": "מתג כפתור אחד",
+          "hi": "एक बटन वाला स्विच",
+          "hr": "Prekidač s jednom tipkom",
+          "hu": "Egygombos kapcsoló",
+          "id": "Sakelar satu tombol",
+          "it": "Interruttore a un tasto",
+          "ja": "ワンキースイッチ",
+          "ko": "원키 스위치",
+          "ms": "Suis satu butang",
+          "nb": "Enknappsbryter",
+          "nl": "Schakelaar met één knop",
+          "pl": "Przełącznik jednoprzyciskowy",
+          "pt": "Interruptor de um botão",
+          "ro": "Comutator cu un buton",
+          "ru": "Выключатель одной кнопкой",
+          "sk": "Spínač s jedným tlačidlom",
+          "sv": "Enknappsbrytare",
+          "th": "สวิตช์ปุ่มเดียว",
+          "tr": "Tek tuşlu anahtar",
+          "uk": "Вимикач однією кнопкою",
+          "vi": "Công tắc một nút",
+          "zh-Hant": "一鍵開關"
         },
         "description": {
           "en": "Turns a one-key switch on or off. The device reports led as on or off from GET /status, and GET /led?status=on|off changes it. This page can rename the device and does not update firmware.",
@@ -194,26 +398,60 @@
         }
       },
       "appId": "com_iotserv_devices_one-key-switch",
-      "versionCode": 1000002,
+      "versionCode": 1000003,
       "package": {
-        "path": "packages/com.iotserv.devices.one-key-switch-1.0.2.zip",
-        "sha256": "e7a2dc2e4453e770a5ea22425452dc70128e18aa8dccbed37f2232da62e4b1de",
-        "size": 20132
+        "path": "packages/com.iotserv.devices.one-key-switch-1.0.3.zip",
+        "sha256": "0b3f634422b2a23da4634495e215bfd093f8b4eac6daccf436a8649cf82211cc",
+        "size": 123339
       },
       "source": {
-        "sha256": "53b1fc3d8b94506364c2b7c5bd899ea7d954fece115c812617298ada2c9c8955"
+        "sha256": "4bd9b2590502d99d6eb78652a906365949ec2778dbb184f87788510e3729c116"
       },
-      "icon": "icons/com.iotserv.devices.one-key-switch-1.0.2.png"
+      "icon": "icons/com.iotserv.devices.one-key-switch-1.0.3.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.phicomm-r1-controler",
-        "version": "1.0.2",
+        "version": "1.0.3",
         "name": {
           "en": "Phicomm R1",
-          "zh": "斐讯 R1"
+          "zh": "斐讯 R1",
+          "ar": "Phicomm R1",
+          "bg": "Phicomm R1",
+          "bn": "Phicomm R1",
+          "ca": "Phicomm R1",
+          "cs": "Phicomm R1",
+          "da": "Phicomm R1",
+          "de": "Phicomm R1",
+          "el": "Phicomm R1",
+          "es": "Phicomm R1",
+          "fi": "Phicomm R1",
+          "fil": "Phicomm R1",
+          "fr": "Phicomm R1",
+          "he": "Phicomm R1",
+          "hi": "Phicomm R1",
+          "hr": "Phicomm R1",
+          "hu": "Phicomm R1",
+          "id": "Phicomm R1",
+          "it": "Phicomm R1",
+          "ja": "Phicomm R1",
+          "ko": "Phicomm R1",
+          "ms": "Phicomm R1",
+          "nb": "Phicomm R1",
+          "nl": "Phicomm R1",
+          "pl": "Phicomm R1",
+          "pt": "Phicomm R1",
+          "ro": "Phicomm R1",
+          "ru": "Phicomm R1",
+          "sk": "Phicomm R1",
+          "sv": "Phicomm R1",
+          "th": "Phicomm R1",
+          "tr": "Phicomm R1",
+          "uk": "Phicomm R1",
+          "vi": "Phicomm R1",
+          "zh-Hant": "斐訊 R1"
         },
         "description": {
           "en": "Controls a Phicomm R1 speaker through its HTTP proxy: volume and media keys, a screenshot with a D-pad, shell and adb commands, Bluetooth, and installing or removing apps. An APK is uploaded as the form field android.apk.",
@@ -270,26 +508,60 @@
         }
       },
       "appId": "com_iotserv_devices_phicomm-r1-controler",
-      "versionCode": 1000002,
+      "versionCode": 1000003,
       "package": {
-        "path": "packages/com.iotserv.devices.phicomm-r1-controler-1.0.2.zip",
-        "sha256": "e430811b592d73c0b7a2e478acf74550a8354d7dd20ff8d206757424a9f9c2a3",
-        "size": 20864
+        "path": "packages/com.iotserv.devices.phicomm-r1-controler-1.0.3.zip",
+        "sha256": "bedb82a7fbc1ebb32f15f4437a3244969c4059929bfe4ab1ec838b38f141e77f",
+        "size": 123334
       },
       "source": {
-        "sha256": "a4294c0d3b4bcf64c3d96b001a38a35d319edad15025a000412a07352736985d"
+        "sha256": "083218d8ec35bee17df6690608c73c3172bb57124690586393d21ac7542c7661"
       },
-      "icon": "icons/com.iotserv.devices.phicomm-r1-controler-1.0.2.png"
+      "icon": "icons/com.iotserv.devices.phicomm-r1-controler-1.0.3.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.phicomm_dc1",
-        "version": "1.0.2",
+        "version": "1.0.3",
         "name": {
           "en": "Phicomm DC1",
-          "zh": "斐讯 DC1"
+          "zh": "斐讯 DC1",
+          "ar": "Phicomm DC1",
+          "bg": "Phicomm DC1",
+          "bn": "Phicomm DC1",
+          "ca": "Phicomm DC1",
+          "cs": "Phicomm DC1",
+          "da": "Phicomm DC1",
+          "de": "Phicomm DC1",
+          "el": "Phicomm DC1",
+          "es": "Phicomm DC1",
+          "fi": "Phicomm DC1",
+          "fil": "Phicomm DC1",
+          "fr": "Phicomm DC1",
+          "he": "Phicomm DC1",
+          "hi": "Phicomm DC1",
+          "hr": "Phicomm DC1",
+          "hu": "Phicomm DC1",
+          "id": "Phicomm DC1",
+          "it": "Phicomm DC1",
+          "ja": "Phicomm DC1",
+          "ko": "Phicomm DC1",
+          "ms": "Phicomm DC1",
+          "nb": "Phicomm DC1",
+          "nl": "Phicomm DC1",
+          "pl": "Phicomm DC1",
+          "pt": "Phicomm DC1",
+          "ro": "Phicomm DC1",
+          "ru": "Phicomm DC1",
+          "sk": "Phicomm DC1",
+          "sv": "Phicomm DC1",
+          "th": "Phicomm DC1",
+          "tr": "Phicomm DC1",
+          "uk": "Phicomm DC1",
+          "vi": "Phicomm DC1",
+          "zh-Hant": "斐訊 DC1"
         },
         "description": {
           "en": "Phicomm DC1 power strip: six switches (logo, Wi-Fi, main and three outlets) reported as 1 or 0, plus electrical readings shown without units. GET /switch?on= or ?off= changes one switch. Rename is stored on the device. A firmware update downloads a URL you type and uploads it to /update.",
@@ -341,26 +613,60 @@
         }
       },
       "appId": "com_iotserv_devices_phicomm_dc1",
-      "versionCode": 1000002,
+      "versionCode": 1000003,
       "package": {
-        "path": "packages/com.iotserv.devices.phicomm_dc1-1.0.2.zip",
-        "sha256": "91cc010f45bbb2fc7349598db2a340cf37f100f31a1a845dbd6833c5d8aaeb76",
-        "size": 21333
+        "path": "packages/com.iotserv.devices.phicomm_dc1-1.0.3.zip",
+        "sha256": "98cd91d594ecfcda8849cb8d4d5572aca764a64fb2f73f9ca815f98c3087c85e",
+        "size": 123867
       },
       "source": {
-        "sha256": "91df361e3225305cf8143aede472588402518824860fb9744c0acb6dc5608fd6"
+        "sha256": "871171fd1dfb848a39ac213dc92997620179206e594ea655aa4e30e1761b9c19"
       },
-      "icon": "icons/com.iotserv.devices.phicomm_dc1-1.0.2.png"
+      "icon": "icons/com.iotserv.devices.phicomm_dc1-1.0.3.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.phicomm_tc1_a1",
-        "version": "1.0.2",
+        "version": "1.0.3",
         "name": {
           "en": "Phicomm TC1",
-          "zh": "斐讯 TC1"
+          "zh": "斐讯 TC1",
+          "ar": "Phicomm TC1",
+          "bg": "Phicomm TC1",
+          "bn": "Phicomm TC1",
+          "ca": "Phicomm TC1",
+          "cs": "Phicomm TC1",
+          "da": "Phicomm TC1",
+          "de": "Phicomm TC1",
+          "el": "Phicomm TC1",
+          "es": "Phicomm TC1",
+          "fi": "Phicomm TC1",
+          "fil": "Phicomm TC1",
+          "fr": "Phicomm TC1",
+          "he": "Phicomm TC1",
+          "hi": "Phicomm TC1",
+          "hr": "Phicomm TC1",
+          "hu": "Phicomm TC1",
+          "id": "Phicomm TC1",
+          "it": "Phicomm TC1",
+          "ja": "Phicomm TC1",
+          "ko": "Phicomm TC1",
+          "ms": "Phicomm TC1",
+          "nb": "Phicomm TC1",
+          "nl": "Phicomm TC1",
+          "pl": "Phicomm TC1",
+          "pt": "Phicomm TC1",
+          "ro": "Phicomm TC1",
+          "ru": "Phicomm TC1",
+          "sk": "Phicomm TC1",
+          "sv": "Phicomm TC1",
+          "th": "Phicomm TC1",
+          "tr": "Phicomm TC1",
+          "uk": "Phicomm TC1",
+          "vi": "Phicomm TC1",
+          "zh-Hant": "斐訊 TC1"
         },
         "description": {
           "en": "Phicomm TC1 power strip with six sockets. GET /status reports slot0 to slot5 as 1 or 0 and power in watts. Every change sends all six sockets to GET /switch. Also opens firmware that advertised model com#iotserv#devices#phicomm_tc1_a1. This page can rename the device and does not update firmware.",
@@ -413,26 +719,60 @@
         }
       },
       "appId": "com_iotserv_devices_phicomm_tc1_a1",
-      "versionCode": 1000002,
+      "versionCode": 1000003,
       "package": {
-        "path": "packages/com.iotserv.devices.phicomm_tc1_a1-1.0.2.zip",
-        "sha256": "5c4a3463ea7aca41b355e8f0d3c660270ddd4b221178773a84d071629fdd78e2",
-        "size": 20694
+        "path": "packages/com.iotserv.devices.phicomm_tc1_a1-1.0.3.zip",
+        "sha256": "a3b4c376bf2b48786b6b564c834e92e11c560c4961aa05c893c9dd91dd6e64d1",
+        "size": 123239
       },
       "source": {
-        "sha256": "801e024ab41f17369b489063bf72876da92d183de89023e81401ab2ed0b96c87"
+        "sha256": "86377893dda9eb74a62afa33405a7143c59b81b33ec8b6c8da06b851ee89e1af"
       },
-      "icon": "icons/com.iotserv.devices.phicomm_tc1_a1-1.0.2.png"
+      "icon": "icons/com.iotserv.devices.phicomm_tc1_a1-1.0.3.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.rgba-led",
-        "version": "1.0.2",
+        "version": "1.0.3",
         "name": {
           "en": "Color LED",
-          "zh": "彩色灯"
+          "zh": "彩色灯",
+          "ar": "مصباح ملون",
+          "bg": "Цветна лампа",
+          "bn": "রঙিন বাতি",
+          "ca": "Llum de color",
+          "cs": "Barevné LED",
+          "da": "Farvet lys",
+          "de": "Farb-LED",
+          "el": "Έγχρωμο LED",
+          "es": "LED de color",
+          "fi": "Värillinen valo",
+          "fil": "Kulay na LED",
+          "fr": "LED couleur",
+          "he": "תאורת צבע",
+          "hi": "रंगीन लाइट",
+          "hr": "LED u boji",
+          "hu": "Színes LED",
+          "id": "Lampu warna",
+          "it": "LED a colori",
+          "ja": "カラー LED",
+          "ko": "컬러 LED",
+          "ms": "Lampu warna",
+          "nb": "Farget lys",
+          "nl": "Kleur-LED",
+          "pl": "Kolorowa dioda",
+          "pt": "LED colorido",
+          "ro": "LED color",
+          "ru": "Цветной свет",
+          "sk": "Farebné LED",
+          "sv": "Färgad lampa",
+          "th": "ไฟสี",
+          "tr": "Renkli LED",
+          "uk": "Кольорове світло",
+          "vi": "Đèn màu",
+          "zh-Hant": "彩色燈"
         },
         "description": {
           "en": "WS2812FX light strip. GET /set uses c as RRGGBB without leading zeros, b as brightness 0–255, m as an effect index and s as + or -. The strip does not report its state. Rapid color changes send only the latest one. Devices that advertise model com.iotserv.devices.rgbaLed open here too. Rename is stored on the device. A firmware update downloads a URL you type and uploads it to /update.",
@@ -596,26 +936,60 @@
         }
       },
       "appId": "com_iotserv_devices_rgba-led",
-      "versionCode": 1000002,
+      "versionCode": 1000003,
       "package": {
-        "path": "packages/com.iotserv.devices.rgba-led-1.0.2.zip",
-        "sha256": "954ee5250729cbd8cc381148c50bf12f4be4c3f7015a05d30337a43cb1341140",
-        "size": 22125
+        "path": "packages/com.iotserv.devices.rgba-led-1.0.3.zip",
+        "sha256": "2372e3920c1b1d2fe008630b08702c2833956527217ea17f16d1c63db7377160",
+        "size": 125044
       },
       "source": {
-        "sha256": "b391839c8684223d8ca169b695eb7c7fb8b9cbe26a322584d69c92209006780c"
+        "sha256": "2ab406d04c9bd64669d4abd49bb8025d621cba7601e427235928cf38f8948a12"
       },
-      "icon": "icons/com.iotserv.devices.rgba-led-1.0.2.png"
+      "icon": "icons/com.iotserv.devices.rgba-led-1.0.3.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.serial-315-433",
-        "version": "1.0.2",
+        "version": "1.0.3",
         "name": {
           "en": "315/433 remote",
-          "zh": "315/433 遥控"
+          "zh": "315/433 遥控",
+          "ar": "جهاز تحكم 315/433",
+          "bg": "Дистанционно 315/433",
+          "bn": "৩১৫/৪৩৩ রিমোট",
+          "ca": "Comandament 315/433",
+          "cs": "Dálkové ovládání 315/433",
+          "da": "315/433-fjernbetjening",
+          "de": "315/433-Fernbedienung",
+          "el": "Τηλεχειριστήριο 315/433",
+          "es": "Mando 315/433",
+          "fi": "315/433-kaukosäädin",
+          "fil": "Remote na 315/433",
+          "fr": "Télécommande 315/433",
+          "he": "שלט 315/433",
+          "hi": "315/433 रिमोट",
+          "hr": "Daljinski 315/433",
+          "hu": "315/433 távirányító",
+          "id": "Remote 315/433",
+          "it": "Telecomando 315/433",
+          "ja": "315/433 リモコン",
+          "ko": "315/433 리모컨",
+          "ms": "Alat kawalan 315/433",
+          "nb": "315/433-fjernkontroll",
+          "nl": "315/433-afstandsbediening",
+          "pl": "Pilot 315/433",
+          "pt": "Controle 315/433",
+          "ro": "Telecomandă 315/433",
+          "ru": "Пульт 315/433",
+          "sk": "Diaľkové ovládanie 315/433",
+          "sv": "315/433-fjärrkontroll",
+          "th": "รีโมต 315/433",
+          "tr": "315/433 kumanda",
+          "uk": "Пульт 315/433",
+          "vi": "Điều khiển 315/433",
+          "zh-Hant": "315/433 遙控"
         },
         "description": {
           "en": "315/433 MHz remote with an up button and a down button. The command keeps the firmware spelling GET /botton?status=up|down. The device has no status to read. Rename is stored on the device. A firmware update downloads a URL you type and uploads it to /update.",
@@ -653,26 +1027,60 @@
         }
       },
       "appId": "com_iotserv_devices_serial-315-433",
-      "versionCode": 1000002,
+      "versionCode": 1000003,
       "package": {
-        "path": "packages/com.iotserv.devices.serial-315-433-1.0.2.zip",
-        "sha256": "9e288b9680ed371800160b10b54f57c63ab5fb93b0260a4f3438839e16aa8741",
-        "size": 20265
+        "path": "packages/com.iotserv.devices.serial-315-433-1.0.3.zip",
+        "sha256": "48cde657d64e368c84d12d8a0ef686208de96916483c638b66fb1e7aebb0109f",
+        "size": 123211
       },
       "source": {
-        "sha256": "69b670aaf7d58d42d709532003835aa36ba1afb5d97ce7256ca2fd7bcbc95800"
+        "sha256": "79f10188d9728db4f6ebd974ee4b01b5749069862394d6de32687fe382682670"
       },
-      "icon": "icons/com.iotserv.devices.serial-315-433-1.0.2.png"
+      "icon": "icons/com.iotserv.devices.serial-315-433-1.0.3.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.uart2tcp",
-        "version": "1.0.1",
+        "version": "1.0.2",
         "name": {
           "en": "UART to TCP",
-          "zh": "串口转 TCP"
+          "zh": "串口转 TCP",
+          "ar": "UART إلى TCP",
+          "bg": "UART към TCP",
+          "bn": "UART থেকে TCP",
+          "ca": "UART a TCP",
+          "cs": "UART na TCP",
+          "da": "UART til TCP",
+          "de": "UART zu TCP",
+          "el": "UART σε TCP",
+          "es": "UART a TCP",
+          "fi": "UART TCP:ksi",
+          "fil": "UART sa TCP",
+          "fr": "UART vers TCP",
+          "he": "UART ל-TCP",
+          "hi": "UART से TCP",
+          "hr": "UART u TCP",
+          "hu": "UART–TCP",
+          "id": "UART ke TCP",
+          "it": "Da UART a TCP",
+          "ja": "UART から TCP",
+          "ko": "UART-TCP",
+          "ms": "UART ke TCP",
+          "nb": "UART til TCP",
+          "nl": "UART naar TCP",
+          "pl": "UART do TCP",
+          "pt": "UART para TCP",
+          "ro": "UART către TCP",
+          "ru": "UART в TCP",
+          "sk": "UART na TCP",
+          "sv": "UART till TCP",
+          "th": "UART เป็น TCP",
+          "tr": "UART'dan TCP'ye",
+          "uk": "UART у TCP",
+          "vi": "UART sang TCP",
+          "zh-Hant": "序列埠轉 TCP"
         },
         "description": {
           "en": "Text console for a UART-to-TCP bridge. What you send and what comes back are UTF-8 on one TCP connection. A failed connection can be opened again. Devices that advertise model com.iotserv.devices.UART2TCP open here too.",
@@ -695,23 +1103,23 @@
         }
       },
       "appId": "com_iotserv_devices_uart2tcp",
-      "versionCode": 1000001,
+      "versionCode": 1000002,
       "package": {
-        "path": "packages/com.iotserv.devices.uart2tcp-1.0.1.zip",
-        "sha256": "f34751126d4509fe4425faac80b493a3453c63b7cdd932428f0d48a0514b6566",
-        "size": 13867
+        "path": "packages/com.iotserv.devices.uart2tcp-1.0.2.zip",
+        "sha256": "4af24d917644ae06bdaaf76aa8eff251c57e72786c765b96042e5d6c22d5edcb",
+        "size": 116590
       },
       "source": {
-        "sha256": "df50ca8dbe11468f5cdbd4d629a7695addca547b540886b3a2d56161e7be069f"
+        "sha256": "bd68daa85aa02affd7a416f8591f9b62cd218ceb6f1ceaabe1f2faaa75274289"
       },
-      "icon": "icons/com.iotserv.devices.uart2tcp-1.0.1.png"
+      "icon": "icons/com.iotserv.devices.uart2tcp-1.0.2.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.services.aria2c",
-        "version": "1.0.2",
+        "version": "1.0.3",
         "name": {
           "en": "Aria2",
           "zh": "Aria2"
@@ -779,23 +1187,23 @@
         }
       },
       "appId": "com_iotserv_services_aria2c",
-      "versionCode": 1000002,
+      "versionCode": 1000003,
       "package": {
-        "path": "packages/com.iotserv.services.aria2c-1.0.2.zip",
-        "sha256": "778f122a2ccd488cf2a37965e65a7f07604a6c6f5b08b63660785dee91e5f334",
-        "size": 15478
+        "path": "packages/com.iotserv.services.aria2c-1.0.3.zip",
+        "sha256": "31def215bac1d2c96ac7013144e9d0a6c1eb3df48e19c40e614ea1a923fab5f1",
+        "size": 117719
       },
       "source": {
-        "sha256": "972eebd1a6de9c7257dfee1ae16c196adc9c5011922f657501d9a59a95d99d2b"
+        "sha256": "c403fa8381a9a0c1e3cda9a750a26cc410201b743e1918530a277223e59c0582"
       },
-      "icon": "icons/com.iotserv.services.aria2c-1.0.2.png"
+      "icon": "icons/com.iotserv.services.aria2c-1.0.3.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.services.ssh.server",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "name": {
           "en": "SSH",
           "zh": "SSH"
@@ -826,23 +1234,23 @@
         }
       },
       "appId": "com_iotserv_services_ssh_server",
-      "versionCode": 1000000,
+      "versionCode": 1000001,
       "package": {
-        "path": "packages/com.iotserv.services.ssh.server-1.0.0.zip",
-        "sha256": "7ba9efb5026631116980166d89e9c3c00bdd383b0d504ab493c5fde9fe1e8fd2",
-        "size": 37189
+        "path": "packages/com.iotserv.services.ssh.server-1.0.1.zip",
+        "sha256": "23ba17be7c5fd4da466d638323fa5380752c9d749523c3fba50ed742ce334a92",
+        "size": 139689
       },
       "source": {
-        "sha256": "22e985129b991b238ee4a542c67b9081634655273e18fa94ebd2231bcce03d7b"
+        "sha256": "451de832cc1c1fc6d2794167463f30ff32d39bf71353c5d3798d846dca584735"
       },
-      "icon": "icons/com.iotserv.services.ssh.server-1.0.0.png"
+      "icon": "icons/com.iotserv.services.ssh.server-1.0.1.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.services.vnc",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "name": {
           "en": "VNC",
           "zh": "VNC"
@@ -874,23 +1282,23 @@
         }
       },
       "appId": "com_iotserv_services_vnc",
-      "versionCode": 1000000,
+      "versionCode": 1000001,
       "package": {
-        "path": "packages/com.iotserv.services.vnc-1.0.0.zip",
-        "sha256": "7a8fc2f7ccb6c777002bc62d3da79d08522d70b9432c09cdb0bac2fb8631ea74",
-        "size": 23970
+        "path": "packages/com.iotserv.services.vnc-1.0.1.zip",
+        "sha256": "be56c19091905580bc18940b1035a8e1286ec2f713e6154ff30e496e39b96170",
+        "size": 126413
       },
       "source": {
-        "sha256": "c85a3ab66066d699fa905f8b406156aeaa0d9e09c788670d4ee7204d2fc1233d"
+        "sha256": "1905d2e1a3222ad0044e49de57502bc8cf146b16ca79efd70a81f7fd7cfa8572"
       },
-      "icon": "icons/com.iotserv.services.vnc-1.0.0.png"
+      "icon": "icons/com.iotserv.services.vnc-1.0.1.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.zimaspace.casaos.webpage.v1",
-        "version": "1.0.1",
+        "version": "1.0.2",
         "name": {
           "en": "CasaOS",
           "zh": "CasaOS"
@@ -917,23 +1325,23 @@
         }
       },
       "appId": "com_zimaspace_casaos_webpage_v1",
-      "versionCode": 1000001,
+      "versionCode": 1000002,
       "package": {
-        "path": "packages/com.zimaspace.casaos.webpage.v1-1.0.1.zip",
-        "sha256": "697d598ecc7cb82d06b9efaf6e3b97421e759b7f2a784e047fcaacd680ca4be7",
-        "size": 16582
+        "path": "packages/com.zimaspace.casaos.webpage.v1-1.0.2.zip",
+        "sha256": "ba25571ac29473db23f047d89ead9d11bf693e996dcec2b97f99570677a49b0f",
+        "size": 118885
       },
       "source": {
-        "sha256": "464878f18742cd4df72e9fa4f10ec074a03e9dd85468fd22509bb966236f89dc"
+        "sha256": "5ecfe0f85e80d3c5d71a60d23139bc5cb4c33da16409f04c557313d532103173"
       },
-      "icon": "icons/com.zimaspace.casaos.webpage.v1-1.0.1.png"
+      "icon": "icons/com.zimaspace.casaos.webpage.v1-1.0.2.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.zimaspace.zimaos.webpage.v1",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "name": {
           "en": "ZimaOS",
           "zh": "ZimaOS"
@@ -960,23 +1368,23 @@
         }
       },
       "appId": "com_zimaspace_zimaos_webpage_v1",
-      "versionCode": 1000000,
+      "versionCode": 1000001,
       "package": {
-        "path": "packages/com.zimaspace.zimaos.webpage.v1-1.0.0.zip",
-        "sha256": "2cc61e8da3d954fd86c7cfe1812da4f5cf2d9aa91a2c59986e125d6c09a89f14",
-        "size": 16636
+        "path": "packages/com.zimaspace.zimaos.webpage.v1-1.0.1.zip",
+        "sha256": "31b82d4a33841f0364f8d428049ea71adf582906cbe6edf49e9ba568fe081644",
+        "size": 118938
       },
       "source": {
-        "sha256": "714c2fa9b7459e97390f65affc028f3745448d68b6632a6ff5c0fcae550c95ae"
+        "sha256": "1ebae152545846c2a98aab04c099b1841d46b402e3cc99f60b055036da1bedc5"
       },
-      "icon": "icons/com.zimaspace.zimaos.webpage.v1-1.0.0.png"
+      "icon": "icons/com.zimaspace.zimaos.webpage.v1-1.0.1.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "net.unraid.nas.webpage",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "name": {
           "en": "Unraid",
           "zh": "Unraid"
@@ -1000,16 +1408,16 @@
         }
       },
       "appId": "net_unraid_nas_webpage",
-      "versionCode": 1000000,
+      "versionCode": 1000001,
       "package": {
-        "path": "packages/net.unraid.nas.webpage-1.0.0.zip",
-        "sha256": "5cf7f43b23e054e8910e95f95e505879962ef5ed04d3d2e94fd1b30c8f8cffcb",
-        "size": 12972
+        "path": "packages/net.unraid.nas.webpage-1.0.1.zip",
+        "sha256": "20c1f19154a51dceea70d05dabdb7b676c6d5a61c01f62fa1ee4d55e8babb2a0",
+        "size": 115261
       },
       "source": {
-        "sha256": "7cd6085beda835c0d15e2a1e49ca8c364b90b7444cbc9eea4bd7dd296893a08b"
+        "sha256": "d8e7f37fb71613e052795a6a365479f39b6b9bbb38e78e23aa2f3b601445ff20"
       },
-      "icon": "icons/net.unraid.nas.webpage-1.0.0.png"
+      "icon": "icons/net.unraid.nas.webpage-1.0.1.png"
     }
   ]
 }
