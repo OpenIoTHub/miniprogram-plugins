@@ -10,7 +10,9 @@ function t(key) {
 }
 
 function messageOf(error) {
-  const message = error && error.message ? String(error.message) : '';
+  const message = error
+    ? String(error.message || error.errMsg || '')
+    : '';
   if (!message || message === 'unreachable') return t('unreachable');
   return message;
 }
@@ -44,7 +46,6 @@ Page({
     this._socket = null;
     this._session = null;
     this._ctx = null;
-    this._off = null;
     this._mods = { ctrl: false, alt: false, shift: false };
     this._typed = '';
     oih
@@ -86,9 +87,8 @@ Page({
     this._canvasReady = false;
     this._box = null;
     this._drawTries = 0;
+    this._bindTries = 0;
     this._ctx = null;
-    this._off = null;
-    this._offCtx = null;
     const session = rfb.createSession({
       password: this.data.password,
       onResize(w, h) {
@@ -131,7 +131,7 @@ Page({
     });
     socket.onError((result) => page._fail(messageOf(result)));
     socket.onClose(() => {
-      if (!session.ready && page.data.phase !== 'login') page._fail(t('failed'));
+      if (!session.ready && page.data.busy) page._fail(t('unreachable'));
     });
   },
 
@@ -176,37 +176,40 @@ Page({
     const page = this;
     const query = wx.createSelectorQuery();
     query.select('#screen').fields({ node: true, size: true }).exec((res) => {
-      const node = res && res[0] && res[0].node;
+      const hit = res && res[0];
+      const node = hit && hit.node;
       const ctx = node && typeof node.getContext === 'function' ? node.getContext('2d') : null;
-      if (ctx) {
-        node.width = page._view.width;
-        node.height = page._view.height;
-        page._stage = {
-          width: (res[0] && res[0].width) || page._view.width,
-          height: (res[0] && res[0].height) || page._view.height,
-        };
-        page._ctx = ctx;
-        page._off = null;
-        page._offCtx = null;
-        try {
-          page._off = wx.createOffscreenCanvas({
-            type: '2d',
-            width: page._view.width,
-            height: page._view.height,
-          });
-          page._offCtx = page._off.getContext('2d');
-        } catch (error) {
-          page._off = null;
-          page._offCtx = null;
+      const laidOut = hit && hit.width > 0 && hit.height > 0;
+      if (!ctx || !laidOut) {
+        if (page._bindTries < 20) {
+          page._bindTries += 1;
+          setTimeout(() => page._bindCanvas(), 32);
+          return;
         }
-        page._canvasReady = true;
-        page._flushDraw();
-        return;
+        if (!ctx) {
+          page.setData({ legacy: true }, () => {
+            page._canvasReady = true;
+            page._paintAll();
+            page._refresh();
+          });
+          return;
+        }
       }
-      page.setData({ legacy: true }, () => {
-        page._canvasReady = true;
-        page._flushDraw();
-      });
+      const view = page._view;
+      node.width = view.width;
+      node.height = view.height;
+      page._ctx = ctx;
+      page._canvasReady = true;
+      // The resize and the pixels share one canvas queue, so the clear from
+      // changing the bitmap size happens before the picture is stored.
+      // Copying an offscreen canvas instead races that queue: the visible
+      // canvas copies it while it is still empty, and a still desktop never
+      // sends another frame to try again.
+      page._paintAll();
+      setTimeout(() => {
+        if (page._canvasReady) page._paintAll();
+      }, 80);
+      page._refresh();
     });
   },
 
@@ -230,42 +233,70 @@ Page({
     this._box = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
   },
 
+  _paintAll() {
+    const view = this._view;
+    if (!view) return;
+    this._box = { x: 0, y: 0, w: view.width, h: view.height };
+    this._flushDraw();
+  },
+
+  _refresh() {
+    const session = this._session;
+    if (!session || typeof session.refresh !== 'function') return;
+    session.refresh();
+    this._flush();
+  },
+
   _flushDraw() {
     const session = this._session;
     const view = this._view;
     const box = this._box;
     if (!this._canvasReady || !session || !session.fb || !view || !box) return;
     this._box = null;
-    const packed = screen.sample(session.fb, session.width, session.height, view, box);
-    const target = this._offCtx || this._ctx;
-    if (target && typeof target.createImageData === 'function') {
-      const image = target.createImageData(box.w, box.h);
-      image.data.set(packed);
-      target.putImageData(image, box.x, box.y);
-      if (this._off && this._ctx && target !== this._ctx) {
-        const stage = this._stage || view;
-        this._ctx.drawImage(this._off, 0, 0, stage.width, stage.height);
+    const parts = screen.tiles(box);
+    const ctx = this._ctx;
+    if (ctx && typeof ctx.createImageData === 'function') {
+      try {
+        for (let i = 0; i < parts.length; i++) this._put(ctx, session, view, parts[i]);
+      } catch (error) {
+        this._box = this._box || box;
+        this.setData({ error: t('drawing') });
       }
       return;
     }
+    this._putLegacy(session, view, parts, box);
+  },
+
+  _put(ctx, session, view, tile) {
+    const packed = screen.sample(session.fb, session.width, session.height, view, tile);
+    const image = ctx.createImageData(tile.w, tile.h);
+    image.data.set(packed);
+    ctx.putImageData(image, tile.x, tile.y);
+  },
+
+  _putLegacy(session, view, parts, box) {
     const page = this;
-    wx.canvasPutImageData({
-      canvasId: 'legacy',
-      x: box.x,
-      y: box.y,
-      width: box.w,
-      height: box.h,
-      data: packed,
-      fail: () => {
-        page._box = page._box || box;
-        if (page._drawTries >= 3) {
-          page.setData({ error: t('drawing') });
-          return;
-        }
-        page._drawTries += 1;
-        setTimeout(() => page._flushDraw(), 50);
-      },
-    });
+    for (let i = 0; i < parts.length; i++) {
+      const tile = parts[i];
+      const packed = screen.sample(session.fb, session.width, session.height, view, tile);
+      wx.canvasPutImageData({
+        canvasId: 'legacy',
+        x: tile.x,
+        y: tile.y,
+        width: tile.w,
+        height: tile.h,
+        data: packed,
+        fail: () => {
+          page._box = page._box || box;
+          if (page._drawTries >= 3) {
+            page.setData({ error: t('drawing') });
+            return;
+          }
+          page._drawTries += 1;
+          setTimeout(() => page._flushDraw(), 50);
+        },
+      });
+    }
   },
 
   _point(touch) {

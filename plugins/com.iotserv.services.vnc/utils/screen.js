@@ -8,6 +8,12 @@
 const MAX_SIDE = 960;
 const MAX_PIXELS = 960 * 540;
 
+// putImageData crosses the mini program bridge as a JSON array of channel
+// values. One full picture is large enough for that copy to be dropped, and
+// the canvas stays on the black it was cleared to. A strip is small enough
+// to arrive intact.
+const MAX_UPLOAD_PIXELS = 64 * 1024;
+
 function fitSize(width, height) {
   const remoteWidth = width | 0;
   const remoteHeight = height | 0;
@@ -36,6 +42,25 @@ function displayRect(remote, view) {
   return { x: x, y: y, w: w, h: h };
 }
 
+/** Horizontal strips of a shown rectangle. Each strip stays within the upload limit. */
+function tiles(rect, maxPixels) {
+  const limit = maxPixels > 0 ? maxPixels : MAX_UPLOAD_PIXELS;
+  const width = rect.w | 0;
+  const height = rect.h | 0;
+  if (width <= 0 || height <= 0) return [];
+  const rows = Math.max(1, Math.min(height, Math.floor(limit / width) || 1));
+  const parts = [];
+  for (let y = 0; y < height; y += rows) {
+    parts.push({
+      x: rect.x | 0,
+      y: (rect.y | 0) + y,
+      w: width,
+      h: Math.min(rows, height - y),
+    });
+  }
+  return parts;
+}
+
 /** RGBA samples of one shown rectangle. Each shown pixel copies the remote pixel under it. */
 function sample(fb, remoteWidth, remoteHeight, view, rect) {
   const packed = new Uint8ClampedArray(rect.w * rect.h * 4);
@@ -57,7 +82,9 @@ function sample(fb, remoteWidth, remoteHeight, view, rect) {
 module.exports = {
   MAX_SIDE: MAX_SIDE,
   MAX_PIXELS: MAX_PIXELS,
+  MAX_UPLOAD_PIXELS: MAX_UPLOAD_PIXELS,
   fitSize: fitSize,
   displayRect: displayRect,
+  tiles: tiles,
   sample: sample,
 };

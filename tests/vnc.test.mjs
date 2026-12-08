@@ -55,6 +55,21 @@ test('the pako bundle keeps its own loader so the page can start', () => {
   assert.equal(typeof load('../plugins/com.iotserv.services.vnc/utils/inflate.js').createInflate, 'function');
 });
 
+test('a retina desktop is uploaded in strips the canvas bridge can carry', () => {
+  const view = screen.fitSize(5120, 2880);
+  const parts = screen.tiles({ x: 0, y: 0, w: view.width, h: view.height });
+  assert.ok(parts.length > 1);
+  let covered = 0;
+  for (const part of parts) {
+    assert.ok(part.w * part.h <= screen.MAX_UPLOAD_PIXELS);
+    assert.ok(part.x === 0 && part.w === view.width);
+    covered += part.w * part.h;
+  }
+  assert.equal(covered, view.width * view.height);
+  assert.equal(parts[0].y, 0);
+  assert.equal(parts[parts.length - 1].y + parts[parts.length - 1].h, view.height);
+});
+
 test('a retina desktop is shown smaller than the canvas limit', () => {
   const view = screen.fitSize(5120, 2880);
   assert.ok(view.width <= 960);
@@ -123,6 +138,23 @@ test('none security, then a raw rectangle', () => {
   assert.equal(reply.subarray(0, 12).toString(), 'RFB 003.008\n');
   assert.equal(reply[12], 1);
   assert.equal(reply[13], 1);
+});
+
+test('refresh asks for the whole desktop again', () => {
+  const session = rfb.createSession({});
+  session.push(bytes(
+    'RFB 003.008\n',
+    [1, 1],
+    [0, 0, 0, 0],
+    u16(2), u16(1), new Uint8Array(16), u32(0),
+  ));
+  session.takeOutput();
+  session.refresh();
+  const reply = session.takeOutput();
+  assert.equal(reply[0], 3);
+  assert.equal(reply[1], 0);
+  assert.equal((reply[6] << 8) | reply[7], 2);
+  assert.equal((reply[8] << 8) | reply[9], 1);
 });
 
 test('VNC auth is chosen when a password is set', () => {

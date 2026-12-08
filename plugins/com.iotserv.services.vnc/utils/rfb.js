@@ -617,6 +617,10 @@ function createSession(options) {
       output.length = 0;
       return out;
     },
+    refresh() {
+      if (!ready || width <= 0 || height <= 0) return;
+      request(false);
+    },
     pointer(x, y, mask) {
       const msg = new Uint8Array(6);
       msg[0] = 5;
