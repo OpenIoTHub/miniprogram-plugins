@@ -45,7 +45,7 @@
             class="term"
             style="{{run.style}}"
           >{{run.text}}</text>
-          <view wx:if="{{line.cursor && phase === 'live'}}" class="compose" style="left: {{cursorLeft}}ch; width: {{inputCh}}ch;">
+          <view wx:if="{{line.cursor && phase === 'live'}}" class="compose" style="left: {{cursorLeft}}ch;">
             <input
               class="term-input"
               value="{{typed}}"
@@ -72,24 +72,24 @@
     </view>
     <block wx:else>
       <view class="keys">
-        <view class="plain key" data-key="esc" bindtap="onKey">{{escLabel}}</view>
-        <view class="plain key" data-key="tab" bindtap="onKey">{{tabLabel}}</view>
-        <view class="plain key" data-key="backspace" bindtap="onKey">{{bsLabel}}</view>
-        <view class="plain key {{ctrlOn ? 'on' : ''}}" data-key="ctrl" bindtap="onMod">{{ctrlLabel}}</view>
-        <view class="plain key {{altOn ? 'on' : ''}}" data-key="alt" bindtap="onMod">{{altLabel}}</view>
-        <view class="plain key {{shiftOn ? 'on' : ''}}" data-key="shift" bindtap="onMod">{{shiftLabel}}</view>
+        <view class="plain key" data-key="esc" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">{{escLabel}}</view>
+        <view class="plain key" data-key="tab" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">{{tabLabel}}</view>
+        <view class="plain key" data-key="backspace" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">{{bsLabel}}</view>
+        <view class="plain key {{ctrlOn ? 'on' : ''}}" data-key="ctrl" hover-class="key-down" catchtouchstart="onMod" bindtap="onMod">{{ctrlLabel}}</view>
+        <view class="plain key {{altOn ? 'on' : ''}}" data-key="alt" hover-class="key-down" catchtouchstart="onMod" bindtap="onMod">{{altLabel}}</view>
+        <view class="plain key {{shiftOn ? 'on' : ''}}" data-key="shift" hover-class="key-down" catchtouchstart="onMod" bindtap="onMod">{{shiftLabel}}</view>
       </view>
       <view class="keys">
-        <view class="plain key" data-key="left" bindtap="onKey">←</view>
-        <view class="plain key" data-key="down" bindtap="onKey">↓</view>
-        <view class="plain key" data-key="up" bindtap="onKey">↑</view>
-        <view class="plain key" data-key="right" bindtap="onKey">→</view>
-        <view class="plain key" data-key="home" bindtap="onKey">Home</view>
-        <view class="plain key" data-key="end" bindtap="onKey">End</view>
-        <view class="plain key" data-key="pgup" bindtap="onKey">PgUp</view>
-        <view class="plain key" data-key="pgdn" bindtap="onKey">PgDn</view>
-        <view wx:if="{{hasSelection}}" class="plain key" bindtap="onCopy">{{copyLabel}}</view>
-        <view class="plain key" bindtap="onPaste">{{pasteLabel}}</view>
+        <view class="plain key" data-key="left" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">←</view>
+        <view class="plain key" data-key="down" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">↓</view>
+        <view class="plain key" data-key="up" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">↑</view>
+        <view class="plain key" data-key="right" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">→</view>
+        <view class="plain key" data-key="home" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">Home</view>
+        <view class="plain key" data-key="end" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">End</view>
+        <view class="plain key" data-key="pgup" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">PgUp</view>
+        <view class="plain key" data-key="pgdn" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">PgDn</view>
+        <view wx:if="{{hasSelection}}" class="plain key" hover-class="key-down" catchtouchstart="onCopy" bindtap="onCopy">{{copyLabel}}</view>
+        <view class="plain key" hover-class="key-down" catchtouchstart="onPaste" bindtap="onPaste">{{pasteLabel}}</view>
       </view>
     </block>
   </block>

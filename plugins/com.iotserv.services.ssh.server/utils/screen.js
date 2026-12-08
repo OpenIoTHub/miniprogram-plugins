@@ -204,7 +204,7 @@ function createScreen(cols, rows, hooks) {
         break;
       }
     }
-    if (cursorX > last) last = cursorX;
+    if (cursorX > last && cursorX < cells.length) last = cursorX;
     if (last < 0) return [{ text: ' ', style: runStyle(PLAIN, false, false), cursor: false }];
     const runs = [];
     let run = null;
@@ -556,13 +556,17 @@ function createScreen(cols, rows, hooks) {
       const base = usingAlt ? 0 : scrollback.length;
       const view = [];
       for (let y = 0; y < height; y++) {
-        const cursorX = cursorVisible && y === buf.cy ? Math.min(buf.cx, width - 1) : -1;
+        let cursorX = -1;
+        if (cursorVisible && y === buf.cy && buf.cx < width) {
+          cursorX = buf.cx;
+          if (buf.lines[y][cursorX] && buf.lines[y][cursorX].w === 0 && cursorX > 0) cursorX -= 1;
+        }
         view.push({ runs: runsFor(buf.lines[y], cursorX, base + y, selected) });
       }
       return {
         history: history,
         rows: view,
-        cursor: { x: Math.min(buf.cx, width - 1), y: buf.cy },
+        cursor: { x: Math.max(0, Math.min(buf.cx, width)), y: buf.cy },
         cursorVisible: cursorVisible,
         alt: usingAlt,
       };

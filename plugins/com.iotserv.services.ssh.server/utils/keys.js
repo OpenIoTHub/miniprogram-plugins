@@ -55,10 +55,19 @@ function encodeKey(name, mods, appCursor) {
     if (appCursor) return '\u001bO' + letter;
     return '\u001b[' + letter;
   }
-  if (name === 'home') return '\u001b[H';
-  if (name === 'end') return '\u001b[F';
-  if (name === 'pgup') return '\u001b[5~';
-  if (name === 'pgdn') return '\u001b[6~';
+  if (name === 'home' || name === 'end') {
+    const letter = name === 'home' ? 'H' : 'F';
+    const code = modifier(mods);
+    if (code !== 1) return '\u001b[1;' + code + letter;
+    if (appCursor) return '\u001bO' + letter;
+    return '\u001b[' + letter;
+  }
+  if (name === 'pgup' || name === 'pgdn') {
+    const num = name === 'pgup' ? '5' : '6';
+    const code = modifier(mods);
+    if (code !== 1) return '\u001b[' + num + ';' + code + '~';
+    return '\u001b[' + num + '~';
+  }
   return '';
 }
 

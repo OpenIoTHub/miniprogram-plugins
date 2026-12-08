@@ -71,13 +71,19 @@ page {
 
 .row {
   position: relative;
-  min-height: 16px;
+  height: 16px;
+  line-height: 16px;
+  overflow: hidden;
   white-space: pre;
+  word-break: keep-all;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 12px;
 }
 
 .compose {
   position: absolute;
   top: 0;
+  width: 10ch;
   height: 16px;
   z-index: 2;
 }
@@ -87,7 +93,8 @@ page {
   height: 16px;
   margin: 0;
   padding: 0;
-  background: #111111;
+  border: 0;
+  background: transparent;
   color: #e8eef2;
   caret-color: #e8eef2;
   font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
@@ -96,10 +103,11 @@ page {
 
 .term {
   color: #e8eef2;
-  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-family: inherit;
   font-size: 12px;
-  white-space: pre-wrap;
-  word-break: break-all;
+  line-height: 16px;
+  white-space: pre;
+  word-break: keep-all;
 }
 
 .keys {
@@ -119,8 +127,13 @@ page {
 }
 
 .key {
-  min-width: 36px;
+  min-width: 44px;
+  line-height: 32px;
   text-align: center;
+}
+
+.key-down {
+  opacity: 0.55;
 }
 
 .on {

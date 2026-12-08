@@ -53,7 +53,6 @@ Page({
     fingerprint: '',
     lines: [],
     cursorLeft: 0,
-    inputCh: 8,
     alt: false,
     scrollable: true,
     scrollInto: '',
@@ -145,6 +144,7 @@ Page({
       }
     } catch (error) { /* page is leaving */ }
     clearTimeout(this._followTimer);
+    clearTimeout(this._keyHoldTimer);
     this._close();
   },
 
@@ -169,8 +169,8 @@ Page({
   _size(inset) {
     const metrics = this._metrics();
     return {
-      cols: Math.max(20, Math.floor((metrics.width - 24) / term.CELL_W)),
-      rows: Math.max(8, Math.floor((metrics.height - inset - 168) / term.CELL_H)),
+      cols: Math.max(20, Math.floor((metrics.width - term.PAD_X) / term.CELL_W)),
+      rows: Math.max(8, Math.floor((metrics.height - inset - 132) / term.CELL_H)),
     };
   },
 
@@ -388,7 +388,33 @@ Page({
   onInputBlur() {
     this._focused = false;
     this.setData({ inputFocus: false });
+    if (this._keyHold) {
+      this._keepFocus();
+      return;
+    }
     this._applyKeyboard(this._lastKeyboard || 0);
+  },
+
+  _armKey() {
+    const page = this;
+    this._keyHold = true;
+    clearTimeout(this._keyHoldTimer);
+    this._keyHoldTimer = setTimeout(function () {
+      page._keyHold = false;
+    }, 400);
+  },
+
+  _fresh(name) {
+    const now = Date.now();
+    if (this._lastPress && this._lastPress.name === name && now - this._lastPress.time < 400) return false;
+    this._lastPress = { name: name, time: now };
+    return true;
+  },
+
+  _datasetKey(event) {
+    const current = event && event.currentTarget && event.currentTarget.dataset;
+    const target = event && event.target && event.target.dataset;
+    return (current && current.key) || (target && target.key) || '';
   },
 
   _keepFocus() {
@@ -419,15 +445,12 @@ Page({
       });
     }
     this._cursorId = 'line-' + (snap.history.length + snap.cursor.y);
-    const typedCols = keys.columns(this._typed);
     this.setData({
       lines: lines,
-      cursorLeft: Math.max(0, snap.cursor.x - typedCols),
-      inputCh: Math.max(8, typedCols + 4),
+      cursorLeft: snap.cursor.x,
       alt: snap.alt,
       scrollable: !snap.alt && !this._selecting,
       hasSelection: hasRange(this._sel),
-      typed: this._typed,
     });
     if (!snap.alt && !this._selecting) this._follow();
   },
@@ -545,6 +568,8 @@ Page({
   },
 
   onCopy() {
+    if (!this._fresh('copy')) return;
+    this._armKey();
     if (!this._sel || !this._term) return;
     const value = this._term.copy(this._sel.start, this._sel.end);
     try {
@@ -553,6 +578,8 @@ Page({
   },
 
   onPaste() {
+    if (!this._fresh('paste')) return;
+    this._armKey();
     const page = this;
     if (typeof wx === 'undefined' || !wx.getClipboardData) return;
     wx.getClipboardData({
@@ -566,8 +593,10 @@ Page({
   },
 
   onMod(event) {
-    const name = event.currentTarget.dataset.key;
+    const name = this._datasetKey(event);
     if (!name || !Object.prototype.hasOwnProperty.call(this._mods, name)) return;
+    if (!this._fresh('mod-' + name)) return;
+    this._armKey();
     const down = !this._mods[name];
     this._mods[name] = down;
     const patch = {};
@@ -577,27 +606,31 @@ Page({
   },
 
   onKey(event) {
-    const name = event.currentTarget.dataset.key;
+    const name = this._datasetKey(event);
     if (!name || !this._term) return;
+    if (!this._fresh('key-' + name)) return;
+    this._armKey();
     this._sendRaw(keys.encodeKey(name, this._mods, this._term.state().appCursor));
     this._keepFocus();
   },
 
   onType(event) {
-    const value = event.detail.value || '';
-    const previous = this._typed;
-    if (value === previous) return;
-    const added = value.length > previous.length ? value.slice(previous.length) : '';
-    if (this._mods.ctrl && added) {
-      this._sendRaw(keys.encodeText(added, this._mods));
-      this.setData({ typed: previous });
-      return;
+    const raw = event.detail.value || '';
+    let fresh = raw;
+    if (this._clearing) {
+      if (raw.startsWith(this._clearing)) fresh = raw.slice(this._clearing.length);
+      else if (this._clearing.startsWith(raw)) {
+        this._sendRaw(repeatBackspace(this._clearing.length - raw.length));
+        this._clearing = raw;
+        this._typed = '';
+        this.setData({ typed: '' });
+        return;
+      }
     }
-    if (previous.startsWith(value)) this._sendRaw(repeatBackspace(previous.length - value.length));
-    else if (value.startsWith(previous)) this._sendRaw(keys.encodeText(value.slice(previous.length), this._mods));
-    else this._sendRaw(repeatBackspace(previous.length) + keys.encodeText(value, this._mods));
-    this._typed = value;
-    this._paint();
+    if (fresh) this._sendRaw(keys.encodeText(fresh, this._mods));
+    this._clearing = raw;
+    this._typed = '';
+    this.setData({ typed: '' });
   },
 
   onEnter() {

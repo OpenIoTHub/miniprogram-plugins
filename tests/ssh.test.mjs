@@ -133,6 +133,18 @@ test('resize keeps the scrollback', () => {
   assert.match(screen.lines().join('\n'), /three/);
 });
 
+test('the cursor sits after a full line instead of covering the last character', () => {
+  const screen = term.createTerm(4, 2);
+  screen.write('abcd');
+  const snap = screen.snapshot();
+  assert.equal(snap.cursor.x, 4);
+  assert.equal(snap.rows[0].runs.some((run) => String(run.style).includes('background-color:#e8eef2')), false);
+  screen.write('\x1b[1;2H');
+  const moved = screen.snapshot();
+  assert.equal(moved.cursor.x, 1);
+  assert.equal(moved.rows[0].runs.some((run) => String(run.style).includes('background-color:#e8eef2')), true);
+});
+
 test('wide characters advance the cursor two columns', () => {
   const screen = term.createTerm(8, 2);
   screen.write('中');
@@ -156,6 +168,10 @@ test('application cursor keys and modifiers', () => {
   assert.equal(keys.encodeText('x', { alt: true }), '\u001bx');
   assert.equal(keys.encodeKey('backspace', {}, false), '\u007f');
   assert.equal(keys.encodeKey('enter', {}, false), '\r');
+  assert.equal(keys.encodeKey('esc', {}, false), '\u001b');
+  assert.equal(keys.encodeKey('home', {}, true), '\u001bOH');
+  assert.equal(keys.encodeKey('end', {}, true), '\u001bOF');
+  assert.equal(keys.encodeKey('pgup', { shift: true }, false), '\u001b[5;2~');
   assert.equal(keys.columns('中'), 2);
 });
 

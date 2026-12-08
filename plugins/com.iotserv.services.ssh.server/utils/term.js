@@ -3,8 +3,9 @@
 const screenApi = require('./screen.js');
 const parse = require('./parse.js');
 
-const CELL_W = 7;
+const CELL_W = 8;
 const CELL_H = 16;
+const PAD_X = 40;
 
 function createTerm(cols, rows, hooks) {
   const view = screenApi.createScreen(cols, rows, hooks);
@@ -67,4 +68,5 @@ module.exports = {
   reserveFor: reserveFor,
   CELL_W: CELL_W,
   CELL_H: CELL_H,
+  PAD_X: PAD_X,
 };
