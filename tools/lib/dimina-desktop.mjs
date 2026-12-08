@@ -67,6 +67,10 @@ export class DiminaDesktop {
       onLog?.(String(bytes));
     });
     const lines = createInterface({ input: child.stdout });
+    // The handshake and a following native-call can share one stdout chunk.
+    // The listener has to be in place before the first line is read, or
+    // readline emits the rest of that chunk with nobody listening.
+    lines.on('line', (next) => host.#native(next));
     try {
       const line = await new Promise((resolve, reject) => {
         const timer = setTimeout(
@@ -87,7 +91,6 @@ export class DiminaDesktop {
       const { base, token } = parseHandshake(line);
       host.#base = base;
       host.#token = token;
-      lines.on('line', (next) => host.#native(next));
       child.once('exit', () => lines.close());
       return host;
     } catch (error) {

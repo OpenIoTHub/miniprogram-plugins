@@ -165,8 +165,7 @@ const server = http.createServer((request, response) => {
 });
 server.listen(0, '127.0.0.1', () => {
   const baseUrl = 'http://127.0.0.1:' + server.address().port + '/x/sdk/control/';
-  process.stdout.write(JSON.stringify({ baseUrl, protocol: 1, token }) + '\\n');
-  process.stdout.write(JSON.stringify({ type: 'native-call', id: 7, name: 'x', params: {} }) + '\\n');
+  process.stdout.write(JSON.stringify({ baseUrl, protocol: 1, token }) + '\\n' + JSON.stringify({ type: 'native-call', id: 7, name: 'x', params: {} }) + '\\n');
 });
 process.stdin.on('data', (chunk) => process.stderr.write('stdin ' + chunk));
 process.stdin.on('end', () => server.close(() => process.exit(0)));
