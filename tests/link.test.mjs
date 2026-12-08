@@ -1,0 +1,289 @@
+// The link client (sdk/link.js) inside a fake mini program container, against
+// a link service written from docs/STANDARD.md 4.4: CONNECT to a TCP echo
+// server, datagram frames bridged to a UDP echo server, mDNS, the gateway and
+// the configuration.
+
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createSocket } from 'node:dgram';
+import { readFileSync } from 'node:fs';
+import { createConnection, createServer } from 'node:net';
+import { test } from 'node:test';
+import vm from 'node:vm';
+
+const SOURCE = readFileSync(new URL('../sdk/link.js', import.meta.url), 'utf8');
+const TOKEN = 'secret-token';
+
+const plain = (value) => JSON.parse(JSON.stringify(value));
+
+/** A wx TCPSocket on node:net with the events of the container. */
+function netSocket() {
+  const listeners = { connect: [], message: [], error: [], close: [] };
+  const emit = (name, value) => listeners[name].forEach((listener) => listener(value));
+  let connection = null;
+  return {
+    onConnect: (listener) => listeners.connect.push(listener),
+    onMessage: (listener) => listeners.message.push(listener),
+    onError: (listener) => listeners.error.push(listener),
+    onClose: (listener) => listeners.close.push(listener),
+    connect(target) {
+      connection = createConnection(target.port, target.address, () => emit('connect', {}));
+      connection.on('data', (data) => {
+        emit('message', { message: data.buffer.slice(data.byteOffset, data.byteOffset + data.length) });
+      });
+      connection.on('error', (error) => emit('error', { errMsg: error.message }));
+      connection.on('close', () => emit('close', {}));
+    },
+    write(data) {
+      connection.write(Buffer.from(typeof data === 'string' ? data : new Uint8Array(data)));
+    },
+    close() {
+      connection?.destroy();
+    },
+  };
+}
+
+function load() {
+  const module = { exports: {} };
+  const wx = { createTCPSocket: () => netSocket() };
+  vm.runInNewContext(
+    SOURCE,
+    { module, exports: module.exports, wx, Promise, console, setTimeout, clearTimeout },
+    { filename: 'link.js' },
+  );
+  return module.exports;
+}
+
+function reply(socket, status, body) {
+  const text = body === undefined ? '' : JSON.stringify(body);
+  socket.end(
+    `HTTP/1.1 ${status} X\r\nContent-Type: application/json\r\nContent-Length: ${Buffer.byteLength(text)}\r\n` +
+      `Connection: close\r\n\r\n${text}`,
+  );
+}
+
+/** A link service following the standard, with the channels of `network`. */
+async function fakeLink(t, network) {
+  const config = new Map();
+  const seen = [];
+  const server = createServer((socket) => {
+    let buffer = Buffer.alloc(0);
+    const onData = (data) => {
+      buffer = Buffer.concat([buffer, data]);
+      const end = buffer.indexOf('\r\n\r\n');
+      if (end < 0) return;
+      socket.off('data', onData);
+      const [line, ...lines] = buffer.subarray(0, end).toString().split('\r\n');
+      const headers = Object.fromEntries(
+        lines.map((header) => [header.slice(0, header.indexOf(':')).toLowerCase(), header.slice(header.indexOf(':') + 1).trim()]),
+      );
+      handle(socket, line.split(' '), headers, buffer.subarray(end + 4));
+    };
+    socket.on('data', onData);
+    socket.on('error', () => {});
+  });
+
+  function handle(socket, [method, target], headers, rest) {
+    seen.push(`${method} ${target}`);
+    const auth = headers.authorization ?? headers['proxy-authorization'];
+    if (auth !== `Bearer ${TOKEN}`) return reply(socket, 401, { error: 'bad token' });
+    if (method === 'CONNECT') {
+      if (!network.includes('tcp')) return reply(socket, 403, { error: 'tcp is not declared' });
+      const colon = target.lastIndexOf(':');
+      const remote = createConnection(Number(target.slice(colon + 1)), target.slice(0, colon).replace(/^\[|\]$/g, ''));
+      remote.on('error', () => reply(socket, 502, { error: 'refused' }));
+      remote.on('connect', () => {
+        socket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+        if (rest.length) remote.write(rest);
+        socket.pipe(remote).pipe(socket);
+      });
+      return;
+    }
+    const url = new URL(target, 'http://link');
+    if (url.pathname === '/v1/datagram') {
+      if (!network.includes('datagram')) return reply(socket, 403, { error: 'datagram is not declared' });
+      const udp = createSocket('udp4');
+      udp.bind(0, '127.0.0.1', () => {
+        socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: oih-datagram\r\nConnection: Upgrade\r\n\r\n');
+      });
+      udp.on('message', (message, from) => {
+        const frame = Buffer.alloc(2 + 7 + message.length);
+        frame.writeUInt16BE(7 + message.length, 0);
+        frame[2] = 4;
+        from.address.split('.').forEach((part, i) => (frame[3 + i] = Number(part)));
+        frame.writeUInt16BE(from.port, 7);
+        message.copy(frame, 9);
+        socket.write(frame);
+      });
+      let frames = Buffer.from(rest);
+      socket.on('data', (data) => {
+        frames = Buffer.concat([frames, data]);
+        while (frames.length >= 2 && frames.length >= 2 + frames.readUInt16BE(0)) {
+          const body = frames.subarray(2, 2 + frames.readUInt16BE(0));
+          frames = frames.subarray(2 + body.length);
+          if (body[0] !== 4) continue;
+          udp.send(body.subarray(7), body.readUInt16BE(5), [...body.subarray(1, 5)].join('.'));
+        }
+      });
+      socket.on('close', () => udp.close());
+      return;
+    }
+    const body = () => JSON.parse(rest.toString() || 'null');
+    if (url.pathname === '/v1/gateway') {
+      return reply(socket, 200, { gateway: 'gw-1', lan: false, network, capabilities: [{ id: 'datagram', broadcast: true }] });
+    }
+    if (url.pathname === '/v1/mdns') {
+      if (!network.includes('mdns')) return reply(socket, 403, { error: 'mdns is not declared' });
+      const { type, timeout } = body();
+      return reply(socket, 200, { services: [{ name: 'lamp', type, port: 6053, timeout }] });
+    }
+    if (url.pathname.startsWith('/v1/config')) {
+      const scope = url.searchParams.get('device') ?? '';
+      const name = decodeURIComponent(url.pathname.slice('/v1/config/'.length));
+      const key = `${scope}/${name}`;
+      if (url.pathname === '/v1/config') {
+        const values = {};
+        for (const [stored, value] of config) {
+          if (stored.startsWith(`${scope}/`)) values[stored.slice(scope.length + 1)] = value;
+        }
+        return reply(socket, 200, { values });
+      }
+      if (method === 'GET') {
+        return config.has(key) ? reply(socket, 200, { value: config.get(key) }) : reply(socket, 404, { error: 'no such config key' });
+      }
+      if (method === 'PUT') {
+        config.set(key, body().value);
+        return reply(socket, 204);
+      }
+      if (method === 'DELETE') {
+        config.delete(key);
+        return reply(socket, 204);
+      }
+    }
+    reply(socket, 404, { error: 'no such link resource' });
+  }
+
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const context = {
+    link: { url: `http://127.0.0.1:${server.address().port}`, token: TOKEN, gateway: 'gw-1', lan: false, network },
+  };
+  return { context, seen, config };
+}
+
+async function echoServer(t) {
+  const server = createServer((socket) => socket.pipe(socket));
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  return server.address().port;
+}
+
+test('without a link member, or with a malformed one, nothing is available', async () => {
+  const link = load();
+  for (const context of [{}, { link: { url: 'http://192.168.1.2:80', token: 'x' } }, { link: { url: 'http://127.0.0.1:1' } }]) {
+    const missing = link.of(context);
+    assert.equal(missing.available, false);
+    assert.throws(() => missing.tcp('10.0.0.5', 80), { code: 'unsupported' });
+    await assert.rejects(missing.datagram(), { code: 'unsupported' });
+    await assert.rejects(missing.config.get('scene'), { code: 'unsupported' });
+  }
+});
+
+test('tcp: CONNECT through the link, then the bytes of the device both ways', async (t) => {
+  const { context, seen } = await fakeLink(t, ['tcp']);
+  const port = await echoServer(t);
+  const link = load().of(context);
+  assert.ok(link.available);
+  assert.ok(link.has('tcp'));
+  assert.ok(!link.has('datagram'));
+
+  const socket = link.tcp('127.0.0.1', port);
+  socket.write('early ');
+  const received = [];
+  const echoed = new Promise((resolve) => {
+    socket.onMessage(({ message }) => {
+      received.push(Buffer.from(message).toString());
+      if (received.join('') === 'early hello') resolve();
+    });
+  });
+  await new Promise((resolve) => socket.onConnect(resolve));
+  socket.write('hello');
+  await echoed;
+  socket.close();
+  assert.deepEqual(seen, [`CONNECT 127.0.0.1:${port}`]);
+});
+
+test('tcp: a channel that is not declared is refused before and by the link', async (t) => {
+  const { context } = await fakeLink(t, ['datagram']);
+  const link = load().of(context);
+  assert.throws(() => link.tcp('127.0.0.1', 80), { code: 'forbidden' });
+
+  const lying = load().of({ link: { ...context.link, network: ['tcp'] } });
+  const socket = lying.tcp('127.0.0.1', 80);
+  const error = await new Promise((resolve) => socket.onError(resolve));
+  assert.equal(error.code, 'forbidden');
+  assert.match(error.errMsg, /tcp is not declared/);
+});
+
+test('datagram: frames to a UDP device and its answers with the source', async (t) => {
+  const { context } = await fakeLink(t, ['datagram']);
+  const device = createSocket('udp4');
+  device.on('message', (message, from) => device.send(Buffer.concat([Buffer.from('re:'), message]), from.port, from.address));
+  device.bind(0, '127.0.0.1');
+  await once(device, 'listening');
+  t.after(() => device.close());
+
+  const channel = await load().of(context).datagram();
+  const answer = new Promise((resolve) => channel.onMessage(resolve));
+  channel.send('127.0.0.1', device.address().port, 'ping');
+  const message = plain({ ...(await answer), data: Buffer.from((await answer).data).toString() });
+  assert.deepEqual(message, { family: 4, host: '127.0.0.1', port: device.address().port, data: 're:ping' });
+
+  assert.throws(() => channel.send('lamp.local', 80, 'x'), { code: 'bad_request' });
+  const closed = new Promise((resolve) => channel.onClose(resolve));
+  channel.close();
+  await closed;
+});
+
+test('mdns, gateway and config', async (t) => {
+  const { context, config } = await fakeLink(t, ['mdns']);
+  const link = load().of(context);
+
+  assert.deepEqual(plain(await link.mdns('_esphomelib._tcp', { timeout: 1500 })), [
+    { name: 'lamp', type: '_esphomelib._tcp', port: 6053, timeout: 1500 },
+  ]);
+  assert.deepEqual(plain(await link.info()), {
+    gateway: 'gw-1',
+    lan: false,
+    network: ['mdns'],
+    capabilities: [{ id: 'datagram', broadcast: true }],
+  });
+
+  assert.equal(await link.config.get('identity'), null);
+  await link.config.set('identity', { key: '中文 ✓' });
+  await link.config.device('lamp-1').set('psk', 'abc');
+  assert.deepEqual(plain(await link.config.get('identity')), { key: '中文 ✓' });
+  assert.deepEqual(plain(await link.config.all()), { identity: { key: '中文 ✓' } });
+  assert.deepEqual(plain(await link.config.device('lamp-1').all()), { psk: 'abc' });
+  await link.config.remove('identity');
+  assert.deepEqual([...config.keys()], ['lamp-1/psk']);
+  assert.throws(() => link.config.device('a b'), { code: 'bad_request' });
+
+  await assert.rejects(load().of({ link: { ...context.link, token: 'wrong' } }).info(), {
+    code: 'unauthorized',
+    message: 'bad token',
+  });
+});
+
+test('IPv6 addresses are parsed and printed in the short form', () => {
+  const link = load();
+  const loopback = link.parseIPv6('::1');
+  assert.equal(loopback.length, 16);
+  assert.equal(link.formatIPv6(loopback), '::1');
+  assert.equal(link.formatIPv6(link.parseIPv6('fe80:0:0:0:1:0:0:2%en0')), 'fe80::1:0:0:2');
+  assert.equal(link.formatIPv6(link.parseIPv6('::ffff:192.168.1.2')), '::ffff:c0a8:102');
+  assert.equal(link.parseIPv6('1::2::3'), null);
+  assert.equal(link.parseIPv6('1:2:3'), null);
+});

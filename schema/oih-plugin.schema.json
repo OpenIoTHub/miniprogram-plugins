@@ -69,7 +69,7 @@
       "pattern": "\\.png$"
     },
     "match": {
-      "description": "Which endpoints this mini program opens. The three members are the three ways of the plugin standard.",
+      "description": "Which endpoints this mini program opens. mdnsTypes, txt and openWith are the three ways of the plugin standard; zeroconf, ssdp, ble, serial and broadcast are discovery rules the host uses to find devices through the gateway.",
       "type": "object",
       "properties": {
         "mdnsTypes": {
@@ -125,6 +125,113 @@
               "default": 100
             }
           }
+        },
+        "zeroconf": {
+          "description": "Discovery. mDNS services of a shared type, told apart by the instance name or TXT values. Unlike mdnsTypes, a type is not owned: several mini programs may list _http._tcp, and the most specific rule wins.",
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "required": ["type"],
+            "properties": {
+              "type": { "$ref": "#/$defs/mdnsType" },
+              "name": {
+                "description": "Instance name; * matches any run of characters. Compared without regard to case.",
+                "$ref": "#/$defs/glob"
+              },
+              "txt": {
+                "description": "TXT values that must match; values may contain *.",
+                "type": "object",
+                "minProperties": 1,
+                "maxProperties": 8,
+                "propertyNames": { "$ref": "#/$defs/txtKey" },
+                "additionalProperties": { "$ref": "#/$defs/glob" }
+              }
+            }
+          }
+        },
+        "ssdp": {
+          "description": "Discovery. SSDP answers (st, nt) and members of the UPnP device description; every listed member must match, values may contain *.",
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "minProperties": 1,
+            "properties": {
+              "st": { "$ref": "#/$defs/glob" },
+              "nt": { "$ref": "#/$defs/glob" },
+              "manufacturer": { "$ref": "#/$defs/glob" },
+              "deviceType": { "$ref": "#/$defs/glob" },
+              "modelName": { "$ref": "#/$defs/glob" },
+              "modelNumber": { "$ref": "#/$defs/glob" },
+              "modelDescription": { "$ref": "#/$defs/glob" }
+            }
+          }
+        },
+        "ble": {
+          "description": "Discovery. Bluetooth LE advertisements; every listed member must match.",
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "minProperties": 1,
+            "properties": {
+              "localName": { "$ref": "#/$defs/glob" },
+              "serviceUuid": { "$ref": "#/$defs/uuid" },
+              "serviceDataUuid": { "$ref": "#/$defs/uuid" },
+              "manufacturerId": {
+                "description": "Company identifier of the manufacturer data.",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              "manufacturerData": {
+                "description": "Hexadecimal bytes the manufacturer data starts with.",
+                "$ref": "#/$defs/hex"
+              },
+              "connectable": {
+                "description": "Only advertisements that accept a connection.",
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "serial": {
+          "description": "Discovery. USB serial adapters on the gateway, by USB vendor and product id.",
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "required": ["vid", "pid"],
+            "properties": {
+              "vid": { "$ref": "#/$defs/usbId" },
+              "pid": { "$ref": "#/$defs/usbId" },
+              "manufacturer": { "$ref": "#/$defs/glob" },
+              "description": { "$ref": "#/$defs/glob" }
+            }
+          }
+        },
+        "broadcast": {
+          "description": "Discovery. UDP probes the host sends on the network and the port they go to; a device that answers is a candidate for this mini program, which then checks it over the link.",
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "required": ["port", "payload"],
+            "properties": {
+              "port": { "$ref": "#/$defs/port" },
+              "payload": {
+                "description": "The probe, as hexadecimal bytes.",
+                "$ref": "#/$defs/hex"
+              },
+              "address": {
+                "description": "255.255.255.255 (the default) or an IPv4 multicast group.",
+                "type": "string",
+                "pattern": "^(255\\.255\\.255\\.255|2(2[4-9]|3[0-9])(\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3})$",
+                "default": "255.255.255.255"
+              }
+            }
+          }
         }
       }
     },
@@ -137,6 +244,16 @@
           "maxItems": 16,
           "uniqueItems": true,
           "items": { "$ref": "#/$defs/txtKey" }
+        },
+        "host": {
+          "description": "Features the host must have, such as link. A host that lacks one, or does not know it, asks the user to update the app instead of opening the mini program.",
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,31}$"
+          }
         }
       }
     },
@@ -161,6 +278,12 @@
             "maxLength": 200,
             "pattern": "^(https|wss)://(\\*\\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(:[0-9]{1,5})?$"
           }
+        },
+        "network": {
+          "description": "Channels of the link (sdk/link.js) the mini program uses on the network of its gateway or of the phone. The host refuses the others and shows these to the user.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["tcp", "datagram", "ble", "serial", "mdns"] }
         }
       }
     },
@@ -221,6 +344,32 @@
       "type": "integer",
       "minimum": 1,
       "maximum": 65535
+    },
+    "mdnsType": {
+      "type": "string",
+      "pattern": "^_[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\._(tcp|udp)$"
+    },
+    "glob": {
+      "description": "A value to compare; * matches any run of characters.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "uuid": {
+      "description": "A Bluetooth UUID in lower case: 16-bit (180f) or 128-bit (0000180f-0000-1000-8000-00805f9b34fb).",
+      "type": "string",
+      "pattern": "^([0-9a-f]{4}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+    },
+    "hex": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 1024,
+      "pattern": "^([0-9a-f]{2})+$"
+    },
+    "usbId": {
+      "description": "Four hexadecimal digits in lower case.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{4}$"
     },
     "txtKey": {
       "description": "A TXT record key in lower case. Keys are compared without regard to case.",

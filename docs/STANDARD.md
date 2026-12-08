@@ -192,10 +192,23 @@ icon.png              the icon named by the declaration
 | `match.mdnsTypes` | no | Way 1. Up to 16 types such as `_example-plug._tcp`. |
 | `match.txt` | no | Way 2. Up to 32 TXT rules besides the built-in one. |
 | `match.openWith` | no | Way 3. `{ "ports"?: [..], "protocols"?: ["tcp"], "order"?: 100 }`. Present (even empty) means: list me under *Open with*. |
+| `match.zeroconf` | no | Discovery. Up to 32 `{ "type", "name"?, "txt"? }`: an mDNS type that is shared (`_http._tcp`), told apart by the instance name or TXT values (`*` is a wildcard). Does not own the type. |
+| `match.ssdp` | no | Discovery. Up to 32 rules on the SSDP answer and the UPnP description: `st`, `nt`, `manufacturer`, `deviceType`, `modelName`, `modelNumber`, `modelDescription`. |
+| `match.ble` | no | Discovery. Up to 32 rules on Bluetooth LE advertisements: `localName`, `serviceUuid`, `serviceDataUuid` (lower case), `manufacturerId`, `manufacturerData` (hex prefix), `connectable`. |
+| `match.serial` | no | Discovery. Up to 32 `{ "vid", "pid", "manufacturer"?, "description"? }` of USB serial adapters on the gateway; ids are four lower-case hex digits. |
+| `match.broadcast` | no | Discovery. Up to 8 `{ "port", "payload", "address"? }`: a UDP probe (hex) the host sends to `255.255.255.255` or a multicast group. |
 | `requires.txt` | no | TXT keys the endpoint must have. |
+| `requires.host` | no | Features the host must have, such as `link` (4.4). A host that lacks one asks the user to update the app instead of opening the mini program. |
 | `permissions.ports` | no | Up to 16 other TCP ports of the same device: `[8081, 23]`. |
 | `permissions.internet` | no | Up to 16 origins on the internet: `https://api.example.com`, `wss://*.example.com`. |
+| `permissions.network` | no | Channels of the link (4.4): any of `tcp`, `datagram`, `ble`, `serial`, `mdns`. |
 | `mcp` | no | Tools the host's AI can call without opening the page. See 3.4. |
+
+**Discovery rules** (`zeroconf`, `ssdp`, `ble`, `serial`, `broadcast`) tell the
+host how to find devices for the mini program through the gateway. They are
+written after the matchers of Home Assistant integrations, so one rule can be
+taken over from a `manifest.json`. A host that does not discover devices this
+way ignores them; the three ways of section 2 are unchanged.
 
 "this repository" means: optional in the standard (a package you install from
 a file may leave it out), required for a submission.
@@ -318,6 +331,7 @@ pages/index/index?oih=eyJhcGlMZXZlbCI6Miwi…
 | `endpoint.txt` | The TXT record. For `cloud` it holds what the app itself uses to reach the device through the MQTT server, including the device's credentials there. |
 | `ports` | For every port of `permissions.ports` the host could make reachable: `{ "<device port>": { host, port } }`, the address to connect to. |
 | `permissions` | `{ ports, internet }` as declared. |
+| `link` | Present when the host runs a link for this launch (4.4): `{ url, token, gateway, lan, network }`. `network` is the channels allowed. |
 | `app` | `{ name, version, platform, locale }`. `platform` is `android`, `ios`, `macos`, `windows`, `linux`, or `dev` in the development tools. |
 | `theme` | `dark` and the colours of the app as `#rrggbb`: `primary`, `onPrimary`, `primaryContainer`, `onPrimaryContainer`, `secondaryContainer`, `onSecondaryContainer`, `background`, `surface`, `surfaceVariant`, `onSurface`, `onSurfaceVariant`, `outline`, `error`, `onError`. |
 
@@ -382,6 +396,48 @@ Everything else is the standard `wx` API of Dimina: storage
 (`wx.setStorage`, kept per appId), the clipboard, toasts, the title, closing
 (`wx.exitMiniProgram`), and so on.
 
+### 4.4 The link
+
+Many devices are not one address: a hub talks to several hosts, a lamp
+answers UDP from any port, a protocol starts with a broadcast or an mDNS
+browse. For these the host runs a **link** for the launch: an HTTP/1.1
+service on `127.0.0.1` that hands the gateway's network primitives to the
+mini program, or the phone's own when the device is on the local network
+(`lan`). The host does not interpret any device protocol on it. The address
+and a token for this launch only are in `link` of the launch context;
+[`sdk/link.js`](../sdk/link.js) is the client (API.md).
+
+Every request carries `Authorization: Bearer <token>` (`CONNECT` may use
+`Proxy-Authorization`). A connection carries one request; after `CONNECT`
+and the datagram upgrade it is the channel. `OPTIONS` needs no token and
+answers 204 with CORS headers.
+
+| Request | Channel | Answer |
+| --- | --- | --- |
+| `CONNECT host:port` | `tcp` | `200`, then the bytes of a TCP connection to `host:port` in the gateway's network. |
+| `GET /v1/datagram` with `Upgrade: oih-datagram` | `datagram` | `101`, then datagram frames both ways: `[u16 N][family 4 or 6][address][u16 port][payload]`, big-endian, as the gateway protocol's `datagram`. One UDP socket per launch; broadcast and multicast targets work when the capability says so. |
+| `POST /v1/mdns`, `{ "type", "timeout" }` | `mdns` | `{ "services": [{ name, type, domain, hostname, port, text, ttl, addripv4, addripv6 }] }`. `timeout` in ms, 500 to 10000. |
+| `GET /v1/gateway` | always | `{ gateway, lan, network, capabilities }`: the gateway's capability list (with parameters such as `datagram.broadcast`). |
+| `GET /v1/config` | always | `{ "values": { name: value } }` |
+| `GET`, `PUT`, `DELETE /v1/config/<name>` | always | `{ "value" }`; `PUT` takes `{ "value" }` and answers 204. |
+
+`/v1/config` stores JSON values of this mini program with the user's account,
+so they follow the user to other phones; add `?device=<id>` for the values of
+one device. Names are 1 to 64 of `A–Z a–z 0–9 . _ -`, not starting with `.`.
+A value is at most 32 KiB, all values of a mini program at most 256 KiB.
+
+Errors are `{ "error": "…" }` with the status: 400 bad request, 401 wrong
+token, 403 channel not declared in `permissions.network`, 404 no such
+resource, 413 too large, 426 upgrade missing, 501 not available for this
+launch (no gateway, a gateway without the capability, `ble` and `serial`
+in this version), 502 the gateway or the server failed, 507 the mini
+program's storage is full.
+
+The link lives as long as the launch (5.3). A host may lack it — older apps
+do, and a host may fail to start it — so a mini program checks `link` in the
+context and asks the user to update otherwise, or declares
+`requires.host: ["link"]` and lets the host ask.
+
 ## 5. Life cycle
 
 ### 5.1 Catalog
@@ -428,12 +484,15 @@ untrusted input:
 
 ### 5.3 Launch and end
 
-1. The host checks `requires.txt` and that the endpoint has an address.
-2. It makes the endpoint and the ports of `permissions.ports` reachable (4.2).
+1. The host checks `requires.txt`, `requires.host` and that the endpoint has
+   an address.
+2. It makes the endpoint and the ports of `permissions.ports` reachable (4.2)
+   and starts the link (4.4).
 3. It opens the entry page with the launch context (4.1).
 4. The launch ends when the container destroys the mini program: on Android
    and iOS when it cancels the `session` subscription, on the desktop when
-   the window is gone. The host then closes the mappings of 4.2.
+   the window is gone. The host then closes the mappings of 4.2 and the link
+   with every connection it opened.
 
 A launch belongs to one endpoint. Opening the same mini program for another
 device first ends the running launch.
@@ -451,11 +510,16 @@ What a mini program gets from the app:
 - addresses that lead to that device, and to the ports of the same device it
   declared in `permissions.ports`;
 - the events of 4.3. Opening a link outside the app needs the user's
-  confirmation each time.
+  confirmation each time;
+- with `permissions.network`, the channels of the link (4.4) on the network
+  of the endpoint's gateway: any host of that network, not only the device,
+  because hubs and protocols with discovery need it. The user sees this
+  before installing;
+- its own values in the account's configuration (4.4), and no one else's.
 
 What it never gets from the app: the account, the tokens, the list of devices,
 other mini programs or their storage (Dimina keeps storage and files per
-appId).
+appId; the link keeps configuration per mini program).
 
 What the container does **not** enforce: Dimina has no list of allowed
 addresses. A mini program can send requests to any address its device can

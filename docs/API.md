@@ -266,8 +266,75 @@ one of:
 to try an event that a later revision of the standard added and catch
 `unknown_event`.
 
+## The link: `link.js`
+
+For devices that are more than one address — hubs, UDP protocols, devices
+found by a broadcast or an mDNS browse — copy [`sdk/link.js`](../sdk/link.js)
+next to `oih.js`. It is the client of the host's link
+([STANDARD.md 4.4](STANDARD.md#44-the-link)): TCP to any host of the
+gateway's network, a UDP socket on the gateway, mDNS browsing, and values
+stored with the user's account. Declare the channels you use:
+
+```json
+{
+  "permissions": { "network": ["tcp", "datagram", "mdns"] },
+  "requires": { "host": ["link"] }
+}
+```
+
+```js
+const oih = require('../../utils/oih.js');
+const link = require('../../utils/link.js').of(oih.context);
+
+if (!link.available) {
+  // An app older than the link, or the link did not start: ask to update.
+}
+
+// TCP to a host of the gateway's network, shaped like wx.createTCPSocket().
+const socket = link.tcp('192.168.1.20', 6053);
+socket.onConnect(() => socket.write(hello));
+socket.onMessage(({ message }) => { /* ArrayBuffer */ });
+socket.onError(({ errMsg, code }) => {});
+socket.onClose(() => {});
+
+// One UDP socket for the launch; answers come back with their source.
+const udp = await link.datagram();
+udp.onMessage(({ host, port, family, data }) => { /* data: ArrayBuffer */ });
+const { capabilities } = await link.info();
+const datagram = capabilities.find((c) => c.id === 'datagram') || {};
+if (datagram.broadcast) udp.send('255.255.255.255', 9999, probe);
+udp.close();
+
+// mDNS on the gateway's network.
+const found = await link.mdns('_esphomelib._tcp', { timeout: 2000 });
+
+// Values of this mini program, synced with the user's account.
+await link.config.set('identity', { key: 'abc' });
+const identity = await link.config.get('identity');      // null when not set
+await link.config.device('lamp-1').set('psk', '…');      // per device
+```
+
+| Member | |
+| --- | --- |
+| `available` | `false` when the context has no `link`; every call then fails with `unsupported`. |
+| `gateway`, `lan`, `network` | From the context: the gateway of the launch, whether the device is on the phone's own network, the channels allowed. |
+| `has(channel)` | Whether `network` lists the channel. Using one it does not list fails with `forbidden`. |
+| `info()` | `{ gateway, lan, network, capabilities }` from the link. |
+| `tcp(host, port)` | A socket like `wx.createTCPSocket()`, connected through `CONNECT`. `onConnect` fires when the device accepted; a refusal arrives as `onError` with a `code`. Writes before that are queued. |
+| `datagram()` | `{ send(host, port, data), onMessage, onClose, close() }`. `host` is an IPv4 or IPv6 address. |
+| `mdns(type, { timeout })` | The services found, `timeout` in ms (500–10000, default 3000). |
+| `config` | `get(name)`, `all()`, `set(name, value)`, `remove(name)`, and `device(id)` with the same four. |
+
+Besides the codes above, link calls fail with `forbidden` (channel not
+declared), `unauthorized`, `not_found`, `too_large`, `quota` (the mini
+program's 256 KiB are used up) and `gateway` (the gateway or the server failed).
+`data` is a string (sent as UTF-8), an `ArrayBuffer`, a typed array or an
+array of bytes.
+
 ## What a mini program may reach
 
 The container does not restrict addresses. Talk to your device and to the
 origins you declare in `permissions.internet`, nothing else — reviewers check
-this ([STANDARD.md](STANDARD.md#6-security-model)).
+this ([STANDARD.md](STANDARD.md#6-security-model)). With `permissions.network`
+you may also talk to the other hosts your protocol needs on the device's
+network.
