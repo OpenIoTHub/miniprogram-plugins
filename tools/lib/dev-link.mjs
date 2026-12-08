@@ -420,7 +420,9 @@ class Incoming {
       }
       if (this.#buffer.length > MAX_HEAD_BYTES) throw new LinkError(431, 'request head too large');
       if (this.#ended) throw new LinkError(400, 'connection closed');
-      await this.#wait(deadline, new LinkError(408, 'request head timed out'));
+      if (Date.now() >= deadline) throw new LinkError(408, 'request head timed out');
+      // As in the app, a head that does not arrive in time ends the connection without an answer.
+      await this.#wait(deadline, new Error('request head timed out'));
     }
   }
 
