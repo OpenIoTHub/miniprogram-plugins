@@ -71,5 +71,7 @@ test('localize prefers the call site, then traditional Chinese, then the catalog
   assert.equal(oih.localize({ en: 'Retry', zh: '重试' }), '重试');
   oih.init({ query: { oih: encodeContext(context('fr')) } });
   assert.equal(oih.localize({ en: 'Retry', zh: '重试', fr: 'Encore' }), 'Encore');
+  oih.init({ query: { oih: encodeContext(context('sw')) } });
+  assert.equal(oih.localize({ en: 'Retry', zh: '重试' }), 'Retry');
   assert.equal(oih.localize({ en: 'SSH' }), 'SSH');
 });

@@ -131,6 +131,8 @@ test('localize: exact tag, same language, English, anything', () => {
   assert.equal(localize(name, 'zh-Hant'), '插座（繁）');
   assert.equal(localize(name, 'zh-CN'), '插座');
   assert.equal(localize(name, 'fr'), 'Plug');
+  assert.equal(localize(name, 'sw'), 'Plug');
+  assert.equal(localize(name, 'en-GB'), 'Plug');
   assert.equal(localize({ 'pt-BR': 'Tomada' }, 'pt'), 'Tomada');
   assert.equal(localize({ de: 'Stecker' }, 'fr'), 'Stecker');
   assert.equal(localize('Plug', 'zh'), 'Plug');
