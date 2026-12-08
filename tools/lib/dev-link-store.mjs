@@ -19,7 +19,7 @@ export const MAX_KEY_LENGTH = 160;
 export const MAX_VALUE_BYTES = 32 * 1024;
 /** Every key and value of one mini program. */
 export const MAX_PLUGIN_BYTES = 256 * 1024;
-/** A device record's `name`, in characters. */
+/** A device record's `name`, in characters (code points), without the spaces around it. */
 export const MAX_DEVICE_NAME = 64;
 /** A device record's `hints`, as the UTF-8 bytes of their JSON text. */
 export const MAX_HINTS_BYTES = 4 * 1024;
@@ -85,52 +85,58 @@ export function newDeviceId() {
   return randomBytes(16).toString('hex');
 }
 
-/** The record stored under `key`, or null when it is not one (the app skips those). */
+/** The record stored under `key` as the link answers it, or null when it is not one (the app skips those). */
 function recordOf(key, value) {
   if (!isObject(value)) return null;
   const { id, plugin, name } = value;
   if (typeof id !== 'string' || typeof plugin !== 'string' || typeof name !== 'string') return null;
   if (!isDeviceId(id) || key !== `${DEVICE_PREFIX}${id}`) return null;
   return {
+    v: 1,
+    updated: Number.isInteger(value.updated) ? value.updated : 0,
     id,
     plugin,
     name,
     gateway: typeof value.gateway === 'string' ? value.gateway : '',
     room: typeof value.room === 'string' ? value.room : '',
     hints: isObject(value.hints) ? value.hints : {},
-    v: 1,
-    updated: Number.isInteger(value.updated) ? value.updated : 0,
   };
 }
 
 /**
- * Checks the members of a POST or PUT body of /v1/devices that are present
- * and returns them; `name` is required when `adding`.
+ * The members of a POST or PUT body of /v1/devices, checked for their types
+ * only; `name` is required when `create`. Absent members are undefined,
+ * unknown members are ignored.
  */
-function recordFields(body, adding) {
-  if (!isObject(body)) throw new LinkError(400, 'body must be {"name": …, "room"?: …, "hints"?: …}');
-  const fields = {};
-  if (body.name !== undefined || adding) {
-    if (typeof body.name !== 'string' || body.name.trim() === '') {
-      throw new LinkError(400, '"name" must be a non-empty string');
-    }
-    if (body.name.length > MAX_DEVICE_NAME) {
-      throw new LinkError(413, `"name" is longer than ${MAX_DEVICE_NAME} characters`);
-    }
-    fields.name = body.name;
+export function deviceFields(body, create) {
+  if (!isObject(body)) throw new LinkError(400, 'body must be a JSON object');
+  if ((create || Object.hasOwn(body, 'name')) && typeof body.name !== 'string') {
+    throw new LinkError(400, '"name" must be a string');
   }
-  if (body.room !== undefined) {
-    if (typeof body.room !== 'string') throw new LinkError(400, '"room" must be a string');
-    fields.room = body.room;
+  if (Object.hasOwn(body, 'room') && typeof body.room !== 'string') {
+    throw new LinkError(400, '"room" must be a string');
   }
-  if (body.hints !== undefined) {
-    if (!isObject(body.hints)) throw new LinkError(400, '"hints" must be a JSON object');
-    if (bytesOf(JSON.stringify(body.hints)) > MAX_HINTS_BYTES) {
-      throw new LinkError(413, `"hints" are larger than ${MAX_HINTS_BYTES} bytes`);
-    }
-    fields.hints = body.hints;
+  if (Object.hasOwn(body, 'hints') && !isObject(body.hints)) {
+    throw new LinkError(400, '"hints" must be a JSON object');
   }
-  return fields;
+  return { name: body.name, room: body.room, hints: body.hints };
+}
+
+/** The name without the spaces around it: 1 to 64 characters (code points). */
+function deviceName(name) {
+  const trimmed = name.trim();
+  if (trimmed === '') throw new LinkError(400, 'a device name must not be empty');
+  if ([...trimmed].length > MAX_DEVICE_NAME) {
+    throw new LinkError(413, `a device name has at most ${MAX_DEVICE_NAME} characters`);
+  }
+  return trimmed;
+}
+
+function deviceHints(hints) {
+  if (bytesOf(JSON.stringify(hints)) > MAX_HINTS_BYTES) {
+    throw new LinkError(413, `hints are larger than ${MAX_HINTS_BYTES} bytes`);
+  }
+  return hints;
 }
 
 /**
@@ -272,15 +278,28 @@ export class DevAccountStore {
     return record && record.plugin === pluginId ? record : null;
   }
 
+  /**
+   * Writes `record` (its `updated` is the one it had, 0 for a new one). All
+   * records of the mini program, keys and values, stay within 256 KiB,
+   * counted apart from its values.
+   */
   #put(entries, record) {
     const key = `${DEVICE_PREFIX}${record.id}`;
-    const { id, plugin, name, gateway, room, hints } = record;
+    const { updated, id, plugin, name, gateway, room, hints } = record;
+    let total = bytesOf(key) + bytesOf(JSON.stringify({ v: 1, updated, id, plugin, name, gateway, room, hints }));
+    for (const [other, value] of Object.entries(entries)) {
+      if (other === key || !other.startsWith(DEVICE_PREFIX) || !isObject(value) || value.plugin !== plugin) continue;
+      total += bytesOf(other) + bytesOf(JSON.stringify(value));
+    }
+    if (total > MAX_PLUGIN_BYTES) {
+      throw new LinkError(507, `device records of ${plugin} would exceed ${MAX_PLUGIN_BYTES} bytes`);
+    }
     const stored = this.#stamp(entries, key, { id, plugin, name, gateway, room, hints });
     if (bytesOf(JSON.stringify(stored)) > MAX_VALUE_BYTES) {
       throw new LinkError(413, `config value is larger than ${MAX_VALUE_BYTES} bytes`);
     }
     entries[key] = stored;
-    return stored;
+    return recordOf(key, stored);
   }
 
   devicesGet(pluginId, id) {
@@ -293,30 +312,40 @@ export class DevAccountStore {
 
   /** Adds a record for `pluginId` reached through `gateway` ('' on the local network). */
   devicesAdd(pluginId, gateway, body) {
-    const fields = recordFields(body, true);
+    const fields = deviceFields(body, true);
     pluginRoot(pluginId);
     return this.#serial((entries) => {
       let id = newDeviceId();
       while (Object.hasOwn(entries, `${DEVICE_PREFIX}${id}`)) id = newDeviceId();
-      const stored = this.#put(entries, {
+      const record = {
+        updated: 0,
         id,
         plugin: pluginId,
-        name: fields.name,
+        name: deviceName(fields.name),
         gateway,
-        room: fields.room ?? '',
-        hints: fields.hints ?? {},
-      });
-      return { write: true, value: stored };
+        room: (fields.room ?? '').trim(),
+        hints: deviceHints(fields.hints ?? {}),
+      };
+      return { write: true, value: this.#put(entries, record) };
     });
   }
 
-  /** Replaces the members of `patch` that are present. */
-  devicesUpdate(pluginId, id, patch) {
+  /** Replaces the members of `body` that are present; with none it changes nothing. */
+  devicesUpdate(pluginId, id, body) {
+    const fields = deviceFields(body, false);
     return this.#serial((entries) => {
-      const record = this.#find(entries, pluginId, id);
-      if (!record) throw new LinkError(404, 'no such device');
-      const stored = this.#put(entries, { ...record, ...recordFields(patch, false) });
-      return { write: true, value: stored };
+      const current = this.#find(entries, pluginId, id);
+      if (!current) throw new LinkError(404, 'no such device');
+      if (fields.name === undefined && fields.room === undefined && fields.hints === undefined) {
+        return { value: current };
+      }
+      const next = {
+        ...current,
+        name: fields.name === undefined ? current.name : deviceName(fields.name),
+        room: fields.room === undefined ? current.room : fields.room.trim(),
+        hints: fields.hints === undefined ? current.hints : deviceHints(fields.hints),
+      };
+      return { write: true, value: this.#put(entries, next) };
     });
   }
 

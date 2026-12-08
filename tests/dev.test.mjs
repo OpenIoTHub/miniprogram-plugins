@@ -513,13 +513,13 @@ test('link: device records of the mini program', async (t) => {
   const { link: other } = await devLink(t, [], { id: 'org.test.fan', storeFile });
 
   const added = await call(link, 'POST', '/v1/devices', {
-    body: { name: '客厅灯', hints: { mdnsType: '_esphomelib._tcp', instance: 'living-light' } },
+    body: { name: ' 客厅灯 ', room: ' ', hints: { mdnsType: '_esphomelib._tcp', instance: 'living-light' } },
   });
   assert.equal(added.status, 200);
   const record = added.json.device;
   assert.match(record.id, /^[0-9a-f]{32}$/);
   assert.equal(record.plugin, 'org.test.lamp');
-  assert.equal(record.name, '客厅灯');
+  assert.equal(record.name, '客厅灯', 'spaces around the name are dropped');
   assert.equal(record.gateway, '');
   assert.equal(record.room, '');
   assert.deepEqual(record.hints, { mdnsType: '_esphomelib._tcp', instance: 'living-light' });
@@ -529,13 +529,15 @@ test('link: device records of the mini program', async (t) => {
   assert.deepEqual((await call(link, 'GET', '/v1/devices')).json, { devices: [record] });
   assert.deepEqual((await call(link, 'GET', `/v1/devices/${record.id}`)).json, { device: record });
 
-  // Only the members given are replaced.
-  const moved = await call(link, 'PUT', `/v1/devices/${record.id}`, { body: { room: 'Living room' } });
+  // Only the members given are replaced; none given changes nothing.
+  const moved = await call(link, 'PUT', `/v1/devices/${record.id}`, { body: { room: 'Living room ' } });
   assert.equal(moved.status, 200);
   assert.equal(moved.json.device.room, 'Living room');
   assert.equal(moved.json.device.name, '客厅灯');
   assert.deepEqual(moved.json.device.hints, record.hints);
   assert.ok(moved.json.device.updated > record.updated);
+  const unchanged = await call(link, 'PUT', `/v1/devices/${record.id}`, { body: { other: 1 } });
+  assert.deepEqual(unchanged.json, moved.json);
 
   // Another mini program does not see it.
   assert.deepEqual((await call(other, 'GET', '/v1/devices')).json, { devices: [] });
@@ -555,20 +557,48 @@ test('link: device records of the mini program', async (t) => {
 
 test('link: device records are checked like the app checks them', async (t) => {
   const { link } = await devLink(t, []);
-  assert.equal((await call(link, 'POST', '/v1/devices', { body: {} })).status, 400);
-  assert.equal((await call(link, 'POST', '/v1/devices', { body: { name: 'x', hints: [] } })).status, 400);
-  assert.equal((await call(link, 'POST', '/v1/devices', { body: { name: 'x', room: 1 } })).status, 400);
-  assert.equal((await call(link, 'POST', '/v1/devices', { body: { name: 'n'.repeat(65) } })).status, 413);
-  const hints = { blob: 'h'.repeat(4097) };
-  assert.equal((await call(link, 'POST', '/v1/devices', { body: { name: 'x', hints } })).status, 413);
-  assert.equal((await call(link, 'GET', '/v1/devices/not%20an%20id')).status, 404);
+  const add = (body) => call(link, 'POST', '/v1/devices', { body });
+  const refused = async (answer, status, error) => {
+    const { status: got, json } = await answer;
+    assert.deepEqual({ status: got, json }, { status, json: { error } });
+  };
+  await refused(add([]), 400, 'body must be a JSON object');
+  await refused(add({}), 400, '"name" must be a string');
+  await refused(add({ name: '   ' }), 400, 'a device name must not be empty');
+  await refused(add({ name: 'x', room: 1 }), 400, '"room" must be a string');
+  await refused(add({ name: 'x', hints: [] }), 400, '"hints" must be a JSON object');
+  await refused(add({ name: 'n'.repeat(65) }), 413, 'a device name has at most 64 characters');
+  await refused(add({ name: 'x', hints: { blob: 'h'.repeat(4097) } }), 413, 'hints are larger than 4096 bytes');
+  assert.equal((await add({ name: '💡'.repeat(64) })).status, 200, '64 characters, 128 UTF-16 units');
+
+  await refused(call(link, 'GET', '/v1/devices/not%20an%20id'), 400, 'a device id has 1 to 64 letters, digits, "_" or "-"');
+  await refused(call(link, 'GET', '/v1/devices/'), 404, 'no such link resource');
+  await refused(call(link, 'PUT', '/v1/devices/abc', { body: { name: 1 } }), 400, '"name" must be a string');
+  await refused(call(link, 'PUT', '/v1/devices/abc', { body: { name: 'x' } }), 404, 'no such device');
   assert.equal((await call(link, 'DELETE', '/v1/devices')).status, 405);
   assert.equal((await call(link, 'POST', '/v1/devices/abc')).status, 405);
 
   const names = ['b', 'a', 'c'];
-  for (const name of names) await call(link, 'POST', '/v1/devices', { body: { name } });
+  for (const name of names) await add({ name });
   const listed = (await call(link, 'GET', '/v1/devices')).json.devices.map((record) => record.name);
-  assert.deepEqual(listed, ['a', 'b', 'c'], 'sorted by name');
+  assert.deepEqual(listed, ['a', 'b', 'c', '💡'.repeat(64)], 'sorted by name');
+});
+
+test('link: the device records of a mini program take at most 256 KiB, apart from its values', async (t) => {
+  const { link } = await devLink(t, []);
+  await call(link, 'PUT', '/v1/config/large', { body: { value: 'x'.repeat(31000) } });
+  const hints = { blob: 'h'.repeat(4000) };
+  let added = 0;
+  let answer;
+  for (;;) {
+    answer = await call(link, 'POST', '/v1/devices', { body: { name: `d${added}`, hints } });
+    if (answer.status !== 200) break;
+    added++;
+    assert.ok(added < 80, 'the limit was not applied');
+  }
+  assert.equal(answer.status, 507);
+  assert.equal(answer.json.error, 'device records of org.test.lamp would exceed 262144 bytes');
+  assert.ok(added >= 60 && added <= 63, `${added} records of about 4.2 KB fit`);
 });
 
 test('link helpers: addresses, CONNECT targets and datagram frames', () => {

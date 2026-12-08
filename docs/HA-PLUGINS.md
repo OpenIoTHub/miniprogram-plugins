@@ -96,9 +96,11 @@ Link: http://127.0.0.1:53817 (token Qm9…), channels: tcp, datagram, mdns
 
 Requests, answers, errors and limits are those of the app's link: the token,
 `OPTIONS` without it, 403 for a channel that `permissions.network` does not
-declare, 32 KiB per value and 256 KiB per mini program, and so on. Where the
-two differ, the app is right; please report it. `ble` and `serial` are not
-offered, as in this version of the app.
+declare, 32 KiB per value, 256 KiB for the values of a mini program and
+another 256 KiB for its device records, device names of 1 to 64 characters
+without the spaces around them, and so on. Where the two differ, the app is
+right; please report it. `ble` and `serial` are not offered, as in this
+version of the app.
 
 The values and device records are kept in `.dev/link/account.json` under the
 keys the app syncs with the user's account (`oih.mp.<id>:c.<name>`,

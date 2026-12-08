@@ -23,7 +23,7 @@ import { networkInterfaces } from 'node:os';
 
 import { Bonjour } from 'bonjour-service';
 
-import { LinkError } from './dev-link-store.mjs';
+import { isDeviceId, LinkError } from './dev-link-store.mjs';
 
 export { LinkError };
 
@@ -860,8 +860,10 @@ export class DevLink {
 
   async #devices(incoming, request, segments, reply) {
     const store = this.#store;
-    if (!store) throw new LinkError(501, 'config storage is not available');
-    if (segments.length > 3) throw new LinkError(404, 'no such link resource');
+    if (!store) throw new LinkError(501, 'device records are not available');
+    if (segments.length > 3 || (segments.length === 3 && segments[2] === '')) {
+      throw new LinkError(404, 'no such link resource');
+    }
     if (segments.length === 2) {
       this.#method(request, ['GET', 'POST']);
       if (request.method === 'GET') {
@@ -873,6 +875,7 @@ export class DevLink {
       return;
     }
     const id = segments[2];
+    if (!isDeviceId(id)) throw new LinkError(400, 'a device id has 1 to 64 letters, digits, "_" or "-"');
     switch (request.method) {
       case 'GET':
         await reply(200, { device: await store.devicesGet(this.pluginId, id) });
