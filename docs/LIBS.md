@@ -120,3 +120,182 @@ var w = new bytes.Writer().u8(0x01).u16(512).varint(300).text('hi');
 var r = new bytes.Reader(w.finish());
 r.u8(); r.u16(); r.varint(); r.text(2);
 ```
+
+## 4. `net`
+
+`libs/net/index.js`; requires `bytes`. HTTP/1.1 and WebSocket clients and
+stream readers, written over TCP so they work where the container's own
+`wx.request` and `wx.connectSocket` cannot: on other hosts of the gateway's
+network (through the link), for `ws://` without TLS, with Digest
+authentication and with keep-alive. No TLS.
+
+```js
+var oih = require('../../utils/oih.js');
+var link = require('../../utils/link.js').of(oih.context);   // sdk/link.js
+var net = require('../../utils/libs/net/index.js');
+
+var lan = net.create(link);                                  // or net.create(null)
+lan.json({ host: '192.168.1.20', port: 80, path: '/rpc/Shelly.GetStatus' })
+  .then(function (status) { /* … */ });
+```
+
+### Routes
+
+Every connection goes one of two ways:
+
+- **link**: the link's `tcp` channel (`CONNECT` to the gateway, or the
+  phone's network when the launch is `lan`). Any host of that network.
+  Needs `"permissions": { "network": ["tcp"] }` and an app with the link.
+- **direct**: `wx.createTCPSocket` from the container. Only what the phone
+  itself reaches: its own network, and the addresses the app made reachable
+  (`oih.endpoint.host` and `port`, `oih.context.ports`).
+
+`route` is `auto` by default: the link when it is available and lists
+`tcp`, except for loopback addresses (`127.x.x.x`, `::1`, `localhost`),
+which are the app's tunnels and always direct. `link` or `direct` forces one
+(`link` fails with `unsupported` on an app without the link and with
+`forbidden` when `tcp` is not declared). So the device you were opened for is
+`{ host: oih.endpoint.host, port: oih.endpoint.port }` on any app, and the
+other hosts of a hub are their own addresses through the link.
+
+### `net.create(link, options)`
+
+`link` is the object of `link.js` (`of(oih.context)`), or `null`. Returns
+`{ request, json, webSocket, tcp, route, close, client }` bound to it.
+
+| Option | Default | |
+| --- | --- | --- |
+| `route` | `auto` | As above. |
+| `timeout` | 10000 | Milliseconds for a request (connecting included) and for opening a WebSocket. |
+| `keepAlive` | `true` | Keep connections for the next request to the same host and port. |
+| `maxSockets` | 2 | Connections per host and port; more requests wait. Small devices (ESP8266) serve few at a time. |
+| `idleTimeout` | 4000 | Milliseconds a kept connection waits for the next request. |
+| `maxBytes` | 16 MiB | Largest response body. |
+| `headers` | `{}` | Sent with every request. |
+| `auth` | none | `{ username, password }` for every request. |
+
+Call `close()` in `onUnload`.
+
+### HTTP
+
+```js
+lan.request({ host, port, method: 'POST', path: '/settings', form: { name: 'x' } })
+  .then(function (response) {
+    response.status;            // 200
+    response.headers['content-type'];
+    response.text();            // or response.json(), response.body (Uint8Array)
+  });
+```
+
+`request(options)` resolves with a response for **every** status (check
+`ok` or `status`); it rejects only when there is no answer.
+
+| Option | |
+| --- | --- |
+| `host`, `port` | Required host; port 80 by default. |
+| `method` | `GET` by default. |
+| `path` | `/` by default; may carry a query. |
+| `query` | Object, appended urlencoded; arrays repeat the key. |
+| `headers` | Object. `Host` is set for you unless given; `Connection`, `Content-Length` and `Transfer-Encoding` are the client's. |
+| `body` | A string (UTF-8), bytes, or any other value sent as JSON. |
+| `json` | Any value, sent as JSON with `Content-Type: application/json`. |
+| `form` | Object, sent as `application/x-www-form-urlencoded`. |
+| `auth` | `{ username, password, basic? }`: answers a `401` with Digest (SHA-256 before MD5, `qop=auth` or `auth-int`, `-sess`, `userhash`) or Basic and keeps the challenge for the next requests to the host. `basic: true` sends Basic without waiting for a challenge. |
+| `timeout`, `maxBytes`, `keepAlive`, `route` | Per request. |
+
+The response: `status`, `statusText`, `httpVersion`, `ok`, `headers`
+(lower-case names, repeated headers joined with `, `), `rawHeaders` (`[[name,
+value]]`), `headerValues(name)`, `body`, `text()`, `json()`.
+
+`json(options)` is `request` with `Accept: application/json` that resolves
+with the parsed body (`null` when empty) and rejects a status outside 2xx
+with the code `http_<status>`; the error has `status` and `response`.
+
+Bodies end by `Content-Length`, `chunked` (trailers are read and dropped) or
+the close of the connection. Interim `1xx` answers are skipped. A kept
+connection that the server closed before answering is retried once on a new
+one. The client does not ask for compression; a compressed body comes back as
+it is.
+
+### WebSocket
+
+```js
+var socket = lan.webSocket({ host: host, port: 80, path: '/rpc', protocols: ['json'] });
+socket.onOpen(function (event) { socket.send(JSON.stringify({ id: 1, method: 'Shelly.GetStatus' })); });
+socket.onMessage(function (event) { /* event.data: string, or ArrayBuffer for binary */ });
+socket.onError(function (event) { /* { errMsg, code } */ });
+socket.onClose(function (event) { /* { code, reason } */ });
+socket.close({ code: 1000 });
+```
+
+The object has the interface of a wx `SocketTask`, like
+`oih.device.webSocket`, and `ping(data)`, `protocol` and `readyState` (0
+connecting, 1 open, 2 closing, 3 closed). `send` takes `{ data, success,
+fail, complete }` or the data itself: a string goes as a text message, bytes
+as binary. Options: `host`, `port` (80), `path` (`/`), `protocols`,
+`headers` (such as `Authorization`), `timeout`, `maxMessage` (16 MiB),
+`fragmentSize` (split sent messages into frames of this size; 0 sends one
+frame), `route`. `net.webSocket(link, options)` is the same without
+`create`.
+
+The client checks `Sec-WebSocket-Accept`, answers pings, reassembles
+fragments, checks UTF-8 of text, and closes with 1002, 1007 or 1009 when the
+server breaks the protocol (with an `onError` first). A handshake answered
+with another status fails with the code `http_<status>`; a connection that
+drops ends with code 1006.
+
+### Raw TCP
+
+```js
+var connection = lan.tcp('192.168.1.30', 55443);   // a Yeelight
+var reader = net.framing.lines();
+connection.on('connect', function () { connection.write(JSON.stringify(command) + '\r\n'); });
+connection.on('data', function (chunk) { reader.push(chunk).forEach(handleLine); });
+connection.on('close', function (event) { /* event.error: null, or why */ });
+```
+
+`tcp(host, port, { route, timeout })` (or `net.connect(link, host, port,
+options)`) returns a connection with `on(event, listener)` (returns a
+function that removes the listener) for `connect`, `data` (a `Uint8Array`)
+and `close` (`{ error }`, once, also when it never connected),
+`write(data)` (queued until connected), `close()`, `opened()` (a promise),
+`state` (`connecting`, `open`, `closed`) and `route`.
+
+### Framing
+
+A TCP stream has no message bounds. The readers below take every chunk with
+`push(chunk)` and return the messages it completed; the rest waits for the
+next chunk. `pending()` and `reset()` are there for reconnects.
+
+| Reader | Messages |
+| --- | --- |
+| `framing.lines({ separator, text, skipEmpty, maxLength })` | Lines without the line end (a trailing `\r` is removed); strings, or bytes with `text: false`. |
+| `framing.delimited(delimiter, { maxLength })` | Bytes up to a delimiter, without it. |
+| `framing.lengthPrefixed({ size, littleEndian, offset, adjust, inclusive, payload, maxLength })` | A length field of 1–4 bytes after `offset` header bytes; the total is `offset + size + value + adjust`, or `value + adjust` with `inclusive`. Whole messages, or with `payload` only what follows the field. |
+| `framing.varintPrefixed({ offset, maxBytes, payload })` | A varint length after `offset` bytes: MQTT is `{ offset: 1, maxBytes: 4 }`. |
+| `framing.custom(measure, { output, maxLength })` | `measure(buffer)` returns the length of the first message, or -1 to wait. |
+
+`maxLength` defaults to 1 MiB (64 KiB for lines); a longer message throws
+`too_large`.
+
+### Other members
+
+`net.Client` (the HTTP client class), `net.encodeQuery(object)`,
+`net.routeOf(link, host, route)`, `net.isLoopback(host)`, `net.hash`
+(`md5`, `sha1`, `sha256` of bytes; for anything else use `libs/crypto`),
+`net.auth` (`parseChallenges`, `choose`), `net.NetError`.
+
+### Errors
+
+Every failure is an `Error` named `OihError` with a `code`:
+
+| Code | |
+| --- | --- |
+| `bad_request` | A wrong argument. |
+| `unreachable` | The connection could not be opened. |
+| `timeout` | No connection, or no answer, in time. |
+| `closed` | The peer closed in the middle of an answer. |
+| `protocol` | The answer is not HTTP, or not JSON for `json()`. |
+| `too_large` | Beyond `maxBytes` or a reader's `maxLength`. |
+| `http_<status>` | From `json()`, and a refused WebSocket handshake. |
+| `unsupported`, `forbidden`, `gateway`, … | From the link: no link, `tcp` not declared, the gateway failed. |
