@@ -280,7 +280,8 @@ async function main() {
   console.log(`${declaration.id} ${declaration.version} (${appId}) for ${endpoint.host}:${endpoint.port}`);
   if (link) {
     const channels = link.network.length > 0 ? link.network.join(', ') : 'none declared';
-    console.log(`Link: ${link.url}, channels: ${channels}; values in ${values['link-store'] ?? LINK_STORE}`);
+    console.log(`Link: ${link.url} (token ${link.token}), channels: ${channels}`);
+    console.log(`  config values and device records in ${values['link-store'] ?? LINK_STORE}`);
   }
   if (!(await rebuild()) && !runtimePath) process.exit(1);
   if (runtimePath) {
