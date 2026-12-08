@@ -1,6 +1,6 @@
 {
   "indexVersion": 2,
-  "generatedAt": "2026-12-08T05:35:00.808Z",
+  "generatedAt": "2026-12-08T06:44:04.483Z",
   "plugins": [
     {
       "declaration": {
@@ -1543,7 +1543,7 @@
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.services.ssh.server",
-        "version": "1.0.3",
+        "version": "1.0.4",
         "name": {
           "en": "SSH",
           "zh": "SSH",
@@ -1642,16 +1642,16 @@
         }
       },
       "appId": "com_iotserv_services_ssh_server",
-      "versionCode": 1000003,
+      "versionCode": 1000004,
       "package": {
-        "path": "packages/com.iotserv.services.ssh.server-1.0.3.zip",
-        "sha256": "6ae67f37603f585867a0962b59ef642f5ff3bbef8a836e876d5ad95adee23157",
-        "size": 143585
+        "path": "packages/com.iotserv.services.ssh.server-1.0.4.zip",
+        "sha256": "d364108b112fcab92b13a03afb8e5ca249612aeea7957bc63e065e2364009873",
+        "size": 143724
       },
       "source": {
-        "sha256": "79848634c8521dd4cc4938b2c41fcd3bfe92a4d57b0188ed32bd80808da31953"
+        "sha256": "197523e66251dd98c43ee2caadd081c79db6c67120a84bfdae527067d8fb4458"
       },
-      "icon": "icons/com.iotserv.services.ssh.server-1.0.3.png"
+      "icon": "icons/com.iotserv.services.ssh.server-1.0.4.png"
     },
     {
       "declaration": {
