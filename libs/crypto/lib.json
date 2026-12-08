@@ -1,0 +1,5 @@
+{
+  "name": "crypto",
+  "version": "1.0.0",
+  "description": "Pure JavaScript cryptography for mini programs: MD5, SHA-1/256/512, HMAC, HKDF, PBKDF2, AES (ECB, CBC, CTR, GCM, CCM), ChaCha20-Poly1305, X25519, Ed25519, SRP-6a and Noise."
+}
