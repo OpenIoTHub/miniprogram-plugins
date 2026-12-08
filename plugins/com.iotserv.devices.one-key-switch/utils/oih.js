@@ -155,23 +155,60 @@ function context() {
   return state.context;
 }
 
-/** Picks a text: exact language tag, same language, English, anything. */
-function localize(texts) {
-  if (texts === null || texts === undefined) return '';
-  if (typeof texts === 'string') return texts;
-  var locale = state.context && state.context.app ? state.context.app.locale : 'en';
-  var tag = String(locale || 'en').replace(/_/g, '-').toLowerCase();
-  var language = tag.split('-')[0];
+// Extra languages, keyed by the English text. A call site only needs en and zh;
+// this fills the rest. Missing file: English (and the call site's own zh) still work.
+var CATALOG = {};
+try {
+  CATALOG = require('./i18n.js');
+} catch (error) {
+  CATALOG = {};
+}
+
+function expand(texts) {
+  var en = texts.en;
+  var extra = typeof en === 'string' ? CATALOG[en] : null;
+  if (!extra) return texts;
+  var merged = {};
+  var extraKeys = Object.keys(extra);
+  for (var i = 0; i < extraKeys.length; i++) merged[extraKeys[i]] = extra[extraKeys[i]];
+  var own = Object.keys(texts);
+  for (var j = 0; j < own.length; j++) merged[own[j]] = texts[own[j]];
+  return merged;
+}
+
+/** Picks a text: exact tag, Chinese script, same language, English, anything. */
+function pick(texts, locale) {
   var tags = {};
   var keys = Object.keys(texts);
   for (var i = 0; i < keys.length; i++) tags[keys[i].toLowerCase()] = texts[keys[i]];
+  var tag = String(locale || 'en').replace(/_/g, '-').toLowerCase();
   if (tags[tag] !== undefined) return tags[tag];
+  var parts = tag.split('-');
+  var language = parts[0] || 'en';
+  if (language === 'zh') {
+    var traditional = false;
+    for (var p = 1; p < parts.length; p++) {
+      var piece = parts[p];
+      if (piece === 'hant' || piece === 'tw' || piece === 'hk' || piece === 'mo') traditional = true;
+    }
+    var order = traditional ? ['zh-hant', 'zh-tw', 'zh-hk', 'zh-mo', 'zh'] : ['zh', 'zh-hans', 'zh-cn'];
+    for (var k = 0; k < order.length; k++) {
+      if (tags[order[k]] !== undefined) return tags[order[k]];
+    }
+  }
   if (tags[language] !== undefined) return tags[language];
   for (var j = 0; j < keys.length; j++) {
     if (keys[j].toLowerCase().split('-')[0] === language) return texts[keys[j]];
   }
   if (tags.en !== undefined) return tags.en;
   return keys.length > 0 ? texts[keys[0]] : '';
+}
+
+function localize(texts) {
+  if (texts === null || texts === undefined) return '';
+  if (typeof texts === 'string') return texts;
+  var locale = state.context && state.context.app ? state.context.app.locale : 'en';
+  return pick(expand(texts), locale);
 }
 
 /** Inline style that defines the colours of the app as --oih-* variables. */

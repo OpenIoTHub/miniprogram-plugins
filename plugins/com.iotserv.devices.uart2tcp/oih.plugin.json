@@ -2,10 +2,44 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.iotserv.devices.uart2tcp",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "name": {
     "en": "UART to TCP",
-    "zh": "串口转 TCP"
+    "zh": "串口转 TCP",
+    "ar": "UART إلى TCP",
+    "bg": "UART към TCP",
+    "bn": "UART থেকে TCP",
+    "ca": "UART a TCP",
+    "cs": "UART na TCP",
+    "da": "UART til TCP",
+    "de": "UART zu TCP",
+    "el": "UART σε TCP",
+    "es": "UART a TCP",
+    "fi": "UART TCP:ksi",
+    "fil": "UART sa TCP",
+    "fr": "UART vers TCP",
+    "he": "UART ל-TCP",
+    "hi": "UART से TCP",
+    "hr": "UART u TCP",
+    "hu": "UART–TCP",
+    "id": "UART ke TCP",
+    "it": "Da UART a TCP",
+    "ja": "UART から TCP",
+    "ko": "UART-TCP",
+    "ms": "UART ke TCP",
+    "nb": "UART til TCP",
+    "nl": "UART naar TCP",
+    "pl": "UART do TCP",
+    "pt": "UART para TCP",
+    "ro": "UART către TCP",
+    "ru": "UART в TCP",
+    "sk": "UART na TCP",
+    "sv": "UART till TCP",
+    "th": "UART เป็น TCP",
+    "tr": "UART'dan TCP'ye",
+    "uk": "UART у TCP",
+    "vi": "UART sang TCP",
+    "zh-Hant": "序列埠轉 TCP"
   },
   "description": {
     "en": "Text console for a UART-to-TCP bridge. What you send and what comes back are UTF-8 on one TCP connection. A failed connection can be opened again. Devices that advertise model com.iotserv.devices.UART2TCP open here too.",
@@ -21,7 +55,9 @@
   "icon": "icon.png",
   "match": {
     "txt": [
-      { "model": "com.iotserv.devices.UART2TCP" }
+      {
+        "model": "com.iotserv.devices.UART2TCP"
+      }
     ]
   }
 }

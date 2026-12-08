@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.zimaspace.zimaos.webpage.v1",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "name": {
     "en": "ZimaOS",
     "zh": "ZimaOS"
@@ -20,7 +20,11 @@
   "category": "service",
   "icon": "icon.png",
   "match": {
-    "mdnsTypes": ["_zimaos._tcp"],
-    "openWith": { "order": 61 }
+    "mdnsTypes": [
+      "_zimaos._tcp"
+    ],
+    "openWith": {
+      "order": 61
+    }
   }
 }

@@ -183,7 +183,7 @@ export function matchOf(declaration, { txt, mdnsType }) {
   return 'manual';
 }
 
-/** The name of a declaration in a language: exact tag, same language, English, any. */
+/** The name of a declaration in a language: exact tag, Chinese script, same language, English, any. */
 export function localize(text, locale = 'en') {
   if (text == null) return '';
   if (typeof text === 'string') return text;
@@ -191,7 +191,17 @@ export function localize(text, locale = 'en') {
     Object.entries(text).map(([tag, value]) => [tag.toLowerCase(), value]),
   );
   const tag = locale.replaceAll('_', '-').toLowerCase();
-  const language = tag.split('-')[0];
+  if (tags[tag] !== undefined) return tags[tag];
+  const parts = tag.split('-').filter(Boolean);
+  const language = parts[0] ?? 'en';
+  if (language === 'zh') {
+    const traditional = parts.some((part) => ['hant', 'tw', 'hk', 'mo'].includes(part));
+    const order = traditional
+      ? ['zh-hant', 'zh-tw', 'zh-hk', 'zh-mo', 'zh']
+      : ['zh', 'zh-hans', 'zh-cn'];
+    for (const key of order) if (tags[key] !== undefined) return tags[key];
+  }
+  if (tags[language] !== undefined) return tags[language];
   const sameLanguage = Object.keys(tags).find((key) => key.split('-')[0] === language);
-  return tags[tag] ?? tags[language] ?? tags[sameLanguage] ?? tags.en ?? Object.values(tags)[0];
+  return (sameLanguage ? tags[sameLanguage] : undefined) ?? tags.en ?? Object.values(tags)[0] ?? '';
 }

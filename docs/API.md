@@ -218,8 +218,11 @@ uninstalled.
 const title = oih.localize({ en: 'Brightness', zh: '亮度', 'zh-TW': '亮度' });
 ```
 
-`oih.localize` picks the text for the language of the app: the exact tag, the
-same language, English, anything.
+`oih.localize` picks the text for the language of the app: the exact tag,
+traditional Chinese before simplified Chinese, the same language, English,
+anything. `sdk/i18n.js` (copied next to `oih.js`) adds the app's other
+languages for known English strings, so a call site only has to write `en`
+and `zh`. A string you pass yourself always wins over that table.
 
 `oih.themeStyle()` returns the colours of the app as CSS variables. Put it on
 the outermost view of a page and use the variables in WXSS:

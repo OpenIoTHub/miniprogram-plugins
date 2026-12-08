@@ -69,6 +69,7 @@ test('a conforming directory has no problems and knows its appId and entry page'
     'pages/index/index.json',
     'pages/index/index.wxml',
     'project.config.json',
+    'utils/i18n.js',
     'utils/oih.js',
   ]);
   assert.ok(plugin.bytes > 0);
@@ -147,6 +148,7 @@ test('every copy of oih.js is the helper of this repository, unchanged', async (
   await writeFile(join(directory, 'lib', 'oih.js'), '');
   assert.deepEqual((await readPlugin(directory)).problems, [
     'lib/oih.js differs from sdk/oih.js; copy the current one unchanged',
+    'lib/i18n.js is missing; copy sdk/i18n.js next to oih.js',
     'utils/oih.js differs from sdk/oih.js; copy the current one unchanged',
   ]);
 });

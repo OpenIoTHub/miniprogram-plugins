@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.iotserv.services.ssh.server",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "name": {
     "en": "SSH",
     "zh": "SSH"
@@ -20,9 +20,14 @@
   "category": "service",
   "icon": "icon.png",
   "match": {
-    "mdnsTypes": ["_ssh._tcp"],
+    "mdnsTypes": [
+      "_ssh._tcp"
+    ],
     "openWith": {
-      "ports": [22, 2222],
+      "ports": [
+        22,
+        2222
+      ],
       "order": 20
     }
   }

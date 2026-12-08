@@ -6,9 +6,9 @@ const keys = require('../../utils/keys.js');
 const TEXTS = {
   title: { en: 'Phicomm R1', zh: '斐讯 R1' },
   volume: { en: 'Volume:', zh: '音量：' },
-  down: { en: 'Down', zh: '减小' },
+  down: { en: 'Quieter', zh: '减小' },
   mute: { en: 'Mute', zh: '静音' },
-  up: { en: 'Up', zh: '增大' },
+  up: { en: 'Louder', zh: '增大' },
   media: { en: 'Media:', zh: '媒体播放：' },
   previous: { en: 'Previous', zh: '上一首' },
   rewind: { en: 'Rewind', zh: '快退' },
@@ -79,13 +79,12 @@ Page({
     oih.ready(query).then(
       () => {
         const t = device.localize(oih, TEXTS);
-        const zh = String(oih.locale || '').toLowerCase().startsWith('zh');
         this.setData({
           error: '',
           style: oih.themeStyle(),
           t,
           media: api.MEDIA.map((item) => ({ key: item.key, label: t[item.id] })),
-          keyLabels: keys.map((item) => `${item.code}  ${zh ? item.zh || item.en : item.en}`),
+          keyLabels: keys.map((item) => `${item.code}  ${oih.localize({ en: item.en, zh: item.zh })}`),
         });
         oih.ui.setTitle(t.title).catch(() => {});
         this.loadPackages();

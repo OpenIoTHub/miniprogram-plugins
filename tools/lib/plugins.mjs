@@ -2,7 +2,7 @@
 // and the submission rules.
 
 import { lstat, readdir, readFile } from 'node:fs/promises';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
 import { PNG } from 'pngjs';
 
@@ -33,6 +33,8 @@ export const ICON_MAX_BYTES = 100 << 10;
 /** The helper of this repository; every copy in a mini program must equal it. */
 export const HELPER_FILE = 'oih.js';
 export const HELPER_PATH = join(repoRoot, 'sdk', HELPER_FILE);
+export const I18N_FILE = 'i18n.js';
+export const I18N_PATH = join(repoRoot, 'sdk', I18N_FILE);
 
 /** Shared HTTP device protocol. A mini program that ships it must copy this file. */
 export const DEVICE_FILE = 'device.js';
@@ -224,11 +226,20 @@ async function mcpProblems(files, mcp) {
 /** Every file named oih.js must be the helper of this repository, unchanged. */
 async function helperProblems(files) {
   const helper = await readFile(HELPER_PATH);
+  const catalog = await readFile(I18N_PATH);
   const problems = [];
   for (const [path, absolute] of files) {
     if (basename(path) !== HELPER_FILE) continue;
     if (!(await readFile(absolute)).equals(helper)) {
       problems.push(`${path} differs from sdk/${HELPER_FILE}; copy the current one unchanged`);
+    }
+    const dir = dirname(path);
+    const sibling = dir === '.' ? I18N_FILE : `${dir}/${I18N_FILE}`;
+    const catalogCopy = files.get(sibling);
+    if (!catalogCopy) {
+      problems.push(`${sibling} is missing; copy sdk/${I18N_FILE} next to ${HELPER_FILE}`);
+    } else if (!(await readFile(catalogCopy)).equals(catalog)) {
+      problems.push(`${sibling} differs from sdk/${I18N_FILE}; copy the current one unchanged`);
     }
   }
   const deviceCopy = files.get(`utils/${DEVICE_FILE}`);

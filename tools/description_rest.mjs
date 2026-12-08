@@ -1,0 +1,21 @@
+// The other plugin descriptions. Same column order as description_i18n.mjs.
+
+const L = [
+  'ar', 'bg', 'bn', 'ca', 'cs', 'da', 'de', 'el', 'es', 'fi', 'fil', 'fr',
+  'he', 'hi', 'hr', 'hu', 'id', 'it', 'ja', 'ko', 'ms', 'nb', 'nl', 'pl',
+  'pt', 'ro', 'ru', 'sk', 'sv', 'th', 'tr', 'uk', 'vi', 'zh-Hant',
+];
+
+function row(text) {
+  const parts = text.split('|');
+  if (parts.length !== L.length) {
+    throw new Error(`${parts.length} languages, want ${L.length}: ${text.slice(0, 48)}`);
+  }
+  return Object.fromEntries(L.map((code, index) => [code, parts[index]]));
+}
+
+export const MORE = {
+  'com.iotserv.devices.dht': row(
+    'يقرأ مستشعر DHT: الحرارة بالمئوية والرطوبة بالنسبة المئوية. يمكن تغيير الاسم وتحديث البرنامج الثابت.|Чете DHT: температура в °C и влажност в проценти. Името се записва, фърмуерът се обновява от адрес.|DHT পড়ে: তাপমাত্রা °C এবং আর্দ্রতা শতাংশে। নাম বদলানো যায়, ফার্মওয়্যার ঠিকানা থেকে আপডেট হয়।|Llegeix un DHT: temperatura en °C i humitat en percentatge. Es pot canviar el nom i actualitzar el microprogramari.|Čte DHT: teplota ve °C a vlhkost v procentech. Název se uloží, firmware se aktualizuje z adresy.|Læser en DHT: temperatur i °C og luftfugtighed i procent. Navnet gemmes, og firmwaren opdateres fra en adresse.|Liest einen DHT: Temperatur in °C und Luftfeuchtigkeit in Prozent. Der Name wird gespeichert, die Firmware aus einer Adresse aktualisiert.|Διαβάζει DHT: θερμοκρασία σε °C και υγρασία σε ποσοστό. Το όνομα αποθηκεύεται και το υλικολογισμικό ενημερώνεται από διεύθυνση.|Lee un DHT: temperatura en °C y humedad en porcentaje. El nombre se guarda y el firmware se actualiza desde una dirección.|Lukee DHT-anturin: lämpötila °C ja kosteus prosentteina. Nimi tallennetaan ja laiteohjelmisto päivitetään osoitteesta.|Binabasa ang DHT: temperatura sa °C at halumigmig sa porsyento. Maaaring palitan ang pangalan at i-update ang firmware.|Lit un DHT : température en °C et humidité en pourcentage. Le nom est enregistré et le micrologiciel se met à jour depuis une adresse.|קורא DHT: טמפרטורה בצלזיוס ולחות באחוזים. אפשר לשנות שם ולעדכן קושחה מכתובת.|DHT पढ़ता है: तापमान °C में और आर्द्रता प्रतिशत में। नाम बदला जा सकता है और फ़र्मवेयर पते से अपडेट होता है।|Čita DHT: temperatura u °C i vlažnost u postotku. Ime se sprema, a firmver se ažurira s adrese.|DHT-t olvas: hőmérséklet °C-ban, páratartalom százalékban. A név menthető, a firmware címről frissül.|Membaca DHT: suhu dalam °C dan kelembapan dalam persen. Nama dapat diubah dan firmware diperbarui dari alamat.|Legge un DHT: temperatura in °C e umidità in percentuale. Il nome si salva e il firmware si aggiorna da un indirizzo.|DHT を読みます。温度は °C、湿度はパーセントです。名前の変更と、アドレスからのファームウェア更新ができます。|DHT를 읽습니다. 온도는 °C, 습도는 백분율입니다. 이름을 바꾸고 주소에서 펌웨어를 업데이트할 수 있습니다.|Membaca DHT: suhu dalam °C dan kelembapan dalam peratus. Nama boleh ditukar dan perisian tegar dikemas kini dari alamat.|Leser en DHT: temperatur i °C og luftfuktighet i prosent. Navnet lagres, og fastvaren oppdateres fra en adresse.|Leest een DHT: temperatuur in °C en vochtigheid in procenten. De naam wordt opgeslagen en de firmware bijgewerkt vanaf een adres.|Odczytuje DHT: temperatura w °C i wilgotność w procentach. Nazwę można zapisać, a oprogramowanie zaktualizować z adresu.|Lê um DHT: temperatura em °C e umidade em porcentagem. O nome é salvo e o firmware é atualizado a partir de um endereço.|Citește un DHT: temperatură în °C și umiditate în procente. Numele se salvează, iar firmware-ul se actualizează dintr-o adresă.|Читает DHT: температура в °C и влажность в процентах. Имя сохраняется, прошивка обновляется по адресу.|Číta DHT: teplota v °C a vlhkosť v percentách. Názov sa uloží a firmvér sa aktualizuje z adresy.|Läser en DHT: temperatur i °C och luftfuktighet i procent. Namnet sparas och programvaran uppdateras från en adress.|อ่าน DHT: อุณหภูมิเป็น °C และความชื้นเป็นเปอร์เซ็นต์ เปลี่ยนชื่อได้ และอัปเดตเฟิร์มแวร์จากที่อยู่|DHT okur: sıcaklık °C, nem yüzde. Ad kaydedilir ve ürün yazılımı bir adresten güncellenir.|Читає DHT: температура в °C і вологість у відсотках. Назву можна зберегти, прошивку оновити з адреси.|Đọc DHT: nhiệt độ theo °C và độ ẩm theo phần trăm. Đổi tên được và cập nhật firmware từ một địa chỉ.|讀取 DHT：溫度為 °C，濕度為百分比。可以改名，並從位址更新韌體。',
+  ),
+};

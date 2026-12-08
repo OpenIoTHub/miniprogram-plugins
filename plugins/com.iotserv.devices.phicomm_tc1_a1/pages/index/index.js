@@ -9,7 +9,7 @@ Page(
     texts() {
       return {
         title: oih.localize({ en: 'Phicomm TC1', zh: '斐讯 TC1' }),
-        power: oih.localize({ en: 'Power', zh: '功率' }),
+        power: oih.localize({ en: 'Power (W)', zh: '功率' }),
         watt: 'W',
       };
     },
