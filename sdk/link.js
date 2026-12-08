@@ -3,7 +3,8 @@
 // Copy this file next to oih.js (for example utils/link.js) when the mini
 // program needs more than the endpoint it was opened for: other hosts of the
 // local network (TCP), UDP datagrams with broadcast and multicast, mDNS
-// browsing, and configuration stored with the user's account. The app runs
+// browsing, configuration stored with the user's account, and the devices the
+// user added with this mini program (device records). The app runs
 // the link service for each launch on 127.0.0.1 and passes its address in the
 // launch context (`link`); this file speaks its protocol over
 // wx.createTCPSocket. Documentation: docs/API.md, protocol: docs/STANDARD.md 4.4.
@@ -15,6 +16,7 @@
 'use strict';
 
 var CHANNELS = ['tcp', 'datagram', 'ble', 'serial', 'mdns'];
+var DEVICE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 var MAX_HEAD = 8192;
 var MAX_BODY = 1024 * 1024;
 var MAX_FRAME = 65535;
@@ -213,6 +215,7 @@ function linkOf(context) {
     token: value.token,
     gateway: typeof value.gateway === 'string' ? value.gateway : '',
     lan: value.lan === true,
+    device: typeof value.device === 'string' ? value.device : '',
     network: Array.isArray(value.network)
       ? value.network.filter(function (name) {
           return CHANNELS.indexOf(name) >= 0;
@@ -676,13 +679,82 @@ function create(context) {
     if (deviceId === undefined) {
       /** The values this mini program keeps for one device of the account. */
       api.device = function (id) {
-        if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) {
-          throw LinkError('bad_request', 'a device id has 1 to 64 letters, digits, "_" or "-"');
-        }
-        return config(id);
+        return config(checkDeviceId(id));
       };
     }
     return api;
+  }
+
+  /**
+   * The device records of this mini program: devices the user added with it,
+   * listed by the app with the user's devices on every phone of the account.
+   * A record is { v, updated, id, plugin, name, gateway, room, hints }.
+   */
+  function devices() {
+    function path(id) {
+      return '/v1/devices/' + checkDeviceId(id);
+    }
+    function fields(source, create) {
+      if (!source || typeof source !== 'object' || Array.isArray(source)) {
+        throw LinkError('bad_request', create ? 'add({ name, room, hints })' : 'update(id, { name, room, hints })');
+      }
+      var body = {};
+      if (create || source.name !== undefined) {
+        if (typeof source.name !== 'string') throw LinkError('bad_request', 'name is a string');
+        body.name = source.name;
+      }
+      if (source.room !== undefined) {
+        if (typeof source.room !== 'string') throw LinkError('bad_request', 'room is a string');
+        body.room = source.room;
+      }
+      if (source.hints !== undefined) {
+        if (!source.hints || typeof source.hints !== 'object' || Array.isArray(source.hints)) {
+          throw LinkError('bad_request', 'hints is an object');
+        }
+        body.hints = source.hints;
+      }
+      return body;
+    }
+    function record(result) {
+      return result ? result.device : null;
+    }
+    return {
+      /** Every record of this mini program. */
+      list: function () {
+        return attempt(null, function () {
+          return request(state, 'GET', '/v1/devices').then(function (result) {
+            return (result && result.devices) || [];
+          });
+        });
+      },
+      /** A new record; the host picks its id and sets plugin and gateway. */
+      add: function (device) {
+        return attempt(null, function () {
+          return request(state, 'POST', '/v1/devices', fields(device, true)).then(record);
+        });
+      },
+      /** The record with this id, or null. */
+      get: function (id) {
+        return attempt(null, function () {
+          return request(state, 'GET', path(id)).then(record, function (error) {
+            if (error.code === 'not_found') return null;
+            throw error;
+          });
+        });
+      },
+      /** Replaces the members given (name, room, hints); resolves with the record. */
+      update: function (id, patch) {
+        return attempt(null, function () {
+          return request(state, 'PUT', path(id), fields(patch, false)).then(record);
+        });
+      },
+      /** Removes the record and the values of config.device(id). */
+      remove: function (id) {
+        return attempt(null, function () {
+          return request(state, 'DELETE', path(id)).then(function () {});
+        });
+      },
+    };
   }
 
   return {
@@ -690,6 +762,8 @@ function create(context) {
     gateway: state ? state.gateway : '',
     lan: state ? state.lan : false,
     network: state ? state.network.slice() : [],
+    /** The id of the device record this launch was opened from, or ''. */
+    device: state ? state.device : '',
     has: function (channel) {
       return state !== null && state.network.indexOf(channel) >= 0;
     },
@@ -698,7 +772,15 @@ function create(context) {
     datagram: datagram,
     mdns: mdns,
     config: config(),
+    devices: devices(),
   };
+}
+
+function checkDeviceId(id) {
+  if (typeof id !== 'string' || !DEVICE_ID.test(id)) {
+    throw LinkError('bad_request', 'a device id has 1 to 64 letters, digits, "_" or "-"');
+  }
+  return id;
 }
 
 /**

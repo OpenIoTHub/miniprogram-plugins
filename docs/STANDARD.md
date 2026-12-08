@@ -331,7 +331,7 @@ pages/index/index?oih=eyJhcGlMZXZlbCI6Miwi…
 | `endpoint.txt` | The TXT record. For `cloud` it holds what the app itself uses to reach the device through the MQTT server, including the device's credentials there. |
 | `ports` | For every port of `permissions.ports` the host could make reachable: `{ "<device port>": { host, port } }`, the address to connect to. |
 | `permissions` | `{ ports, internet }` as declared. |
-| `link` | Present when the host runs a link for this launch (4.4): `{ url, token, gateway, lan, network }`. `network` is the channels allowed. |
+| `link` | Present when the host runs a link for this launch (4.4): `{ url, token, gateway, lan, network, device }`. `network` is the channels allowed; `device` is the `id` of the device record the launch was opened from, or `""`. |
 | `app` | `{ name, version, platform, locale }`. `platform` is `android`, `ios`, `macos`, `windows`, `linux`, or `dev` in the development tools. |
 | `theme` | `dark` and the colours of the app as `#rrggbb`: `primary`, `onPrimary`, `primaryContainer`, `onPrimaryContainer`, `secondaryContainer`, `onSecondaryContainer`, `background`, `surface`, `surfaceVariant`, `onSurface`, `onSurfaceVariant`, `outline`, `error`, `onError`. |
 
@@ -420,18 +420,54 @@ answers 204 with CORS headers.
 | `GET /v1/gateway` | always | `{ gateway, lan, network, capabilities }`: the gateway's capability list (with parameters such as `datagram.broadcast`). |
 | `GET /v1/config` | always | `{ "values": { name: value } }` |
 | `GET`, `PUT`, `DELETE /v1/config/<name>` | always | `{ "value" }`; `PUT` takes `{ "value" }` and answers 204. |
+| `GET /v1/devices` | always | `{ "devices": [record…] }`: the device records of this mini program. |
+| `POST /v1/devices`, `{ "name", "room"?, "hints"? }` | always | `{ "device": record }`. The host picks the `id` (128 random bits in hex), sets `plugin` to this mini program and `gateway` to the gateway of this launch (`""` on the phone's own network). |
+| `GET /v1/devices/<id>` | always | `{ "device": record }`; 404 when there is none or it belongs to another mini program. |
+| `PUT /v1/devices/<id>`, `{ "name"?, "room"?, "hints"? }` | always | `{ "device": record }`; only the members given are replaced. |
+| `DELETE /v1/devices/<id>` | always | `{}`; the values of `?device=<id>` of this mini program go with it. |
 
 `/v1/config` stores JSON values of this mini program with the user's account,
 so they follow the user to other phones; add `?device=<id>` for the values of
 one device. Names are 1 to 64 of `A–Z a–z 0–9 . _ -`, not starting with `.`.
 A value is at most 32 KiB, all values of a mini program at most 256 KiB.
 
+A **device record** is a device the user added with this mini program. The
+app lists the records with the user's other devices, on every phone of the
+account, and opening one opens this mini program with `link.device` set to
+its `id`, through the record's `gateway`:
+
+```json
+{
+  "v": 1, "updated": 1765180800000,
+  "id": "9c1f…", "plugin": "io.esphome.native-api", "name": "Living room light",
+  "gateway": "<RunId>", "room": "",
+  "hints": { "mdnsType": "_esphomelib._tcp", "instance": "living-light", "host": "192.168.1.20", "port": 6053 }
+}
+```
+
+- `name` is 1 to 64 characters; spaces around it are dropped. `room` is free
+  text, `""` for none. The user may rename a record or move it to another
+  room in the app.
+- `hints` only find the device again, at most 4 KiB as JSON. The app shows a
+  record as found when its hints match a device discovered right now:
+  `mdnsType` and `instance`, or `host` and `port` (an address in the network
+  of the record's gateway, or of the phone when `gateway` is `""`). Other
+  members are the mini program's own. The mini program finds the device
+  from them on every phone, so an address that changed is no problem when
+  the mDNS name stays.
+- Credentials do not belong in a record. Keep them with
+  `/v1/config/<name>?device=<id>`, which only this mini program reads; they
+  are removed with the record, also when the user removes it in the app.
+- The records of a mini program take at most 256 KiB, counted apart from its
+  values.
+
 Errors are `{ "error": "…" }` with the status: 400 bad request, 401 wrong
 token, 403 channel not declared in `permissions.network`, 404 no such
-resource, 413 too large, 426 upgrade missing, 501 not available for this
-launch (no gateway, a gateway without the capability, `ble` and `serial`
-in this version), 502 the gateway or the server failed, 507 the mini
-program's storage is full.
+resource, 413 too large (a value over 32 KiB, a device name over 64
+characters, hints over 4 KiB), 426 upgrade missing, 501 not available for
+this launch (no gateway, a gateway without the capability, `ble` and
+`serial` in this version), 502 the gateway or the server failed, 507 the
+mini program's storage is full.
 
 The link lives as long as the launch (5.3). A host may lack it — older apps
 do, and a host may fail to start it — so a mini program checks `link` in the
@@ -495,7 +531,13 @@ untrusted input:
    with every connection it opened.
 
 A launch belongs to one endpoint. Opening the same mini program for another
-device first ends the running launch.
+device first ends the running launch. Opening a device record (4.4) is a
+launch with `match` `manual`. Its endpoint is the device the host found
+through the record's gateway (or on the phone's own network when `gateway`
+is `""`) that matches the record's hints; otherwise one made from the hints,
+behind the record's gateway with `host` and `port` mapped like any other
+port of 4.2 (`port` is 0 when that is not possible), or on the phone's own
+network.
 
 ## 6. Security model
 
@@ -515,11 +557,13 @@ What a mini program gets from the app:
   of the endpoint's gateway: any host of that network, not only the device,
   because hubs and protocols with discovery need it. The user sees this
   before installing;
-- its own values in the account's configuration (4.4), and no one else's.
+- its own values in the account's configuration (4.4) and the device records
+  it added, and no one else's.
 
-What it never gets from the app: the account, the tokens, the list of devices,
-other mini programs or their storage (Dimina keeps storage and files per
-appId; the link keeps configuration per mini program).
+What it never gets from the app: the account, the tokens, the other devices
+of the account, other mini programs or their storage (Dimina keeps storage
+and files per appId; the link keeps configuration and device records per
+mini program).
 
 What the container does **not** enforce: Dimina has no list of allowed
 addresses. A mini program can send requests to any address its device can

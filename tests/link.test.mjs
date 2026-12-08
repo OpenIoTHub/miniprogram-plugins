@@ -1,9 +1,10 @@
 // The link client (sdk/link.js) inside a fake mini program container, against
 // a link service written from docs/STANDARD.md 4.4: CONNECT to a TCP echo
-// server, datagram frames bridged to a UDP echo server, mDNS, the gateway and
-// the configuration.
+// server, datagram frames bridged to a UDP echo server, mDNS, the gateway,
+// the configuration and the device records.
 
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { createSocket } from 'node:dgram';
 import { readFileSync } from 'node:fs';
@@ -65,7 +66,9 @@ function reply(socket, status, body) {
 /** A link service following the standard, with the channels of `network`. */
 async function fakeLink(t, network) {
   const config = new Map();
+  const devices = new Map();
   const seen = [];
+  const bodies = [];
   const server = createServer((socket) => {
     let buffer = Buffer.alloc(0);
     const onData = (data) => {
@@ -129,6 +132,45 @@ async function fakeLink(t, network) {
       return;
     }
     const body = () => JSON.parse(rest.toString() || 'null');
+    if (rest.length) bodies.push(`${method} ${url.pathname} ${rest.toString()}`);
+    if (url.pathname === '/v1/devices') {
+      if (method === 'GET') return reply(socket, 200, { devices: [...devices.values()] });
+      if (method !== 'POST') return reply(socket, 405, { error: 'method not allowed' });
+      const { name, room = '', hints = {} } = body() ?? {};
+      if (typeof name !== 'string' || name.trim() === '') return reply(socket, 400, { error: '"name" must be a string' });
+      if ([...name.trim()].length > 64) return reply(socket, 413, { error: 'a device name has at most 64 characters' });
+      const record = {
+        v: 1,
+        updated: Date.now(),
+        id: randomBytes(16).toString('hex'),
+        plugin: 'com.example.lamp',
+        name: name.trim(),
+        gateway: 'gw-1',
+        room,
+        hints,
+      };
+      devices.set(record.id, record);
+      return reply(socket, 200, { device: record });
+    }
+    if (url.pathname.startsWith('/v1/devices/')) {
+      const id = decodeURIComponent(url.pathname.slice('/v1/devices/'.length));
+      const record = devices.get(id);
+      if (!record) return reply(socket, 404, { error: 'no such device' });
+      if (method === 'GET') return reply(socket, 200, { device: record });
+      if (method === 'PUT') {
+        const patch = body();
+        for (const member of ['name', 'room', 'hints']) {
+          if (patch[member] !== undefined) record[member] = patch[member];
+        }
+        record.updated += 1;
+        return reply(socket, 200, { device: record });
+      }
+      if (method === 'DELETE') {
+        devices.delete(id);
+        for (const key of [...config.keys()]) if (key.startsWith(`${id}/`)) config.delete(key);
+        return reply(socket, 200, {});
+      }
+    }
     if (url.pathname === '/v1/gateway') {
       return reply(socket, 200, { gateway: 'gw-1', lan: false, network, capabilities: [{ id: 'datagram', broadcast: true }] });
     }
@@ -169,7 +211,7 @@ async function fakeLink(t, network) {
   const context = {
     link: { url: `http://127.0.0.1:${server.address().port}`, token: TOKEN, gateway: 'gw-1', lan: false, network },
   };
-  return { context, seen, config };
+  return { context, seen, config, devices, bodies };
 }
 
 async function echoServer(t) {
@@ -185,9 +227,11 @@ test('without a link member, or with a malformed one, nothing is available', asy
   for (const context of [{}, { link: { url: 'http://192.168.1.2:80', token: 'x' } }, { link: { url: 'http://127.0.0.1:1' } }]) {
     const missing = link.of(context);
     assert.equal(missing.available, false);
+    assert.equal(missing.device, '');
     assert.throws(() => missing.tcp('10.0.0.5', 80), { code: 'unsupported' });
     await assert.rejects(missing.datagram(), { code: 'unsupported' });
     await assert.rejects(missing.config.get('scene'), { code: 'unsupported' });
+    await assert.rejects(missing.devices.list(), { code: 'unsupported' });
   }
 });
 
@@ -275,6 +319,45 @@ test('mdns, gateway and config', async (t) => {
     code: 'unauthorized',
     message: 'bad token',
   });
+});
+
+test('devices: the records of this mini program, and the one the launch was opened from', async (t) => {
+  const { context, config, bodies } = await fakeLink(t, []);
+  assert.equal(load().of(context).device, '');
+  const link = load().of({ link: { ...context.link, device: 'opened-1' } });
+  assert.equal(link.device, 'opened-1');
+
+  const hints = { mdnsType: '_esphomelib._tcp', instance: 'living-light', host: '192.168.1.20', port: 6053 };
+  const added = plain(await link.devices.add({ name: '客厅灯', hints }));
+  assert.match(added.id, /^[0-9a-f]{32}$/);
+  assert.equal(added.plugin, 'com.example.lamp');
+  assert.equal(added.gateway, 'gw-1');
+  assert.equal(added.room, '');
+  assert.deepEqual(added.hints, hints);
+  assert.deepEqual(plain(await link.devices.list()), [added]);
+  assert.deepEqual(plain(await link.devices.get(added.id)), added);
+  assert.equal(await link.devices.get('missing'), null);
+
+  const moved = plain(await link.devices.update(added.id, { room: '客厅' }));
+  assert.equal(moved.room, '客厅');
+  assert.equal(moved.name, '客厅灯');
+  assert.deepEqual(moved.hints, hints);
+  assert.equal(bodies.at(-1), 'PUT /v1/devices/' + added.id + ' {"room":"客厅"}');
+
+  await link.config.device(added.id).set('psk', 'abc');
+  await link.config.set('identity', 'keep');
+  assert.equal(await link.devices.remove(added.id), undefined);
+  assert.deepEqual(plain(await link.devices.list()), []);
+  assert.deepEqual([...config.keys()], ['/identity']);
+  await assert.rejects(link.devices.update(added.id, { name: 'x' }), { code: 'not_found' });
+  await assert.rejects(link.devices.remove(added.id), { code: 'not_found' });
+
+  await assert.rejects(link.devices.add({ name: 'x'.repeat(65) }), { code: 'too_large' });
+  await assert.rejects(link.devices.add({}), { code: 'bad_request' });
+  await assert.rejects(link.devices.add({ name: 'x', hints: [] }), { code: 'bad_request' });
+  await assert.rejects(link.devices.update(added.id, null), { code: 'bad_request' });
+  await assert.rejects(link.devices.get('a b'), { code: 'bad_request' });
+  await assert.rejects(link.devices.remove(''), { code: 'bad_request' });
 });
 
 test('IPv6 addresses are parsed and printed in the short form', () => {

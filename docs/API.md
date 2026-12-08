@@ -272,8 +272,9 @@ For devices that are more than one address — hubs, UDP protocols, devices
 found by a broadcast or an mDNS browse — copy [`sdk/link.js`](../sdk/link.js)
 next to `oih.js`. It is the client of the host's link
 ([STANDARD.md 4.4](STANDARD.md#44-the-link)): TCP to any host of the
-gateway's network, a UDP socket on the gateway, mDNS browsing, and values
-stored with the user's account. Declare the channels you use:
+gateway's network, a UDP socket on the gateway, mDNS browsing, values
+stored with the user's account, and the devices the user added with your
+mini program. Declare the channels you use:
 
 ```json
 {
@@ -312,6 +313,21 @@ const found = await link.mdns('_esphomelib._tcp', { timeout: 2000 });
 await link.config.set('identity', { key: 'abc' });
 const identity = await link.config.get('identity');      // null when not set
 await link.config.device('lamp-1').set('psk', '…');      // per device
+
+// Device records: the app lists them with the user's devices on every phone.
+const lamp = await link.devices.add({
+  name: 'Living room light',
+  hints: { mdnsType: '_esphomelib._tcp', instance: 'living-light', host: '192.168.1.20', port: 6053 },
+});
+await link.config.device(lamp.id).set('psk', '…');       // credentials stay in config
+await link.devices.update(lamp.id, { room: 'Living room' });
+
+// Opened from the device list: find the device again from its hints.
+if (link.device) {
+  const record = await link.devices.get(link.device);     // null when it is gone
+  const found = await link.mdns(record.hints.mdnsType);
+}
+await link.devices.remove(lamp.id);                      // with config.device(lamp.id)
 ```
 
 | Member | |
@@ -324,10 +340,14 @@ await link.config.device('lamp-1').set('psk', '…');      // per device
 | `datagram()` | `{ send(host, port, data), onMessage, onClose, close() }`. `host` is an IPv4 or IPv6 address. |
 | `mdns(type, { timeout })` | The services found, `timeout` in ms (500–10000, default 3000). |
 | `config` | `get(name)`, `all()`, `set(name, value)`, `remove(name)`, and `device(id)` with the same four. |
+| `device` | The `id` of the device record this launch was opened from, or `''`. |
+| `devices` | `list()`, `add({ name, room, hints })`, `get(id)` (`null` when there is no such record), `update(id, { name, room, hints })` (only the members given), `remove(id)` (also the values of `config.device(id)`). A record is `{ v, updated, id, plugin, name, gateway, room, hints }`; the host picks `id`, `plugin` and `gateway`. |
 
 Besides the codes above, link calls fail with `forbidden` (channel not
-declared), `unauthorized`, `not_found`, `too_large`, `quota` (the mini
-program's 256 KiB are used up) and `gateway` (the gateway or the server failed).
+declared), `unauthorized`, `not_found`, `too_large` (a value over 32 KiB, a
+device name over 64 characters, hints over 4 KiB), `quota` (the mini
+program's 256 KiB of values, or of device records, are used up) and
+`gateway` (the gateway or the server failed).
 `data` is a string (sent as UTF-8), an `ArrayBuffer`, a typed array or an
 array of bytes.
 

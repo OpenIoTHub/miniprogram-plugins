@@ -11,6 +11,8 @@ declare namespace OihLink {
     gateway: string;
     lan: boolean;
     network: Channel[];
+    /** The device record the launch was opened from, or `''`. */
+    device?: string;
   }
 
   interface Capability {
@@ -68,12 +70,58 @@ declare namespace OihLink {
     remove(name: string): Promise<void>;
   }
 
+  /** What finds the device again; at most 4 KiB as JSON. No credentials here. */
+  interface DeviceHints {
+    mdnsType?: string;
+    instance?: string;
+    host?: string;
+    port?: number;
+    ble?: string;
+    [name: string]: unknown;
+  }
+
+  /** A device the user added with this mini program. */
+  interface DeviceRecord {
+    v: 1;
+    /** Milliseconds since the epoch of the last change. */
+    updated: number;
+    /** 128 random bits in hex, chosen by the host. */
+    id: string;
+    /** The id of this mini program. */
+    plugin: string;
+    /** 1 to 64 characters. */
+    name: string;
+    /** The gateway it was added through; `''` on the phone's own network. */
+    gateway: string;
+    room: string;
+    hints: DeviceHints;
+  }
+
+  interface DeviceFields {
+    name?: string;
+    room?: string;
+    hints?: DeviceHints;
+  }
+
+  interface Devices {
+    list(): Promise<DeviceRecord[]>;
+    add(device: DeviceFields & { name: string }): Promise<DeviceRecord>;
+    /** null when there is no such record of this mini program. */
+    get(id: string): Promise<DeviceRecord | null>;
+    /** Replaces only the members given. */
+    update(id: string, patch: DeviceFields): Promise<DeviceRecord>;
+    /** Also removes the values of `config.device(id)`. */
+    remove(id: string): Promise<void>;
+  }
+
   interface Link {
     /** false when the launch context has no link; every call then fails with `unsupported`. */
     readonly available: boolean;
     readonly gateway: string;
     readonly lan: boolean;
     readonly network: Channel[];
+    /** The id of the device record this launch was opened from, or `''`. */
+    readonly device: string;
     has(channel: Channel): boolean;
     info(): Promise<Info>;
     tcp(host: string, port: number): TcpSocket;
@@ -81,6 +129,7 @@ declare namespace OihLink {
     /** `timeout` in milliseconds, 500 to 10000. */
     mdns(type: string, options?: { timeout?: number }): Promise<MdnsService[]>;
     config: Config & { device(id: string): Config };
+    devices: Devices;
   }
 }
 
