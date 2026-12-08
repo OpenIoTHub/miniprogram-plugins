@@ -1,5 +1,6 @@
 const oih = require('../../utils/oih.js');
 const rfb = require('../../utils/rfb.js');
+const screen = require('../../utils/screen.js');
 const text = require('../../utils/text.js');
 
 const KEY = { ctrl: 0xffe3, alt: 0xffe9, shift: 0xffe1 };
@@ -81,14 +82,21 @@ Page({
 
   _open() {
     const page = this;
+    this._shown = false;
+    this._canvasReady = false;
+    this._box = null;
+    this._drawTries = 0;
+    this._ctx = null;
+    this._off = null;
+    this._offCtx = null;
     const session = rfb.createSession({
       password: this.data.password,
       onResize(w, h) {
-        page.setData({ fbWidth: w, fbHeight: h });
-        page._prepare(w, h);
+        page._view = screen.fitSize(w, h);
+        page._mark(0, 0, w, h);
       },
       onFrame(x, y, w, h) {
-        page._paint(x, y, w, h);
+        page._mark(x, y, w, h);
       },
       onClipboard(value) {
         wx.setClipboardData({ data: value });
@@ -113,9 +121,12 @@ Page({
     socket.onMessage((result) => {
       session.push(result.message);
       page._flush();
-      if (session.ready && page.data.phase !== 'live') {
+      if (session.ready && !page._shown) {
         clearTimeout(page._timer);
-        page.setData({ phase: 'live', busy: false });
+        page._shown = true;
+        page._show();
+      } else if (page._canvasReady) {
+        page._flushDraw();
       }
     });
     socket.onError((result) => page._fail(messageOf(result)));
@@ -149,62 +160,110 @@ Page({
     socket.write(copy);
   },
 
-  _prepare(w, h) {
+  _show() {
+    const page = this;
+    const view = this._view || { width: 1, height: 1 };
+    this.setData({
+      phase: 'live',
+      busy: false,
+      legacy: false,
+      fbWidth: view.width,
+      fbHeight: view.height,
+    }, () => page._bindCanvas());
+  },
+
+  _bindCanvas() {
     const page = this;
     const query = wx.createSelectorQuery();
     query.select('#screen').fields({ node: true, size: true }).exec((res) => {
       const node = res && res[0] && res[0].node;
-      if (!node || typeof node.getContext !== 'function') {
-        page.setData({ legacy: true });
-        page._paint(0, 0, w, h);
+      const ctx = node && typeof node.getContext === 'function' ? node.getContext('2d') : null;
+      if (ctx) {
+        node.width = page._view.width;
+        node.height = page._view.height;
+        page._stage = {
+          width: (res[0] && res[0].width) || page._view.width,
+          height: (res[0] && res[0].height) || page._view.height,
+        };
+        page._ctx = ctx;
+        page._off = null;
+        page._offCtx = null;
+        try {
+          page._off = wx.createOffscreenCanvas({
+            type: '2d',
+            width: page._view.width,
+            height: page._view.height,
+          });
+          page._offCtx = page._off.getContext('2d');
+        } catch (error) {
+          page._off = null;
+          page._offCtx = null;
+        }
+        page._canvasReady = true;
+        page._flushDraw();
         return;
       }
-      const ctx = node.getContext('2d');
-      const width = res[0].width || 300;
-      const height = res[0].height || 200;
-      node.width = width;
-      node.height = height;
-      page._ctx = ctx;
-      page._view = { width: width, height: height };
-      try {
-        page._off = wx.createOffscreenCanvas({ type: '2d', width: w, height: h });
-        page._offCtx = page._off.getContext('2d');
-      } catch (error) {
-        page._off = null;
-      }
-      page._paint(0, 0, w, h);
+      page.setData({ legacy: true }, () => {
+        page._canvasReady = true;
+        page._flushDraw();
+      });
     });
   },
 
-  _paint(x, y, w, h) {
+  _mark(x, y, w, h) {
     const session = this._session;
-    if (!session || !session.fb || !w || !h) return;
-    const packed = new Uint8ClampedArray(w * h * 4);
-    let at = 0;
-    for (let row = 0; row < h; row++) {
-      const src = ((y + row) * session.width + x) * 4;
-      packed.set(session.fb.subarray(src, src + w * 4), at);
-      at += w * 4;
-    }
-    if (this._offCtx && this._ctx) {
-      const image = this._offCtx.createImageData(w, h);
-      image.data.set(packed);
-      this._offCtx.putImageData(image, x, y);
-      this._ctx.drawImage(this._off, 0, 0, this._view.width, this._view.height);
+    const view = this._view;
+    if (!session || !view || !w || !h) return;
+    const rect = screen.displayRect(
+      { x: x, y: y, w: w, h: h, sw: session.width, sh: session.height },
+      view,
+    );
+    const box = this._box;
+    if (!box) {
+      this._box = rect;
       return;
     }
+    const x1 = Math.min(box.x, rect.x);
+    const y1 = Math.min(box.y, rect.y);
+    const x2 = Math.max(box.x + box.w, rect.x + rect.w);
+    const y2 = Math.max(box.y + box.h, rect.y + rect.h);
+    this._box = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+  },
+
+  _flushDraw() {
+    const session = this._session;
+    const view = this._view;
+    const box = this._box;
+    if (!this._canvasReady || !session || !session.fb || !view || !box) return;
+    this._box = null;
+    const packed = screen.sample(session.fb, session.width, session.height, view, box);
+    const target = this._offCtx || this._ctx;
+    if (target && typeof target.createImageData === 'function') {
+      const image = target.createImageData(box.w, box.h);
+      image.data.set(packed);
+      target.putImageData(image, box.x, box.y);
+      if (this._off && this._ctx && target !== this._ctx) {
+        const stage = this._stage || view;
+        this._ctx.drawImage(this._off, 0, 0, stage.width, stage.height);
+      }
+      return;
+    }
+    const page = this;
     wx.canvasPutImageData({
       canvasId: 'legacy',
-      x: x,
-      y: y,
-      width: w,
-      height: h,
+      x: box.x,
+      y: box.y,
+      width: box.w,
+      height: box.h,
       data: packed,
       fail: () => {
-        if (!this._drawFailed) {
-          this._drawFailed = true;
-          this.setData({ error: t('drawing') });
+        page._box = page._box || box;
+        if (page._drawTries >= 3) {
+          page.setData({ error: t('drawing') });
+          return;
         }
+        page._drawTries += 1;
+        setTimeout(() => page._flushDraw(), 50);
       },
     });
   },

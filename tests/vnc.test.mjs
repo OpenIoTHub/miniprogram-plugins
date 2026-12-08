@@ -30,6 +30,7 @@ function load(path) {
 
 const des = load('../plugins/com.iotserv.services.vnc/utils/des.js');
 const rfb = load('../plugins/com.iotserv.services.vnc/utils/rfb.js');
+const screen = load('../plugins/com.iotserv.services.vnc/utils/screen.js');
 
 function bytes(...parts) {
   const list = parts.map((part) => (typeof part === 'string' ? Buffer.from(part) : Buffer.from(part)));
@@ -52,6 +53,23 @@ test('the pako bundle keeps its own loader so the page can start', () => {
   const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
   assert.equal(/\brequire\b/.test(code), false);
   assert.equal(typeof load('../plugins/com.iotserv.services.vnc/utils/inflate.js').createInflate, 'function');
+});
+
+test('a retina desktop is shown smaller than the canvas limit', () => {
+  const view = screen.fitSize(5120, 2880);
+  assert.ok(view.width <= 960);
+  assert.ok(view.height <= 960);
+  assert.ok(view.width * view.height <= screen.MAX_PIXELS);
+  assert.ok(view.width <= 4096 && view.height <= 4096);
+  const full = screen.displayRect(
+    { x: 0, y: 0, w: 5120, h: 2880, sw: 5120, sh: 2880 },
+    view,
+  );
+  assert.deepEqual(full, { x: 0, y: 0, w: view.width, h: view.height });
+  const fb = new Uint8Array(2 * 1 * 4);
+  fb.set([10, 20, 30, 255, 40, 50, 60, 255]);
+  const packed = screen.sample(fb, 2, 1, { width: 2, height: 1 }, { x: 0, y: 0, w: 2, h: 1 });
+  assert.deepEqual(Array.from(packed), [10, 20, 30, 255, 40, 50, 60, 255]);
 });
 
 test('DES matches the published single-block vector', () => {

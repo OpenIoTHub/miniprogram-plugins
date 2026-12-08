@@ -1,0 +1,63 @@
+'use strict';
+
+// The mini program canvas refuses a bitmap wider than 4096, or a pixel
+// upload larger than about two million pixels. A retina desktop is bigger
+// than both, so the picture shown on screen is a smaller copy of the
+// framebuffer. Pointers are still mapped onto the real desktop size.
+
+const MAX_SIDE = 960;
+const MAX_PIXELS = 960 * 540;
+
+function fitSize(width, height) {
+  const remoteWidth = width | 0;
+  const remoteHeight = height | 0;
+  if (remoteWidth <= 0 || remoteHeight <= 0) return { width: 1, height: 1 };
+  const scale = Math.min(MAX_SIDE / remoteWidth, MAX_SIDE / remoteHeight, 1);
+  let viewWidth = Math.max(1, Math.floor(remoteWidth * scale));
+  let viewHeight = Math.max(1, Math.floor(remoteHeight * scale));
+  if (viewWidth * viewHeight > MAX_PIXELS) {
+    const shrink = Math.sqrt(MAX_PIXELS / (viewWidth * viewHeight));
+    viewWidth = Math.max(1, Math.floor(viewWidth * shrink));
+    viewHeight = Math.max(1, Math.floor(viewHeight * shrink));
+  }
+  return { width: viewWidth, height: viewHeight };
+}
+
+/** Remote rectangle, in framebuffer pixels, as a rectangle of the shown picture. */
+function displayRect(remote, view) {
+  const x0 = Math.floor((remote.x * view.width) / remote.sw);
+  const y0 = Math.floor((remote.y * view.height) / remote.sh);
+  const x1 = Math.ceil(((remote.x + remote.w) * view.width) / remote.sw);
+  const y1 = Math.ceil(((remote.y + remote.h) * view.height) / remote.sh);
+  const x = Math.max(0, Math.min(view.width - 1, x0));
+  const y = Math.max(0, Math.min(view.height - 1, y0));
+  const w = Math.max(1, Math.min(view.width - x, x1 - x0));
+  const h = Math.max(1, Math.min(view.height - y, y1 - y0));
+  return { x: x, y: y, w: w, h: h };
+}
+
+/** RGBA samples of one shown rectangle. Each shown pixel copies the remote pixel under it. */
+function sample(fb, remoteWidth, remoteHeight, view, rect) {
+  const packed = new Uint8ClampedArray(rect.w * rect.h * 4);
+  for (let row = 0; row < rect.h; row++) {
+    const sy = Math.min(remoteHeight - 1, Math.floor(((rect.y + row) * remoteHeight) / view.height));
+    for (let col = 0; col < rect.w; col++) {
+      const sx = Math.min(remoteWidth - 1, Math.floor(((rect.x + col) * remoteWidth) / view.width));
+      const source = (sy * remoteWidth + sx) * 4;
+      const dest = (row * rect.w + col) * 4;
+      packed[dest] = fb[source];
+      packed[dest + 1] = fb[source + 1];
+      packed[dest + 2] = fb[source + 2];
+      packed[dest + 3] = 255;
+    }
+  }
+  return packed;
+}
+
+module.exports = {
+  MAX_SIDE: MAX_SIDE,
+  MAX_PIXELS: MAX_PIXELS,
+  fitSize: fitSize,
+  displayRect: displayRect,
+  sample: sample,
+};
