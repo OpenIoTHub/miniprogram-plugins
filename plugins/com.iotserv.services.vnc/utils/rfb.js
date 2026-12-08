@@ -637,7 +637,7 @@ function createSession(options) {
       send(msg);
     },
     clipboard(text) {
-      const bytes = ascii(text);
+      const bytes = utf8Encode(text);
       const msg = new Uint8Array(8 + bytes.length);
       msg[0] = 6;
       msg.set(put32(bytes.length), 4);
@@ -651,6 +651,30 @@ function createSession(options) {
     get ready() { return ready; },
     get failed() { return failed; },
   };
+}
+
+function utf8Encode(text) {
+  const value = String(text || '');
+  const bytes = [];
+  for (let i = 0; i < value.length; ) {
+    const code = value.codePointAt(i);
+    i += code > 0xffff ? 2 : 1;
+    if (code < 0x80) {
+      bytes.push(code);
+    } else if (code < 0x800) {
+      bytes.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
+    } else if (code < 0x10000) {
+      bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
+    } else {
+      bytes.push(
+        0xf0 | (code >> 18),
+        0x80 | ((code >> 12) & 0x3f),
+        0x80 | ((code >> 6) & 0x3f),
+        0x80 | (code & 0x3f),
+      );
+    }
+  }
+  return new Uint8Array(bytes);
 }
 
 function ascii(text) {

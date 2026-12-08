@@ -31,6 +31,8 @@ function load(path) {
 const des = load('../plugins/com.iotserv.services.vnc/utils/des.js');
 const rfb = load('../plugins/com.iotserv.services.vnc/utils/rfb.js');
 const screen = load('../plugins/com.iotserv.services.vnc/utils/screen.js');
+const touch = load('../plugins/com.iotserv.services.vnc/utils/touch.js');
+const keys = load('../plugins/com.iotserv.services.vnc/utils/keys.js');
 
 function bytes(...parts) {
   const list = parts.map((part) => (typeof part === 'string' ? Buffer.from(part) : Buffer.from(part)));
@@ -206,4 +208,103 @@ test('ZRLE solid tile', () => {
     compressed,
   ));
   assert.deepEqual(Array.from(session.fb.subarray(0, 3)), [200, 10, 20]);
+});
+
+test('a zoomed window samples that part of the desktop', () => {
+  const fb = new Uint8Array([
+    10, 0, 0, 255, 20, 0, 0, 255, 30, 0, 0, 255, 40, 0, 0, 255,
+  ]);
+  const packed = screen.sample(
+    fb, 4, 1, { width: 2, height: 1 }, { x: 0, y: 0, w: 2, h: 1 },
+    { x: 2, y: 0, w: 2, h: 1 },
+  );
+  assert.deepEqual(Array.from(packed), [30, 0, 0, 255, 40, 0, 0, 255]);
+  const view = { width: 100, height: 50 };
+  assert.equal(screen.displayRect(
+    { x: 50, y: 0, w: 50, h: 50, sw: 100, sh: 50 },
+    view,
+    { x: 0, y: 0, w: 50, h: 50 },
+  ), null);
+  assert.deepEqual(screen.displayRect(
+    { x: 0, y: 0, w: 50, h: 50, sw: 100, sh: 50 },
+    view,
+    { x: 0, y: 0, w: 50, h: 50 },
+  ), { x: 0, y: 0, w: 100, h: 50 });
+});
+
+test('the picture keeps the desktop aspect inside the stage', () => {
+  assert.deepEqual(touch.letterbox(200, 200, 200, 100), { x: 0, y: 50, width: 200, height: 100 });
+});
+
+test('a second tap close to the first hits the same remote pixel', () => {
+  const frame = { left: 0, top: 0, image: { x: 0, y: 0, width: 100, height: 50 } };
+  const pointer = touch.createTouch({ remoteWidth: 1000, remoteHeight: 500 });
+  const first = pointer.down([{ identifier: 1, clientX: 10, clientY: 10 }], frame, 1000, 1);
+  pointer.up([], [{ identifier: 1, clientX: 10, clientY: 10 }], frame);
+  const second = pointer.down([{ identifier: 2, clientX: 12, clientY: 11 }], frame, 1400, 1);
+  assert.equal(second[0].mask, touch.BUTTON.left);
+  assert.equal(second[0].x, first[0].x);
+  assert.equal(second[0].y, first[0].y);
+  pointer.up([], [{ identifier: 2, clientX: 12, clientY: 11 }], frame);
+  const third = pointer.down([{ identifier: 3, clientX: 80, clientY: 40 }], frame, 1500, 1);
+  assert.notEqual(third[0].x, first[0].x);
+});
+
+test('two fingers scroll and a pinch zooms around the fingers', () => {
+  const frame = { left: 0, top: 0, image: { x: 0, y: 0, width: 200, height: 100 } };
+  const scrolled = touch.wheelSteps(0, 25, { x: 0, y: 0 });
+  assert.deepEqual(scrolled.steps, [touch.WHEEL.down, touch.WHEEL.down]);
+  assert.equal(scrolled.pending.y, 5);
+  assert.deepEqual(touch.wheelSteps(-10, 0, null).steps, [touch.WHEEL.left]);
+
+  const pointer = touch.createTouch({ remoteWidth: 1000, remoteHeight: 500 });
+  pointer.down([
+    { identifier: 1, clientX: 10, clientY: 10 },
+    { identifier: 2, clientX: 30, clientY: 10 },
+  ], frame, 0, 1);
+  const wheeled = pointer.move([
+    { identifier: 1, clientX: 10, clientY: 40 },
+    { identifier: 2, clientX: 30, clientY: 40 },
+  ], frame);
+  assert.deepEqual(wheeled.map((action) => action.mask), [touch.WHEEL.down, touch.WHEEL.down, touch.WHEEL.down]);
+  pointer.up([], [], frame);
+
+  const zoom = touch.createTouch({ remoteWidth: 1000, remoteHeight: 500 });
+  zoom.down([
+    { identifier: 1, clientX: 80, clientY: 50 },
+    { identifier: 2, clientX: 120, clientY: 50 },
+  ], frame, 0, 1);
+  const zoomed = zoom.move([
+    { identifier: 1, clientX: 40, clientY: 50 },
+    { identifier: 2, clientX: 160, clientY: 50 },
+  ], frame);
+  assert.equal(zoomed[0].type, 'viewport');
+  assert.ok(Math.abs(zoomed[0].viewport.zoom - 3) < 1e-6);
+  assert.ok(Math.abs(zoomed[0].viewport.x + zoomed[0].viewport.w / 2 - 500) < 1);
+  assert.ok(Math.abs(zoomed[0].viewport.y + zoomed[0].viewport.h / 2 - 250) < 1);
+  zoom.up([], [], frame);
+  zoom.setButton('move');
+  const before = zoom.viewport.x;
+  zoom.down([{ identifier: 3, clientX: 100, clientY: 50 }], frame, 5000, 1);
+  const panned = zoom.move([{ identifier: 3, clientX: 140, clientY: 50 }], frame);
+  assert.equal(panned[0].type, 'viewport');
+  assert.ok(panned[0].viewport.x < before);
+  assert.equal(touch.panViewport({ x: 0, y: 0, w: 100, h: 50, zoom: 2 }, 200, 100, -50, 0).x, 0);
+});
+
+test('typed characters use web keysyms and clipboard is utf-8', () => {
+  assert.equal(keys.keysymOf('A'), 65);
+  assert.equal(keys.keysymOf('a'), 97);
+  assert.equal(keys.keysymOf('你'), 0x01000000 | '你'.codePointAt(0));
+  assert.deepEqual(keys.keysymsOf('A你'), [65, 0x01004f60]);
+  const chord = keys.ctrlAltDel({ ctrl: true, alt: false });
+  assert.deepEqual(chord[2], [keys.KEY.del, true]);
+  assert.deepEqual(chord[chord.length - 1], [keys.KEY.ctrl, true]);
+
+  const session = rfb.createSession({});
+  session.clipboard('A你');
+  const reply = session.takeOutput();
+  assert.equal(reply[0], 6);
+  assert.equal((reply[4] << 24) | (reply[5] << 16) | (reply[6] << 8) | reply[7], 4);
+  assert.deepEqual(Array.from(reply.subarray(8)), [0x41, 0xe4, 0xbd, 0xa0]);
 });

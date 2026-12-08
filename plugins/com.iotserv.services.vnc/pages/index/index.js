@@ -1,9 +1,9 @@
 const oih = require('../../utils/oih.js');
 const rfb = require('../../utils/rfb.js');
 const screen = require('../../utils/screen.js');
+const touch = require('../../utils/touch.js');
+const keys = require('../../utils/keys.js');
 const text = require('../../utils/text.js');
-
-const KEY = { ctrl: 0xffe3, alt: 0xffe9, shift: 0xffe1 };
 
 function t(key) {
   return oih.localize(text.texts[key]);
@@ -28,17 +28,29 @@ Page({
     fbWidth: 1,
     fbHeight: 1,
     typed: '',
+    boxStyle: '',
+    mouse: 'left',
+    extraOn: false,
     ctrlOn: false,
     altOn: false,
     shiftOn: false,
-    rightOn: false,
+    winOn: false,
     passwordLabel: '',
     connectLabel: '',
     ctrlLabel: '',
     altLabel: '',
     shiftLabel: '',
+    winLabel: '',
+    moveLabel: '',
+    leftLabel: '',
+    middleLabel: '',
     rightLabel: '',
+    tabLabel: '',
+    escLabel: '',
+    cadLabel: '',
+    extraLabel: '',
     pasteLabel: '',
+    disconnectLabel: '',
     typeLabel: '',
   },
 
@@ -46,7 +58,8 @@ Page({
     this._socket = null;
     this._session = null;
     this._ctx = null;
-    this._mods = { ctrl: false, alt: false, shift: false };
+    this._mods = { ctrl: false, alt: false, shift: false, win: false };
+    this._button = 'left';
     this._typed = '';
     oih
       .ready(query)
@@ -59,8 +72,17 @@ Page({
           ctrlLabel: t('ctrl'),
           altLabel: t('alt'),
           shiftLabel: t('shift'),
+          winLabel: t('win'),
+          moveLabel: t('move'),
+          leftLabel: t('left'),
+          middleLabel: t('middle'),
           rightLabel: t('right'),
+          tabLabel: t('tab'),
+          escLabel: t('esc'),
+          cadLabel: t('cad'),
+          extraLabel: t('extra'),
           pasteLabel: t('paste'),
+          disconnectLabel: t('disconnect'),
           typeLabel: t('type'),
         });
       })
@@ -93,6 +115,12 @@ Page({
       password: this.data.password,
       onResize(w, h) {
         page._view = screen.fitSize(w, h);
+        page._touch = touch.createTouch({
+          remoteWidth: w,
+          remoteHeight: h,
+          button: page._button || 'left',
+        });
+        page._viewport = page._touch.viewport;
         page._mark(0, 0, w, h);
       },
       onFrame(x, y, w, h) {
@@ -206,11 +234,66 @@ Page({
       // canvas copies it while it is still empty, and a still desktop never
       // sends another frame to try again.
       page._paintAll();
+      page._layout();
       setTimeout(() => {
         if (page._canvasReady) page._paintAll();
       }, 80);
       page._refresh();
     });
+  },
+
+  _layout(done) {
+    const page = this;
+    const query = wx.createSelectorQuery();
+    query.select('#stage').boundingClientRect();
+    query.select(this.data.legacy ? '#legacy' : '#screen').boundingClientRect();
+    query.exec((res) => {
+      const stage = res && res[0];
+      const canvas = res && res[1];
+      if (stage && stage.width) page._stage = stage;
+      if (canvas && canvas.width) page._rect = canvas;
+      const session = page._session;
+      if (!page.data.legacy && stage && stage.width > 0 && stage.height > 0 && session && session.width) {
+        const box = touch.letterbox(stage.width, stage.height, session.width, session.height);
+        page._image = box;
+        const style = 'left:' + box.x + 'px;top:' + box.y + 'px;width:' + box.width + 'px;height:' + box.height + 'px;';
+        if (style !== page.data.boxStyle) page.setData({ boxStyle: style });
+      }
+      if (done) done();
+    });
+  },
+
+  _frame() {
+    if (!this.data.legacy && this._stage && this._image) {
+      return { left: this._stage.left, top: this._stage.top, image: this._image };
+    }
+    const rect = this._rect;
+    if (!rect || !rect.width || !rect.height) return null;
+    return {
+      left: rect.left,
+      top: rect.top,
+      image: { x: 0, y: 0, width: rect.width, height: rect.height },
+    };
+  },
+
+  _ratio() {
+    if (this._pixelRatio) return this._pixelRatio;
+    let ratio = 1;
+    try {
+      const info = wx.getSystemInfoSync();
+      ratio = info && info.pixelRatio ? info.pixelRatio : 1;
+    } catch (error) {
+      ratio = 1;
+    }
+    this._pixelRatio = ratio;
+    return ratio;
+  },
+
+  _viewportForDraw() {
+    const session = this._session;
+    const viewport = this._viewport;
+    if (!session || !viewport || viewport.zoom <= 1) return null;
+    return viewport;
   },
 
   _mark(x, y, w, h) {
@@ -220,7 +303,9 @@ Page({
     const rect = screen.displayRect(
       { x: x, y: y, w: w, h: h, sw: session.width, sh: session.height },
       view,
+      this._viewportForDraw(),
     );
+    if (!rect) return;
     const box = this._box;
     if (!box) {
       this._box = rect;
@@ -268,7 +353,9 @@ Page({
   },
 
   _put(ctx, session, view, tile) {
-    const packed = screen.sample(session.fb, session.width, session.height, view, tile);
+    const packed = screen.sample(
+      session.fb, session.width, session.height, view, tile, this._viewportForDraw(),
+    );
     const image = ctx.createImageData(tile.w, tile.h);
     image.data.set(packed);
     ctx.putImageData(image, tile.x, tile.y);
@@ -278,7 +365,9 @@ Page({
     const page = this;
     for (let i = 0; i < parts.length; i++) {
       const tile = parts[i];
-      const packed = screen.sample(session.fb, session.width, session.height, view, tile);
+      const packed = screen.sample(
+        session.fb, session.width, session.height, view, tile, page._viewportForDraw(),
+      );
       wx.canvasPutImageData({
         canvasId: 'legacy',
         x: tile.x,
@@ -299,64 +388,87 @@ Page({
     }
   },
 
-  _point(touch) {
+  _apply(actions) {
     const session = this._session;
-    if (!session) return { x: 0, y: 0 };
-    const query = this._rect;
-    const width = query && query.width ? query.width : session.width;
-    const height = query && query.height ? query.height : session.height;
-    const left = query ? query.left : 0;
-    const top = query ? query.top : 0;
-    const x = Math.floor(((touch.clientX - left) / width) * session.width);
-    const y = Math.floor(((touch.clientY - top) / height) * session.height);
-    return {
-      x: Math.max(0, Math.min(session.width - 1, x)),
-      y: Math.max(0, Math.min(session.height - 1, y)),
-    };
-  },
-
-  _measure(done) {
-    const query = wx.createSelectorQuery();
-    query.select(this.data.legacy ? '#legacy' : '#screen').boundingClientRect((rect) => {
-      this._rect = rect;
-      if (done) done();
-    }).exec();
-  },
-
-  _pointer(touch, mask) {
-    const point = this._point(touch);
-    this._session.pointer(point.x, point.y, mask);
+    if (!session || !actions || !actions.length) return;
+    let paint = false;
+    for (let i = 0; i < actions.length; i++) {
+      const action = actions[i];
+      if (action.type === 'pointer') {
+        session.pointer(action.x, action.y, action.mask);
+      } else if (action.type === 'wheel') {
+        session.pointer(action.x, action.y, action.mask);
+        session.pointer(action.x, action.y, 0);
+      } else if (action.type === 'viewport') {
+        this._viewport = action.viewport;
+        paint = true;
+      }
+    }
     this._flush();
+    if (paint) this._paintAll();
   },
 
   onDown(event) {
-    const touch = event.touches[0];
-    this._measure(() => this._pointer(touch, this.data.rightOn ? 4 : 1));
+    const touches = event.touches || [];
+    const now = Date.now();
+    const ratio = this._ratio();
+    this._layout(() => {
+      const pointer = this._touch;
+      const frame = this._frame();
+      if (!pointer || !frame) return;
+      this._apply(pointer.down(touches, frame, now, ratio));
+    });
   },
 
   onMove(event) {
-    if (!event.touches.length) return;
-    this._pointer(event.touches[0], this.data.rightOn ? 4 : 1);
+    const pointer = this._touch;
+    const frame = this._frame();
+    if (!pointer || !frame || !event.touches || !event.touches.length) return;
+    this._apply(pointer.move(event.touches, frame));
   },
 
   onUp(event) {
-    const touch = (event.changedTouches && event.changedTouches[0]) || { clientX: 0, clientY: 0 };
-    this._pointer(touch, 0);
+    const pointer = this._touch;
+    const frame = this._frame();
+    if (!pointer || !frame) return;
+    this._apply(pointer.up(event.touches || [], event.changedTouches || [], frame));
   },
 
-  onRight() {
-    this.setData({ rightOn: !this.data.rightOn });
+  onMouse(event) {
+    const name = event.currentTarget.dataset.mouse;
+    if (touch.BUTTON[name] === undefined) return;
+    this._button = name;
+    if (this._touch) this._touch.setButton(name);
+    this.setData({ mouse: name });
+  },
+
+  onExtra() {
+    this.setData({ extraOn: !this.data.extraOn });
   },
 
   onMod(event) {
     const name = event.currentTarget.dataset.key;
+    if (keys.KEY[name] === undefined || !this._session) return;
     const down = !this._mods[name];
     this._mods[name] = down;
-    this._session.key(KEY[name], down);
+    this._session.key(keys.KEY[name], down);
     this._flush();
     const patch = {};
     patch[name + 'On'] = down;
     this.setData(patch);
+  },
+
+  onTapKey(event) {
+    const name = event.currentTarget.dataset.key;
+    if (keys.KEY[name] === undefined) return;
+    this._tap(keys.KEY[name]);
+  },
+
+  onCad() {
+    if (!this._session) return;
+    const events = keys.ctrlAltDel(this._mods);
+    for (let i = 0; i < events.length; i++) this._session.key(events[i][0], events[i][1]);
+    this._flush();
   },
 
   onType(event) {
@@ -365,34 +477,61 @@ Page({
     this._typed = value;
     this.setData({ typed: value });
     if (value.length < previous.length) {
-      this._tap(0xff08);
+      const removed = previous.length - value.length;
+      for (let i = 0; i < removed; i++) this._tap(keys.KEY.backspace);
       return;
     }
-    const added = value.slice(previous.length);
-    for (let i = 0; i < added.length; i++) this._tap(added.charCodeAt(i));
+    const symbols = keys.keysymsOf(value.slice(previous.length));
+    for (let i = 0; i < symbols.length; i++) this._tap(symbols[i]);
   },
 
   onEnter() {
-    this._tap(0xff0d);
+    this._tap(keys.KEY.enter);
     this._typed = '';
     this.setData({ typed: '' });
   },
 
   _tap(keysym) {
+    if (!this._session) return;
     this._session.key(keysym, true);
     this._session.key(keysym, false);
     this._flush();
   },
 
   onPaste() {
+    const page = this;
     wx.getClipboardData({
       success: (result) => {
         const value = result.data || '';
-        if (!value || !this._session) return;
-        this._session.clipboard(value);
-        for (let i = 0; i < value.length; i++) this._session.key(value.charCodeAt(i), true), this._session.key(value.charCodeAt(i), false);
-        this._flush();
+        if (!value || !page._session) return;
+        page._session.clipboard(value);
+        const symbols = keys.keysymsOf(value);
+        for (let i = 0; i < symbols.length; i++) {
+          page._session.key(symbols[i], true);
+          page._session.key(symbols[i], false);
+        }
+        page._flush();
       },
+    });
+  },
+
+  onDisconnect() {
+    this._close();
+    this._canvasReady = false;
+    this._shown = false;
+    this._touch = null;
+    this._mods = { ctrl: false, alt: false, shift: false, win: false };
+    this._typed = '';
+    this.setData({
+      phase: 'login',
+      busy: false,
+      error: '',
+      typed: '',
+      extraOn: false,
+      ctrlOn: false,
+      altOn: false,
+      shiftOn: false,
+      winOn: false,
     });
   },
 });
