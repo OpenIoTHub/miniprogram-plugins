@@ -69,6 +69,22 @@ test('a runtime without Web Crypto can still fill random bytes', () => {
   assert.deepEqual(calls, [4]);
 });
 
+test('host key base64 does not need Buffer or btoa', () => {
+  const encode = vm.runInNewContext(`(${ssh.base64.toString()})`);
+  const samples = [
+    new Uint8Array([]),
+    new Uint8Array([0]),
+    new Uint8Array([0xff]),
+    new Uint8Array([0xff, 0xee]),
+    new Uint8Array([0xff, 0xee, 0xdd]),
+    Uint8Array.from({ length: 32 }, (_, i) => i * 7 + 3),
+  ];
+  for (const sample of samples) {
+    assert.equal(encode(sample), Buffer.from(sample).toString('base64'));
+  }
+  assert.equal(ssh.base64(new Uint8Array([0xff, 0xee, 0xdd])).replace(/=+$/, ''), '/+7d');
+});
+
 test('the terminal wraps a prompt and a reply', () => {
   const screen = term.createTerm(8, 3);
   screen.write('ready\r\n$ ');

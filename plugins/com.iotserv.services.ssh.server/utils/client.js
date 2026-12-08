@@ -620,14 +620,33 @@ function decode(bytes) {
   return wire.latin1(bytes);
 }
 
+// The logic runtime has neither Node's Buffer nor the browser's btoa.
+// The host-key fingerprint is encoded here.
 function b64(bytes) {
-  let text = '';
-  for (let i = 0; i < bytes.length; i++) text += String.fromCharCode(bytes[i]);
-  if (typeof btoa !== 'undefined') return btoa(text);
-  return Buffer.from(bytes).toString('base64');
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  let out = '';
+  let i = 0;
+  while (i + 2 < bytes.length) {
+    const n = (bytes[i] << 16) | (bytes[i + 1] << 8) | bytes[i + 2];
+    out += alphabet[(n >>> 18) & 63];
+    out += alphabet[(n >>> 12) & 63];
+    out += alphabet[(n >>> 6) & 63];
+    out += alphabet[n & 63];
+    i += 3;
+  }
+  if (i < bytes.length) {
+    let rest = bytes[i] << 16;
+    if (i + 1 < bytes.length) rest |= bytes[i + 1] << 8;
+    out += alphabet[(rest >>> 18) & 63];
+    out += alphabet[(rest >>> 12) & 63];
+    out += i + 1 < bytes.length ? alphabet[(rest >>> 6) & 63] : '=';
+    out += '=';
+  }
+  return out;
 }
 
 module.exports = {
   createClient: createClient,
   VERSION: VERSION,
+  base64: b64,
 };
