@@ -6,6 +6,7 @@ import { basename, dirname, join } from 'node:path';
 
 import { PNG } from 'pngjs';
 
+import { libraryCopyProblems } from './libs.mjs';
 import { bundleMcpFiles } from './mcp_bundle.mjs';
 import {
   appIdOf,
@@ -189,6 +190,7 @@ export async function readPlugin(directory) {
     }
   }
   problems.push(...(await helperProblems(files)));
+  problems.push(...(await libraryCopyProblems(files)));
   if (declaration.mcp) problems.push(...(await mcpProblems(files, declaration.mcp)));
   return result;
 }
