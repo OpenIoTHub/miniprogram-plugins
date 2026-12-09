@@ -15,6 +15,9 @@ var STARTUP = 0x40;
 var STATE = 0xc0;
 var ANNOUNCE = 0xc1;
 var INCOMING = 0x81;
+var NV_READ = 0x08;
+var NV_ACTIVE_KEY = 0x003a;
+var NV_PAN_ID = 0x0083;
 var STARTUP_STATUS = ['restored', 'new network', 'not started'];
 // Z-Stack devStates_t, in order.
 var DEVICE_STATE = [
@@ -44,6 +47,25 @@ function ping() {
 
 function version() {
   return encode(SREQ, SYS, VERSION);
+}
+
+/** SYS_OSAL_NV_READ. `id` is the item, `offset` how far into it. */
+function nvRead(id, offset) {
+  return encode(SREQ, SYS, NV_READ, new Uint8Array([id & 0xff, (id >> 8) & 0xff, (offset || 0) & 0xff]));
+}
+
+/** The value of a successful NV read, or null. */
+function nvValue(data) {
+  if (!data || data.length < 2 || data[0] !== 0) return null;
+  var length = data[1];
+  if (data.length < 2 + length) return null;
+  return data.subarray(2, 2 + length);
+}
+
+/** `{ sequence, key }` from ZCD_NV_NWK_ACTIVE_KEY_INFO. The first byte is the sequence. */
+function activeKey(value) {
+  if (!value || value.length < 17) return null;
+  return { sequence: value[0], key: hexBytes(value, 1, 16) };
 }
 
 /** ZDO_STARTUP_FROM_APP. `delay` is a 16-bit start delay, in milliseconds. */
@@ -98,11 +120,7 @@ function dataRequest(destination, destinationEndpoint, sourceEndpoint, cluster, 
 /** `{ nwk, eui, capability }` from ZDO_END_DEVICE_ANNCE_IND. `eui` is most-significant byte first. */
 function announce(data) {
   if (!data || data.length < 13) return null;
-  var eui = '';
-  for (var i = 11; i >= 4; i--) {
-    var value = data[i];
-    eui += HEX.charAt((value >> 4) & 15) + HEX.charAt(value & 15);
-  }
+  var eui = hexBytes(data, 4, 8).match(/../g).reverse().join('');
   return { nwk: data[2] | (data[3] << 8), eui: eui, capability: data[12] };
 }
 
@@ -120,6 +138,15 @@ function incoming(data) {
 }
 
 var HEX = '0123456789abcdef';
+
+function hexBytes(bytes, start, length) {
+  var text = '';
+  for (var i = 0; i < length; i++) {
+    var value = bytes[start + i];
+    text += HEX.charAt((value >> 4) & 15) + HEX.charAt(value & 15);
+  }
+  return text;
+}
 
 /** Capabilities from a SYS_PING response, or null. */
 function capabilities(data) {
@@ -202,6 +229,9 @@ module.exports = {
   AF: AF,
   ANNOUNCE: ANNOUNCE,
   INCOMING: INCOMING,
+  NV_READ: NV_READ,
+  NV_ACTIVE_KEY: NV_ACTIVE_KEY,
+  NV_PAN_ID: NV_PAN_ID,
   STARTUP_STATUS: STARTUP_STATUS,
   DEVICE_STATE: DEVICE_STATE,
   encode: encode,
@@ -212,6 +242,9 @@ module.exports = {
   dataRequest: dataRequest,
   announce: announce,
   incoming: incoming,
+  nvRead: nvRead,
+  nvValue: nvValue,
+  activeKey: activeKey,
   capabilities: capabilities,
   versionInfo: versionInfo,
   createParser: createParser,

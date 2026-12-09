@@ -42,6 +42,10 @@ function networkTarget() {
   return { host, port: ezsp.socketPort(endpoint.remotePort) };
 }
 
+function hexBytes(bytes) {
+  return Array.from(bytes).map((value) => value.toString(16).padStart(2, '0')).join('');
+}
+
 function baudOf(port) {
   const vid = String(port.vid || '').toLowerCase();
   const pid = String(port.pid || '').toLowerCase();
@@ -196,6 +200,10 @@ Page({
         if (message) this.applyMessage(message.source, message.sourceEndpoint, message.profile, message.cluster, message.asdu);
         continue;
       }
+      if (frame.command === deconz.READ_PARAMETER && frame.status === 0) {
+        this.onDeconzParameter(deconz.parameter(frame.payload));
+        continue;
+      }
       if (frame.command === deconz.DEVICE_STATE || frame.command === deconz.CHANGE_NETWORK) {
         if (frame.status === 0) this.onDeconzState(frame);
         continue;
@@ -215,6 +223,7 @@ Page({
     if (!frame.payload.length) return;
     const name = deconz.networkState(frame.payload[0]);
     this.setData({ deconzState: name, status: 'deCONZ ' + name });
+    if (name === 'connected') this.fetchDeconzKey();
     if (frame.payload[0] & 0x08) {
       this.deconzSeq = ((this.deconzSeq || 1) + 1) & 0xff;
       this.port.write(deconz.readData(this.deconzSeq));
@@ -224,7 +233,7 @@ Page({
     const frames = this.znpParser.push(chunk);
     for (let i = 0; i < frames.length; i++) {
       const frame = frames[i];
-      if (frame.subsystem !== 1 && frame.subsystem !== znp.ZDO) continue;
+      if (frame.subsystem !== 1 && frame.subsystem !== znp.ZDO && frame.subsystem !== znp.AF) continue;
       if (frame.command === znp.PING) {
         this.saw = true;
         this.port.write(znp.version());
@@ -246,7 +255,9 @@ Page({
       if (frame.subsystem === znp.ZDO && frame.command === znp.STATE && frame.data.length) {
         const name = znp.DEVICE_STATE[frame.data[0]] || String(frame.data[0]);
         this.setData({ status: 'ZNP ' + name });
+        if (frame.data[0] === 6 || frame.data[0] === 7 || frame.data[0] === 9) this.fetchZnpKey();
       }
+      if (frame.subsystem === 1 && frame.command === znp.NV_READ) this.onNv(frame.data);
       if (frame.subsystem === znp.ZDO && frame.command === znp.ANNOUNCE) {
         const device = znp.announce(frame.data);
         if (!device) continue;
@@ -321,6 +332,48 @@ Page({
       else this.setData({ busy: false, error: '0x' + status.toString(16) });
     }
   },
+  fetchZnpKey() {
+    if (this.keyAsked || !this.port) return;
+    this.keyAsked = true;
+    this.network = {};
+    this.nvNext = 'key';
+    this.port.write(znp.nvRead(znp.NV_ACTIVE_KEY, 0));
+  },
+  onNv(data) {
+    const value = znp.nvValue(data);
+    if (this.nvNext === 'key') {
+      const key = znp.activeKey(value);
+      if (key) this.noteNetwork({ status: 0, key: key.key, sequence: key.sequence });
+      this.nvNext = 'pan';
+      this.port.write(znp.nvRead(znp.NV_PAN_ID, 0));
+      return;
+    }
+    if (value && value.length >= 2) this.noteNetwork({ status: 0, panId: value[0] | (value[1] << 8) });
+  },
+  fetchDeconzKey() {
+    if (this.keyAsked || !this.port) return;
+    this.keyAsked = true;
+    this.network = {};
+    [deconz.PARAM_KEY, deconz.PARAM_PAN, deconz.PARAM_CHANNEL, deconz.PARAM_EXTENDED_PAN, deconz.PARAM_COUNTER].forEach((id) => {
+      this.deconzSeq = ((this.deconzSeq || 1) + 1) & 0xff;
+      this.port.write(deconz.readParameter(this.deconzSeq, id));
+    });
+  },
+  onDeconzParameter(item) {
+    if (!item) return;
+    if (item.id === deconz.PARAM_KEY && item.value.length >= 16) {
+      this.noteNetwork({ status: 0, key: hexBytes(item.value.subarray(0, 16)) });
+    } else if (item.id === deconz.PARAM_PAN && item.value.length >= 2) {
+      this.noteNetwork({ status: 0, panId: item.value[0] | (item.value[1] << 8) });
+    } else if (item.id === deconz.PARAM_CHANNEL && item.value.length) {
+      this.noteNetwork({ status: 0, channel: item.value[0] });
+    } else if (item.id === deconz.PARAM_EXTENDED_PAN && item.value.length >= 8) {
+      this.noteNetwork({ status: 0, extendedPanId: hexBytes(item.value.subarray(0, 8)) });
+    } else if (item.id === deconz.PARAM_COUNTER && item.value.length >= 4) {
+      const counter = (item.value[0] | (item.value[1] << 8) | (item.value[2] << 16) | (item.value[3] << 24)) >>> 0;
+      this.noteNetwork({ status: 0, frameCounter: counter });
+    }
+  },
   fetchKey() {
     if (this.keyAsked || !this.port || !this.ncp) return;
     this.keyAsked = true;
@@ -335,7 +388,7 @@ Page({
     Object.keys(part).forEach((key) => {
       if (key !== 'status') this.network[key] = part[key];
     });
-    if (!this.network.key || this.network.panId === undefined) return;
+    if (!this.network.key) return;
     this.link.config.set('network', {
       key: this.network.key,
       sequence: this.network.sequence,
@@ -344,8 +397,9 @@ Page({
       channel: this.network.channel,
       extendedPanId: this.network.extendedPanId,
     }).catch(() => {});
-    const label = networkText[2];
-    this.setData({ status: (label ? oih.localize(label) : '') + this.data.t.saved });
+    if (this.data.status.indexOf(this.data.t.saved) < 0) {
+      this.setData({ status: this.data.status + this.data.t.saved });
+    }
   },
   remember(eui, nwk, endpoint) {
     let model = this.models[eui];

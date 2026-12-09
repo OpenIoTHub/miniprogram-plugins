@@ -14,6 +14,12 @@ var DEVICE_STATE = 0x07;
 var CHANGE_NETWORK = 0x08;
 var DATA_INDICATION = 0x17;
 var DATA_REQUEST = 0x12;
+var READ_PARAMETER = 0x0a;
+var PARAM_PAN = 0x05;
+var PARAM_EXTENDED_PAN = 0x08;
+var PARAM_KEY = 0x18;
+var PARAM_CHANNEL = 0x1c;
+var PARAM_COUNTER = 0x27;
 var STATE_CHANGED = 0x0e;
 var NETWORK = ['offline', 'joining', 'connected', 'leaving'];
 
@@ -71,6 +77,19 @@ function command(id, sequence, payload) {
   body[6] = (extra >> 8) & 0xff;
   if (extra) body.set(payload, 7);
   return finish(body);
+}
+
+/** READ_PARAMETER. `id` is one entry from the parameter table, such as 0x18 for the network key. */
+function readParameter(sequence, id) {
+  return command(READ_PARAMETER, sequence, new Uint8Array([id & 0xff]));
+}
+
+/** `{ id, value }` from a successful read-parameter payload, or null. */
+function parameter(payload) {
+  if (!payload || payload.length < 3) return null;
+  var declared = payload[0] | (payload[1] << 8);
+  if (declared < 1 || payload.length < 2 + declared) return null;
+  return { id: payload[2], value: payload.subarray(3, 2 + declared) };
 }
 
 /** Ask for the next received APS frame. */
@@ -223,6 +242,12 @@ module.exports = {
   CHANGE_NETWORK: CHANGE_NETWORK,
   DATA_INDICATION: DATA_INDICATION,
   DATA_REQUEST: DATA_REQUEST,
+  READ_PARAMETER: READ_PARAMETER,
+  PARAM_PAN: PARAM_PAN,
+  PARAM_EXTENDED_PAN: PARAM_EXTENDED_PAN,
+  PARAM_KEY: PARAM_KEY,
+  PARAM_CHANNEL: PARAM_CHANNEL,
+  PARAM_COUNTER: PARAM_COUNTER,
   STATE_CHANGED: STATE_CHANGED,
   NETWORK: NETWORK,
   versionRequest: versionRequest,
@@ -230,6 +255,8 @@ module.exports = {
   changeNetwork: changeNetwork,
   networkState: networkState,
   readData: readData,
+  readParameter: readParameter,
+  parameter: parameter,
   apsRequest: apsRequest,
   indication: indication,
   firmware: firmware,
