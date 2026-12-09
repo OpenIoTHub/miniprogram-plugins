@@ -2,7 +2,7 @@
 
 declare namespace OihLink {
   type Channel = 'tcp' | 'datagram' | 'ble' | 'serial' | 'mdns';
-  type Feature = 'tls' | 'ble' | 'serial' | 'multicast' | 'random';
+  type Feature = 'tls' | 'ble' | 'serial' | 'multicast' | 'random' | 'datagram-port';
   type Data = string | ArrayBuffer | ArrayBufferView | number[];
 
   /** `link` of the launch context. */
@@ -69,6 +69,8 @@ declare namespace OihLink {
   }
 
   interface DatagramChannel {
+    /** The local port bound with `{ port }`, or null when the app picked one. */
+    port: number | null;
     send(host: string, port: number, data: Data): void;
     onMessage(listener: (datagram: Datagram) => void): void;
     onClose(listener: (result: {}) => void): void;
@@ -284,8 +286,12 @@ declare namespace OihLink {
      * `bad_request`); through a gateway the source is '0.0.0.0' port 0.
      * Needs `requires.host: ["link-multicast"]`; an older app fails with
      * `unsupported`, a gateway without the capability `multicast` too.
+     * `port`: bind that local UDP port (1–65535). `channel.port` is that port.
+     * An older app, or a gateway whose datagram capability has no `bind`,
+     * fails with `unsupported`; a port already taken fails with `busy`.
+     * `listen` and `port` together fail with `bad_request`.
      */
-    datagram(options?: { listen?: string }): Promise<DatagramChannel>;
+    datagram(options?: { listen?: string; port?: number }): Promise<DatagramChannel>;
     /** The gateway's Bluetooth, or the phone's own on the local network (Android). */
     ble(): Promise<BleChannel>;
     serial: Serial;

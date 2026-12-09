@@ -128,7 +128,12 @@ r.u8(); r.u16(); r.varint(); r.text(2);
 stream readers, written over TCP so they work where the container's own
 `wx.request` and `wx.connectSocket` cannot: on other hosts of the gateway's
 network (through the link), for `ws://` without TLS, with Digest
-authentication and with keep-alive. No TLS.
+authentication and with keep-alive. `tls` on `request`, `json`, `tcp` and
+`webSocket` (the same value as `link.tcp`) makes the app the TLS client, so
+HTTPS and `wss` go through the link; the container itself has no TLS. A
+request with `tls` and no `port` uses 443, and its `Host` header leaves that
+port out. An app without `link.supports('tls')` fails the connection with
+`unsupported` before anything is sent.
 
 ```js
 var oih = require('../../utils/oih.js');

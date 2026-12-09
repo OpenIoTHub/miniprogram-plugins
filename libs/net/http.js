@@ -36,9 +36,10 @@ function encodeQuery(query) {
   return parts.join('&');
 }
 
-function hostHeader(host, port) {
+function hostHeader(host, port, secure) {
   var name = host.indexOf(':') >= 0 && host.charAt(0) !== '[' ? '[' + host + ']' : host;
-  return port === 80 ? name : name + ':' + port;
+  if ((secure && port === 443) || (!secure && port === 80)) return name;
+  return name + ':' + port;
 }
 
 // ------------------------------------------------------------- the answer
@@ -309,6 +310,8 @@ ResponseParser.prototype.reusable = function () {
  * true), `maxSockets` per host (default 2), `idleTimeout` (ms a kept
  * connection waits, default 4000), `maxBytes` (largest body, default 16 MiB),
  * `headers` (sent with every request), `auth` ({ username, password }).
+ * A request's `tls` is the same value as `link.tcp`'s: the app makes the TLS
+ * connection and the request is plaintext on it. The default port is then 443.
  */
 function Client(link, options) {
   var settings = options || {};
@@ -357,6 +360,7 @@ Client.prototype.acquire = function (target, job, fresh) {
       var connection = transport.connect(self.link, target.host, target.port, {
         route: target.route,
         timeout: target.timeout,
+        tls: target.tls,
       });
       resolve({ connection: connection, reused: false });
     }
@@ -416,7 +420,8 @@ Client.prototype.next = function (pool) {
 Client.prototype.prepare = function (options) {
   var settings = options || {};
   var host = settings.host;
-  var port = settings.port === undefined ? 80 : settings.port;
+  var secure = transport.hasTlsOption(settings.tls);
+  var port = settings.port === undefined ? (secure ? 443 : 80) : settings.port;
   if (typeof host !== 'string' || host === '' || /[\s\/]/.test(host)) {
     throw NetError('bad_request', 'host is a name or an address');
   }
@@ -491,11 +496,13 @@ Client.prototype.prepare = function (options) {
     keepAlive: settings.keepAlive === undefined ? this.keepAlive : settings.keepAlive !== false,
     timeout: settings.timeout > 0 ? settings.timeout : this.timeout,
     maxBytes: settings.maxBytes > 0 ? settings.maxBytes : this.maxBytes,
+    tls: secure ? settings.tls : undefined,
     target: {
-      key: route + '|' + host + '|' + port,
+      key: route + '|' + host + '|' + port + (secure ? '|tls' : ''),
       host: host,
       port: port,
       route: route,
+      tls: secure ? settings.tls : undefined,
       timeout: settings.timeout > 0 ? settings.timeout : this.timeout,
     },
   };
@@ -503,7 +510,7 @@ Client.prototype.prepare = function (options) {
 
 function serialize(request, authorization) {
   var lines = [request.method + ' ' + request.path + ' HTTP/1.1'];
-  if (!request.hasHost) lines.push('Host: ' + hostHeader(request.host, request.port));
+  if (!request.hasHost) lines.push('Host: ' + hostHeader(request.host, request.port, transport.hasTlsOption(request.tls)));
   for (var i = 0; i < request.headers.length; i++) {
     lines.push(request.headers[i][0] + ': ' + request.headers[i][1]);
   }

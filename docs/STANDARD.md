@@ -209,7 +209,7 @@ icon.png              the icon named by the declaration
 | `match.serial` | no | Discovery. Up to 32 `{ "vid", "pid", "manufacturer"?, "description"? }` of USB serial adapters on the gateway; ids are four lower-case hex digits. |
 | `match.broadcast` | no | Discovery. Up to 8 `{ "port", "payload", "address"? }`: a UDP probe (hex) the host sends to `255.255.255.255` or a multicast group. |
 | `requires.txt` | no | TXT keys the endpoint must have. |
-| `requires.host` | no | Features the host must have: `link`, `link-tls`, `link-ble`, `link-serial`, `link-multicast` (4.4). A host that lacks one asks the user to update the app instead of opening the mini program. |
+| `requires.host` | no | Features the host must have: `link`, `link-tls`, `link-ble`, `link-serial`, `link-multicast`, `link-datagram-port` (4.4). A host that lacks one asks the user to update the app instead of opening the mini program. |
 | `permissions.ports` | no | Up to 16 other TCP ports of the same device: `[8081, 23]`. |
 | `permissions.internet` | no | Up to 16 origins on the internet: `https://api.example.com`, `wss://*.example.com`. |
 | `permissions.network` | no | Channels of the link (4.4): any of `tcp`, `datagram`, `ble`, `serial`, `mdns`. |
@@ -476,6 +476,7 @@ answers 204 with CORS headers.
 | `CONNECT host:port` | `tcp` | `200`, then the bytes of a TCP connection to `host:port` in the gateway's network; with `OIH-TLS`, the plaintext of a TLS connection the host made on it (below). |
 | `GET /v1/datagram` with `Upgrade: oih-datagram` | `datagram` | `101`, then datagram frames both ways: `[u16 N][family 4 or 6][address][u16 port][payload]`, big-endian, as the gateway protocol's `datagram`. One UDP socket per launch; broadcast and multicast targets work when the capability says so. |
 | `GET /v1/datagram?listen=<group>:<port>` with `Upgrade: oih-datagram` | `datagram` | `101` with `OIH-Datagram-Listen: <group>:<port>`, then the same frames from the host to the mini program only: what is sent to that IPv4 multicast group (224.0.0.0/4) and port (for example Shelly CoIoT on `224.0.1.187:5683`). Frames from the mini program are read and dropped. Through a gateway (its `ListenMulticastUDP`) the source is not known and is `0.0.0.0` port `0`; on the phone's own network it is the sender. |
+| `GET /v1/datagram?port=<1..65535>` with `Upgrade: oih-datagram` | `datagram` | `101` with `OIH-Datagram-Port: <port>`, then frames both ways on a socket bound to that local port (PROTOCOL `datagram` `bind`). `409` when the port is taken. `listen` and `port` together are `400`. An older app ignores `port` and omits the header; the SDK then fails with `unsupported` and closes. |
 | `POST /v1/mdns`, `{ "type", "timeout" }` | `mdns` | `{ "services": [{ name, type, domain, hostname, port, text, ttl, addripv4, addripv6 }] }`. `timeout` in ms, 500 to 10000. |
 | `GET /v1/gateway` | always | `{ gateway, lan, network, capabilities }`: the gateway's capability list (with parameters such as `datagram.broadcast`). |
 | `GET /v1/config` | always | `{ "values": { name: value } }` |
@@ -568,10 +569,10 @@ arrive together may reach the mini program as one.
 
 **Host features.** Features for `requires.host`: `link` (this link),
 `link-tls` (TLS on `CONNECT`), `link-ble` and `link-serial` (the `ble` and
-`serial` channels), `link-multicast` (`listen`), `link-random`
+`serial` channels), `link-multicast` (`listen`), `link-datagram-port` (`/v1/datagram?port=`), `link-random`
 (`/v1/random`). The host lists the ones it has, without `link`, in
 `features` of the context's `link` and of the `/v1/gateway` answer:
-`"features": ["link-ble", "link-multicast", "link-random", "link-serial",
+`"features": ["link-ble", "link-datagram-port", "link-multicast", "link-random", "link-serial",
 "link-tls"]`. A feature says that the app knows the request; whether the
 gateway of this launch has the hardware shows in `capabilities` (and in a
 `501`). An older app that has the link has no `features`; it answers `ble`

@@ -39,7 +39,14 @@ export { LinkError };
  * them in the launch context and in /v1/gateway (link.supports() reads them).
  * The same as the app's: ble and serial are known here but answer 501.
  */
-export const LINK_FEATURES = ['link-ble', 'link-multicast', 'link-random', 'link-serial', 'link-tls'];
+export const LINK_FEATURES = [
+  'link-ble',
+  'link-datagram-port',
+  'link-multicast',
+  'link-random',
+  'link-serial',
+  'link-tls',
+];
 
 /** The channels of `permissions.network`, in the order the app lists them. */
 export const LINK_CHANNELS = ['tcp', 'datagram', 'ble', 'serial', 'mdns'];
@@ -59,7 +66,11 @@ export const DATAGRAM_QUEUE_LIMIT = 256 * 1024;
 export const DATAGRAM_MAX_PAYLOAD = 0xffff - 19;
 
 /** What this computer offers, written like a gateway's capability list (PROTOCOL.md 6.1). */
-export const LAN_CAPABILITIES = [{ id: 'mdns' }, { id: 'datagram', broadcast: true, multicast: true }, { id: 'multicast' }];
+export const LAN_CAPABILITIES = [
+  { id: 'mdns' },
+  { id: 'datagram', broadcast: true, multicast: true, bind: true },
+  { id: 'multicast' },
+];
 
 const CONNECT_TIMEOUT_MS = 10_000;
 const MDNS_TYPE = /^_[A-Za-z0-9_-]{1,63}\._(tcp|udp)$/;
@@ -186,7 +197,7 @@ export function readDatagramFrames(buffer, onPacket) {
 
 // ------------------------------------------------------------- the backend
 
-function bindUdp(type) {
+function bindUdp(type, port = 0) {
   return new Promise((resolve, reject) => {
     const socket = createSocket(type === 'udp6' ? { type, ipv6Only: true } : { type });
     const fail = (error) => {
@@ -198,7 +209,7 @@ function bindUdp(type) {
       reject(error);
     };
     socket.once('error', fail);
-    socket.bind(0, () => {
+    socket.bind(port, () => {
       socket.off('error', fail);
       socket.on('error', () => {});
       resolve(socket);
@@ -207,10 +218,12 @@ function bindUdp(type) {
 }
 
 /**
- * One UDP socket per address family, bound to a port the system picks. IPv4
- * may send to broadcast addresses; multicast goes out of the default
- * interface. An IPv6 link-local target without a zone is sent on every
- * interface that has a link-local address.
+ * One UDP socket per address family. Without `port` each binds a port the
+ * system picks. With `port` (1–65535) both bind that port and neither shares
+ * it; IPv4 failing to bind rejects, IPv6 failing only leaves the channel
+ * without IPv6. IPv4 may send to broadcast addresses; multicast goes out of
+ * the default interface. An IPv6 link-local target without a zone is sent on
+ * every interface that has a link-local address.
  */
 export class UdpDatagramChannel {
   /** Called with `{ ip, port, data }` for every datagram received. */
@@ -221,12 +234,15 @@ export class UdpDatagramChannel {
   #v6 = null;
   #closed = false;
 
-  static async open() {
+  static async open(port = 0) {
+    if (port !== 0 && (!Number.isInteger(port) || port < 1 || port > 65535)) {
+      throw new LinkError(400, 'port is a local UDP port from 1 to 65535');
+    }
     const channel = new UdpDatagramChannel();
     let failure = null;
     for (const type of ['udp4', 'udp6']) {
       try {
-        const socket = await bindUdp(type);
+        const socket = await bindUdp(type, port);
         if (type === 'udp4') {
           socket.setBroadcast(true);
           channel.#v4 = socket;
@@ -236,6 +252,10 @@ export class UdpDatagramChannel {
         socket.on('message', (data, from) => channel.#received(data, from));
         socket.on('close', () => channel.close());
       } catch (error) {
+        if (port !== 0 && type === 'udp4') {
+          channel.close();
+          throw new LinkError(409, `cannot bind UDP port ${port}: ${error.message}`);
+        }
         failure ??= error;
       }
     }
@@ -287,6 +307,15 @@ export class UdpDatagramChannel {
  * `group:port` of `/v1/datagram?listen=`: an IPv4 multicast group (224.0.0.0/4)
  * and a port, or a LinkError 400.
  */
+/** `port` of `/v1/datagram?port=`: an integer from 1 to 65535, or a LinkError 400. */
+export function localUdpPort(text) {
+  const port = typeof text === 'string' && /^[0-9]+$/.test(text) ? Number(text) : NaN;
+  if (String(port) !== text || port < 1 || port > 65535) {
+    throw new LinkError(400, 'port is a local UDP port from 1 to 65535');
+  }
+  return port;
+}
+
 export function multicastTarget(text) {
   const colon = typeof text === 'string' ? text.lastIndexOf(':') : -1;
   const group = colon < 0 ? '' : text.slice(0, colon);
@@ -464,8 +493,8 @@ export class LanBackend {
     });
   }
 
-  openDatagram() {
-    return UdpDatagramChannel.open();
+  openDatagram(port = 0) {
+    return UdpDatagramChannel.open(port);
   }
 
   /** Resolves with a MulticastListener of `group` (IPv4 text) and `port`. */
@@ -1017,11 +1046,14 @@ export class DevLink {
       throw new LinkError(426, 'use Upgrade: oih-datagram');
     }
     const listen = url.searchParams.get('listen');
+    const portText = url.searchParams.get('port');
+    if (listen !== null && portText !== null) throw new LinkError(400, 'give listen or port, not both');
     const target = listen === null ? null : multicastTarget(listen);
     if (target && typeof this.#backend.listenMulticast !== 'function') throw new LinkUnavailableError('multicast');
+    const port = portText === null ? 0 : localUdpPort(portText);
     const channel = target
       ? await this.#backend.listenMulticast(target.group, target.port)
-      : await this.#backend.openDatagram();
+      : await this.#backend.openDatagram(port);
     const forget = this.#track(channel);
     try {
       let buffer = incoming.release();
@@ -1029,6 +1061,7 @@ export class DevLink {
       const head =
         'HTTP/1.1 101 Switching Protocols\r\nUpgrade: oih-datagram\r\nConnection: Upgrade\r\n' +
         (target ? `OIH-Datagram-Listen: ${target.group}:${target.port}\r\n` : '') +
+        (port ? `OIH-Datagram-Port: ${port}\r\n` : '') +
         '\r\n';
       await write(socket, Buffer.from(head, 'latin1'));
       channel.onPacket = ({ ip, port, data }) => {

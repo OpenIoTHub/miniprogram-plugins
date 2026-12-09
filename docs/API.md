@@ -337,12 +337,13 @@ await link.devices.remove(lamp.id);                      // with config.device(l
 | `available` | `false` when the context has no `link`; every call then fails with `unsupported`. |
 | `gateway`, `lan`, `network` | From the context: the gateway of the launch, whether the device is on the phone's own network, the channels allowed. |
 | `has(channel)` | Whether `network` lists the channel. Using one it does not list fails with `forbidden`. |
-| `supports(feature)`, `features` | Whether the app knows a feature of the link: `'tls'`, `'ble'`, `'serial'`, `'multicast'`, `'random'` (or `'link-tls'` …, the `requires.host` names). Answered at once from the launch context; `false` for everything in an app older than the feature list. `features` is the list itself. |
+| `supports(feature)`, `features` | Whether the app knows a feature of the link: `'tls'`, `'ble'`, `'serial'`, `'multicast'`, `'random'`, `'datagram-port'` (or `'link-tls'` …, the `requires.host` names). Answered at once from the launch context; `false` for everything in an app older than the feature list. `features` is the list itself. |
 | `info()` | `{ gateway, lan, network, capabilities }` from the link. |
 | `random(n)` | A `Uint8Array` of `n` (1–1024) bytes from the app's secure generator. Needs no channel. The Dimina containers have no `wx.getRandomValues` and their engines no Web Crypto, so `libs/crypto` seeds itself from here (`crypto.random.ready(link)`, see its README). |
 | `tcp(host, port, { tls })` | A socket like `wx.createTCPSocket()`, connected through `CONNECT`. `onConnect` fires when the device accepted; a refusal arrives as `onError` with a `code`. Writes before that are queued. With `tls` the app makes the TLS connection and you read and write plaintext (see below). |
 | `datagram()` | `{ send(host, port, data), onMessage, onClose, close() }`. `host` is an IPv4 or IPv6 address. |
 | `datagram({ listen })` | Receives what is sent to an IPv4 multicast group, `listen: '224.0.1.187:5683'`; no `send` (see below). `requires.host: ["link-multicast"]`. |
+| `datagram({ port })` | Binds that local UDP port (1–65535), so a device that answers a fixed port (Govee on 4002) is heard. `channel.port` is that port. `listen` and `port` together fail. Declare `link-datagram-port` only when the mini program cannot work without it; otherwise check `link.supports('datagram-port')` and fall back. |
 | `ble()` | The gateway's Bluetooth LE, or the phone's own on its network (Android only): scan, GATT connections, reads, writes and notifications (see below). `requires.host: ["link-ble"]`. |
 | `serial.list()`, `serial.open(name, options)` | The gateway's serial ports, and a channel on one (see below). `requires.host: ["link-serial"]`. |
 | `mdns(type, { timeout })` | The services found, `timeout` in ms (500–10000, default 3000). |

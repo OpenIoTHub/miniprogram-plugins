@@ -18,6 +18,7 @@ import {
   ipBytes,
   ipText,
   LAN_CAPABILITIES,
+  LINK_FEATURES,
   LanBackend,
   parseAuthority,
   readDatagramFrames,
@@ -300,6 +301,7 @@ test('link: the launch context names the link and the declared channels in the a
     lan: true,
     network: ['tcp', 'mdns'],
     device: '',
+    features: LINK_FEATURES,
   });
   assert.match(link.token, /^[A-Za-z0-9_-]{32}$/, '24 random bytes, base64url without padding');
   assert.equal(link.launchContext({ device: 'abc' }).device, 'abc');
@@ -333,7 +335,13 @@ test('link: the gateway is this computer, with mdns and datagram (broadcast, mul
   const { link } = await devLink(t, ['datagram', 'mdns']);
   const answer = await call(link, 'GET', '/v1/gateway');
   assert.equal(answer.status, 200);
-  assert.deepEqual(answer.json, { gateway: '', lan: true, network: ['datagram', 'mdns'], capabilities: LAN_CAPABILITIES });
+  assert.deepEqual(answer.json, {
+    gateway: '',
+    lan: true,
+    network: ['datagram', 'mdns'],
+    capabilities: LAN_CAPABILITIES,
+    features: LINK_FEATURES,
+  });
 });
 
 test('link: CONNECT reaches a TCP server, bytes sent with the request included', async (t) => {
