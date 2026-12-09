@@ -8,6 +8,7 @@ var mibeacon = require('./libs/protocols/mibeacon/parse.js');
 var switchbot = require('./libs/protocols/switchbot/parse.js');
 var govee = require('./libs/protocols/govee-ble/parse.js');
 var inkbird = require('./libs/protocols/inkbird/parse.js');
+var miflora = require('./libs/protocols/miflora/reading.js');
 
 function macBytes(address) {
   var parts = String(address).split(':');
@@ -80,10 +81,11 @@ Hub.prototype.onAdvertisement = function (advertisement) {
   var meter = home || beacon ? null : switchbot.parse(data);
   var climate = home || beacon || meter ? null : govee.parse(data);
   var probe = home || beacon || meter || climate ? null : inkbird.parse(data);
-  if (!home && !beacon && !meter && !climate && !probe) return;
+  var flora = miflora.isFlora(data);
+  if (!home && !beacon && !meter && !climate && !probe && !flora) return;
   if (!this.seen[deviceId]) {
     this.seen[deviceId] = true;
-    var title = home ? 'BTHome' : beacon ? 'Xiaomi' : meter ? 'SwitchBot' : climate ? 'Govee' : 'Inkbird';
+    var title = home ? 'BTHome' : beacon ? 'Xiaomi' : meter ? 'SwitchBot' : climate ? 'Govee' : probe ? 'Inkbird' : 'Flower Care';
     this.store.setDevice({ deviceId: deviceId, name: title + ' ' + address.slice(-8), manufacturer: title });
   }
   if (home) this.measurements(deviceId, home.measurements);
@@ -112,6 +114,14 @@ Hub.prototype.onAdvertisement = function (advertisement) {
     this.seen[deviceId + ':address'] = address;
     this.seen[deviceId + ':kind'] = 'curtain';
   }
+  if (flora) {
+    var readId = 'button.' + deviceId + '_read';
+    if (!this.store.get(readId)) {
+      this.store.add({ entityId: readId, deviceId: deviceId, name: { en: 'Read', zh: '读取' }, state: null });
+    }
+    this.seen[deviceId + ':address'] = address;
+    this.seen[deviceId + ':kind'] = 'flora';
+  }
   if (climate) {
     addSensor(this.store, deviceId, { en: 'Temperature', zh: '温度' }, 'temperature', climate.temperature, '°C', 'temperature');
     addSensor(this.store, deviceId, { en: 'Humidity', zh: '湿度' }, 'humidity', climate.humidity, '%', 'humidity');
@@ -133,7 +143,45 @@ Hub.prototype.measurements = function (deviceId, list) {
 };
 
 /** Presses a SwitchBot Bot. The characteristic is found by its UUID. */
+function characteristic(services, uuid) {
+  var want = String(uuid).toLowerCase();
+  for (var i = 0; i < services.length; i++) {
+    var list = services[i].characteristics || [];
+    for (var c = 0; c < list.length; c++) {
+      if (String(list[c].uuid).toLowerCase() === want) return list[c].handle;
+    }
+  }
+  return null;
+}
+
+Hub.prototype.readFlora = function (call) {
+  var address = this.seen[call.entity.deviceId + ':address'];
+  var channel = this.channel;
+  var deviceId = call.entity.deviceId;
+  var store = this.store;
+  if (!address || !channel) return Promise.reject(new Error('the device is not in range'));
+  return channel.connect(address).then(function (opened) {
+    return channel.services(opened.conn).then(function (services) {
+      var mode = characteristic(services, miflora.MODE_UUID);
+      var data = characteristic(services, miflora.DATA_UUID);
+      if (mode === null || data === null) throw new Error('the Flower Care characteristics were not found');
+      return channel.write(opened.conn, mode, miflora.MODE).then(function () {
+        return channel.read(opened.conn, data);
+      }).then(function (buffer) {
+        var value = miflora.reading(new Uint8Array(buffer));
+        if (!value) throw new Error('the Flower Care reading was short');
+        addSensor(store, deviceId, { en: 'Temperature', zh: '温度' }, 'temperature', value.temperature, '°C', 'temperature');
+        addSensor(store, deviceId, { en: 'Illuminance', zh: '照度' }, 'illuminance', value.illuminance, 'lx', 'illuminance');
+        addSensor(store, deviceId, { en: 'Moisture', zh: '湿度' }, 'moisture', value.moisture, '%', 'moisture');
+        addSensor(store, deviceId, { en: 'Conductivity', zh: '电导率' }, 'conductivity', value.conductivity, 'µS/cm', null);
+        return channel.disconnect(opened.conn);
+      });
+    });
+  });
+};
+
 Hub.prototype.press = function (call) {
+  if (this.seen[call.entity.deviceId + ':kind'] === 'flora') return this.readFlora(call);
   var command = switchbot.PRESS;
   if (call.domain === 'number') command = switchbot.positionCommand(call.data.value);
   else if (call.domain !== 'button') return Promise.reject(new Error('unsupported'));
