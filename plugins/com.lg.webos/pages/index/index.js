@@ -9,6 +9,7 @@ const texts = {
   accept: { en: 'Accept the prompt on the TV.', zh: '请在电视上接受连接。' },
   pairing: { en: 'Connecting…', zh: '正在连接…' },
   live: { en: 'Volume, inputs and apps', zh: '音量、输入和应用' },
+  asleep: { en: 'The TV is off. Power sends a wake packet.', zh: '电视关着。电源键会发唤醒包。' },
 };
 const tOf = () => Object.fromEntries(Object.entries(texts).map(([key, value]) => [key, oih.localize(value)]));
 
@@ -38,6 +39,7 @@ Page({
       return this.link.config.get('tv');
     }).then((saved) => {
       if (!this.host) return;
+      if (saved && saved.mac) this.mac = saved.mac;
       if (saved && saved.key && saved.host === this.host) {
         this.setData({ paired: true, status: this.data.t.live });
         this.start(saved.key).catch((error) => this.setData({ paired: false, error: error.message, status: this.data.t.accept }));
@@ -62,10 +64,25 @@ Page({
       });
     }).catch((error) => this.setData({ busy: false, paired: false, error: error.message, status: this.data.t.accept }));
   },
+  saveMac(mac) {
+    this.mac = mac;
+    return this.link.config.get('tv').then((saved) => {
+      const next = saved && typeof saved === 'object' ? Object.assign({}, saved) : {};
+      next.host = this.host;
+      next.mac = mac;
+      return this.link.config.set('tv', next);
+    }).catch(() => {});
+  },
   start(key) {
     if (this.hub) this.hub.close();
-    this.hub = webos.createHub({ link: this.link, store: this.store, host: this.host, name: this.name });
+    this.hub = webos.createHub({ link: this.link, store: this.store, host: this.host, name: this.name, mac: this.mac });
+    this.hub.onMac = (mac) => this.saveMac(mac);
     this.hub.session.onPrompt = () => this.setData({ status: this.data.t.accept });
-    return this.hub.start(key);
+    return this.hub.start(key).catch((error) => {
+      if (!this.mac && !this.hub.mac) throw error;
+      this.hub.mac = this.hub.mac || this.mac;
+      this.hub.showOff();
+      this.setData({ paired: true, status: this.data.t.asleep, error: '' });
+    });
   },
 });

@@ -17,5 +17,5 @@
     "ssdp": [{ "st": "urn:lge-com:service:webos-second-screen:1" }]
   },
   "requires": { "host": ["link"] },
-  "permissions": { "network": ["tcp"] }
+  "permissions": { "network": ["tcp", "datagram"] }
 }
