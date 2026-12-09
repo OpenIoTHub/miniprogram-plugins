@@ -1,0 +1,11 @@
+<view wx:if="{{v}}" class="entity {{v.available ? '' : 'unavailable'}}">
+  <view class="head">
+    <view class="title">
+      <text class="name">{{v.name}}</text>
+    </view>
+    <view>
+      <text class="value">{{v.value}}</text>
+      <text wx:if="{{v.unit}}" class="unit">{{v.unit}}</text>
+    </view>
+  </view>
+</view>

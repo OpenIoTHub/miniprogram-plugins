@@ -1,0 +1,25 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="card">
+    <text class="muted">{{error}}</text>
+  </view>
+  <view wx:elif="{{loading}}" class="card">
+    <text class="muted">{{t.loading}}</text>
+  </view>
+  <block wx:else>
+    <entity-list groups="{{groups}}" locale="{{locale}}" bindcall="onEntityCall"></entity-list>
+    <view wx:if="{{position}}" class="card">
+      <text class="muted">{{t.position}}</text>
+      <text class="title">{{position}}</text>
+    </view>
+    <view wx:if="{{canPlayMedia}}" class="card">
+      <text class="muted">{{t.playUrl}}</text>
+      <input class="field" type="text" value="{{url}}" placeholder="{{t.urlHint}}" bindinput="onUrlInput" />
+      <button class="primary" bindtap="onPlayUrl">{{t.play}}</button>
+    </view>
+    <view wx:if="{{canRemember}}" class="card">
+      <button wx:if="{{!remembered}}" class="primary" bindtap="onRemember">{{t.remember}}</button>
+      <text wx:else class="muted">{{t.remembered}}</text>
+    </view>
+    <text class="muted">{{t.polling}}</text>
+  </block>
+</view>

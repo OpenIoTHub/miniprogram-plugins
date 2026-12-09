@@ -1,0 +1,47 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "org.dlna.renderer",
+  "version": "0.1.0",
+  "name": {
+    "en": "DLNA media renderer",
+    "zh": "DLNA 媒体渲染器"
+  },
+  "description": {
+    "en": "Plays, pauses, seeks and sets the volume of DLNA / UPnP media renderers (TVs, speakers, receivers) found by SSDP, and plays a URL on them. Written after the Home Assistant integration dlna_dmr; the state is polled because UPnP events need a callback the app does not offer.",
+    "zh": "控制经 SSDP 发现的 DLNA / UPnP 媒体渲染器（电视、音箱、功放）：播放、暂停、跳转、音量，以及播放一个网址。参照 Home Assistant 集成 dlna_dmr 编写；UPnP 事件需要应用不提供的回调地址，所以状态靠轮询。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "ssdp": [
+      {
+        "deviceType": "urn:schemas-upnp-org:device:MediaRenderer:1",
+        "st": "urn:schemas-upnp-org:device:MediaRenderer:1"
+      },
+      {
+        "deviceType": "urn:schemas-upnp-org:device:MediaRenderer:2",
+        "st": "urn:schemas-upnp-org:device:MediaRenderer:2"
+      },
+      {
+        "deviceType": "urn:schemas-upnp-org:device:MediaRenderer:3",
+        "st": "urn:schemas-upnp-org:device:MediaRenderer:3"
+      }
+    ],
+    "openWith": {
+      "protocols": ["tcp"]
+    }
+  },
+  "requires": {
+    "host": ["link"]
+  },
+  "permissions": {
+    "network": ["tcp", "datagram"]
+  }
+}
