@@ -26,6 +26,16 @@ test('SYS_PING matches the published frame and its example reply', () => {
   assert.equal(znp.capabilities(frames[0].data), 0x0011);
 });
 
+test('startup uses a 16-bit delay, and a state indication names the role', () => {
+  const frame = znp.startup(0);
+  assert.deepEqual(Array.from(frame), [0xfe, 0x02, 0x25, 0x40, 0x00, 0x00, 0x67]);
+  const parsed = znp.createParser().push(frame)[0];
+  assert.equal(parsed.subsystem, znp.ZDO);
+  assert.equal(parsed.command, znp.STARTUP);
+  assert.equal(znp.STARTUP_STATUS[0], 'restored');
+  assert.equal(znp.DEVICE_STATE[9], 'coordinator');
+});
+
 test('a version split across reads comes out, and a bad checksum is dropped', () => {
   const frame = Uint8Array.from([0xfe, 0x05, 0x61, 0x02, 0x02, 0x01, 0x03, 0x00, 0x00]);
   let fcs = 0;

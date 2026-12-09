@@ -7,8 +7,17 @@
 var SOF = 0xfe;
 var SREQ = 1;
 var SYS = 1;
+var ZDO = 5;
 var PING = 0x01;
 var VERSION = 0x02;
+var STARTUP = 0x40;
+var STATE = 0xc0;
+var STARTUP_STATUS = ['restored', 'new network', 'not started'];
+// Z-Stack devStates_t, in order.
+var DEVICE_STATE = [
+  'hold', 'init', 'discovering', 'joining', 'rejoining', 'unauthenticated',
+  'end device', 'router', 'coordinator starting', 'coordinator', 'orphan',
+];
 
 function encode(type, subsystem, command, payload) {
   var data = payload && payload.length ? payload : new Uint8Array(0);
@@ -32,6 +41,12 @@ function ping() {
 
 function version() {
   return encode(SREQ, SYS, VERSION);
+}
+
+/** ZDO_STARTUP_FROM_APP. `delay` is a 16-bit start delay, in milliseconds. */
+function startup(delay) {
+  var wait = delay || 0;
+  return encode(SREQ, ZDO, STARTUP, new Uint8Array([wait & 0xff, (wait >> 8) & 0xff]));
 }
 
 /** Capabilities from a SYS_PING response, or null. */
@@ -109,9 +124,15 @@ module.exports = {
   SOF: SOF,
   PING: PING,
   VERSION: VERSION,
+  ZDO: ZDO,
+  STARTUP: STARTUP,
+  STATE: STATE,
+  STARTUP_STATUS: STARTUP_STATUS,
+  DEVICE_STATE: DEVICE_STATE,
   encode: encode,
   ping: ping,
   version: version,
+  startup: startup,
   capabilities: capabilities,
   versionInfo: versionInfo,
   createParser: createParser,
