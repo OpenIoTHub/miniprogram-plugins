@@ -20,12 +20,22 @@ var DEVICE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 var MAX_HEAD = 8192;
 var MAX_BODY = 1024 * 1024;
 var MAX_FRAME = 65535;
+var MAX_RANDOM = 1024;
+// libs/crypto looks for the random source of the link under this global name.
+var RANDOM_HOOK = '__oihLinkRandom';
 
 function LinkError(code, message) {
   var error = new Error(message || code);
   error.name = 'OihError';
   error.code = code;
   return error;
+}
+
+function globalObject() {
+  if (typeof globalThis !== 'undefined') return globalThis;
+  if (typeof self !== 'undefined') return self;
+  if (typeof global !== 'undefined') return global;
+  return null;
 }
 
 function wxApi() {
@@ -318,8 +328,11 @@ function openToLink(state, head, body, handlers) {
   return socket;
 }
 
-/** One request, one connection: resolves with the JSON body of a 2xx answer. */
-function request(state, method, path, value) {
+/**
+ * One request, one connection: resolves with the JSON body of a 2xx answer,
+ * or with its bytes (a Uint8Array) when `binary` is true.
+ */
+function request(state, method, path, value, binary) {
   return new Promise(function (resolve, reject) {
     var body = value === undefined ? null : encodeUtf8(JSON.stringify(value));
     var head =
@@ -347,9 +360,11 @@ function request(state, method, path, value) {
         return;
       }
       done = true;
-      var json = parseJson(isNaN(length) ? received : received.subarray(0, length));
-      if (response.status >= 200 && response.status < 300) resolve(json);
-      else reject(statusError(response.status, json));
+      var body = isNaN(length) ? received : received.subarray(0, length);
+      var ok = response.status >= 200 && response.status < 300;
+      if (ok && binary) resolve(new Uint8Array(body));
+      else if (ok) resolve(parseJson(body));
+      else reject(statusError(response.status, parseJson(body)));
       socket.close();
     }
     function take(data) {
@@ -626,6 +641,23 @@ function create(context) {
     });
   }
 
+  /**
+   * n (1 to 1024) bytes from the app's secure random generator, as a
+   * Uint8Array. Needs no channel. libs/crypto takes its seed from here when
+   * the container has no wx.getRandomValues.
+   */
+  function random(n) {
+    return attempt(null, function () {
+      if (typeof n !== 'number' || n % 1 !== 0 || n < 1 || n > MAX_RANDOM) {
+        throw LinkError('bad_request', 'n is an integer from 1 to ' + MAX_RANDOM);
+      }
+      return request(state, 'GET', '/v1/random?n=' + n, undefined, true).then(function (bytes) {
+        if (bytes.length !== n) throw LinkError('failed', 'the link answered ' + bytes.length + ' random bytes');
+        return bytes;
+      });
+    });
+  }
+
   /** { gateway, lan, network, capabilities } of this launch. */
   function gateway() {
     return attempt(null, function () {
@@ -757,6 +789,11 @@ function create(context) {
     };
   }
 
+  if (state) {
+    var root = globalObject();
+    if (root) root[RANDOM_HOOK] = random;
+  }
+
   return {
     available: state !== null,
     gateway: state ? state.gateway : '',
@@ -768,6 +805,7 @@ function create(context) {
       return state !== null && state.network.indexOf(channel) >= 0;
     },
     info: gateway,
+    random: random,
     tcp: tcp,
     datagram: datagram,
     mdns: mdns,

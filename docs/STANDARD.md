@@ -484,6 +484,7 @@ answers 204 with CORS headers.
 | `GET /v1/devices/<id>` | always | `{ "device": record }`; 404 when there is none or it belongs to another mini program. |
 | `PUT /v1/devices/<id>`, `{ "name"?, "room"?, "hints"? }` | always | `{ "device": record }`; only the members given are replaced. |
 | `DELETE /v1/devices/<id>` | always | `{}`; the values of `?device=<id>` of this mini program go with it. |
+| `GET /v1/random?n=<1..1024>` | always | `n` bytes (default 32) from the host's cryptographically secure generator, `application/octet-stream`. For containers without `wx.getRandomValues`. |
 
 `/v1/config` stores JSON values of this mini program with the user's account,
 so they follow the user to other phones; add `?device=<id>` for the values of

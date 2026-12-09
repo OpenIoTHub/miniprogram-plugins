@@ -337,6 +337,7 @@ await link.devices.remove(lamp.id);                      // with config.device(l
 | `gateway`, `lan`, `network` | From the context: the gateway of the launch, whether the device is on the phone's own network, the channels allowed. |
 | `has(channel)` | Whether `network` lists the channel. Using one it does not list fails with `forbidden`. |
 | `info()` | `{ gateway, lan, network, capabilities }` from the link. |
+| `random(n)` | A `Uint8Array` of `n` (1–1024) bytes from the app's secure generator. Needs no channel. The Dimina containers have no `wx.getRandomValues` and their engines no Web Crypto, so `libs/crypto` seeds itself from here (`crypto.random.ready(link)`, see its README). |
 | `tcp(host, port)` | A socket like `wx.createTCPSocket()`, connected through `CONNECT`. `onConnect` fires when the device accepted; a refusal arrives as `onError` with a `code`. Writes before that are queued. |
 | `datagram()` | `{ send(host, port, data), onMessage, onClose, close() }`. `host` is an IPv4 or IPv6 address. |
 | `mdns(type, { timeout })` | The services found, `timeout` in ms (500–10000, default 3000). |

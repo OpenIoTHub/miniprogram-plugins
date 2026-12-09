@@ -12,6 +12,7 @@
 //   GET|PUT|DELETE /v1/config[/<name>]       always    values of the mini program (dev-link-store.mjs)
 //   GET|POST /v1/devices, GET|PUT|DELETE /v1/devices/<id>
 //                                            always    device records of the mini program
+//   GET /v1/random?n=<1..1024>               always    n bytes from crypto.randomBytes
 //
 // A connection carries one request; after CONNECT and the datagram upgrade it
 // is the channel.
@@ -37,6 +38,8 @@ export const MAX_CONNECTIONS = 64;
 export const REQUEST_TIMEOUT_MS = 10_000;
 export const MIN_MDNS_TIMEOUT_MS = 500;
 export const MAX_MDNS_TIMEOUT_MS = 10_000;
+/** The most bytes one /v1/random hands out. */
+export const MAX_RANDOM_BYTES = 1024;
 /** Bytes waiting to be written to the mini program; newer datagrams are dropped beyond it. */
 export const DATAGRAM_QUEUE_LIMIT = 256 * 1024;
 /** The largest payload of a datagram frame: an IPv6 header of 19 bytes and the payload fit in 16 bits. */
@@ -497,6 +500,10 @@ function write(socket, bytes) {
 
 function respond(socket, status, json) {
   const body = json == null ? Buffer.alloc(0) : Buffer.from(JSON.stringify(json), 'utf8');
+  return respondBytes(socket, status, body, json == null ? {} : { 'Content-Type': 'application/json; charset=utf-8' });
+}
+
+function respondBytes(socket, status, body, headers = {}) {
   let head =
     `HTTP/1.1 ${status} ${REASONS[status] ?? 'Status'}\r\n` +
     'Access-Control-Allow-Origin: *\r\n' +
@@ -504,7 +511,7 @@ function respond(socket, status, json) {
     'Access-Control-Allow-Methods: GET, PUT, POST, DELETE\r\n' +
     'Connection: close\r\n' +
     `Content-Length: ${body.length}\r\n`;
-  if (json != null) head += 'Content-Type: application/json; charset=utf-8\r\n';
+  for (const [name, value] of Object.entries(headers)) head += `${name}: ${value}\r\n`;
   return write(socket, Buffer.concat([Buffer.from(`${head}\r\n`, 'latin1'), body]));
 }
 
@@ -695,6 +702,18 @@ export class DevLink {
         await this.#config(incoming, request, url, segments, reply);
       } else if (path === '/v1/devices' || path.startsWith('/v1/devices/')) {
         await this.#devices(incoming, request, segments, reply);
+      } else if (path === '/v1/random') {
+        this.#method(request, ['GET']);
+        const text = url.searchParams.get('n');
+        const n = text === null ? 32 : INTEGER.test(text) ? Number(text) : NaN;
+        if (!Number.isInteger(n) || n < 1 || n > MAX_RANDOM_BYTES) {
+          throw new LinkError(400, 'n must be an integer from 1 to 1024');
+        }
+        this.#log(request, 200);
+        await respondBytes(socket, 200, randomBytes(n), {
+          'Content-Type': 'application/octet-stream',
+          'Cache-Control': 'no-store',
+        });
       } else {
         throw new LinkError(404, 'no such link resource');
       }

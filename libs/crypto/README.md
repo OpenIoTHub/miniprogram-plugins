@@ -1,6 +1,6 @@
 # libs/crypto
 
-小程序用的纯 JavaScript 加解密库，版本 1.0.0（见 `lib.json`）。CommonJS、ES5 语法，不依赖 Node 内置模块与 `Buffer`，不写 BigInt 字面量，能在 Dimina 的各个 JS 运行时里跑（iOS 的 JavaScriptCore、Android 的 QuickJS 一类、桌面运行时）。
+小程序用的纯 JavaScript 加解密库，版本 1.1.0（见 `lib.json`）。CommonJS、ES5 语法，不依赖 Node 内置模块与 `Buffer`，不写 BigInt 字面量，能在 Dimina 的各个 JS 运行时里跑（iOS 的 JavaScriptCore、Android 的 QuickJS 一类、桌面运行时）。
 
 | 文件 | 内容 |
 | --- | --- |
@@ -49,17 +49,29 @@ var crypto = require('../../utils/libs/crypto/index.js');
 
 ### 随机数 `crypto.random`
 
-来源按顺序：`wx.getRandomValues`（容器的平台随机数），然后 `crypto.getRandomValues`（Web Crypto）；都没有时抛 `no_random`，不会退到 `Math.random`。
+来源按顺序：`wx.getRandomValues`（容器的平台随机数），然后 `crypto.getRandomValues`（Web Crypto），最后是应用经 link 给的安全随机数（`GET /v1/random`，见 `docs/STANDARD.md` 4.4）；都没有时抛 `no_random`，不会退到 `Math.random`。
 
-`wx.getRandomValues` 只有回调形式，所以它的字节用作 ChaCha20 生成器的种子；生成器每次输出后换钥（fast key erasure），并在后台向平台再取种子混入。
+`wx.getRandomValues` 与 link 都只能异步应答，所以它们的字节用作 ChaCha20 生成器的种子；生成器每次输出后换钥（fast key erasure），并在后台再取种子混入（从 link 取时最多每秒一次）。
+
+目前各平台的 Dimina 容器都没有 `wx.getRandomValues`，JavaScriptCore / QuickJS 也没有 Web Crypto，所以真机上的来源是 link。小程序只要建过 link（`require('./link.js').of(oih.context)`，`sdk/link.js` 会把自己的 `random` 登记在全局名 `__oihLinkRandom` 下），`random.ready()` 就能自己找到它；也可以显式传入：`random.ready(link)` 或 `random.useLink(link)`。应用太旧没有 link 时仍然抛 `no_random`。
+
+```js
+var oih = require('../../utils/oih.js');
+var link = require('../../utils/link.js').of(oih.context);
+var crypto = require('../../utils/libs/crypto/index.js');
+await crypto.random.ready(link);   // 之后 bytes()、x25519.keyPair()、SRP、Noise 都能同步取随机数
+```
 
 | 调用 | 说明 |
 | --- | --- |
-| `random.ready()` | Promise；能同步取随机数时 resolve，没有来源时 reject。**需要随机数的功能（生成密钥对、SRP、Noise 握手）之前先等它一次** |
+| `random.ready(link?)` | Promise；能同步取随机数时 resolve，没有来源时 reject。**需要随机数的功能（生成密钥对、SRP、Noise 握手）之前先等它一次**。给了 `link` 时先 `useLink(link)` |
 | `random.bytes(n)` | 同步返回 n 个随机字节；来源还没准备好时抛 `no_random` |
-| `random.bytesAsync(n)` | Promise；直接向平台取 n 个字节 |
+| `random.bytesAsync(n)` | Promise；直接向来源取 n 个字节（平台失败时依次退到 Web Crypto、link） |
 | `random.setSource(fn)` | 用 `fn(n) → Uint8Array` 替换来源（必须是密码学安全的）；传 `null` 恢复 |
+| `random.useLink(link)` | 平台没有随机数时用这个 link：`link.js` 的 `of()` 返回的对象（用它的 `random(n)`），或 `fn(n) → Promise<Uint8Array>`；`null` 恢复为 `link.js` 登记的那个。`link.available` 为 false 时抛 `no_random` |
 | `crypto.randomBytes(n)` | 同 `random.bytes(n)` |
+
+版本：1.1.0 新增 link 来源与 `useLink`，`ready()` 接受可选的 `link`；1.0.0 的调用不变。
 
 ### 字节工具 `crypto.bytes`
 
@@ -195,4 +207,4 @@ SRP 内部使用，也导出给需要模幂的协议：`bignum.hasBigInt`；`big
 - **SRP-3072**：一次客户端计算约是 256 位、512 位与约 1300 位指数的三次 3072 位模幂，合计约 2300 次 3072 位模乘。有 `BigInt()` 时用原生大数（QuickJS、JavaScriptCore 都有）；没有时用 26 位分段的 Montgomery 乘法，每次模乘约 2.8 万次浮点乘加，合计约 6500 万次，解释执行的引擎上可能要数秒。计算是同步的，调用前先让界面显示“正在配对”并用 `setTimeout` 让出一帧。
 - **X25519 / Ed25519**：一次 X25519 约 3000 次域乘法（每次 256 次浮点乘加），一次 Ed25519 签名或验签各含两次标量乘，约一万次；有 JIT 时是毫秒级，解释执行时约为几十到几百毫秒。
 - **AES** 用查表实现，**GCM 的 GHASH** 逐位计算（每 16 字节 128 轮），适合局域网设备协议的小消息，不适合大批量数据。查表与逐位实现都不是常数时间，对能在同一进程里测时间的攻击者不设防；小程序运行时里没有这类共居者，可以接受。
-- 随机数：同步取随机数之前先 `await crypto.random.ready()`；目前各平台的 Dimina 容器都还没有实现 `wx.getRandomValues`，没有 Web Crypto 的运行时会抛 `no_random`（见 A6 文档的对外需求）。
+- 随机数：同步取随机数之前先 `await crypto.random.ready()`；目前各平台的 Dimina 容器都还没有实现 `wx.getRandomValues`，真机上的种子来自 link（一次本机回环上的 HTTP 请求），所以要在建过 link 之后、或者把 link 传给 `ready(link)`。

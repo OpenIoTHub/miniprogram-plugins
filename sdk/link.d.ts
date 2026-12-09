@@ -124,6 +124,8 @@ declare namespace OihLink {
     readonly device: string;
     has(channel: Channel): boolean;
     info(): Promise<Info>;
+    /** n (1 to 1024) bytes from the app's secure random generator; needs no channel. */
+    random(n: number): Promise<Uint8Array>;
     tcp(host: string, port: number): TcpSocket;
     datagram(): Promise<DatagramChannel>;
     /** `timeout` in milliseconds, 500 to 10000. */
