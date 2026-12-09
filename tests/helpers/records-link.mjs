@@ -24,6 +24,10 @@ export function recordsLink({ gateway = '', via = 'local', device = '', stored =
     remove: async (name) => {
       kept.delete(`${scope}/${name}`);
     },
+    all: async () =>
+      Object.fromEntries(
+        [...kept].filter(([key]) => key.startsWith(`${scope}/`)).map(([key, value]) => [key.slice(scope.length + 1), plain(value)])
+      ),
   });
   return {
     calls,

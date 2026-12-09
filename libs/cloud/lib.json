@@ -1,0 +1,6 @@
+{
+  "name": "cloud",
+  "version": "1.0.0",
+  "description": "For mini programs of vendor clouds: HTTPS JSON requests over the link with TLS verified by the app (wx.request on an app without link-tls), OAuth 2.0 with PKCE in the system browser and a paste fallback, token refresh that writes back, HMAC and hash helpers, and where accounts are kept.",
+  "requires": ["net", "bytes", "crypto"]
+}

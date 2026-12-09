@@ -9,9 +9,10 @@ self-contained and only holds the libraries it uses.
 | Library | Version | What |
 | --- | --- | --- |
 | [`bytes`](#3-bytes) | 1.0.0 | UTF-8, hex, base64, big- and little-endian numbers, varints, a reader and a writer |
-| [`net`](#4-net) | 1.0.0 | HTTP/1.1 and WebSocket clients over the link or the container's TCP socket; stream framing. Requires `bytes` |
+| [`net`](#4-net) | 1.2.0 | HTTP/1.1 and WebSocket clients over the link or the container's TCP socket; stream framing. Requires `bytes` |
 | [`entities`](#5-entities) | 1.0.0 | Entities after Home Assistant's platforms, a store, one WXML component per platform and an entity list |
 | [`records`](#6-records) | 1.0.0 | Device records: find a device's record on the launch's route, save it without adding it twice, values per record |
+| [`cloud`](#7-cloud) | 1.0.0 | Vendor clouds: HTTPS JSON over the link with TLS verified by the app, OAuth 2.0 with PKCE in the system browser, token refresh, signing helpers, accounts. Requires `net`, `bytes`, `crypto` |
 | `crypto` | | Hashes, ciphers, X25519/Ed25519, SRP, Noise; documented in `libs/crypto/` |
 | `protocols/<name>` | | One protocol family each (`esphome`, `hap`, `miio`, `mqtt`, …) |
 
@@ -549,7 +550,89 @@ records
   });
 ```
 
-## 7. The example
+## 7. `cloud`
+
+`libs/cloud/index.js`, with `net`, `bytes` and `crypto` copied next to it
+(`node tools/lib/libs.mjs add <dir> cloud`). For mini programs of a
+vendor's cloud (HOME_ASSISTANT_MIGRATION.md 13.5–13.7): they declare
+`setup: ["cloud"]` and `requires.host` `link-cloud` and `link-tls` (and
+`link-authorize` for OAuth 2.0), and are opened on the cloud route, where
+the link's `tcp` reaches the internet.
+
+### Requests
+
+`cloud.client(link, options)` is a client for one vendor. Requests go over
+the link's `tcp` channel with `tls: 'verify'`: the app makes the TLS
+connection and checks the vendor's certificate against the system's roots,
+and the library sends plain HTTP/1.1 (libs/net) on it. On an app without
+`link-tls` (or without a link) they go through `wx.request`; with neither,
+they reject with `unsupported`. `route()` says which: `link`, `wx`,
+`custom` or `null`.
+
+| Option | |
+| --- | --- |
+| `timeout` | Milliseconds per request, default 15000. |
+| `headers` | Sent with every request. |
+| `transport` | `function(request) → Promise<{ status, headers, body }>` instead of the link and `wx.request`, for tests. `request` is `{ method, url, host, port, path, headers, body, timeout }`. |
+
+`client.request(options)` resolves with `{ status, ok, headers, body }`
+(lower-case header names, the body as a `Uint8Array`, `text()` and
+`json()`) for every status. `client.json(options)` resolves with the JSON
+body and rejects outside 2xx with the code `http_<status>`, carrying
+`status` and `body` (the JSON answer or its text). Options: `url` (https
+only), `method`, `query`, `headers`, one of `json`, `form` or `body`,
+`timeout`. `Accept: application/json` is sent unless given. Errors are
+those of `net` (`OihError` with a code: `unreachable`, `timeout`,
+`tls_certificate`, …).
+
+### OAuth 2.0
+
+The authorization code flow with PKCE (RFC 7636) in the system browser
+(RFC 8252), through `link.authorize`. The user creates an application in
+the vendor's developer console and enters its client id and secret in the
+mini program; no mini program ships one. Register the redirect
+`http://127.0.0.1:<port>/<path>` where the vendor allows it: the app then
+listens for the browser. Otherwise register any address and let the user
+paste where the browser lands; always offer the paste.
+
+| Member | |
+| --- | --- |
+| `oauth2.login(link, client, options)` | Opens the sign-in page and resolves with a login: `url` (show it, so it can be opened by hand), `listening`, `wait()` (resolves with the token when the browser comes back, or `null` when the sign-in expired or was cancelled), `paste(address)` (finishes with the pasted address; rejects with `bad_state` or `bad_request` and may be called again), `cancel()`. Options: `authorizeUrl`, `tokenUrl`, `clientId`, `clientSecret`, `auth` (`body`, the default, or `basic`), `redirect`, `scope` (string or array), `extra` (more query members), `timeout`. Rejects with `unsupported` on an app without `link-authorize`. |
+| `new oauth2.Session(client, options)` | A signed-in account: `request(options)` and `json(options)` as the client's, with `Authorization: Bearer`; refreshes `margin` (default 60000) ms before the token expires, concurrent callers sharing one refresh, and once more after a 401. `save(token)` is called after every refresh to write the token back (its error lands in `saveError`; the new token is used anyway). Options: those of `login` for the token endpoint, `token`, `save`, `margin`. |
+| `oauth2.exchange(client, options)`, `oauth2.refresh(client, options)` | The token requests on their own. A token is the vendor's answer with `expires_at` (ms since 1970, or `null`) in place of `expires_in`; a refresh without a new refresh token keeps the old one. `invalid_grant`, `invalid_client` and `unauthorized_client` reject with `login_required`: ask the user to sign in again. |
+| `oauth2.pkce(link?)`, `oauth2.challengeOf(verifier)`, `oauth2.newState(link?)`, `oauth2.authorizeUrl(options)`, `oauth2.parseRedirect(address, state)`, `oauth2.isLoopbackRedirect(address)` | The pieces of `login`. `parseRedirect` takes the whole address or its query, and throws `denied` when the user or the vendor refused. |
+
+### Signing and accounts
+
+| Member | |
+| --- | --- |
+| `sign.hmacSha256(key, message)`, `sign.hmacSha256Hex`, `sign.hmacSha256Base64`, `sign.sha256`, `sign.sha256Hex`, `sign.md5Hex` | Strings are UTF-8; hex is lower case. |
+| `sign.randomBytes(n, link?)`, `sign.uuid(link?)` | Secure random values (the container's generator, or the link's); promises. |
+| `account.read(link, label)`, `write`, `update` (merges one level), `remove`, `list(link)` | The account in the plugin configuration: `account` for the label `''`, `account.<label>` (1 to 32 letters, digits, `_` or `-`) for more accounts. `list` resolves with `[{ label, value }]`. |
+
+Keep secrets (keys, client secret, tokens) in the account, and the cloud's
+id of a device in its record's hints with the account's label:
+`records.remember(link, { name, hints: { account: label, id: cloudId }, keys: [['account', 'id']] })`.
+
+```js
+var cloud = require('../../utils/libs/cloud/index.js');
+var client = cloud.client(link);
+
+cloud.account.read(link, '').then(function (stored) {
+  var session = new cloud.oauth2.Session(client, {
+    tokenUrl: 'https://vendor.example/oauth2/token',
+    clientId: stored.clientId,
+    clientSecret: stored.clientSecret,
+    token: stored.token,
+    save: function (token) {
+      return cloud.account.update(link, '', { token: token });
+    },
+  });
+  return session.json({ url: 'https://vendor.example/api/devices' });
+});
+```
+
+## 8. The example
 
 [`examples/com.example.demo-entities`](../examples/com.example.demo-entities)
 controls the simulated device of this repository (`npm run demo-device`, or
