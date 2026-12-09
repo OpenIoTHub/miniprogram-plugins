@@ -8,8 +8,8 @@
 
 var net = require('../../net/index.js');
 
-// PAUSE, VOLUME_SET, VOLUME_MUTE, TURN_OFF, VOLUME_STEP, SELECT_SOURCE, STOP, PLAY.
-var FEATURES = 1 + 4 + 8 + 256 + 1024 + 2048 + 4096 + 16384;
+// PAUSE, VOLUME_SET, VOLUME_MUTE, TURN_ON, TURN_OFF, VOLUME_STEP, SELECT_SOURCE, STOP, PLAY.
+var FEATURES = 1 + 4 + 8 + 128 + 256 + 1024 + 2048 + 4096 + 16384;
 
 var PUBLIC_PERMISSIONS = [
   'LAUNCH', 'LAUNCH_WEBAPP', 'APP_TO_APP', 'CLOSE', 'TEST_OPEN', 'TEST_PROTECTED',
@@ -36,6 +36,61 @@ var SIGNED_PERMISSIONS = [
 ];
 
 var SAMPLE_SIGNATURE = 'eyJhbGdvcml0aG0iOiJSU0EtU0hBMjU2Iiwia2V5SWQiOiJ0ZXN0LXNpZ25pbmctY2VydCIsInNpZ25hdHVyZVZlcnNpb24iOjF9.hrVRgjCwXVvE2OOSpDZ58hR+59aFNwYDyjQgKk3auukd7pcegmE2CzPCa0bJ0ZsRAcKkCTJrWo5iDzNhMBWRyaMOv5zWSrthlf7G128qvIlpMT0YNY+n/FaOHE73uLrS/g7swl3/qH/BGFG2Hu4RlL48eb3lLKqTt2xKHdCs6Cd4RMfJPYnzgvI4BNrFUKsjkcu+WD4OO2A27Pq1n50cMchmcaXadJhGrOqH5YmHdOCj5NSHzJYrsW0HPlpuAx/ECMeIZYDh6RMqaFM2DXzdKX9NmmyqzJ3o/0lkk/N97gfVRLW5hA29yeAwaCViZNCP8iC9aO0q9fQojoa7NQnAtw==';
+
+/** Six address bytes from `aa:bb:cc:dd:ee:ff` or `aabbccddeeff`, or null. */
+function macBytes(text) {
+  var hex = String(text || '').replace(/[^0-9a-fA-F]/g, '');
+  if (hex.length !== 12) return null;
+  var out = new Uint8Array(6);
+  for (var i = 0; i < 6; i++) out[i] = parseInt(hex.substr(i * 2, 2), 16);
+  return out;
+}
+
+/** The Wake-on-LAN magic packet: six 0xFF bytes, then the MAC sixteen times. */
+function magicPacket(mac) {
+  var address = macBytes(mac);
+  if (!address) throw WebosError('invalid', 'the TV address is not a MAC');
+  var out = new Uint8Array(102);
+  for (var i = 0; i < 6; i++) out[i] = 0xff;
+  for (var n = 0; n < 16; n++) out.set(address, 6 + n * 6);
+  return out;
+}
+
+/** A MAC from `connectionmanager/getinfo`. A connected interface wins. */
+function macOf(payload) {
+  var groups = [
+    payload && payload.wiredInfo,
+    payload && payload.wifiInfo,
+    payload && payload.wired,
+    payload && payload.wifi,
+  ];
+  var fallback = null;
+  for (var i = 0; i < groups.length; i++) {
+    var group = groups[i];
+    if (!group || !group.macAddress || !macBytes(group.macAddress)) continue;
+    if (!fallback) fallback = group.macAddress;
+    if (group.state === 'connected') return group.macAddress;
+  }
+  return fallback;
+}
+
+/** Send the magic packet to the broadcast address, port 9. */
+function wake(link, mac) {
+  var packet = magicPacket(mac);
+  if (!link || typeof link.datagram !== 'function') {
+    return Promise.reject(WebosError('unsupported', 'this app cannot send a wake packet'));
+  }
+  if (typeof link.supports === 'function' && link.supports('datagram') === false) {
+    return Promise.reject(WebosError('unsupported', 'this app cannot send a wake packet'));
+  }
+  return link.datagram().then(function (channel) {
+    try {
+      channel.send('255.255.255.255', 9, packet);
+    } finally {
+      channel.close();
+    }
+  });
+}
 
 function WebosError(code, message) {
   var error = new Error(message || code);
@@ -142,6 +197,7 @@ function blankView(name) {
     apps: [],
     appId: null,
     title: null,
+    power: true,
   };
 }
 
@@ -200,7 +256,7 @@ function entityOf(view) {
     entityId: 'media_player.webos',
     name: view.name,
     deviceId: 'webos',
-    state: 'on',
+    state: view.power === false ? 'off' : 'on',
     attributes: attributes,
   };
 }
@@ -330,6 +386,17 @@ Session.prototype.subscribeAll = function () {
   ]);
 };
 
+Session.prototype.rememberMac = function () {
+  var self = this;
+  return this.command('ssap://com.webos.service.connectionmanager/getinfo').then(function (payload) {
+    var mac = macOf(payload);
+    if (mac) self.mac = mac;
+    return mac;
+  }).catch(function () {
+    return null;
+  });
+};
+
 Session.prototype.closeSocket = function () {
   var socket = this.socket;
   this.socket = null;
@@ -446,6 +513,8 @@ function Hub(options) {
   this.session = new Session(options.link, options.host);
   this.session.view.name = options.name || 'LG webOS';
   this.sources = {};
+  this.mac = options.mac || null;
+  this.onMac = null;
   var self = this;
   this.session.onStatus = function () {
     self.show();
@@ -466,9 +535,21 @@ Hub.prototype.show = function () {
   }
 };
 
+Hub.prototype.showOff = function () {
+  this.session.view.power = false;
+  this.show();
+};
+
 Hub.prototype.start = function (key) {
   var self = this;
   return this.session.start(key).then(function (saved) {
+    self.session.view.power = true;
+    return self.session.rememberMac().then(function (mac) {
+      if (mac) self.mac = mac;
+      if (mac && typeof self.onMac === 'function') return Promise.resolve(self.onMac(mac)).then(function () { return saved; });
+      return saved;
+    });
+  }).then(function (saved) {
     self.show();
     return saved;
   });
@@ -481,6 +562,12 @@ Hub.prototype.carryOut = function (call) {
   var data = call.data || {};
   var session = this.session;
   switch (call.service) {
+    case 'turn_on':
+      var hub = this;
+      return wake(session.link, this.mac || session.mac).then(function () {
+        session.view.power = true;
+        hub.show();
+      });
     case 'turn_off':
       return session.command('ssap://system/turnOff');
     case 'volume_set':
@@ -533,6 +620,10 @@ module.exports = {
   applyPayload: applyPayload,
   sourcesOf: sourcesOf,
   entityOf: entityOf,
+  macBytes: macBytes,
+  magicPacket: magicPacket,
+  macOf: macOf,
+  wake: wake,
   blankView: blankView,
   Session: Session,
   createHub: createHub,

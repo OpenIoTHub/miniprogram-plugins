@@ -39,6 +39,37 @@ test('a prompt waits, a key finishes, a blacklisted certificate is named', () =>
   assert.equal(blocked.blacklist, true);
 });
 
+test('a magic packet repeats the MAC, and a connected interface is preferred', () => {
+  const packet = webos.magicPacket('aa:bb:cc:dd:ee:ff');
+  assert.equal(packet.length, 102);
+  assert.equal(packet[0], 0xff);
+  assert.equal(packet[5], 0xff);
+  assert.equal(packet[6], 0xaa);
+  assert.equal(packet[11], 0xff);
+  assert.equal(packet[6 + 15 * 6], 0xaa);
+  assert.equal(webos.macOf({
+    wiredInfo: { state: 'disconnected', macAddress: '11:22:33:44:55:66' },
+    wifiInfo: { state: 'connected', macAddress: 'aa:bb:cc:dd:ee:ff' },
+  }), 'aa:bb:cc:dd:ee:ff');
+  assert.throws(() => webos.magicPacket('nope'), /MAC/);
+});
+
+test('wake sends the packet to the broadcast address', async () => {
+  const sent = [];
+  const link = {
+    supports: () => true,
+    datagram: () => Promise.resolve({
+      send: (host, port, data) => sent.push({ host, port, data }),
+      close: () => sent.push('closed'),
+    }),
+  };
+  await webos.wake(link, 'AA-BB-CC-DD-EE-FF');
+  assert.equal(sent[0].host, '255.255.255.255');
+  assert.equal(sent[0].port, 9);
+  assert.equal(sent[0].data[6], 0xaa);
+  assert.equal(sent[1], 'closed');
+});
+
 test('volume, inputs and the foreground app become one player', () => {
   assert.deepEqual(webos.volumeOf({ volume: 15, mute: true }), { level: 0.15, muted: true });
   const view = webos.blankView('Living room');
