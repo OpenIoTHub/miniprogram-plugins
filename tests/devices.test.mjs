@@ -9,8 +9,14 @@ import { test } from 'node:test';
 
 import { WebSocket } from 'ws';
 
+import { copyBytes, lifx, miio, tplink } from './devices/codec.mjs';
+import { startDeconz } from './devices/deconz.mjs';
+import { startLifx } from './devices/lifx.mjs';
+import { startMiio } from './devices/miio.mjs';
 import { startModbus } from './devices/modbus.mjs';
+import { startRenderer } from './devices/ssdp.mjs';
 import { startShelly } from './devices/shelly.mjs';
+import { startKasa } from './devices/tplink.mjs';
 import { startWiz } from './devices/wiz.mjs';
 import { startWled } from './devices/wled.mjs';
 import { startYeelight } from './devices/yeelight.mjs';
@@ -140,12 +146,137 @@ test('Modbus: read a holding register, write it, and refuse an address past the 
   }
 });
 
+test('LIFX: GetService and LightSetPower', async () => {
+  const lamp = await startLifx();
+  try {
+    const service = await lifxUdp(lamp.port, lifx.protocol.encode({ type: lifx.protocol.TYPES.GetService, source: 1, sequence: 1 }));
+    assert.equal(service.type, lifx.protocol.TYPES.StateService);
+    assert.equal(lifx.protocol.parse(service).port, lamp.port);
+    const power = await lifxUdp(
+      lamp.port,
+      lifx.protocol.encode({
+        type: lifx.protocol.TYPES.LightSetPower,
+        source: 1,
+        sequence: 2,
+        ack: true,
+        payload: lifx.protocol.setPowerPayload(false, 0),
+      }),
+    );
+    assert.equal(power.type, lifx.protocol.TYPES.Acknowledgement);
+    assert.equal(lamp.lamp.power, 0);
+  } finally {
+    await lamp.close();
+  }
+});
+
+test('miIO: hello gives the token, then get_prop', async () => {
+  const plug = await startMiio();
+  try {
+    const helloPacket = Buffer.alloc(32, 0xff);
+    helloPacket.writeUInt16BE(0x2131, 0);
+    helloPacket.writeUInt16BE(32, 2);
+    const hello = miio.parseHello(await udpBytes(plug.port, helloPacket));
+    assert.equal(hello.token, plug.token);
+    assert.equal(hello.deviceId, plug.deviceId);
+    const request = miio.packet.encode(plug.token, plug.deviceId, hello.stamp + 1, { id: 1, method: 'get_prop', params: ['power'] });
+    // decode writes the token back over the checksum, and a Node Buffer is a
+    // view: hand it a copy so that write cannot land in the datagram itself.
+    const answer = miio.packet.decode(plug.token, new Uint8Array(await udpBytes(plug.port, copyBytes(request))));
+    const body = JSON.parse(Buffer.from(answer.data).toString('utf8').replace(/\0+$/, ''));
+    assert.deepEqual(body.result, ['off']);
+  } finally {
+    await plug.close();
+  }
+});
+
+test('Kasa: XOR get_sysinfo and set_relay_state over TCP', async () => {
+  const plug = await startKasa();
+  try {
+    const info = JSON.parse(await kasa(plug.tcp, JSON.stringify({ system: { get_sysinfo: {} } })));
+    assert.equal(info.system.get_sysinfo.model, 'HS110(EU)');
+    await kasa(plug.tcp, JSON.stringify({ system: { set_relay_state: { state: 1 } } }));
+    assert.equal(plug.sysinfo.relay_state, 1);
+  } finally {
+    await plug.close();
+  }
+});
+
+test('deCONZ: unlock, read the light and turn it on', async () => {
+  const gateway = await startDeconz();
+  try {
+    const config = await (await fetch(`http://127.0.0.1:${gateway.port}/api/config`)).json();
+    assert.equal(config.modelid, 'deCONZ');
+    const paired = await (
+      await fetch(`http://127.0.0.1:${gateway.port}/api`, { method: 'POST', body: JSON.stringify({ devicetype: 'oih' }) })
+    ).json();
+    assert.equal(paired[0].success.username, gateway.key);
+    const turned = await (
+      await fetch(`http://127.0.0.1:${gateway.port}/api/${gateway.key}/lights/1/state`, {
+        method: 'PUT',
+        body: JSON.stringify({ on: true, bri: 200 }),
+      })
+    ).json();
+    assert.equal(turned[0].success['/lights/1/state/on'], true);
+    assert.equal(gateway.light.state.bri, 200);
+  } finally {
+    await gateway.close();
+  }
+});
+
+test('SSDP renderer: M-SEARCH points at a device description', async () => {
+  const renderer = await startRenderer();
+  try {
+    const answer = await udpText(renderer.ssdp, 'M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: "ssdp:discover"\r\nST: upnp:rootdevice\r\n\r\n');
+    assert.match(answer, new RegExp(`LOCATION: http://127.0.0.1:${renderer.http}/description.xml`));
+    const xml = await (await fetch(`http://127.0.0.1:${renderer.http}/description.xml`)).text();
+    assert.match(xml, /MediaRenderer/);
+  } finally {
+    await renderer.close();
+  }
+});
+
 function rpc(port, method, params) {
   return fetch(`http://127.0.0.1:${port}/rpc`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ id: 1, method, params }),
   }).then((response) => response.json());
+}
+
+function lifxUdp(port, packet) {
+  return udpBytes(port, copyBytes(packet)).then((message) => lifx.protocol.decode(message));
+}
+
+function udpBytes(port, payload) {
+  const socket = dgram.createSocket('udp4');
+  return new Promise((resolve, reject) => {
+    socket.once('error', reject);
+    socket.once('message', (message) => {
+      socket.close();
+      resolve(message);
+    });
+    socket.send(payload, port, '127.0.0.1');
+  });
+}
+
+function udpText(port, payload) {
+  return udpBytes(port, payload).then((message) => message.toString('utf8'));
+}
+
+function kasa(port, text) {
+  const frame = copyBytes(tplink.xor.frame(text));
+  return new Promise((resolve, reject) => {
+    const socket = net.connect(port, '127.0.0.1');
+    const chunks = [];
+    socket.on('data', (chunk) => chunks.push(chunk));
+    socket.on('end', () => {
+      const answer = Buffer.concat(chunks);
+      const length = answer.readUInt32BE(0);
+      resolve(tplink.xor.decrypt(answer.subarray(4, 4 + length)));
+    });
+    socket.on('error', reject);
+    socket.end(frame);
+  });
 }
 
 function modbus(port, transaction, pdu) {
