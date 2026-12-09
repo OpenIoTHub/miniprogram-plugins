@@ -232,7 +232,19 @@ function linkOf(context) {
           return CHANNELS.indexOf(name) >= 0;
         })
       : [],
+    // An app older than this list has none: supports() is then false for everything.
+    features: Array.isArray(value.features)
+      ? value.features.filter(function (name) {
+          return typeof name === 'string';
+        })
+      : [],
   };
+}
+
+/** 'tls' and 'link-tls' are the same feature; 'link' is the link itself. */
+function featureName(name) {
+  var text = String(name);
+  return text === 'link' || text.indexOf('link-') === 0 ? text : 'link-' + text;
 }
 
 var STATUS_CODES = {
@@ -545,6 +557,23 @@ function upgradeTo(state, path, protocol, onData) {
   });
 }
 
+/** `group:port` of datagram({ listen }): an IPv4 multicast group (224.0.0.0/4) and a port. */
+function multicastTarget(value) {
+  var match = typeof value === 'string' ? /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3}):(\d{1,5})$/.exec(value) : null;
+  var port = match ? Number(match[5]) : 0;
+  var valid =
+    match !== null &&
+    Number(match[1]) >= 224 &&
+    Number(match[1]) <= 239 &&
+    Number(match[2]) <= 255 &&
+    Number(match[3]) <= 255 &&
+    Number(match[4]) <= 255 &&
+    port >= 1 &&
+    port <= 65535;
+  if (!valid) throw LinkError('bad_request', 'listen is an IPv4 multicast group and a port, such as 224.0.1.187:5683');
+  return [Number(match[1]), Number(match[2]), Number(match[3]), Number(match[4])].join('.') + ':' + port;
+}
+
 // ------------------------------------------------------------------- ble
 
 var MAX_BLE_FRAME = 65536;
@@ -665,8 +694,10 @@ function create(context) {
    * here are plaintext: true or 'verify' (system roots and host name),
    * 'insecure' (any certificate; compare it yourself), or { mode, serverName,
    * alpn, cert, key }. onConnect then receives { tls: { peerCertificate
-   * (ArrayBuffer of DER, or null), alpn (or null) } }; a failed handshake is
-   * an onError with the code tls_certificate or tls_handshake.
+   * (ArrayBuffer of DER), alpn (or null) } }; a failed handshake is an
+   * onError with the code tls_certificate or tls_handshake, and an app
+   * without TLS (supports('tls') false) gives onError with `unsupported`
+   * before anything is sent.
    */
   function tcp(host, port, options) {
     permit('tcp');
@@ -702,6 +733,13 @@ function create(context) {
             errorBody = rest;
             return;
           }
+          if (tls && !parsed.headers['oih-tls-peer-certificate']) {
+            // An app without link-tls ignored OIH-TLS: nothing queued may go out in plain text.
+            pending = [];
+            emit('error', { errMsg: 'this app cannot make TLS connections; update the OpenIoTHub app', code: 'unsupported' });
+            socket.close();
+            return;
+          }
           open = true;
           pending.forEach(function (data) {
             socket.write(data);
@@ -709,9 +747,8 @@ function create(context) {
           pending = [];
           var result = {};
           if (tls) {
-            var der = parsed.headers['oih-tls-peer-certificate'];
             result.tls = {
-              peerCertificate: der ? toArrayBuffer(decodeBase64(der)) : null,
+              peerCertificate: toArrayBuffer(decodeBase64(parsed.headers['oih-tls-peer-certificate'])),
               alpn: parsed.headers['oih-tls-alpn'] || null,
             };
           }
@@ -765,9 +802,15 @@ function create(context) {
    * with { send(host, port, data), onMessage(listener({ host, port, family,
    * data })), onClose(listener), close() }. Broadcast and multicast targets
    * work when info() lists them in the capability "datagram".
+   *
+   * With `{ listen: 'group:port' }` (an IPv4 multicast group) the channel
+   * receives what is sent to that group instead and cannot send. Through a
+   * gateway the source is not known: `host` is '0.0.0.0' and `port` 0.
    */
-  function datagram() {
+  function datagram(options) {
     return attempt('datagram', function () {
+      var listen = options && options.listen !== undefined ? multicastTarget(options.listen) : null;
+      var path = listen === null ? '/v1/datagram' : '/v1/datagram?listen=' + encodeURIComponent(listen);
       return new Promise(function (resolve, reject) {
         var listeners = { message: [], close: [] };
         var buffer = new Uint8Array(0);
@@ -802,7 +845,7 @@ function create(context) {
         }
         var socket = openToLink(
           state,
-          'GET /v1/datagram HTTP/1.1\r\n' +
+          'GET ' + path + ' HTTP/1.1\r\n' +
             'Host: ' + state.authority + '\r\n' +
             'Authorization: Bearer ' + state.token + '\r\n' +
             'Upgrade: oih-datagram\r\nConnection: Upgrade\r\n\r\n',
@@ -814,8 +857,14 @@ function create(context) {
                 errorBody = rest;
                 return;
               }
-              upgraded = true;
               settled = true;
+              if (listen !== null && parsed.headers['oih-datagram-listen'] === undefined) {
+                // An app older than multicast listening opened an ordinary socket.
+                reject(LinkError('unsupported', 'this app cannot listen to multicast; update the OpenIoTHub app'));
+                socket.close();
+                return;
+              }
+              upgraded = true;
               resolve(channel);
               if (rest.length > 0) readFrames(rest);
             },
@@ -845,6 +894,7 @@ function create(context) {
         );
         var channel = {
           send: function (host, port, data) {
+            if (listen !== null) throw LinkError('bad_request', 'a channel that listens to a multicast group only receives');
             checkPort(port);
             var v4 = parseIPv4(host);
             var address = v4 || parseIPv6(host);
@@ -1297,6 +1347,18 @@ function create(context) {
     has: function (channel) {
       return state !== null && state.network.indexOf(channel) >= 0;
     },
+    /**
+     * Whether the app knows a feature of the link: 'tls', 'ble', 'serial',
+     * 'multicast', 'random' (or their requires.host names, 'link-tls' …).
+     * False for everything in an app older than this list. Whether the
+     * gateway of this launch has the hardware shows in info().capabilities.
+     */
+    supports: function (feature) {
+      if (state === null) return false;
+      var name = featureName(feature);
+      return name === 'link' || state.features.indexOf(name) >= 0;
+    },
+    features: state ? state.features.slice() : [],
     info: gateway,
     random: random,
     tcp: tcp,
