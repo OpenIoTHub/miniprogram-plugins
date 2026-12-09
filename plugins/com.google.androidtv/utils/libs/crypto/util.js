@@ -92,18 +92,35 @@ function decodeUtf8(bytes) {
   return out;
 }
 
-/** Normalizes a byte string argument to a Uint8Array (a view, not a copy). */
+/**
+ * Normalizes a byte string argument to a Uint8Array (a view, not a copy).
+ * `instanceof` misses an ArrayBuffer from another realm, which is how
+ * wx.getRandomValues hands `randomValues` to a library loaded beside it.
+ */
 function toBytes(value, what) {
   if (value instanceof Uint8Array) return value;
   if (typeof value === 'string') return encodeUtf8(value);
   if (value === undefined || value === null) return new Uint8Array(0);
-  if (typeof ArrayBuffer !== 'undefined') {
-    if (value instanceof ArrayBuffer) return new Uint8Array(value);
-    if (ArrayBuffer.isView && ArrayBuffer.isView(value)) {
-      return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
-    }
+  var kind = Object.prototype.toString.call(value);
+  if (kind === '[object ArrayBuffer]') return new Uint8Array(value);
+  if (
+    kind === '[object Uint8Array]' ||
+    kind === '[object Uint8ClampedArray]' ||
+    kind === '[object Int8Array]' ||
+    kind === '[object Uint16Array]' ||
+    kind === '[object Int16Array]' ||
+    kind === '[object Uint32Array]' ||
+    kind === '[object Int32Array]' ||
+    kind === '[object Float32Array]' ||
+    kind === '[object Float64Array]' ||
+    kind === '[object DataView]'
+  ) {
+    return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
   }
-  if (Object.prototype.toString.call(value) === '[object Array]') {
+  if (typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView && ArrayBuffer.isView(value)) {
+    return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+  }
+  if (kind === '[object Array]') {
     var out = new Uint8Array(value.length);
     for (var i = 0; i < value.length; i++) out[i] = value[i];
     return out;
