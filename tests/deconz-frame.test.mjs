@@ -27,6 +27,17 @@ test('a VERSION request is nine bytes before the checksum, inside SLIP', () => {
   assert.equal(frames[0].payload.length, 4);
 });
 
+test('device state is eight bytes and connecting asks for state 2', () => {
+  const read = deconz.createParser().push(deconz.deviceState(3))[0];
+  assert.equal(read.command, deconz.DEVICE_STATE);
+  assert.equal(read.payload.length, 3);
+  const change = deconz.createParser().push(deconz.changeNetwork(4, 2))[0];
+  assert.equal(change.command, deconz.CHANGE_NETWORK);
+  assert.equal(change.payload[0], 2);
+  assert.equal(deconz.networkState(0x22), 'connected');
+  assert.equal(deconz.networkState(1), 'joining');
+});
+
 test('the example firmware word is major, minor and platform', () => {
   const body = Uint8Array.from([0x0d, 1, 0, 9, 0, 0x00, 0x05, 0x33, 0x26]);
   const crc = deconz.checksum(body);
