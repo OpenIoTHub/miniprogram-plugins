@@ -187,6 +187,15 @@ Page({
     const frames = this.deconzParser.push(chunk);
     for (let i = 0; i < frames.length; i++) {
       const frame = frames[i];
+      if (frame.command === deconz.STATE_CHANGED) {
+        this.onDeconzState(frame);
+        continue;
+      }
+      if (frame.command === deconz.DATA_INDICATION && frame.status === 0) {
+        const message = deconz.indication(frame.payload);
+        if (message) this.applyMessage(message.source, message.sourceEndpoint, message.profile, message.cluster, message.asdu);
+        continue;
+      }
       if (frame.command === deconz.DEVICE_STATE || frame.command === deconz.CHANGE_NETWORK) {
         if (frame.status === 0) this.onDeconzState(frame);
         continue;
@@ -206,6 +215,10 @@ Page({
     if (!frame.payload.length) return;
     const name = deconz.networkState(frame.payload[0]);
     this.setData({ deconzState: name, status: 'deCONZ ' + name });
+    if (frame.payload[0] & 0x08) {
+      this.deconzSeq = ((this.deconzSeq || 1) + 1) & 0xff;
+      this.port.write(deconz.readData(this.deconzSeq));
+    }
   },
   onZnp(chunk) {
     const frames = this.znpParser.push(chunk);
@@ -223,6 +236,7 @@ Page({
         this.saw = true;
         if (this.timer) clearTimeout(this.timer);
         this.setData({ busy: false, radio: 'znp', status: 'ZNP ' + info.major + '.' + info.minor + '.' + info.maint });
+        this.port.write(znp.registerEndpoint());
         this.port.write(znp.startup(100));
       }
       if (frame.subsystem === znp.ZDO && frame.command === znp.STARTUP && frame.data.length) {
@@ -232,6 +246,15 @@ Page({
       if (frame.subsystem === znp.ZDO && frame.command === znp.STATE && frame.data.length) {
         const name = znp.DEVICE_STATE[frame.data[0]] || String(frame.data[0]);
         this.setData({ status: 'ZNP ' + name });
+      }
+      if (frame.subsystem === znp.ZDO && frame.command === znp.ANNOUNCE) {
+        const device = znp.announce(frame.data);
+        if (!device) continue;
+        this.ask(this.remember(device.eui, device.nwk));
+      }
+      if (frame.subsystem === znp.AF && frame.command === znp.INCOMING) {
+        const message = znp.incoming(frame.data);
+        if (message) this.applyMessage(message.source, message.sourceEndpoint, ezsp.HA_PROFILE, message.cluster, message.data);
       }
     }
   },
@@ -354,25 +377,45 @@ Page({
     });
     model.shown = Object.keys(keep);
   },
-  sendCluster(model, cluster, payload) {
-    if (!this.port || !this.ncp) return;
-    this.zclSeq = ((this.zclSeq || 0) + 1) & 0xff;
-    payload[1] = this.zclSeq;
+  writeZcl(nwk, endpoint, cluster, payload) {
+    if (!this.port) return;
+    if (this.radio === 'znp') {
+      this.port.write(znp.dataRequest(nwk, endpoint || 1, 1, cluster, payload[1], payload));
+      return;
+    }
+    if (this.radio === 'deconz') {
+      this.deconzSeq = ((this.deconzSeq || 1) + 1) & 0xff;
+      this.port.write(deconz.apsRequest(this.deconzSeq, nwk, endpoint || 1, 1, cluster, payload));
+      return;
+    }
+    if (!this.ncp) return;
     this.port.write(this.ncp.command(
       ezsp.SEND_UNICAST,
-      ezsp.sendUnicast(model.nwk, ezsp.HA_PROFILE, cluster, 1, model.endpoint || 1, this.zclSeq, payload, this.zclSeq),
+      ezsp.sendUnicast(nwk, ezsp.HA_PROFILE, cluster, 1, endpoint || 1, payload[1], payload, payload[1]),
     ));
   },
+  sendCluster(model, cluster, payload) {
+    this.zclSeq = ((this.zclSeq || 0) + 1) & 0xff;
+    payload[1] = this.zclSeq;
+    this.writeZcl(model.nwk, model.endpoint || 1, cluster, payload);
+  },
   ask(model) {
-    const self = this;
     devices.READS.forEach((item) => {
-      self.zclSeq = ((self.zclSeq || 0) + 1) & 0xff;
-      const payload = zcl.read(item.attributes, self.zclSeq);
-      self.port.write(self.ncp.command(
-        ezsp.SEND_UNICAST,
-        ezsp.sendUnicast(model.nwk, ezsp.HA_PROFILE, item.cluster, 1, model.endpoint || 1, self.zclSeq, payload, self.zclSeq),
-      ));
+      this.zclSeq = ((this.zclSeq || 0) + 1) & 0xff;
+      this.writeZcl(model.nwk, model.endpoint || 1, item.cluster, zcl.read(item.attributes, this.zclSeq));
     });
+  },
+  applyMessage(nwk, endpoint, profile, cluster, bytes) {
+    if (profile !== 0 && profile !== ezsp.HA_PROFILE) return;
+    const frame = zcl.decode(bytes);
+    const items = zcl.reports(frame).concat(zcl.readResponse(frame));
+    if (!items.length) return;
+    const found = Object.keys(this.models).map((key) => this.models[key]).find((item) => item.nwk === nwk);
+    if (!found) return;
+    found.endpoint = endpoint || found.endpoint;
+    devices.apply(found, cluster, items);
+    this.refresh(found);
+    this.save();
   },
   onIncoming(params) {
     const message = ezsp.incomingMessage(params);

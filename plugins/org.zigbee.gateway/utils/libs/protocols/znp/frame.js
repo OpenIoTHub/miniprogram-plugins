@@ -8,10 +8,13 @@ var SOF = 0xfe;
 var SREQ = 1;
 var SYS = 1;
 var ZDO = 5;
+var AF = 4;
 var PING = 0x01;
 var VERSION = 0x02;
 var STARTUP = 0x40;
 var STATE = 0xc0;
+var ANNOUNCE = 0xc1;
+var INCOMING = 0x81;
 var STARTUP_STATUS = ['restored', 'new network', 'not started'];
 // Z-Stack devStates_t, in order.
 var DEVICE_STATE = [
@@ -48,6 +51,75 @@ function startup(delay) {
   var wait = delay || 0;
   return encode(SREQ, ZDO, STARTUP, new Uint8Array([wait & 0xff, (wait >> 8) & 0xff]));
 }
+
+var IN_CLUSTERS = [0x0006, 0x0008, 0x0300, 0x0402, 0x0405, 0x0406, 0x0500, 0x0b04];
+var OUT_CLUSTERS = [0x0006, 0x0008, 0x0300];
+
+function putClusters(out, offset, ids) {
+  out[offset] = ids.length;
+  var at = offset + 1;
+  for (var i = 0; i < ids.length; i++) {
+    out[at] = ids[i] & 0xff;
+    out[at + 1] = (ids[i] >> 8) & 0xff;
+    at += 2;
+  }
+  return at;
+}
+
+/** AF_REGISTER for endpoint 1, Home Automation profile, the clusters this gateway uses. */
+function registerEndpoint() {
+  var body = new Uint8Array(9 + IN_CLUSTERS.length * 2 + OUT_CLUSTERS.length * 2);
+  body[0] = 1;
+  body[1] = 0x04;
+  body[2] = 0x01;
+  var at = putClusters(body, 7, IN_CLUSTERS);
+  putClusters(body, at, OUT_CLUSTERS);
+  return encode(SREQ, AF, 0x00, body);
+}
+
+/** AF_DATA_REQUEST. Options are APS acknowledgement and route discovery. */
+function dataRequest(destination, destinationEndpoint, sourceEndpoint, cluster, transaction, payload) {
+  var data = payload && payload.length ? payload : new Uint8Array(0);
+  var body = new Uint8Array(10 + data.length);
+  body[0] = destination & 0xff;
+  body[1] = (destination >> 8) & 0xff;
+  body[2] = destinationEndpoint & 0xff;
+  body[3] = sourceEndpoint & 0xff;
+  body[4] = cluster & 0xff;
+  body[5] = (cluster >> 8) & 0xff;
+  body[6] = transaction & 0xff;
+  body[7] = 0x30;
+  body[8] = 30;
+  body[9] = data.length;
+  if (data.length) body.set(data, 10);
+  return encode(SREQ, AF, 0x01, body);
+}
+
+/** `{ nwk, eui, capability }` from ZDO_END_DEVICE_ANNCE_IND. `eui` is most-significant byte first. */
+function announce(data) {
+  if (!data || data.length < 13) return null;
+  var eui = '';
+  for (var i = 11; i >= 4; i--) {
+    var value = data[i];
+    eui += HEX.charAt((value >> 4) & 15) + HEX.charAt(value & 15);
+  }
+  return { nwk: data[2] | (data[3] << 8), eui: eui, capability: data[12] };
+}
+
+/** `{ cluster, source, sourceEndpoint, data }` from AF_INCOMING_MSG. */
+function incoming(data) {
+  if (!data || data.length < 17) return null;
+  var length = data[16];
+  if (data.length < 17 + length) return null;
+  return {
+    cluster: data[2] | (data[3] << 8),
+    source: data[4] | (data[5] << 8),
+    sourceEndpoint: data[6],
+    data: data.subarray(17, 17 + length),
+  };
+}
+
+var HEX = '0123456789abcdef';
 
 /** Capabilities from a SYS_PING response, or null. */
 function capabilities(data) {
@@ -127,12 +199,19 @@ module.exports = {
   ZDO: ZDO,
   STARTUP: STARTUP,
   STATE: STATE,
+  AF: AF,
+  ANNOUNCE: ANNOUNCE,
+  INCOMING: INCOMING,
   STARTUP_STATUS: STARTUP_STATUS,
   DEVICE_STATE: DEVICE_STATE,
   encode: encode,
   ping: ping,
   version: version,
   startup: startup,
+  registerEndpoint: registerEndpoint,
+  dataRequest: dataRequest,
+  announce: announce,
+  incoming: incoming,
   capabilities: capabilities,
   versionInfo: versionInfo,
   createParser: createParser,
