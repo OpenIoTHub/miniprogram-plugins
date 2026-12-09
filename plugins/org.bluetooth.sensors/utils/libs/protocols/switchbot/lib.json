@@ -1,6 +1,6 @@
 {
   "name": "switchbot",
   "version": "1.2.0",
-  "description": "SwitchBot advertisements for the Meter, Meter Plus, Curtain (position) and Bot, and the plaintext press command of a Bot. Encrypted commands are not included.",
+  "description": "SwitchBot advertisements for the Meter, Meter Plus, Curtain and Bot. A Bot press with a 4-character password is 0x57 0x11 plus the CRC-32 of the password.",
   "requires": ["protocols/ble-adv"]
 }

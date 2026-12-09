@@ -6,6 +6,9 @@
     <input class="field" value="{{address}}" placeholder="AA:BB:CC:DD:EE:FF" data-field="address" bindinput="onInput" />
     <input class="field" value="{{bindkey}}" placeholder="32 hex digits" data-field="bindkey" bindinput="onInput" />
     <button class="primary" bindtap="onSaveKey">{{t.save}}</button>
+    <text class="label">{{t.password}}</text>
+    <input class="field" value="{{password}}" maxlength="4" data-field="password" bindinput="onInput" />
+    <button class="primary" bindtap="onSavePassword">{{t.savePassword}}</button>
   </view>
   <entity-list groups="{{groups}}" locale="{{locale}}" bindcall="onEntityCall"></entity-list>
 </view>

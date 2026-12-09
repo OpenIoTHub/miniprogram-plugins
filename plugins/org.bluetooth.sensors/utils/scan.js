@@ -47,6 +47,7 @@ function Hub(link, store) {
   this.store = store;
   this.channel = null;
   this.keys = {};
+  this.passwords = {};
   this.seen = {};
   var self = this;
   store.handle(function (call) {
@@ -56,6 +57,10 @@ function Hub(link, store) {
 
 Hub.prototype.setKeys = function (keys) {
   this.keys = keys || {};
+};
+
+Hub.prototype.setPasswords = function (passwords) {
+  this.passwords = passwords || {};
 };
 
 Hub.prototype.start = function () {
@@ -182,10 +187,17 @@ Hub.prototype.readFlora = function (call) {
 
 Hub.prototype.press = function (call) {
   if (this.seen[call.entity.deviceId + ':kind'] === 'flora') return this.readFlora(call);
-  var command = switchbot.PRESS;
-  if (call.domain === 'number') command = switchbot.positionCommand(call.data.value);
-  else if (call.domain !== 'button') return Promise.reject(new Error('unsupported'));
   var address = this.seen[call.entity.deviceId + ':address'];
+  var command;
+  if (call.domain === 'number') command = switchbot.positionCommand(call.data.value);
+  else if (call.domain === 'button') {
+    var password = address ? this.passwords[String(address).toLowerCase()] : '';
+    try {
+      command = switchbot.command(0, password || '');
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  } else return Promise.reject(new Error('unsupported'));
   var channel = this.channel;
   if (!address || !channel) return Promise.reject(new Error('the device is not in range'));
   return channel.connect(address).then(function (opened) {
