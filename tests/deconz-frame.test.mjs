@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+
+const file = fileURLToPath(new URL('../libs/protocols/deconz/frame.js', import.meta.url));
+const module = { exports: {} };
+vm.runInThisContext(`(function (require, module, exports) {${readFileSync(file, 'utf8')}\n})`, { filename: file })(
+  () => {
+    throw new Error('deconz has no imports');
+  },
+  module,
+  module.exports,
+);
+const deconz = module.exports;
+
+test('a VERSION request is nine bytes before the checksum, inside SLIP', () => {
+  const wire = deconz.versionRequest(1);
+  assert.equal(wire[0], 0xc0);
+  assert.equal(wire[wire.length - 1], 0xc0);
+  const frames = deconz.createParser().push(wire);
+  assert.equal(frames.length, 1);
+  assert.equal(frames[0].command, deconz.VERSION);
+  assert.equal(frames[0].sequence, 1);
+  assert.equal(frames[0].payload.length, 4);
+});
+
+test('the example firmware word is major, minor and platform', () => {
+  const body = Uint8Array.from([0x0d, 1, 0, 9, 0, 0x00, 0x05, 0x33, 0x26]);
+  const crc = deconz.checksum(body);
+  const raw = Uint8Array.from([...body, crc & 0xff, (crc >> 8) & 0xff]);
+  const stuffed = [0xc0];
+  raw.forEach((byte) => {
+    if (byte === 0xc0) stuffed.push(0xdb, 0xdc);
+    else stuffed.push(byte);
+  });
+  stuffed.push(0xc0);
+  const frame = deconz.createParser().push(Uint8Array.from(stuffed))[0];
+  const firmware = deconz.firmware(frame.payload);
+  assert.equal(firmware.major, 0x26);
+  assert.equal(firmware.minor, 0x33);
+  assert.equal(firmware.platform, 0x05);
+  const broken = Uint8Array.from(stuffed);
+  broken[3] ^= 0xff;
+  assert.equal(deconz.createParser().push(broken).length, 0);
+});

@@ -1,0 +1,6 @@
+{
+  "name": "deconz",
+  "version": "1.0.0",
+  "description": "dresden elektronik deCONZ serial frames: SLIP (RFC 1055) around a command, sequence, status, length and a 16-bit checksum that is the two's complement of the byte sum. The VERSION command identifies a ConBee. Forming a network is not included.",
+  "requires": []
+}
