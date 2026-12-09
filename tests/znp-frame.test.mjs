@@ -52,6 +52,20 @@ test('the active network key is the 16 bytes after its sequence', () => {
   assert.equal(key.key.length, 32);
 });
 
+test('the network-key item carries the frame counter after the key', () => {
+  const value = Uint8Array.from([
+    0x00, 0x01, 0x03, 0x05, 0x07, 0x09, 0x0b, 0x0d, 0x0f,
+    0x00, 0x02, 0x04, 0x06, 0x08, 0x0a, 0x0c, 0x0d,
+    0x02, 0x00, 0x20, 0xd3, 0xde, 0x00, 0x00,
+  ]);
+  const items = znp.keyItems(value);
+  assert.equal(items.sequence, 0);
+  assert.equal(items.key.slice(0, 4), '0103');
+  assert.equal(items.frameCounter, 0xd3200002);
+  assert.equal(znp.NV_NWK_KEY, 0x0082);
+  assert.equal(znp.keyItems(value.subarray(0, 17)), null);
+});
+
 test('permit joining addresses this coordinator for a number of seconds', () => {
   const request = znp.createParser().push(znp.permitJoin(180))[0];
   assert.equal(request.subsystem, znp.ZDO);

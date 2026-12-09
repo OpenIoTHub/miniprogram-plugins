@@ -17,6 +17,7 @@ var ANNOUNCE = 0xc1;
 var INCOMING = 0x81;
 var NV_READ = 0x08;
 var NV_ACTIVE_KEY = 0x003a;
+var NV_NWK_KEY = 0x0082;
 var NV_PAN_ID = 0x0083;
 var PERMIT = 0x36;
 var STARTUP_STATUS = ['restored', 'new network', 'not started'];
@@ -76,6 +77,17 @@ function permitJoin(seconds) {
 function activeKey(value) {
   if (!value || value.length < 17) return null;
   return { sequence: value[0], key: hexBytes(value, 1, 16) };
+}
+
+/**
+ * `{ sequence, key, frameCounter }` from ZCD_NV_NWKKEY.
+ * The counter is the 32-bit value after the 17-byte key descriptor.
+ */
+function keyItems(value) {
+  var key = activeKey(value);
+  if (!key || value.length < 21) return null;
+  var counter = (value[17] | (value[18] << 8) | (value[19] << 16) | (value[20] << 24)) >>> 0;
+  return { sequence: key.sequence, key: key.key, frameCounter: counter };
 }
 
 /** ZDO_STARTUP_FROM_APP. `delay` is a 16-bit start delay, in milliseconds. */
@@ -241,6 +253,7 @@ module.exports = {
   INCOMING: INCOMING,
   NV_READ: NV_READ,
   NV_ACTIVE_KEY: NV_ACTIVE_KEY,
+  NV_NWK_KEY: NV_NWK_KEY,
   NV_PAN_ID: NV_PAN_ID,
   PERMIT: PERMIT,
   STARTUP_STATUS: STARTUP_STATUS,
@@ -256,6 +269,7 @@ module.exports = {
   nvRead: nvRead,
   nvValue: nvValue,
   activeKey: activeKey,
+  keyItems: keyItems,
   permitJoin: permitJoin,
   capabilities: capabilities,
   versionInfo: versionInfo,
