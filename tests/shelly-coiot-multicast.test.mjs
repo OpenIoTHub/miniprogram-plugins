@@ -112,7 +112,7 @@ test('decodeAll splits messages that came as one block and drops a broken tail',
   assert.equal(list.length, 2);
   assert.equal(list[0].device.id, 'A4CF12F3D5C7');
   assert.equal(list[1].device.id, '6A3B2C');
-  assert.deepEqual(coiot.decodeAll(Uint8Array.from([1, 2, 3])), []);
+  assert.deepEqual(JSON.parse(JSON.stringify(coiot.decodeAll(Uint8Array.from([1, 2, 3])))), []);
 });
 
 test('a payload with braces inside strings is not cut there', () => {

@@ -23,7 +23,7 @@ function haSetup() {
 test('discovery makes entities, grouped by device, with expanded abbreviations', () => {
   const { store, attached } = haSetup();
   const ids = store.list().map((entity) => entity.entityId).sort();
-  assert.deepEqual(ids, [
+  assert.deepEqual(plain(ids), [
     'binary_sensor.bedroom_sensor_battery_low',
     'cover.blind',
     'light.kitchen_lamp',
@@ -156,7 +156,7 @@ function tasmotaSetup() {
 test('Tasmota: relays, lights and sensors become entities, available with the LWT', () => {
   const { client, store, attached } = tasmotaSetup();
   const ids = store.list().map((entity) => entity.entityId).sort();
-  assert.deepEqual(ids, [
+  assert.deepEqual(plain(ids), [
     'light.desk_bulb',
     'sensor.garden_pump_am2301_dewpoint',
     'sensor.garden_pump_am2301_humidity',
