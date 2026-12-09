@@ -11,6 +11,7 @@ self-contained and only holds the libraries it uses.
 | [`bytes`](#3-bytes) | 1.0.0 | UTF-8, hex, base64, big- and little-endian numbers, varints, a reader and a writer |
 | [`net`](#4-net) | 1.0.0 | HTTP/1.1 and WebSocket clients over the link or the container's TCP socket; stream framing. Requires `bytes` |
 | [`entities`](#5-entities) | 1.0.0 | Entities after Home Assistant's platforms, a store, one WXML component per platform and an entity list |
+| [`records`](#6-records) | 1.0.0 | Device records: find a device's record on the launch's route, save it without adding it twice, values per record |
 | `crypto` | | Hashes, ciphers, X25519/Ed25519, SRP, Noise; documented in `libs/crypto/` |
 | `protocols/<name>` | | One protocol family each (`esphome`, `hap`, `miio`, `mqtt`, …) |
 
@@ -519,7 +520,36 @@ that file, the properties `entity` and `locale`, the `call` event. The entity
 list does not know it; show it on its own or in a list of your own. A change
 to an existing file goes through the maintainers of `libs/`.
 
-## 6. The example
+## 6. `records`
+
+`libs/records/records.js`. The device records of a mini program
+(`link.devices`, STANDARD.md 4.4) for the step after a device is set up
+(paired, logged in, its address entered): save it once, find it again on
+the next launch, keep its credentials with it. A record belongs to one
+route, so only records added through the gateway of this launch (or on the
+cloud route when this launch is) are candidates; the same address behind
+another gateway is another device.
+
+| Function | |
+| --- | --- |
+| `find(link, hints, keys)` | The record of a device, or `null`: the record this launch was opened from (`link.device`), else the first record on this route whose hints have the same values for every member of a key. `keys` is one list of members (`['mac']`) or several tried in order (`[['id'], ['host', 'port']]`: a stable id first, the address while the id is not known). Values compare as trimmed lower-case text; a member that is undefined, null or `''` never matches. |
+| `remember(link, { name, room?, hints, keys })` | Saves the device: refreshes the record `find` returns, or adds one. Resolves with `{ record, added }`. `name` is cut to 64 characters. |
+| `refresh(link, record, hints)` | Writes `hints` over the record's when that changes something; undefined, null and `''` keep the old value. The name and the room stay as the user left them. Resolves with the record. |
+| `deviceValue(link, record, name, legacy?)` | The value `name` of `link.config.device(record.id)`, or `null`. With `legacy` (`{ key, matches(value) }`) a record without the value takes the one an older version kept for the whole account under `key`, when `matches` says it is this device's, and keeps a copy. The account value stays for older versions on the user's other phones. |
+| `sameRoute(link, record)`, `sameDevice(record, hints, key)`, `nameOf(name)` | The pieces of the above. |
+
+```js
+var records = require('../../utils/libs/records/records.js');
+
+// After pairing: one record per bridge, the key with the record.
+records
+  .remember(link, { name: bridge.name, hints: { mdnsType: '_hue._tcp', id: bridge.id, host: host, port: 443 }, keys: [['id'], ['host']] })
+  .then(function (saved) {
+    return link.config.device(saved.record.id).set('key', key);
+  });
+```
+
+## 7. The example
 
 [`examples/com.example.demo-entities`](../examples/com.example.demo-entities)
 controls the simulated device of this repository (`npm run demo-device`, or
