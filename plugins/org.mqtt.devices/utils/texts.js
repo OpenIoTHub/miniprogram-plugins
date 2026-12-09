@@ -60,13 +60,13 @@ const texts = {
   needHost: { en: 'Enter the broker\'s address.', zh: '请输入服务器地址。' },
   badPort: { en: 'A port is a number from 1 to 65535.', zh: '端口是 1 到 65535 之间的数字。' },
   passwordNeedsUser: { en: 'A password needs a user name.', zh: '填写密码时需要填写用户名。' },
-  tlsLater: {
-    en: 'TLS needs an OpenIoTHub app with TLS on the link; an older app refuses when connecting.',
-    zh: 'TLS 需要支持 link TLS 的 OpenIoTHub 应用；旧版应用会在连接时拒绝。',
+  tlsUnavailable: {
+    en: 'MQTT over TLS is greyed out: this version of the OpenIoTHub app cannot make TLS connections through the gateway. Update the app to use it.',
+    zh: 'MQTT over TLS 不可用：当前版本的 OpenIoTHub 应用不能经网关建立 TLS 连接。更新应用后即可使用。',
   },
   wssDirect: {
-    en: 'A secure WebSocket connects straight from the phone, so the broker must be reachable from it.',
-    zh: '安全 WebSocket 直接从手机连接，服务器必须能从手机访问。',
+    en: 'Without TLS in this app, a secure WebSocket connects straight from the phone: the broker must be reachable from it and have a certificate the phone trusts.',
+    zh: '当前应用不支持 TLS，安全 WebSocket 将直接从手机连接：服务器必须能从手机访问，且证书须受手机信任。',
   },
   // Devices page.
   found: { en: 'Devices on this broker', zh: '这个服务器上的设备' },
@@ -105,7 +105,7 @@ function messageOf(error) {
   const code = error.code;
   if (code === 'forbidden' && /permissions\.network/.test(error.message)) return error.message;
   if (code === 'forbidden') return t('forbidden');
-  if (code === 'unsupported' && /TLS/.test(error.message) && /update the app/.test(error.message)) return t('noTls');
+  if (code === 'unsupported' && /TLS/.test(error.message)) return t('noTls');
   if (code === 'tls_certificate') return t('tls_certificate');
   if (code === 'tls_handshake') return t('tls_handshake', { message: error.message });
   if (code === 'refused') return t('refused', { message: error.message });

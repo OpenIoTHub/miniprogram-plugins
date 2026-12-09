@@ -76,7 +76,7 @@ function clientOptions(broker, extra) {
     keepalive: 60,
   };
   if (broker.transport === 'ws' || broker.transport === 'wss') options.path = broker.path || '/';
-  if (broker.transport === 'tls') options.tls = broker.verify === false ? 'insecure' : true;
+  if (broker.transport === 'tls' || broker.transport === 'wss') options.tls = broker.verify === false ? 'insecure' : true;
   if (broker.username) options.username = broker.username;
   if (broker.username && broker.password) options.password = broker.password;
   if (broker.clientId) options.clientId = broker.clientId;

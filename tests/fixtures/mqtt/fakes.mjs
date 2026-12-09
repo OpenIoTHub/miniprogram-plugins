@@ -33,7 +33,11 @@ export async function until(check, ms = 2000, what = 'condition') {
  * A broker in this process. Options: `returnCode` of CONNACK (0), `granted`
  * (a function filter → qos, default the asked qos), `ackPublish` (true: send
  * PUBACK for QoS 1), `sessionPresent` (false). `received` lists every packet
- * from the clients; `connections` the open ones.
+ * from the clients; `connections` the open ones. With `tls` asked of the
+ * socket: `tlsResult` is what onConnect gets (default a certificate),
+ * `tlsResult = null` acts as sdk/link.js does on a 200 without the peer
+ * certificate (`unsupported`, nothing sent), and `tlsError` ({ code, errMsg })
+ * is a failed handshake.
  */
 export class FakeBroker {
   constructor(packet, options = {}) {
@@ -73,6 +77,11 @@ export class FakeBroker {
     setTimeout(() => {
       if (broker.refuseTcp) {
         emit('error', { errMsg: 'connection refused', code: 'unreachable' });
+        emit('close', {});
+        return;
+      }
+      if (options && options.tls && (broker.tlsResult === null || broker.tlsError)) {
+        emit('error', broker.tlsError || { errMsg: 'this app cannot make TLS connections; update the OpenIoTHub app', code: 'unsupported' });
         emit('close', {});
         return;
       }
@@ -172,16 +181,49 @@ export class FakeBroker {
   }
 }
 
-/** A link whose tcp() leads to `broker`; `tcp(host, port, options)` like sdk/link.js. */
-export function fakeLink(broker, { network = ['tcp'] } = {}) {
+/**
+ * A link whose tcp() leads to `broker`; `tcp(host, port, options)`,
+ * `supports` and `features` like sdk/link.js. `tls: false` is an app without
+ * the link-tls feature.
+ */
+export function fakeLink(broker, { network = ['tcp'], tls = true } = {}) {
+  const features = tls ? ['link-tls'] : [];
   function tcp(host, port, options) {
     return broker.socket(host, port, options);
   }
   return {
     available: true,
     network,
+    features,
     has: (channel) => network.indexOf(channel) >= 0,
+    supports: (feature) => feature === 'link' || features.indexOf(String(feature).indexOf('link-') === 0 ? feature : 'link-' + feature) >= 0,
     tcp,
+  };
+}
+
+/** A link with link-tls whose tcp() only records its calls and never connects (for the wss request). */
+export function recordingLink({ tls = true } = {}) {
+  const calls = [];
+  const features = tls ? ['link-tls'] : [];
+  return {
+    calls,
+    available: true,
+    network: ['tcp'],
+    features,
+    has: (channel) => channel === 'tcp',
+    supports: (feature) => features.indexOf(String(feature).indexOf('link-') === 0 ? feature : 'link-' + feature) >= 0,
+    tcp(host, port, options) {
+      calls.push({ host, port, options });
+      const listeners = { close: [] };
+      return {
+        onConnect() {},
+        onMessage() {},
+        onError() {},
+        onClose: (listener) => listeners.close.push(listener),
+        write() {},
+        close: () => listeners.close.slice().forEach((listener) => listener({})),
+      };
+    },
   };
 }
 

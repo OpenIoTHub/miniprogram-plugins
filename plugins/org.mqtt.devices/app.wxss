@@ -111,6 +111,15 @@ page {
   color: var(--oih-on-primary-container, #1d192b);
 }
 
+.tag.choice {
+  padding: 6px 12px;
+  font-size: 14px;
+}
+
+.tag.disabled {
+  opacity: 0.4;
+}
+
 .label {
   margin-top: 12px;
   font-size: 13px;

@@ -1,11 +1,11 @@
 // libs/protocols/mqtt: the client against a broker in this process (behind a
 // fake link): subscriptions, QoS 1 both ways, resending after a reconnect,
-// refusals, keepalive, and TLS only when the app really did it.
+// refusals, keepalive, TLS and secure WebSockets only on an app with link-tls.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FakeBroker, fakeLink, loadMqtt, tick, until } from './fixtures/mqtt/fakes.mjs';
+import { FakeBroker, fakeLink, loadMqtt, recordingLink, tick, until } from './fixtures/mqtt/fakes.mjs';
 
 const { mqtt } = loadMqtt();
 
@@ -136,41 +136,133 @@ test('a broker that stops answering pings is dropped and reconnected', async () 
   await client.end();
 });
 
-test('TLS: connects when the app answers with the broker certificate', async () => {
+test('TLS: connects on an app with link-tls and keeps the broker certificate', async () => {
   const { broker, client } = setup({ transport: 'tls', port: 8883, tls: 'insecure' });
   client.start();
   await client.opened();
   assert.equal(broker.connections[0].options.tls, 'insecure');
+  assert.equal(client.stream.kind, 'tls');
   assert.ok(client.stream.peerCertificate);
   await client.end();
 });
 
-test('TLS: an app that ignored the request gets no byte and the client ends with unsupported', async () => {
+test('TLS: tls defaults to true (verify)', async () => {
   const { broker, client } = setup({ transport: 'tls', port: 8883 });
-  broker.tlsResult = { peerCertificate: null, alpn: null };
+  client.start();
+  await client.opened();
+  assert.equal(broker.connections[0].options.tls, true);
+  await client.end();
+});
+
+test('TLS: an app without link-tls is refused before connecting', async () => {
+  const broker = new FakeBroker(mqtt.packet);
+  broker.topic = mqtt.topic;
+  const link = fakeLink(broker, { tls: false });
+  let opened = 0;
+  const tcp = link.tcp;
+  link.tcp = (...args) => {
+    opened++;
+    return tcp(...args);
+  };
+  const client = new mqtt.Client(link, { host: '192.168.1.10', transport: 'tls', reconnect: false });
+  client.start();
+  await assert.rejects(client.opened(), (error) => error.code === 'unsupported' && /TLS/.test(error.message));
+  assert.equal(opened, 0);
+  assert.equal(broker.connections.length, 0);
+  assert.equal(mqtt.linkHasTls(link), false);
+  assert.equal(mqtt.check(link, { transport: 'tls', host: 'x' }).code, 'unsupported');
+});
+
+test('TLS: a link client without supports() (an old utils/link.js) is refused before connecting', async () => {
+  const broker = new FakeBroker(mqtt.packet);
+  broker.topic = mqtt.topic;
+  const link = { available: true, network: ['tcp'], has: () => true, tcp: (host, port, options) => broker.socket(host, port, options) };
+  const client = new mqtt.Client(link, { host: '192.168.1.10', transport: 'tls', reconnect: false });
+  client.start();
+  await assert.rejects(client.opened(), { code: 'unsupported' });
+  assert.equal(broker.connections.length, 0);
+  assert.equal(mqtt.linkHasTls(link), false);
+});
+
+test('TLS: the link refusing a TLS answer without a certificate ends the client, nothing sent', async () => {
+  const { broker, client } = setup({ transport: 'tls', port: 8883 });
+  broker.tlsResult = null;
   client.start();
   await assert.rejects(client.opened(), (error) => error.code === 'unsupported' && /TLS/.test(error.message));
   assert.equal(broker.writes || 0, 0);
   assert.equal(broker.connects, 0);
 });
 
-test('TLS: a link client without the tls option is refused before connecting', async () => {
-  const broker = new FakeBroker(mqtt.packet);
-  broker.topic = mqtt.topic;
-  const link = { available: true, network: ['tcp'], has: () => true, tcp: (host, port) => broker.socket(host, port) };
-  const client = new mqtt.Client(link, { host: '192.168.1.10', transport: 'tls', reconnect: false });
+test('TLS: a certificate that does not verify ends the client without retrying', async () => {
+  const { broker, client } = setup({ transport: 'tls', port: 8883 });
+  broker.tlsError = { code: 'tls_certificate', errMsg: 'the certificate does not verify' };
   client.start();
-  await assert.rejects(client.opened(), { code: 'unsupported' });
-  assert.equal(broker.connections.length, 0);
-  assert.equal(mqtt.check(link, { transport: 'tls', host: 'x' }).ok, false);
+  await assert.rejects(client.opened(), { code: 'tls_certificate' });
+  await tick(50);
+  assert.equal(client.state, 'closed');
+  assert.equal(broker.writes || 0, 0);
+});
+
+test('wss: goes through the link with tls on an app with link-tls', async () => {
+  const link = recordingLink();
+  const client = new mqtt.Client(link, {
+    host: '192.168.1.10',
+    port: 8084,
+    transport: 'wss',
+    path: '/mqtt',
+    tls: 'insecure',
+    reconnect: false,
+    connectTimeout: 200,
+  });
+  client.start();
+  await until(() => link.calls.length === 1, 1000, 'link.tcp');
+  assert.equal(link.calls[0].host, '192.168.1.10');
+  assert.equal(link.calls[0].port, 8084);
+  assert.equal(link.calls[0].options.tls, 'insecure');
+  assert.equal(client.stream.kind, 'wss');
+  assert.equal(client.stream.route, 'link');
+  await client.end();
+});
+
+test('wss: without link-tls connects straight from the container, and route link is refused', async () => {
+  const tasks = [];
+  const wx = {
+    connectSocket(options) {
+      tasks.push(options);
+      return { onOpen() {}, onMessage() {}, onError() {}, onClose() {}, send() {}, close() {} };
+    },
+  };
+  const { mqtt: withWx } = loadMqtt({ wx });
+  const link = recordingLink({ tls: false });
+  const client = new withWx.Client(link, { host: '192.168.1.10', port: 8084, transport: 'wss', path: '/mqtt', reconnect: false });
+  client.start();
+  await until(() => tasks.length === 1, 1000, 'wx.connectSocket');
+  assert.equal(tasks[0].url, 'wss://192.168.1.10:8084/mqtt');
+  assert.equal(link.calls.length, 0);
+  assert.equal(client.stream.route, 'direct');
+  await client.end();
+
+  const refused = new withWx.Client(link, { host: '192.168.1.10', transport: 'wss', route: 'link', reconnect: false });
+  refused.start();
+  await assert.rejects(refused.opened(), { code: 'unsupported' });
+  assert.equal(tasks.length, 1);
 });
 
 test('check() tells what a setting needs', () => {
   const broker = new FakeBroker(mqtt.packet);
   const link = fakeLink(broker);
-  assert.deepEqual(JSON.parse(JSON.stringify(mqtt.check(link, { transport: 'tcp', host: '192.168.1.10' }))), { ok: true, route: 'link' });
-  assert.equal(mqtt.check(link, { transport: 'tls', host: 'x' }).confirmed, false);
-  assert.equal(mqtt.check(link, { transport: 'wss', host: 'x', route: 'link' }).code, 'unsupported');
+  const old = fakeLink(broker, { tls: false });
+  const checked = (on, options) => plainOf(mqtt.check(on, options));
+  assert.deepEqual(checked(link, { transport: 'tcp', host: '192.168.1.10' }), { ok: true, route: 'link' });
+  assert.deepEqual(checked(link, { transport: 'tls', host: 'x' }), { ok: true, route: 'link' });
+  assert.deepEqual(checked(link, { transport: 'wss', host: 'x' }), { ok: true, route: 'link' });
+  assert.deepEqual(checked(link, { transport: 'wss', host: 'x', route: 'direct' }), { ok: true, route: 'direct' });
+  assert.deepEqual(checked(old, { transport: 'wss', host: 'x' }), { ok: true, route: 'direct' });
+  assert.equal(mqtt.check(old, { transport: 'wss', host: 'x', route: 'link' }).code, 'unsupported');
+  assert.equal(mqtt.check(old, { transport: 'tls', host: 'x' }).code, 'unsupported');
   assert.equal(mqtt.check(link, { transport: 'tls', host: 'x', route: 'direct' }).code, 'unsupported');
+  assert.equal(mqtt.check(fakeLink(broker, { network: [] }), { transport: 'tls', host: 'x' }).code, 'forbidden');
   assert.equal(mqtt.check(link, { transport: 'quic', host: 'x' }).code, 'bad_request');
 });
+
+const plainOf = (value) => JSON.parse(JSON.stringify(value));

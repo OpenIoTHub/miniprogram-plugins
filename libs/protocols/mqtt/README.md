@@ -45,20 +45,22 @@ var discovery = mqtt.attach(client, store, { ha: true, tasmota: true });
 
 `transport` picks the byte stream (`transport.js`); `mqtt.check(link,
 options)` tells without opening anything whether a setting can work in this
-container (`{ ok, route, code?, message? }`; for `tls` also `confirmed:
-false`, as only connecting shows whether the app does TLS), for a settings
-page.
+container (`{ ok, route, code?, message? }`), for a settings page.
+`mqtt.linkHasTls(link)` is `link.supports('tls')` with the checks around it
+(a link, the `tcp` channel): whether the app makes TLS connections on the
+link. A page can grey out TLS with it and say that the app needs updating.
 
 A mini program that offers TLS should not declare `requires.host:
 ["link-tls"]` just for it: that keeps the whole mini program from opening on
-older apps, where plain MQTT and WebSocket still work.
+older apps, where plain MQTT and WebSocket still work. Check at run time
+instead, as above.
 
 | `transport` | Default port | How |
 | --- | --- | --- |
 | `tcp` | 1883 | `net.connect` of libs/net: through the link, or straight from the container (`route`: `auto`, `link`, `direct`) |
-| `tls` | 8883 | the link's `tcp(host, port, { tls })` (host feature `link-tls`): the app does TLS and hands over plain bytes. An app with `link-tls` answers with the broker's certificate; an older app ignores the request, so a connection without a certificate is closed before anything is written and the client ends with `unsupported` ("this version of the OpenIoTHub app cannot open TLS connections yet …"). `options.tls` goes to the link unchanged: `true` or `'verify'` (default), `'insecure'` (self-signed brokers), or `{ mode, serverName, alpn, cert, key }` (client certificates). A certificate that does not verify ends the client with `tls_certificate`; other handshake failures are `tls_handshake` and tried again. The certificate is on `client.stream.peerCertificate` (DER) for pinning |
+| `tls` | 8883 | `net.connect(link, host, port, { tls })` of libs/net (1.1.0) on the link, the app making the TLS connection and handing over plain bytes. Needs `link.supports('tls')`: without it, or with `route: 'direct'`, the client ends with `unsupported` ("this version of the OpenIoTHub app cannot open TLS connections yet …") before connecting. `options.tls` goes to the link unchanged: `true` or `'verify'` (default), `'insecure'` (self-signed brokers), or `{ mode, serverName, alpn, cert, key }` (client certificates). A certificate that does not verify ends the client with `tls_certificate`; other handshake failures are `tls_handshake` and tried again. The certificate is on `client.stream.peerCertificate` (DER) for pinning |
 | `ws` | 80 | `net.webSocket` of libs/net (`path`, default `/`; `protocols`, default `['mqtt']`; `headers`) |
-| `wss` | 443 | `wx.connectSocket` of the container, straight only; `route: 'link'` is `unsupported` until libs/net has TLS |
+| `wss` | 443 | with `link.supports('tls')`: `net.webSocket(link, { …, tls })` on the link, `options.tls` as for `tls` (the `Host` header carries `tls.serverName` or the host), `client.stream.peerCertificate` set. Without it, `route: 'auto'` (default) and `'direct'` use `wx.connectSocket` of the container (it always verifies the certificate; `options.tls` is not used), and `route: 'link'` ends with `unsupported` |
 
 Brokers usually serve WebSocket on a path: Mosquitto on its own listener with
 any path, EMQX and HiveMQ on `/mqtt`.

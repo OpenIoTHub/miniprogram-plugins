@@ -15,7 +15,7 @@ Page({
     labels: {},
     form: brokers.defaults(),
     transports: [],
-    transportIndex: 0,
+    tlsOk: true,
     note: '',
     problem: '',
     busy: false,
@@ -35,14 +35,16 @@ Page({
     const labels = {};
     [
       'name', 'host', 'port', 'transport', 'path', 'verify', 'verifyHint', 'username', 'password', 'clientId',
-      'ha', 'haPrefix', 'tasmota', 'tasmotaPrefix', 'save', 'cancel', 'remove',
+      'ha', 'haPrefix', 'tasmota', 'tasmotaPrefix', 'save', 'cancel', 'remove', 'tlsUnavailable',
     ].forEach((key) => {
       labels[key] = t(key);
     });
+    const tlsOk = mqtt.linkHasTls(this.link);
     this.setData({
       style: oih.themeStyle(),
       labels,
-      transports: brokers.TRANSPORTS.map((kind) => t(kind)),
+      tlsOk,
+      transports: brokers.TRANSPORTS.map((kind) => ({ kind, label: t(kind), disabled: kind === 'tls' && !tlsOk })),
     });
     if (!this.link.available) {
       this.setData({ error: t('noLink') });
@@ -62,17 +64,15 @@ Page({
         form.port = Number(query.port) || mqtt.DEFAULT_PORTS[form.transport];
       }
       oih.ui.setTitle(known ? form.name || form.host : t('addBroker')).catch(() => null);
-      this.setData({ form, known: !!known, transportIndex: Math.max(0, brokers.TRANSPORTS.indexOf(form.transport)) });
+      this.setData({ form, known: !!known });
       this.check();
     });
   },
 
-  /** Says what a setting means in this app before connecting (TLS and secure WebSocket). */
+  /** Says what a setting means in this app before connecting (a secure WebSocket without TLS on the link). */
   check() {
     const form = this.data.form;
-    let note = '';
-    if (form.transport === 'tls') note = t('tlsLater');
-    else if (form.transport === 'wss') note = t('wssDirect');
+    const note = form.transport === 'wss' && !this.data.tlsOk ? t('wssDirect') : '';
     const result = mqtt.check(this.link, brokers.clientOptions(form));
     this.setData({ note, problem: result.ok ? '' : messageOf(result) });
   },
@@ -94,10 +94,14 @@ Page({
   },
 
   onTransport(event) {
-    const index = Number(event.detail.value) || 0;
+    const transport = event.currentTarget.dataset.kind;
     const previous = this.data.form.transport;
-    const transport = brokers.TRANSPORTS[index];
-    const patch = { transportIndex: index, 'form.transport': transport };
+    if (brokers.TRANSPORTS.indexOf(transport) < 0 || transport === previous) return;
+    if (transport === 'tls' && !this.data.tlsOk) {
+      oih.ui.toast(t('tlsUnavailable'));
+      return;
+    }
+    const patch = { 'form.transport': transport };
     if (Number(this.data.form.port) === mqtt.DEFAULT_PORTS[previous] || !this.data.form.port) {
       patch['form.port'] = mqtt.DEFAULT_PORTS[transport];
     }

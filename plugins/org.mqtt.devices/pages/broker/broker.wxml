@@ -8,9 +8,16 @@
       <text class="label">{{labels.name}}</text>
       <input class="field" value="{{form.name}}" data-field="name" bindinput="onInput" />
       <text class="label">{{labels.transport}}</text>
-      <picker range="{{transports}}" value="{{transportIndex}}" bindchange="onTransport">
-        <view class="field">{{transports[transportIndex]}}</view>
-      </picker>
+      <view class="tags">
+        <view
+          wx:for="{{transports}}"
+          wx:key="kind"
+          class="tag choice {{item.kind === form.transport ? 'active' : ''}} {{item.disabled ? 'disabled' : ''}}"
+          data-kind="{{item.kind}}"
+          bindtap="onTransport"
+        >{{item.label}}</view>
+      </view>
+      <text wx:if="{{!tlsOk}}" class="muted">{{labels.tlsUnavailable}}</text>
       <text class="label">{{labels.host}}</text>
       <input class="field" value="{{form.host}}" placeholder="192.168.1.10" data-field="host" bindinput="onInput" />
       <text class="label">{{labels.port}}</text>
@@ -19,7 +26,7 @@
         <text class="label">{{labels.path}}</text>
         <input class="field" value="{{form.path}}" placeholder="/mqtt" data-field="path" bindinput="onInput" />
       </block>
-      <block wx:if="{{form.transport === 'tls'}}">
+      <block wx:if="{{tlsOk && (form.transport === 'tls' || form.transport === 'wss')}}">
         <view class="switch-row">
           <text>{{labels.verify}}</text>
           <switch checked="{{form.verify}}" data-field="verify" bindchange="onSwitch" />

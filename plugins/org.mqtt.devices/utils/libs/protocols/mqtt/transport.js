@@ -1,7 +1,8 @@
 // The byte streams MQTT runs on: TCP (libs/net, through the link or straight
-// from the container), TLS (the link's tcp channel with `tls`, when the host
-// offers it), WebSocket (libs/net) and secure WebSocket (wx.connectSocket of
-// the container). Every stream has the interface of a libs/net connection:
+// from the container), TLS (libs/net on the link, the app making the TLS
+// connection, when link.supports('tls')), WebSocket (libs/net) and secure
+// WebSocket (libs/net on such a link, else wx.connectSocket of the
+// container). Every stream has the interface of a libs/net connection:
 // `on('connect' | 'data' | 'close', listener)` (returns a function that
 // removes the listener), `write(bytes)`, `close()`, `state` ('connecting',
 // 'open', 'closed'), plus `kind` and `route`.
@@ -17,22 +18,19 @@ var DEFAULT_PORTS = { tcp: 1883, tls: 8883, ws: 80, wss: 443 };
 var DEFAULT_TIMEOUT = 10000;
 
 /**
- * Whether the link client takes `link.tcp(host, port, { tls })` (sdk/link.js
- * since the `link-tls` feature). Whether the app behind it makes the TLS
- * connection shows only when connecting: an app with `link-tls` answers with
- * the peer's certificate, an older one ignores the request and would carry
- * plain bytes, so openTls() closes before anything is written.
+ * Whether the app makes TLS connections on the link (`link.supports('tls')`,
+ * the `link-tls` feature). An older app or an older copy of utils/link.js
+ * says no. The link client also refuses a TLS answer without the peer's
+ * certificate before anything is sent, so plain bytes never reach a TLS port.
  */
 function linkHasTls(link) {
-  if (!link || !link.available || typeof link.tcp !== 'function') return false;
-  if (typeof link.supports === 'function') {
-    try {
-      return link.supports('tls') === true;
-    } catch (error) {
-      return false;
-    }
+  if (!link || !link.available || typeof link.tcp !== 'function' || typeof link.supports !== 'function') return false;
+  if (typeof link.has === 'function' && !link.has('tcp')) return false;
+  try {
+    return link.supports('tls') === true;
+  } catch (error) {
+    return false;
   }
-  return link.tcp.length >= 3;
 }
 
 var NO_TLS_MESSAGE =
@@ -95,8 +93,7 @@ Stream.prototype.finish = function (error) {
   this.timer = null;
   if (this.socket) {
     try {
-      if (this.kind === 'tls') this.socket.close();
-      else this.socket.close({ code: 1000 });
+      this.socket.close({ code: 1000 });
     } catch (closeError) {
       // Already closed.
     }
@@ -145,50 +142,43 @@ function startTimer(stream, timeout) {
   }, timeout);
 }
 
-/** TLS through the link: the host does the TLS client and hands over plain bytes. */
+function tlsOf(settings) {
+  return settings.tls === undefined || settings.tls === null ? true : settings.tls;
+}
+
+/** The route of a `tls` stream: the link of an app that makes TLS, else an error. */
+function tlsRoute(link, settings) {
+  if (settings.route === 'direct') throw MqttError('unsupported', 'the container has no TLS for TCP; MQTT over TLS goes through the link');
+  if (!link || !link.available) throw MqttError('unsupported', 'MQTT over TLS needs the link of the OpenIoTHub app; update the app');
+  if (typeof link.has === 'function' && !link.has('tcp')) throw MqttError('forbidden', 'declare "tcp" in permissions.network');
+  if (!linkHasTls(link)) throw MqttError('unsupported', NO_TLS_MESSAGE);
+  return 'link';
+}
+
+/**
+ * The route of a `wss` stream: the link when the app makes TLS (also for
+ * route auto), else straight from the container (route auto or direct).
+ */
+function wssRoute(link, settings) {
+  if (settings.route === 'direct') return 'direct';
+  if (settings.route === 'link') return tlsRoute(link, settings);
+  return linkHasTls(link) ? 'link' : 'direct';
+}
+
+/** TLS through the link (libs/net with `tls`): the app does the TLS client and hands over plain bytes. */
 function openTls(link, host, port, settings, timeout) {
-  var stream = new Stream('tls', 'link', host, port);
-  if (settings.route === 'direct') {
-    return failLater(stream, MqttError('unsupported', 'the container has no TLS for TCP; MQTT over TLS goes through the link'));
-  }
-  if (!link || !link.available) {
-    return failLater(stream, MqttError('unsupported', 'MQTT over TLS needs the link of the OpenIoTHub app; update the app'));
-  }
-  if (typeof link.has === 'function' && !link.has('tcp')) {
-    return failLater(stream, MqttError('forbidden', 'declare "tcp" in permissions.network'));
-  }
-  if (!linkHasTls(link)) return failLater(stream, MqttError('unsupported', NO_TLS_MESSAGE));
-  startTimer(stream, timeout);
-  var socket;
   try {
-    socket = link.tcp(host, port, { tls: settings.tls === undefined || settings.tls === null ? true : settings.tls });
+    tlsRoute(link, settings);
   } catch (error) {
-    return failLater(stream, error.code ? error : MqttError('unsupported', error.message));
+    return failLater(new Stream('tls', 'link', host, port), error);
   }
-  stream.socket = socket;
-  stream.send = function (chunk) {
-    socket.write(bytes.toArrayBuffer(chunk));
-  };
-  socket.onConnect(function (result) {
-    var tls = result && result.tls;
-    if (!tls || !tls.peerCertificate) {
-      stream.finish(MqttError('unsupported', NO_TLS_MESSAGE));
-      return;
-    }
-    stream.peerCertificate = tls.peerCertificate;
-    stream.opening();
+  var connection = net.connect(link, host, port, { route: 'link', timeout: timeout, tls: tlsOf(settings) });
+  connection.kind = 'tls';
+  connection.peerCertificate = null;
+  connection.on('connect', function () {
+    connection.peerCertificate = (connection.tls && connection.tls.peerCertificate) || null;
   });
-  socket.onMessage(function (result) {
-    stream.received(bytes.of(result && result.message));
-  });
-  socket.onError(function (result) {
-    stream.failed(result);
-  });
-  socket.onClose(function () {
-    var connecting = stream.state === 'connecting';
-    stream.finish(connecting ? MqttError('unreachable', 'cannot connect to ' + host + ':' + port) : null);
-  });
-  return stream;
+  return connection;
 }
 
 /** A SocketTask-like WebSocket (libs/net or wx.connectSocket) as a stream. */
@@ -198,7 +188,8 @@ function wireSocket(stream, socket) {
     socket.send({ data: bytes.toArrayBuffer(chunk) });
   };
   var failure = null;
-  socket.onOpen(function () {
+  socket.onOpen(function (event) {
+    if (event && event.tls) stream.peerCertificate = event.tls.peerCertificate || null;
     stream.opening();
   });
   socket.onMessage(function (event) {
@@ -251,13 +242,31 @@ function openWs(link, host, port, settings, timeout) {
   return stream;
 }
 
-function openWss(host, port, settings, timeout) {
-  var stream = new Stream('wss', 'direct', host, port);
-  if (settings.route === 'link') {
-    return failLater(
+function openWss(link, host, port, settings, timeout) {
+  var route;
+  try {
+    route = wssRoute(link, settings);
+  } catch (error) {
+    return failLater(new Stream('wss', 'link', host, port), error);
+  }
+  var stream = new Stream('wss', route, host, port);
+  if (route === 'link') {
+    startTimer(stream, timeout);
+    wireSocket(
       stream,
-      MqttError('unsupported', 'a secure WebSocket cannot go through the link yet; use TLS (8883) or a plain WebSocket there')
+      net.webSocket(link, {
+        host: host,
+        port: port,
+        path: pathOf(settings),
+        protocols: protocolsOf(settings),
+        headers: settings.headers,
+        timeout: timeout,
+        route: 'link',
+        tls: tlsOf(settings),
+        maxMessage: settings.maxPacket ? settings.maxPacket + 8 : undefined,
+      })
     );
+    return stream;
   }
   if (typeof wx === 'undefined' || wx === null || typeof wx.connectSocket !== 'function') {
     return failLater(stream, MqttError('unsupported', 'this container has no wx.connectSocket'));
@@ -283,11 +292,12 @@ function openWss(host, port, settings, timeout) {
 /**
  * Opens the stream for `options`: `transport` (`tcp` default, `tls`, `ws`,
  * `wss`), `host`, `port` (1883, 8883, 80, 443 by transport), `route` (auto,
- * link, direct as in libs/net), `timeout` (ms, default 10000), and `tls`
- * (handed to `link.tcp` unchanged; default true: verify the certificate),
- * `path` (default /), `protocols` (default ['mqtt']) and `headers` for
- * WebSockets. Failures, also a transport the host lacks, arrive as `close`
- * with an error.
+ * link, direct as in libs/net), `timeout` (ms, default 10000), `tls` for
+ * `tls` and `wss` (handed to libs/net and link.tcp unchanged; default true:
+ * verify the certificate; a `wss` straight from the container always
+ * verifies), `path` (default /), `protocols` (default ['mqtt']) and
+ * `headers` for WebSockets. Failures, also a transport the host lacks,
+ * arrive as `close` with an error.
  */
 function open(link, options) {
   var settings = options || {};
@@ -311,7 +321,7 @@ function open(link, options) {
   }
   if (kind === 'tls') return openTls(link, host, port, settings, timeout);
   if (kind === 'ws') return openWs(link, host, port, settings, timeout);
-  return openWss(host, port, settings, timeout);
+  return openWss(link, host, port, settings, timeout);
 }
 
 /**
@@ -323,16 +333,8 @@ function check(link, options) {
   var kind = settings.transport || 'tcp';
   try {
     if (KINDS.indexOf(kind) < 0) throw MqttError('bad_request', 'transport is tcp, tls, ws or wss');
-    if (kind === 'tls') {
-      if (settings.route === 'direct') throw MqttError('unsupported', 'MQTT over TLS goes through the link');
-      if (!link || !link.available) throw MqttError('unsupported', 'MQTT over TLS needs the link of the OpenIoTHub app');
-      if (!linkHasTls(link)) throw MqttError('unsupported', NO_TLS_MESSAGE);
-      return { ok: true, route: 'link', confirmed: false };
-    }
-    if (kind === 'wss') {
-      if (settings.route === 'link') throw MqttError('unsupported', 'a secure WebSocket cannot go through the link yet');
-      return { ok: true, route: 'direct' };
-    }
+    if (kind === 'tls') return { ok: true, route: tlsRoute(link, settings) };
+    if (kind === 'wss') return { ok: true, route: wssRoute(link, settings) };
     return { ok: true, route: net.routeOf(link, String(settings.host || ''), settings.route) };
   } catch (error) {
     return { ok: false, route: null, code: error.code, message: error.message };
