@@ -1,0 +1,17 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="card">
+    <text class="muted">{{error}}</text>
+    <button class="primary action" bindtap="onRetry">{{t.retry}}</button>
+  </view>
+  <block wx:else>
+    <view wx:if="{{finding}}" class="card">
+      <text class="muted">{{t.finding}}</text>
+    </view>
+    <entity-list groups="{{groups}}" locale="{{locale}}" bindcall="onEntityCall"></entity-list>
+    <view wx:if="{{status}}" class="footer">
+      <text class="muted">{{status}}</text>
+      <button wx:if="{{canAdd && !added}}" class="primary action" disabled="{{adding}}" bindtap="onAdd">{{t.add}}</button>
+      <text wx:if="{{canAdd && added}}" class="muted">{{t.added}}</text>
+    </view>
+  </block>
+</view>

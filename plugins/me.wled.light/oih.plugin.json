@@ -1,0 +1,37 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "me.wled.light",
+  "version": "0.1.0",
+  "name": "WLED",
+  "description": {
+    "en": "Controls WLED LED controllers on the local network or behind a gateway: the light and its segments with colour, colour temperature and effects, palettes, presets and playlists, effect speed and intensity, nightlight, sync and restart. Follows the device over its WebSocket. Written after the Home Assistant integration \"wled\".",
+    "zh": "控制局域网里或网关后面的 WLED 灯带控制器：主灯与各分段的颜色、色温和效果，调色板、预设和播放列表，效果速度与强度，夜灯、同步与重启。经设备的 WebSocket 实时更新。参照 Home Assistant 集成「wled」编写。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "zeroconf": [
+      {
+        "type": "_wled._tcp"
+      }
+    ]
+  },
+  "requires": {
+    "host": [
+      "link"
+    ]
+  },
+  "permissions": {
+    "network": [
+      "tcp",
+      "mdns"
+    ]
+  }
+}
