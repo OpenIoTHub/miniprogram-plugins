@@ -26,5 +26,9 @@
       <button data-key="volume_down" bindtap="onKey">{{t.downVol}}</button>
       <button data-key="volume_up" bindtap="onKey">{{t.upVol}}</button>
     </view>
+    <input class="code" value="{{text}}" bindinput="onText" placeholder="{{t.text}}" />
+    <button class="primary" bindtap="onSend">{{t.send}}</button>
+    <input class="code" value="{{link}}" bindinput="onLink" placeholder="{{t.link}}" />
+    <button class="primary" bindtap="onOpen">{{t.open}}</button>
   </view>
 </view>

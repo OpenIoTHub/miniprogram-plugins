@@ -12,6 +12,10 @@ const texts = {
   placeholder: { en: 'A1B2C3', zh: 'A1B2C3' },
   connecting: { en: 'Connecting…', zh: '正在连接…' },
   live: { en: 'Remote', zh: '遥控' },
+  send: { en: 'Send text', zh: '发送文字' },
+  text: { en: 'Text for the focused field', zh: '当前输入框的文字' },
+  open: { en: 'Open link', zh: '打开链接' },
+  link: { en: 'https://…', zh: 'https://…' },
   power: { en: 'Power', zh: '电源' },
   up: { en: 'Up', zh: '上' },
   down: { en: 'Down', zh: '下' },
@@ -40,7 +44,7 @@ function identityOf(saved) {
 }
 
 Page({
-  data: { style: '', locale: 'en', t: {}, status: '', error: '', ready: false, busy: false, prompted: false, code: '' },
+  data: { style: '', locale: 'en', t: {}, status: '', error: '', ready: false, busy: false, prompted: false, code: '', text: '', link: '' },
   onLoad(query) {
     oih.ready(query).then(() => {
       this.setData({ style: oih.themeStyle(), locale: oih.locale || 'en', t: tOf() });
@@ -101,6 +105,28 @@ Page({
   onKey(event) {
     try {
       this.hub.press(event.currentTarget.dataset.key);
+    } catch (error) {
+      this.setData({ error: error.message });
+    }
+  },
+  onText(event) {
+    this.setData({ text: event.detail.value });
+  },
+  onSend() {
+    try {
+      this.hub.text(this.data.text);
+      this.setData({ error: '' });
+    } catch (error) {
+      this.setData({ error: error.message });
+    }
+  },
+  onLink(event) {
+    this.setData({ link: event.detail.value });
+  },
+  onOpen() {
+    try {
+      this.hub.openLink(this.data.link);
+      this.setData({ error: '' });
     } catch (error) {
       this.setData({ error: error.message });
     }
