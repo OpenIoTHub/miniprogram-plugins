@@ -98,10 +98,15 @@ Connection.prototype.open = function () {
   if (this.state !== 'new') return Promise.reject(errors.EspError('bad_request', 'a connection opens once'));
   this.state = 'connecting';
   var timeout = this.options.timeout > 0 ? this.options.timeout : DEFAULT_TIMEOUT;
-  var start = this.psk ? random.ready(this.options.link || undefined).catch(function (error) {
-    throw errors.EspError('no_random', 'no secure random numbers for the encryption: ' + error.message);
+  var link = this.options.link;
+  var seed = link && link.available && typeof link.random === 'function' ? link : undefined;
+  var start = this.psk ? random.ready(seed).catch(function (error) {
+    var failure = errors.EspError('no_random', 'no secure random numbers for the encryption: ' + error.message);
+    self.close(failure);
+    throw failure;
   }) : Promise.resolve();
   return start.then(function () {
+    if (self.state === 'closed') throw (self.closeInfo && self.closeInfo.error) || errors.EspError('closed', 'the connection was closed');
     return new Promise(function (resolve, reject) {
       var timer = setTimeout(function () {
         self.close(errors.EspError('timeout', 'the device did not finish the handshake within ' + timeout + ' ms'));
@@ -148,7 +153,7 @@ Connection.prototype.connect = function (timeout) {
   socket.on('close', function (info) {
     var error = info.error;
     if (!error && self.state === 'handshake' && self.psk && self.framer && self.framer.state === 'hello') {
-      error = errors.EspError('plaintext', 'the device closed the connection at the encrypted hello; it may not use encryption');
+      error = errors.EspError('closed', 'the device closed the connection at the encrypted hello; it may not use encryption');
     }
     self.close(error || (self.closing ? null : errors.EspError('closed', 'the device closed the connection')));
   });

@@ -222,8 +222,7 @@ KINDS.sensor = {
   },
   state: function (entry, m) {
     if (m.missingState || !finite(m.state)) return { state: null };
-    var deviceClass = entry.info.deviceClass;
-    if (deviceClass === 'timestamp' || deviceClass === 'uptime') return { state: new Date(m.state * 1000).toISOString() };
+    if (entry.info.deviceClass === 'timestamp') return { state: new Date(m.state * 1000).toISOString() };
     return { state: m.state };
   },
 };
@@ -543,7 +542,6 @@ KINDS.fan = {
     var levels = fanLevels(entry, api);
     if (entry.info.supportsSpeed) {
       percentage = levels > 0 ? Math.floor((m.speedLevel * 100) / levels) : Math.floor(((m.speed + 1) * 100) / FAN_SPEEDS);
-      if (!m.state) percentage = 0;
     }
     return {
       state: m.state ? 'on' : 'off',
