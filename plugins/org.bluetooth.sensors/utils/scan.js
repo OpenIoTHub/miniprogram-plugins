@@ -101,8 +101,16 @@ Hub.prototype.onAdvertisement = function (advertisement) {
     this.seen[deviceId + ':address'] = address;
   }
   if (meter && meter.kind === 'curtain') {
-    addSensor(this.store, deviceId, { en: 'Position', zh: '位置' }, 'position', meter.position, '%', '');
+    var positionId = 'number.' + deviceId + '_position';
+    var attributes = { min: 0, max: 100, mode: 'slider', unit_of_measurement: '%' };
+    if (!this.store.get(positionId)) {
+      this.store.add({ entityId: positionId, deviceId: deviceId, name: { en: 'Position', zh: '位置' }, state: meter.position, attributes: attributes });
+    } else {
+      this.store.update({ entityId: positionId, state: meter.position, available: true });
+    }
     addSensor(this.store, deviceId, { en: 'Battery', zh: '电量' }, 'battery', meter.battery, '%', 'battery');
+    this.seen[deviceId + ':address'] = address;
+    this.seen[deviceId + ':kind'] = 'curtain';
   }
   if (climate) {
     addSensor(this.store, deviceId, { en: 'Temperature', zh: '温度' }, 'temperature', climate.temperature, '°C', 'temperature');
@@ -126,10 +134,12 @@ Hub.prototype.measurements = function (deviceId, list) {
 
 /** Presses a SwitchBot Bot. The characteristic is found by its UUID. */
 Hub.prototype.press = function (call) {
-  if (call.domain !== 'button') return Promise.reject(new Error('unsupported'));
+  var command = switchbot.PRESS;
+  if (call.domain === 'number') command = switchbot.positionCommand(call.data.value);
+  else if (call.domain !== 'button') return Promise.reject(new Error('unsupported'));
   var address = this.seen[call.entity.deviceId + ':address'];
   var channel = this.channel;
-  if (!address || !channel) return Promise.reject(new Error('the button is not in range'));
+  if (!address || !channel) return Promise.reject(new Error('the device is not in range'));
   return channel.connect(address).then(function (opened) {
     return channel.services(opened.conn).then(function (services) {
       var handle = null;
@@ -140,7 +150,7 @@ Hub.prototype.press = function (call) {
         }
       }
       if (handle === null) throw new Error('the SwitchBot command characteristic was not found');
-      return channel.write(opened.conn, handle, switchbot.PRESS).then(function () {
+      return channel.write(opened.conn, handle, command).then(function () {
         return channel.disconnect(opened.conn);
       });
     });

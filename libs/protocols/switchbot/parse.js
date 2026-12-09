@@ -8,6 +8,14 @@ var ad = require('../ble-adv/ad.js');
 
 var UUID = [0x00, 0x0d, 0xa2, 0xcb, 0x4d, 0x22, 0xe6, 0x11, 0x9f, 0xb8, 0x00, 0x02, 0xa5, 0xd5, 0xc5, 0x1b];
 var PRESS = new Uint8Array([0x57, 0x01, 0x00]);
+
+/** A curtain position from 0 (open) to 100 (closed), as the plaintext command. */
+function positionCommand(position) {
+  var value = Math.round(position);
+  if (value < 0) value = 0;
+  if (value > 100) value = 100;
+  return new Uint8Array([0x57, 0x0f, 0x45, 0x01, 0x05, 0xff, value]);
+}
 var WRITE_UUID = 'cba20002-224d-11e6-9fb8-0002a5d5c51b';
 
 function sameUuid(bytes) {
@@ -42,4 +50,4 @@ function parse(data) {
   return null;
 }
 
-module.exports = { parse: parse, PRESS: PRESS, WRITE_UUID: WRITE_UUID };
+module.exports = { parse: parse, PRESS: PRESS, positionCommand: positionCommand, WRITE_UUID: WRITE_UUID };
