@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.ibroadlink.devices",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "name": "Broadlink",
   "description": {
     "en": "Controls Broadlink devices on the local network or behind a gateway: learns and sends infrared codes with RM remotes (and radio codes with RM pro models), keeps the learned codes with your account, switches SP plugs and reads their power, and shows the RM4 and A1 sensors. Finds them with the Broadlink hello broadcast on UDP 80. Written after the Home Assistant integration \"broadlink\".",
@@ -26,6 +26,7 @@
       "protocols": ["udp"]
     }
   },
+  "setup": ["local"],
   "requires": {
     "host": ["link"]
   },
