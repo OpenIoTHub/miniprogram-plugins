@@ -165,15 +165,18 @@ Hub.prototype.transportFor = function (target) {
   if (target.encryption === 'XOR' || (!target.encryption && target.family === 'IOT')) {
     return new legacy.XorTransport({ link: this.link, host: host, port: target.port || xor.PORT, timeout: Math.min(this.timeout, 5000) });
   }
-  if (target.https) throw TplinkError('unsupported', host + ' only speaks HTTPS, which this mini program does not do yet');
-  var port = target.httpPort || 80;
+  var secure = target.https === true;
+  if (secure && (!this.link || typeof this.link.supports !== 'function' || this.link.supports('tls') !== true)) {
+    throw TplinkError('unsupported', host + ' only speaks HTTPS, and this app cannot make TLS connections; update the OpenIoTHub app');
+  }
+  var port = secure ? (target.httpPort && target.httpPort !== 80 ? target.httpPort : 443) : target.httpPort || 80;
   if (target.encryption === 'KLAP') {
     var version = target.family === 'IOT' && !(target.loginVersion >= 2) ? 1 : 2;
-    return new klap.KlapTransport({ http: this.http, link: this.link, host: host, port: port, version: version, credentials: this.credentials, timeout: this.timeout });
+    return new klap.KlapTransport({ http: this.http, link: this.link, host: host, port: port, version: version, credentials: this.credentials, timeout: this.timeout, tls: secure || undefined });
   }
   if (target.encryption === 'AES' && target.family === 'SMART') {
     if (!rsa.available()) throw TplinkError('unsupported', host + ' needs the RSA handshake, and this runtime has no BigInt');
-    return new passthrough.AesTransport({ http: this.http, link: this.link, host: host, port: port, loginVersion: target.loginVersion, credentials: this.credentials, timeout: this.timeout });
+    return new passthrough.AesTransport({ http: this.http, link: this.link, host: host, port: port, loginVersion: target.loginVersion, credentials: this.credentials, timeout: this.timeout, tls: secure || undefined });
   }
   throw TplinkError('unsupported', host + ' uses ' + (target.family || '?') + '.' + (target.encryption || '?') + ', which this mini program does not know');
 };

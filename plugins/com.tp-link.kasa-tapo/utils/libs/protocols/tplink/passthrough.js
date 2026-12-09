@@ -70,13 +70,14 @@ function cookieOf(response, names) {
 /**
  * The AES transport to one device. `options`: `http` (a libs/net client),
  * `link` (for the random source), `host`, `port` (80), `loginVersion`,
- * `credentials` ({ username, password } or null), `timeout`.
+ * `credentials` ({ username, password } or null), `timeout`, `tls`.
  */
 function AesTransport(options) {
   this.http = options.http;
   this.link = options.link;
   this.host = options.host;
-  this.port = options.port || 80;
+  this.port = options.port || (options.tls ? 443 : 80);
+  this.tls = options.tls || undefined;
   this.loginVersion = options.loginVersion || null;
   this.credentials = options.credentials || null;
   this.timeout = options.timeout || 10000;
@@ -102,6 +103,7 @@ AesTransport.prototype.post = function (body, withToken) {
     body: util.fromText(JSON.stringify(body)),
     headers: headers,
     timeout: this.timeout,
+    tls: this.tls,
   });
 };
 

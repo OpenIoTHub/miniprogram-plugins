@@ -94,13 +94,15 @@ function cookieOf(response, name) {
 /**
  * The KLAP transport to one device. `options`: `http` (a libs/net client),
  * `link` (for the random source), `host`, `port` (80), `version` (1 or 2),
- * `credentials` ({ username, password } or null), `timeout`.
+ * `credentials` ({ username, password } or null), `timeout`, `tls`
+ * (passed to the HTTP client; true for a device that only speaks HTTPS).
  */
 function KlapTransport(options) {
   this.http = options.http;
   this.link = options.link;
   this.host = options.host;
-  this.port = options.port || 80;
+  this.port = options.port || (options.tls ? 443 : 80);
+  this.tls = options.tls || undefined;
   this.version = options.version === 1 ? 1 : 2;
   this.credentials = options.credentials || null;
   this.timeout = options.timeout || 10000;
@@ -146,6 +148,7 @@ KlapTransport.prototype.post = function (path, body, query) {
     body: body,
     headers: headers,
     timeout: this.timeout,
+    tls: this.tls,
   });
 };
 

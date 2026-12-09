@@ -1,6 +1,6 @@
 {
   "name": "tplink",
-  "version": "1.0.0",
-  "description": "TP-Link Kasa and Tapo devices on the local network: the discoveries of UDP 9999 and 20002, the XOR transport of TCP 9999, KLAP (v1 and v2) and the AES securePassthrough transport over HTTP, the IOT and SMART protocols of plugs, power strips, wall switches, dimmers, bulbs and light strips with their energy readings, and a hub that keeps the devices as entities.",
+  "version": "1.1.0",
+  "description": "TP-Link Kasa and Tapo devices on the local network: the discoveries of UDP 9999 and 20002, the XOR transport of TCP 9999, KLAP (v1 and v2) and the AES securePassthrough transport over HTTP or HTTPS, the IOT and SMART protocols of plugs, power strips, wall switches, dimmers, bulbs and light strips with their energy readings, and a hub that keeps the devices as entities.",
   "requires": ["bytes", "net", "crypto"]
 }
