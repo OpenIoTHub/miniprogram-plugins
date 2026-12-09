@@ -1,0 +1,6 @@
+{
+  "name": "upnp",
+  "version": "1.0.0",
+  "description": "UPnP for mini programs: SSDP search over the link's datagram channel, device and service descriptions, SOAP actions, GENA requests and property sets with polling in place of event callbacks, DIDL-Lite, and the DLNA media renderer and media server profiles.",
+  "requires": ["bytes", "net"]
+}
