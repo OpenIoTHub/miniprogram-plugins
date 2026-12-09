@@ -46,6 +46,24 @@ test('temperature, motion and light level become readings', () => {
   assert.equal(hue.lightLevelOf({ id: 'l', light: { light_level: 40000, light_level_valid: false } }), null);
 });
 
+test('a chunked event stream updates a light and keeps the brightness', () => {
+  const body = 'data: [{"type":"update","data":[{"id":"1","type":"light","on":{"on":false}}]}]\n\n';
+  const bytes = new TextEncoder().encode(
+    'HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n' +
+    body.length.toString(16) + '\r\n' + body + '\r\n',
+  );
+  const seen = [];
+  const reader = new hue.EventReader((value) => seen.push(value));
+  assert.equal(reader.push(bytes.subarray(0, 12)), 0);
+  assert.equal(reader.push(bytes.subarray(12)), 200);
+  assert.equal(seen[0][0].data[0].id, '1');
+  const merged = hue.mergeLight({ id: '1', name: 'Lamp', on: true, brightness: 40 }, seen[0][0].data[0]);
+  assert.equal(merged.on, false);
+  assert.equal(merged.brightness, 40);
+  assert.equal(merged.name, 'Lamp');
+  assert.match(new TextDecoder().decode(hue.eventRequest('bridge.local', 'key')), /hue-application-key: key/);
+});
+
 test('a CLIP v2 light becomes on, a name and a brightness', () => {
   const light = hue.lightOf({ id: '1', metadata: { name: 'Lamp' }, on: { on: true }, dimming: { brightness: 40 } });
   assert.equal(light.on, true);
