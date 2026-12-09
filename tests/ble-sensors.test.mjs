@@ -24,6 +24,7 @@ const mibeacon = load(path.join(LIBS, 'protocols/mibeacon/parse.js'));
 const switchbot = load(path.join(LIBS, 'protocols/switchbot/parse.js'));
 const govee = load(path.join(LIBS, 'protocols/govee-ble/parse.js'));
 const inkbird = load(path.join(LIBS, 'protocols/inkbird/parse.js'));
+const miflora = load(path.join(LIBS, 'protocols/miflora/reading.js'));
 const aes = load(path.join(LIBS, 'crypto/aes.js'));
 
 function ad16(uuid, payload) {
@@ -165,6 +166,23 @@ test('Inkbird and a SwitchBot curtain', () => {
   assert.equal(parsed.kind, 'curtain');
   assert.equal(parsed.position, 40);
   assert.equal(parsed.battery, 70);
+});
+
+test('Flower Care realtime bytes are temperature, lux, moisture and conductivity', () => {
+  const sample = Uint8Array.from([0xf6, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x32, 0x2c, 0x01]);
+  const value = miflora.reading(sample);
+  assert.equal(value.temperature, 24.6);
+  assert.equal(value.illuminance, 256);
+  assert.equal(value.moisture, 50);
+  assert.equal(value.conductivity, 300);
+  assert.deepEqual(Array.from(miflora.MODE), [0xa0, 0x1f]);
+  const name = new Uint8Array(13);
+  name[0] = 12;
+  name[1] = 0x09;
+  name.set([0x46, 0x6c, 0x6f, 0x77, 0x65, 0x72, 0x20, 0x63, 0x61, 0x72, 0x65], 2);
+  assert.equal(miflora.isFlora(name), true);
+  assert.equal(miflora.isFlora(new Uint8Array([0x03, 0x03, 0x04, 0x12])), true);
+  assert.equal(miflora.reading(new Uint8Array(4)), null);
 });
 
 test('AD structures stop at a truncated length', () => {

@@ -1,0 +1,6 @@
+{
+  "name": "miflora",
+  "version": "1.0.0",
+  "description": "Xiaomi Flower Care realtime sample: write mode A0 1F, then parse the data characteristic.",
+  "requires": ["protocols/ble-adv"]
+}
