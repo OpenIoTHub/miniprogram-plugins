@@ -45,6 +45,13 @@ test('network parameters place the channel, pan and mask', () => {
   assert.deepEqual(Array.from(ezsp.networkInit()), [0, 0]);
 });
 
+test('a LAN coordinator uses 6638 unless the service advertises another port', () => {
+  assert.equal(ezsp.socketPort(undefined), 6638);
+  assert.equal(ezsp.socketPort(80), 6638);
+  assert.equal(ezsp.socketPort(443), 6638);
+  assert.equal(ezsp.socketPort(7638), 7638);
+});
+
 test('the exported network key and the network parameters', () => {
   const context = ezsp.exportNetworkKey();
   assert.equal(context.length, 18);
