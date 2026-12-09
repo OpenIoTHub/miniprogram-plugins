@@ -12,6 +12,9 @@ var hash = require('./hash.js');
 var aes = require('./aes.js');
 var chacha = require('./chacha.js');
 var curve25519 = require('./curve25519.js');
+var bignum = require('./bignum.js');
+var srp = require('./srp.js');
+var noise = require('./noise.js');
 
 module.exports = {
   version: '1.0.0',
@@ -42,4 +45,7 @@ module.exports = {
   chacha20poly1305: chacha.chacha20poly1305,
   x25519: curve25519.x25519,
   ed25519: curve25519.ed25519,
+  bignum: bignum,
+  srp: srp,
+  noise: noise,
 };
