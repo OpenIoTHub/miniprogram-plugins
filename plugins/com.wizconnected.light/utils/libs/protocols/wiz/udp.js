@@ -180,11 +180,16 @@ Socket.prototype.close = function () {
   this.channel.close();
 };
 
-/** Opens the datagram channel of `link` and reads whether broadcast and multicast work. */
-function open(link) {
+/**
+ * Opens the datagram channel of `link` and reads whether broadcast and
+ * multicast work. `options` go to `link.datagram` (`{ port }` binds that
+ * local port). `socket.port` is the bound port, or null when the app picked one.
+ */
+function open(link, options) {
   if (!link || !link.available) return Promise.reject(UdpError('unsupported', 'this app has no link; update the OpenIoTHub app'));
-  return link.datagram().then(function (channel) {
+  return link.datagram(options).then(function (channel) {
     var socket = new Socket(channel);
+    socket.port = typeof channel.port === 'number' ? channel.port : null;
     return link.info().then(
       function (info) {
         var capabilities = (info && info.capabilities) || [];

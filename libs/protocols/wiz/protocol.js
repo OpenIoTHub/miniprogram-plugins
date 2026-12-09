@@ -9,6 +9,9 @@ var bytes = require('../../bytes/bytes.js');
 
 var PORT = 38899;
 
+/** Devices push pilot changes here, not back to the port that asked. */
+var PUSH_PORT = 38900;
+
 /** The broadcast pywizlight sends to find devices; they answer with their MAC. */
 var REGISTRATION = '{"method":"registration","params":{"phoneMac":"AAAAAAAAAAAA","register":false,"phoneIp":"1.2.3.4","id":"1"}}';
 
@@ -280,6 +283,7 @@ function colorModesOf(type) {
 
 module.exports = {
   PORT: PORT,
+  PUSH_PORT: PUSH_PORT,
   REGISTRATION: REGISTRATION,
   SCENES: SCENES,
   encode: encode,

@@ -6,6 +6,10 @@
 //   var hub = wiz.createHub({ link: link, store: store });
 //   hub.add({ host: '192.168.1.40' });       // or hub.discover()
 //   hub.close();                              // in onUnload
+//
+// A light pushes pilot changes to UDP 38900. When the link can bind that
+// port the hub listens there and polls only once a minute; otherwise it
+// keeps asking every 10 seconds.
 
 'use strict';
 
@@ -13,6 +17,7 @@ var udp = require('./udp.js');
 var protocol = require('./protocol.js');
 
 var POLL_MS = 10000;
+var PUSH_POLL_MS = 60000;
 
 function WizError(code, message) {
   var error = new Error(message || code);
@@ -35,6 +40,7 @@ function Hub(options) {
   this.onError = typeof options.onError === 'function' ? options.onError : function () {};
   this.devices = {};
   this.opening = null;
+  this.pushing = null;
   this.timer = null;
   this.closed = false;
   this.store.handle(function (call) {
@@ -128,10 +134,12 @@ Hub.prototype.add = function (target) {
       return device.refresh().then(
         function () {
           self.schedule();
+          self.listenForPushes();
           return device.info();
         },
         function (error) {
           self.schedule();
+          self.listenForPushes();
           self.onError(error, device.info());
           return device.info();
         }
@@ -182,6 +190,54 @@ Hub.prototype.schedule = function () {
   }, this.poll);
 };
 
+/** Listens on UDP 38900 for pilot pushes. A link that cannot bind the port keeps polling. */
+Hub.prototype.listenForPushes = function () {
+  var self = this;
+  if (this.pushing || this.closed) return;
+  if (!this.link || typeof this.link.supports !== 'function' || this.link.supports('datagram-port') !== true) return;
+  this.pushing = udp.open(this.link, { port: protocol.PUSH_PORT }).then(
+    function (socket) {
+      if (self.closed || socket.port !== protocol.PUSH_PORT) {
+        socket.close();
+        return false;
+      }
+      self.pushSocket = socket;
+      socket.listen(function (event) {
+        if (event) self.onPush(event);
+      });
+      if (self.timer !== null) {
+        clearInterval(self.timer);
+        self.timer = null;
+      }
+      self.poll = PUSH_POLL_MS;
+      self.schedule();
+      return true;
+    },
+    function () {
+      return false;
+    }
+  );
+};
+
+/** A push is a WiZ message whose params are a pilot, matched by MAC or by the source address. */
+Hub.prototype.onPush = function (event) {
+  var message = protocol.decode(event.data);
+  var params = message && (message.params || message.result);
+  if (!params || typeof params !== 'object') return;
+  var mac = String(params.mac || '').toLowerCase().replace(/[^0-9a-f]/g, '');
+  var device = null;
+  var ids = Object.keys(this.devices);
+  for (var i = 0; i < ids.length; i++) {
+    var candidate = this.devices[ids[i]];
+    var candidateMac = String(candidate.mac || '').toLowerCase().replace(/[^0-9a-f]/g, '');
+    if (mac && candidateMac === mac) device = candidate;
+    else if (!mac && event.host && event.host !== '0.0.0.0' && candidate.host === event.host) device = candidate;
+  }
+  if (!device) return;
+  if (params.state === undefined && params.dimming === undefined && params.r === undefined && params.temp === undefined) return;
+  device.apply(params);
+};
+
 Hub.prototype.carryOut = function (device, call) {
   var on = call.service === 'turn_on' || (call.service === 'toggle' && call.entity.state !== 'on');
   if (call.domain === 'light' && on) return device.pilot(protocol.pilotOf(call.data, device.type));
@@ -204,6 +260,7 @@ Hub.prototype.close = function () {
       function () {}
     );
   }
+  if (this.pushSocket) this.pushSocket.close();
 };
 
 function Device(hub, host, mac, type, name) {
