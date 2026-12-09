@@ -86,19 +86,30 @@ When an endpoint is found, a host determines its plugin like this:
    2. then the rule with the higher specificity;
    3. then registration order: native plugins in the order of the app, then
       installed mini programs by id, then the others by id.
-2. **Then the mDNS type.** If no TXT rule matches, the plugin that owns the
+2. **Then a zeroconf rule with conditions.** A `match.zeroconf` rule (3.2)
+   that gives an instance `name` or `txt` values and matches the endpoint wins
+   over the owner of its mDNS type.
+3. **Then the mDNS type.** If nothing above matches, the plugin that owns the
    mDNS type of the endpoint is used.
-3. **Otherwise no plugin.** The app shows its generic device page.
+4. **Then the other discovery rules:** a `match.zeroconf` rule that gives only
+   a type, and the `match.ssdp` or `match.broadcast` rule that found the
+   endpoint (4.1).
+5. **Otherwise no plugin.** The app shows its generic device page.
 
 What the device says about itself (TXT) is more specific than its type, which
-is why TXT comes first.
+is why TXT comes first. An instance name or TXT values on a shared type such
+as `_http._tcp` say more than the type too: the Shelly mini program opens the
+`_http._tcp` services named `shelly*`, the native plugin that owns
+`_http._tcp` opens all the others and stays under *Open with* (2.3) for every
+one of them.
 
 A model or an mDNS type has **one owner**. Claims are processed in
 registration order (the order of 1.iii), and a claim on something that already
 has an owner has no effect. Consequently:
 
 - a mini program can never take a model or an mDNS type away from a native
-  plugin. The names native plugins own are listed in
+  plugin (a zeroconf rule with conditions claims the services it names, not
+  the type). The names native plugins own are listed in
   [`reserved.json`](../reserved.json), and the tools of this repository refuse
   a mini program that claims one of them;
 - a mini program whose id equals the id of a native plugin is not registered at
@@ -189,7 +200,7 @@ icon.png              the icon named by the declaration
 | `icon` | this repository | Path of a PNG in the directory. |
 | `homepage` | no | http(s) address. |
 | `category` | no | `device`, `service` (default) or `tool`. Only groups lists. |
-| `match.mdnsTypes` | no | Way 1. Up to 16 types such as `_example-plug._tcp`. |
+| `match.mdnsTypes` | no | Way 1. Up to 16 types such as `_example-plug._tcp`. The service name after the leading `_` is letters, digits, `-` and `_`, and starts and ends with a letter or digit (`_zigstar_gw._tcp`); the same holds for the `type` of `match.zeroconf`. |
 | `match.txt` | no | Way 2. Up to 32 TXT rules besides the built-in one. |
 | `match.openWith` | no | Way 3. `{ "ports"?: [..], "protocols"?: ["tcp"], "order"?: 100 }`. Present (even empty) means: list me under *Open with*. |
 | `match.zeroconf` | no | Discovery. Up to 32 `{ "type", "name"?, "txt"? }`: an mDNS type that is shared (`_http._tcp`), told apart by the instance name or TXT values (`*` is a wildcard). Does not own the type. |
@@ -208,7 +219,8 @@ icon.png              the icon named by the declaration
 host how to find devices for the mini program through the gateway. They are
 written after the matchers of Home Assistant integrations, so one rule can be
 taken over from a `manifest.json`. A host that does not discover devices this
-way ignores them; the three ways of section 2 are unchanged.
+way ignores them. Where they stand among the three ways is in 2.2; what an
+endpoint found by them carries, and how the host compares them, is in 4.1.
 
 "this repository" means: optional in the standard (a package you install from
 a file may leave it out), required for a submission.
@@ -319,7 +331,7 @@ pages/index/index?oih=eyJhcGlMZXZlbCI6Miwi…
 | --- | --- |
 | `apiLevel` | Level of the standard the host implements. |
 | `plugin` | `{ id, version }` of the running mini program. |
-| `match` | How the endpoint was mapped to this mini program: `mdnsType`, `txt` or `manual`. |
+| `match` | How the endpoint was mapped to this mini program: `mdnsType`, `txt` or `manual` (the three ways of section 2), or `zeroconf`, `ssdp` or `broadcast` when one of its discovery rules (3.2) found it. |
 | `endpoint.id` | Stable identifier of the device or service. |
 | `endpoint.name` | Display name, including a name the user gave it. |
 | `endpoint.model` | `model` of the TXT record, or `null`. |
@@ -328,7 +340,7 @@ pages/index/index?oih=eyJhcGlMZXZlbCI6Miwi…
 | `endpoint.protocol` | `tcp` or `udp`: the transport protocol of the port. |
 | `endpoint.host`, `endpoint.port` | The address the mini program connects to. For `tunnel` this is a port of the app on `127.0.0.1` that leads to the device. |
 | `endpoint.remoteHost`, `endpoint.remotePort` | For `tunnel`: the address of the device in the gateway's network. Otherwise `null`. |
-| `endpoint.txt` | The TXT record. For `cloud` it holds what the app itself uses to reach the device through the MQTT server, including the device's credentials there. |
+| `endpoint.txt` | The TXT record. For an mDNS service it also holds the instance name as `instance`, unless the TXT record has a key of that name. For an endpoint found by a discovery rule it holds the `ha.*` members below. For `cloud` it holds what the app itself uses to reach the device through the MQTT server, including the device's credentials there. |
 | `ports` | For every port of `permissions.ports` the host could make reachable: `{ "<device port>": { host, port } }`, the address to connect to. |
 | `permissions` | `{ ports, internet }` as declared. |
 | `link` | Present when the host runs a link for this launch (4.4): `{ url, token, gateway, lan, network, device }`. `network` is the channels allowed; `device` is the `id` of the device record the launch was opened from, or `""`. |
@@ -336,6 +348,53 @@ pages/index/index?oih=eyJhcGlMZXZlbCI6Miwi…
 | `theme` | `dark` and the colours of the app as `#rrggbb`: `primary`, `onPrimary`, `primaryContainer`, `onPrimaryContainer`, `secondaryContainer`, `onSecondaryContainer`, `background`, `surface`, `surfaceVariant`, `onSurface`, `onSurfaceVariant`, `outline`, `error`, `onError`. |
 
 A host may add members; a mini program must ignore members it does not know.
+
+**Discovered endpoints.** An endpoint that a discovery rule found carries what
+the device answered in `endpoint.txt`, under keys that start with `ha.` and are
+in lower case (so they never clash with the device's own TXT keys, and a TXT
+rule can name them). A key is left out when the answer had nothing for it.
+The zeroconf keys are only added when a `match.zeroconf` rule chose the
+mini program; an endpoint claimed by a TXT rule or an owned mDNS type keeps
+its TXT record as it was.
+
+| Key | Found by | Value |
+| --- | --- | --- |
+| `ha.source` | all | `zeroconf`, `ssdp` or `broadcast`. |
+| `ha.host`, `ha.port` | all | The device's address (usually an IP address) and port in its own network. Behind a gateway this is `endpoint.remoteHost` and `endpoint.remotePort`. On the local network `endpoint.host` is a port of the app on `127.0.0.1` (4.2), so this is where the device's address is. The port is the SRV port, the port of `LOCATION`, or the port the broadcast answer came from. |
+| `ha.type`, `ha.name`, `ha.hostname` | zeroconf | Service type, instance name, and the host name of the SRV record without the trailing dot (`shelly1-ab12.local`). |
+| `ha.st`, `ha.usn`, `ha.location`, `ha.server` | ssdp | `ST`, `USN`, `LOCATION` (as sent) and `SERVER` of the answer that matched. |
+| `ha.devicetype`, `ha.friendlyname`, `ha.manufacturer`, `ha.modelname`, `ha.modelnumber`, `ha.modeldescription`, `ha.serialnumber`, `ha.udn`, `ha.presentationurl` | ssdp | The members of the root device in the UPnP description, when the host could read it (embedded devices are not looked at). `ha.udn` is a stable identifier of the device. |
+| `ha.probe_address`, `ha.probe_port`, `ha.probe` | broadcast | The probe the device answered: address (`255.255.255.255` or a multicast group), port, and payload in lower-case hex. |
+| `ha.payload` | broadcast | The answer, in lower-case hex, at most 1500 bytes. |
+
+The `endpoint.id` of an endpoint found by `ssdp` or `broadcast` is
+`<address>:<port>@<gateway>#<mini program id>` (`local` instead of the
+gateway on the local network); a zeroconf endpoint has the id of any other
+mDNS service (2.4).
+
+How the host runs and compares discovery rules:
+
+- **Precedence** is the one of 2.2: TXT rules, then zeroconf rules with a
+  `name` or `txt`, then the owner of the mDNS type, then zeroconf rules with
+  only a type and the `ssdp` and `broadcast` rules. Among zeroconf rules one
+  with `txt` comes before one with only a `name`, which comes before one with
+  only a `type`. Among `ssdp` rules the higher specificity (2.1, counted over
+  the members) comes first. Then, as everywhere, a native plugin before an
+  installed mini program before one that is only in the catalog, then by id.
+  Mini programs that declare the same `broadcast` probe (address, port and
+  payload) share one probe; its answers go to the first of them in this order.
+- **Case.** The host compares the values of zeroconf rules (type, instance
+  name, TXT keys and values) and of `ssdp` rules without regard to case, as
+  Home Assistant does; `*` is the only wildcard. (TXT rules of 2.1 keep their
+  case-sensitive values.)
+- **`nt` and `st`.** The host searches (`M-SEARCH`) and does not listen for
+  announcements, and a search answer has an `ST` but no `NT`. An `nt` member
+  is therefore compared with `NT` when the answer has one, and with `ST`
+  otherwise.
+- **The UPnP description** is read only from the device that answered: the
+  host takes the port and path of `LOCATION` and the address the answer came
+  from. A `LOCATION` that names another host is not followed; `ha.location`
+  still holds it as sent.
 
 ### 4.2 Reaching the device
 

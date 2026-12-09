@@ -55,7 +55,8 @@ oih.locale              // language of the app, e.g. "zh-CN"
 
 ```js
 const { name, host, port, protocol, origin, model, mdnsType, txt } = oih.endpoint;
-oih.context.match        // "mdnsType" | "txt" | "manual": how you were chosen
+oih.context.match        // "mdnsType" | "txt" | "manual", or "zeroconf" | "ssdp" | "broadcast"
+                         // when one of your discovery rules found the device (STANDARD.md 4.1)
 oih.context.permissions  // { ports: [], internet: [] }
 oih.context.ports        // { "8081": { host, port } }: other ports, ready to use
 ```
