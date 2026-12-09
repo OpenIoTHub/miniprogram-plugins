@@ -1,0 +1,6 @@
+{
+  "name": "bthome",
+  "version": "1.0.0",
+  "description": "BTHome v1 and v2 advertisements: the unencrypted objects and v2 payloads sealed with AES-CCM and a 16-byte key.",
+  "requires": ["protocols/ble-adv", "crypto"]
+}
