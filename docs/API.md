@@ -273,7 +273,8 @@ For devices that are more than one address — hubs, UDP protocols, devices
 found by a broadcast or an mDNS browse — copy [`sdk/link.js`](../sdk/link.js)
 next to `oih.js`. It is the client of the host's link
 ([STANDARD.md 4.4](STANDARD.md#44-the-link)): TCP to any host of the
-gateway's network, a UDP socket on the gateway, mDNS browsing, values
+gateway's network (with TLS made by the app), a UDP socket on the
+gateway, its Bluetooth LE and serial ports, mDNS browsing, values
 stored with the user's account, and the devices the user added with your
 mini program. Declare the channels you use:
 
@@ -340,6 +341,8 @@ await link.devices.remove(lamp.id);                      // with config.device(l
 | `random(n)` | A `Uint8Array` of `n` (1–1024) bytes from the app's secure generator. Needs no channel. The Dimina containers have no `wx.getRandomValues` and their engines no Web Crypto, so `libs/crypto` seeds itself from here (`crypto.random.ready(link)`, see its README). |
 | `tcp(host, port, { tls })` | A socket like `wx.createTCPSocket()`, connected through `CONNECT`. `onConnect` fires when the device accepted; a refusal arrives as `onError` with a `code`. Writes before that are queued. With `tls` the app makes the TLS connection and you read and write plaintext (see below). |
 | `datagram()` | `{ send(host, port, data), onMessage, onClose, close() }`. `host` is an IPv4 or IPv6 address. |
+| `ble()` | The gateway's Bluetooth LE, or the phone's own on its network (Android only): scan, GATT connections, reads, writes and notifications (see below). `requires.host: ["link-ble"]`. |
+| `serial.list()`, `serial.open(name, options)` | The gateway's serial ports, and a channel on one (see below). `requires.host: ["link-serial"]`. |
 | `mdns(type, { timeout })` | The services found, `timeout` in ms (500–10000, default 3000). |
 | `config` | `get(name)`, `all()`, `set(name, value)`, `remove(name)`, and `device(id)` with the same four. |
 | `device` | The `id` of the device record this launch was opened from, or `''`. |
@@ -366,6 +369,58 @@ link.tcp('example.com', 443, {
 `mode`, `serverName` (SNI and the name checked; default the host, none for an
 IP address), `alpn`, and `cert` with `key` for a client certificate (PEM text;
 both together, at most about 6 KiB).
+
+**Bluetooth LE.** The gateway lends its controller; it does not know any
+device, does not pair and keeps nothing. Advertisements come as they were
+received, values are `ArrayBuffer`s, and handles are those `services()`
+gave on this connection.
+
+```js
+const ble = await link.ble();                       // 'gateway' when the gateway's Bluetooth is off
+ble.onAdvertisement(({ address, addressType, rssi, data, scanResponse, connectable }) => {
+  // data: the AD structures; parse without relying on their order
+});
+await ble.scan({ active: true });
+await ble.stopScan();
+
+const { conn, mtu } = await ble.connect('A4:C1:38:00:11:22', { timeout: 10000 });
+const services = await ble.services(conn);          // [{ uuid, start, end, characteristics: [{ uuid, handle, properties, descriptors }] }]
+const value = await ble.read(conn, 3);              // ArrayBuffer
+await ble.write(conn, 7, new Uint8Array([1]), { response: false });
+ble.onNotify(({ conn, handle, value }) => {});
+await ble.subscribe(conn, 3);                       // the gateway writes the CCCD
+ble.onDisconnected(({ conn, reason }) => {});       // the device went away (not after your disconnect)
+await ble.disconnect(conn);
+ble.close();                                        // its scan, subscriptions and connections end with it
+```
+
+A command fails with a `code` of `bad_request`, `busy` (no connection left,
+or the address is already connected), `not_connected`, `timeout`, `gatt`
+(the device answered an ATT error, in `error.att`) or `failed`.
+`request(op, fields)` sends any command of the protocol and resolves with
+the whole reply (values in hex). UUIDs are lower-case 128-bit; the
+capability `ble` of `info()` has `connections`, `active` and `raw`.
+
+**Serial ports.** For coordinators and adapters plugged into the gateway:
+
+```js
+const ports = await link.serial.list();             // [{ name, description, manufacturer, serialNumber, vid, pid }]
+const zigbee = ports.find((p) => p.vid === '10C4' && p.pid === 'EA60');
+const port = await link.serial.open(zigbee.name, { baudRate: 115200, rtscts: true });
+port.onMessage(({ message }) => { /* ArrayBuffer */ });
+port.write(frame);
+port.onClose(() => {});
+port.close();
+```
+
+`list()` fails with `unsupported` when the gateway cannot list its ports;
+ask the user for the name then. `open()` takes `baudRate` (115200),
+`dataBits` (8), `stopBits` (1), `parity` (`'none'`, `'odd'`, `'even'`),
+`rtscts`, `interCharacterTimeout` (ms), `minimumReadSize` (1) and `rs485`
+`{ enable, rtsHighDuringSend, rtsHighAfterSend, rxDuringTx,
+delayRtsBeforeSend, delayRtsAfterSend }`; it fails with `gateway` when the
+port cannot be opened. On the phone's own network there are no serial
+ports (`unsupported`).
 
 Besides the codes above, link calls fail with `forbidden` (channel not
 declared), `unauthorized`, `not_found`, `too_large` (a value over 32 KiB, a

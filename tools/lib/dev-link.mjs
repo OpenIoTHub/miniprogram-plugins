@@ -14,6 +14,8 @@
 //   GET|POST /v1/devices, GET|PUT|DELETE /v1/devices/<id>
 //                                            always    device records of the mini program
 //   GET /v1/random?n=<1..1024>               always    n bytes from crypto.randomBytes
+//   GET /v1/ble, GET /v1/serial              ble, serial  501: this computer's Bluetooth and
+//                                                      serial ports are not handed out
 //
 // A connection carries one request; after CONNECT and the datagram upgrade it
 // is the channel.
@@ -804,6 +806,11 @@ export class DevLink {
           'Content-Type': 'application/octet-stream',
           'Cache-Control': 'no-store',
         });
+      } else if (path === '/v1/ble' || path === '/v1/serial') {
+        const channel = path.slice(4);
+        this.#method(request, ['GET']);
+        this.#permit(channel);
+        throw new LinkUnavailableError(channel);
       } else {
         throw new LinkError(404, 'no such link resource');
       }

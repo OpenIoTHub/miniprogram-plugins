@@ -70,6 +70,119 @@ declare namespace OihLink {
     close(): void;
   }
 
+  /** Errors of ble commands: code is one of these, `att` the ATT error code of a `gatt` failure. */
+  type BleErrorCode = 'bad_request' | 'busy' | 'not_connected' | 'timeout' | 'gatt' | 'failed';
+
+  interface BleAdvertisement {
+    /** AA:BB:CC:DD:EE:FF */
+    address: string;
+    addressType: 'public' | 'random' | null;
+    /** dBm; 127 when unknown. */
+    rssi: number;
+    /** The raw advertising data (AD structures). */
+    data: ArrayBuffer;
+    scanResponse: ArrayBuffer | null;
+    connectable: boolean;
+  }
+
+  interface BleDescriptor {
+    uuid: string;
+    handle: number;
+  }
+
+  interface BleCharacteristic {
+    uuid: string;
+    /** The value handle: read, write and subscribe take this one. */
+    handle: number;
+    /** e.g. ['read', 'write', 'writeWithoutResponse', 'notify', 'indicate']. */
+    properties: string[];
+    descriptors?: BleDescriptor[];
+  }
+
+  interface BleService {
+    uuid: string;
+    start: number;
+    end: number;
+    characteristics: BleCharacteristic[];
+  }
+
+  /** The frames of the gateway's ble service (PROTOCOL §6.6); values are ArrayBuffers here. */
+  interface BleChannel {
+    /** `active` asks for scan responses. Advertisements arrive in onAdvertisement. */
+    scan(options?: { active?: boolean }): Promise<void>;
+    stopScan(): Promise<void>;
+    /** `timeout` in milliseconds. */
+    connect(
+      address: string,
+      options?: { addressType?: 'public' | 'random'; timeout?: number },
+    ): Promise<{ conn: number; mtu: number }>;
+    disconnect(conn: number): Promise<void>;
+    services(conn: number): Promise<BleService[]>;
+    read(conn: number, handle: number): Promise<ArrayBuffer>;
+    /** `response` (default true): a write request rather than a write command. */
+    write(conn: number, handle: number, value: Data, options?: { response?: boolean }): Promise<void>;
+    /** `enable` (default true); `indicate` for indications rather than notifications. */
+    subscribe(conn: number, handle: number, options?: { enable?: boolean; indicate?: boolean }): Promise<void>;
+    /** Any command of the protocol; resolves with its reply as JSON (values in hex). */
+    request(op: string, fields?: Record<string, unknown>): Promise<Record<string, unknown>>;
+    onAdvertisement(listener: (advertisement: BleAdvertisement) => void): void;
+    onNotify(listener: (notification: { conn: number; handle: number; value: ArrayBuffer }) => void): void;
+    onDisconnected(listener: (result: { conn: number; reason: number }) => void): void;
+    /** Ends the channel; the gateway drops its connections made through it. */
+    onClose(listener: (result: {}) => void): void;
+    close(): void;
+  }
+
+  /** The strings are `''` when the gateway cannot tell. */
+  interface SerialPortInfo {
+    /** What open() takes: /dev/ttyUSB0, /dev/cu.…, COM3, uart1. */
+    name: string;
+    description: string;
+    manufacturer: string;
+    serialNumber: string;
+    /** 4 upper-case hex digits, e.g. '10C4'. */
+    vid: string;
+    pid: string;
+  }
+
+  interface SerialOptions {
+    /** Default 115200. */
+    baudRate?: number;
+    /** 5 to 8, default 8. */
+    dataBits?: number;
+    /** 1 or 2, default 1. */
+    stopBits?: number;
+    parity?: 'none' | 'odd' | 'even';
+    rtscts?: boolean;
+    /** Milliseconds, 0 to 25500. */
+    interCharacterTimeout?: number;
+    /** 0 to 255, default 1. */
+    minimumReadSize?: number;
+    rs485?: {
+      enable?: boolean;
+      rtsHighDuringSend?: boolean;
+      rtsHighAfterSend?: boolean;
+      rxDuringTx?: boolean;
+      /** Milliseconds, 0 to 10000. */
+      delayRtsBeforeSend?: number;
+      delayRtsAfterSend?: number;
+    };
+  }
+
+  interface SerialChannel {
+    write(data: Data): void;
+    onMessage(listener: (result: { message: ArrayBuffer }) => void): void;
+    onClose(listener: (result: {}) => void): void;
+    close(): void;
+  }
+
+  interface Serial {
+    /** Fails with `unsupported` when the gateway cannot list its ports. */
+    list(): Promise<SerialPortInfo[]>;
+    /** Fails with `gateway` when the gateway cannot open the port. */
+    open(name: string, options?: SerialOptions): Promise<SerialChannel>;
+  }
+
   interface MdnsService {
     name: string;
     type: string;
@@ -148,6 +261,9 @@ declare namespace OihLink {
     /** Errors of a TLS handshake arrive in onError with the code `tls_certificate` or `tls_handshake`. */
     tcp(host: string, port: number, options?: { tls?: boolean | 'verify' | 'insecure' | TlsOptions }): TcpSocket;
     datagram(): Promise<DatagramChannel>;
+    /** The gateway's Bluetooth, or the phone's own on the local network (Android). */
+    ble(): Promise<BleChannel>;
+    serial: Serial;
     /** `timeout` in milliseconds, 500 to 10000. */
     mdns(type: string, options?: { timeout?: number }): Promise<MdnsService[]>;
     config: Config & { device(id: string): Config };

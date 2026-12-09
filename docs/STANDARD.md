@@ -209,7 +209,7 @@ icon.png              the icon named by the declaration
 | `match.serial` | no | Discovery. Up to 32 `{ "vid", "pid", "manufacturer"?, "description"? }` of USB serial adapters on the gateway; ids are four lower-case hex digits. |
 | `match.broadcast` | no | Discovery. Up to 8 `{ "port", "payload", "address"? }`: a UDP probe (hex) the host sends to `255.255.255.255` or a multicast group. |
 | `requires.txt` | no | TXT keys the endpoint must have. |
-| `requires.host` | no | Features the host must have, such as `link` (4.4). A host that lacks one asks the user to update the app instead of opening the mini program. |
+| `requires.host` | no | Features the host must have: `link`, `link-tls`, `link-ble`, `link-serial` (4.4). A host that lacks one asks the user to update the app instead of opening the mini program. |
 | `permissions.ports` | no | Up to 16 other TCP ports of the same device: `[8081, 23]`. |
 | `permissions.internet` | no | Up to 16 origins on the internet: `https://api.example.com`, `wss://*.example.com`. |
 | `permissions.network` | no | Channels of the link (4.4): any of `tcp`, `datagram`, `ble`, `serial`, `mdns`. |
@@ -468,7 +468,7 @@ and a token for this launch only are in `link` of the launch context;
 
 Every request carries `Authorization: Bearer <token>` (`CONNECT` may use
 `Proxy-Authorization`). A connection carries one request; after `CONNECT`
-and the datagram upgrade it is the channel. `OPTIONS` needs no token and
+and an upgrade (`datagram`, `ble`, `serial`) it is the channel. `OPTIONS` needs no token and
 answers 204 with CORS headers.
 
 | Request | Channel | Answer |
@@ -485,6 +485,9 @@ answers 204 with CORS headers.
 | `PUT /v1/devices/<id>`, `{ "name"?, "room"?, "hints"? }` | always | `{ "device": record }`; only the members given are replaced. |
 | `DELETE /v1/devices/<id>` | always | `{}`; the values of `?device=<id>` of this mini program go with it. |
 | `GET /v1/random?n=<1..1024>` | always | `n` bytes (default 32) from the host's cryptographically secure generator, `application/octet-stream`. For containers without `wx.getRandomValues`. |
+| `GET /v1/ble` with `Upgrade: oih-ble` | `ble` | `101`, then the frames of the gateway protocol's `ble` service both ways, passed through unchanged: `[u32 N][N bytes of a UTF-8 JSON object]`, big-endian, `N` from 1 to 65536 (scan, GATT connections, reads, writes, notifications). On the phone's own network the host serves the same frames from the phone's Bluetooth, only where it can give real addresses (Android). |
+| `GET /v1/serial` | `serial` | `{ "ports": [{ name, description, manufacturer, serialNumber, vid, pid }] }`: the gateway's serial ports; `501` when the gateway cannot list them. |
+| `GET /v1/serial?name=<port>&…` with `Upgrade: oih-serial` | `serial` | `101`, then the bytes of the opened port both ways. Parameters: `name`; `baudRate` (115200), `dataBits` (8, 5 to 8), `stopBits` (1 or 2), `parity` (`none`, `odd`, `even`), `rtscts`, `interCharacterTimeout` (ms, 0 to 25500), `minimumReadSize` (1, 0 to 255), and for RS-485 `rs485`, `rs485RtsHighDuringSend`, `rs485RtsHighAfterSend`, `rs485RxDuringTx`, `rs485DelayRtsBeforeSend`, `rs485DelayRtsAfterSend` (ms, 0 to 10000); flags are `true`, `false`, `1` or `0`. `502` when the gateway could not open the port. |
 
 **TLS on `CONNECT`.** With the header `OIH-TLS: verify` or `OIH-TLS: insecure`
 the host is a TLS client on the connection and the mini program reads and
@@ -542,9 +545,16 @@ Errors are `{ "error": "…" }` with the status: 400 bad request, 401 wrong
 token, 403 channel not declared in `permissions.network`, 404 no such
 resource, 413 too large (a value over 32 KiB, a device name over 64
 characters, hints over 4 KiB), 426 upgrade missing, 501 not available for
-this launch (no gateway, a gateway without the capability, `ble` and
-`serial` in this version), 502 the gateway or the server failed, 507 the
-mini program's storage is full.
+this launch (no gateway, a gateway without the capability, `serial` on
+the phone's own network, `ble` on the phone's own network of a phone that
+gives no real Bluetooth addresses), 502 the gateway or the server failed,
+507 the mini program's storage is full.
+
+Features for `requires.host`: `link` (this link), `link-tls` (TLS on
+`CONNECT`), `link-ble` and `link-serial` (the `ble` and `serial` channels).
+An older app that has the link answers `ble` and `serial` with 501 and
+ignores `OIH-TLS`, so the connection would carry the raw TLS bytes;
+declaring the feature makes it ask the user to update instead.
 
 The link lives as long as the launch (5.3). A host may lack it — older apps
 do, and a host may fail to start it — so a mini program checks `link` in the
