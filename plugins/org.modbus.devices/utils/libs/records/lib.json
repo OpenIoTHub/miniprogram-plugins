@@ -1,0 +1,5 @@
+{
+  "name": "records",
+  "version": "1.0.0",
+  "description": "Device records of a mini program (link.devices): find the record of a device by the hints that identify it on the launch's route, save a device without adding it twice, and values kept per record, taking over what older versions kept for the whole account."
+}

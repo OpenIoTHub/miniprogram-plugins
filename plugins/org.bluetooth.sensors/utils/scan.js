@@ -1,5 +1,5 @@
-// Turns advertisements from link.ble() into entities. A bind key, hex, is
-// kept per address in link.config under `bindkeys`.
+// Turns advertisements from link.ble() into entities. Bind keys (hex) and
+// SwitchBot passwords come from the page, per lower-case address.
 
 'use strict';
 
@@ -49,6 +49,9 @@ function Hub(link, store) {
   this.keys = {};
   this.passwords = {};
   this.seen = {};
+  this.onlyAddress = '';
+  /** Called once per sensor with `{ address, name }` when it is first heard. */
+  this.onSensor = null;
   var self = this;
   store.handle(function (call) {
     return self.press(call);
@@ -61,6 +64,11 @@ Hub.prototype.setKeys = function (keys) {
 
 Hub.prototype.setPasswords = function (passwords) {
   this.passwords = passwords || {};
+};
+
+/** Listens to one sensor only (a launch from its device record); '' for all. */
+Hub.prototype.only = function (address) {
+  this.onlyAddress = String(address || '').toLowerCase();
 };
 
 Hub.prototype.start = function () {
@@ -77,6 +85,7 @@ Hub.prototype.start = function () {
 Hub.prototype.onAdvertisement = function (advertisement) {
   var address = advertisement.address;
   if (!address) return;
+  if (this.onlyAddress && String(address).toLowerCase() !== this.onlyAddress) return;
   var deviceId = idOf(address);
   var data = new Uint8Array(advertisement.data || []);
   var mac = macBytes(address);
@@ -91,7 +100,9 @@ Hub.prototype.onAdvertisement = function (advertisement) {
   if (!this.seen[deviceId]) {
     this.seen[deviceId] = true;
     var title = home ? 'BTHome' : beacon ? 'Xiaomi' : meter ? 'SwitchBot' : climate ? 'Govee' : probe ? 'Inkbird' : 'Flower Care';
-    this.store.setDevice({ deviceId: deviceId, name: title + ' ' + address.slice(-8), manufacturer: title });
+    var name = title + ' ' + address.slice(-8);
+    this.store.setDevice({ deviceId: deviceId, name: name, manufacturer: title });
+    if (this.onSensor) this.onSensor({ address: String(address).toLowerCase(), name: name });
   }
   if (home) this.measurements(deviceId, home.measurements);
   if (beacon) this.measurements(deviceId, beacon.measurements);

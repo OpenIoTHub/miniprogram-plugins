@@ -69,8 +69,10 @@ export function loadPage(directory, { page = 'pages/index/index.js', modules = {
   load(resolve(directory, page));
   if (!definition) throw new Error(`${page} did not call Page()`);
   const instance = { ...definition, data: JSON.parse(JSON.stringify(definition.data ?? {})), bridge, toasts };
+  // Like the container, data is copied as JSON (and so lands in this realm).
   instance.setData = function setData(patch) {
-    for (const [path, value] of Object.entries(patch)) {
+    for (const [path, raw] of Object.entries(patch)) {
+      const value = raw === undefined ? undefined : JSON.parse(JSON.stringify(raw));
       const parts = path.split('.');
       let target = this.data;
       for (const part of parts.slice(0, -1)) target = target[part] ??= {};

@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "org.zigbee.gateway",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "name": { "en": "Zigbee gateway", "zh": "Zigbee 网关" },
   "description": {
     "en": "Opens a Zigbee coordinator on a gateway serial port or on a LAN adapter (TCP 6638). Silicon Labs uses EZSP. A Z-Stack stick is started with ZDO_STARTUP_FROM_APP. A ConBee reports its network state and can be asked to form or join. Written after the Home Assistant integration \"zha\".",
@@ -35,6 +35,7 @@
       { "type": "_zigbee-coordinator._tcp" }
     ]
   },
+  "setup": ["local"],
   "requires": { "host": ["link"] },
   "permissions": { "network": ["serial", "tcp", "mdns"] }
 }

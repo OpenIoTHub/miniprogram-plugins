@@ -7,6 +7,13 @@ const zcl = require('../../utils/libs/protocols/ezsp/zcl.js');
 const zdo = require('../../utils/libs/protocols/ezsp/zdo.js');
 const devices = require('../../utils/libs/protocols/ezsp/devices.js');
 const entities = require('../../utils/libs/entities/index.js');
+const records = require('../../utils/libs/records/records.js');
+
+const DEVICES = 'devices';
+const NETWORK = 'network';
+// Older versions kept one network per account; the first coordinator record to get a device list claims it.
+const CLAIMED = 'devicesRecord';
+const KEYS = [['host', 'port'], ['serial']];
 
 const texts = {
   looking: { en: 'Looking for serial ports…', zh: '正在查找串口…' },
@@ -23,6 +30,9 @@ const texts = {
   permit: { en: 'Allow joining for 3 minutes', zh: '允许加入 3 分钟' },
   closeJoin: { en: 'Stop joining', zh: '停止加入' },
   saved: { en: ', key saved', zh: '，密钥已保存' },
+  remember: { en: 'Add to my devices', zh: '添加到我的设备' },
+  remembered: { en: 'In my devices', zh: '已在我的设备中' },
+  added: { en: 'Added to my devices', zh: '已加入我的设备' },
 };
 const networkText = {
   0: { en: 'No network', zh: '没有网络' },
@@ -68,18 +78,21 @@ function detail(port) {
 }
 
 Page({
-  data: { style: '', locale: 'en', t: {}, status: '', error: '', ports: [], groups: [], manual: false, name: '', network: '', radio: '', busy: false, state: null, deconzState: '', joined: false },
+  data: { style: '', locale: 'en', t: {}, status: '', error: '', ports: [], groups: [], manual: false, name: '', network: '', radio: '', busy: false, state: null, deconzState: '', joined: false, canRemember: false, remembered: false },
   onLoad(query) {
     oih.ready(query).then(() => {
       this.setData({ style: oih.themeStyle(), locale: oih.locale || 'en', t: tOf(), status: tOf().looking });
       this.link = linkClient.of(oih.context);
       this.models = {};
+      this.ports = {};
       this.store = entities.createStore();
       this.view = entities.attach(this, this.store, { locale: oih.locale || 'en' });
       this.store.handle((call) => this.onCall(call));
       this.target = networkTarget();
       if (this.target) this.setData({ network: this.target.host + ':' + this.target.port });
-      this.link.config.get('devices').then((saved) => {
+      return this.findRecord();
+    }).then(() => {
+      this.loadModels().then((saved) => {
         if (!Array.isArray(saved)) return;
         saved.forEach((item) => {
           if (!item || !item.eui) return;
@@ -94,15 +107,85 @@ Page({
       const canSerial = typeof this.link.supports !== 'function' || this.link.supports('serial') === true;
       return canSerial ? this.link.serial.list() : [];
     }).then((ports) => {
+      (ports || []).forEach((port) => (this.ports[port.name] = port));
       const list = (ports || []).map((port) => ({ name: port.name, detail: detail(port), baud: baudOf(port) }));
       this.setData({
         ports: list,
         manual: list.length === 0,
         status: list.length ? this.data.t.pick : this.data.t.none,
       });
-      const chosen = discoveredPort();
+      const chosen = discoveredPort() || this.recordPort();
       if (chosen) this.open(chosen.name, baudOf(chosen));
     }).catch(() => this.setData({ manual: true, status: this.data.t.none }));
+  },
+  /** The record of this coordinator: the one the launch was opened from, or the one of its address or serial port. */
+  findRecord() {
+    const port = discoveredPort();
+    const hints = this.target ? { host: this.target.host, port: this.target.port } : port ? { serial: port.name } : {};
+    return records
+      .find(this.link, hints, KEYS)
+      .then((record) => this.useRecord(record))
+      .catch(() => null);
+  },
+  useRecord(record) {
+    this.record = record || null;
+    this.setData({ remembered: !!record, canRemember: !record && !!this.answered && this.link.available });
+  },
+  /** A launch from the record of a serial coordinator opens that port. */
+  recordPort() {
+    const hints = (this.record && this.record.hints) || {};
+    if (!hints.serial || this.target) return null;
+    return { name: hints.serial, vid: hints.vid, pid: hints.pid };
+  },
+  /** Where the values of this network live: with the coordinator's record, else for the whole account. */
+  scope() {
+    return this.record ? this.link.config.device(this.record.id) : this.link.config;
+  },
+  loadModels() {
+    if (!this.record) return this.link.config.get(DEVICES);
+    const id = this.record.id;
+    return this.link.config.get(CLAIMED).then((claimed) =>
+      records.deviceValue(this.link, this.record, DEVICES, { key: DEVICES, matches: () => !claimed || claimed === id }).then((list) => {
+        if (list && !claimed) this.link.config.set(CLAIMED, id).catch(() => null);
+        return list;
+      }),
+    );
+  },
+  markAnswered() {
+    this.saw = true;
+    if (this.answered) return;
+    this.answered = true;
+    this.setData({ canRemember: !this.record && this.link.available });
+  },
+  /** Where the open coordinator is, as the hints of its record. */
+  hints() {
+    const txt = (oih.endpoint && oih.endpoint.txt) || {};
+    if (this.where && this.where.serial) return this.where;
+    return {
+      mdnsType: (oih.endpoint && oih.endpoint.mdnsType) || '',
+      instance: txt['ha.name'] || '',
+      host: this.where ? this.where.host : '',
+      port: this.where ? this.where.port : 0,
+    };
+  },
+  onRemember() {
+    if (!this.where) return;
+    const endpoint = oih.endpoint || {};
+    const name = (oih.context.match !== 'setup' && endpoint.name) || `Zigbee ${this.where.serial || this.where.host}`;
+    records
+      .remember(this.link, { name, hints: this.hints(), keys: KEYS })
+      .then(({ record }) => {
+        this.useRecord(record);
+        const config = this.link.config.device(record.id);
+        const list = Object.keys(this.models).map((eui) => this.models[eui]);
+        return Promise.all([
+          config.set(DEVICES, list),
+          this.network && this.network.key ? config.set(NETWORK, this.networkValue()) : null,
+          this.link.config.get(CLAIMED).then((claimed) => (claimed ? null : this.link.config.set(CLAIMED, record.id))),
+        ]);
+      })
+      .then(() => oih.ui.toast(this.data.t.added))
+      .catch((error) => oih.ui.toast(error.message, { error: true }));
   },
   onUnload() {
     if (this.view) this.view.detach();
@@ -135,7 +218,9 @@ Page({
     this.znpParser = null;
     this.deconzParser = null;
     this.saw = false;
+    this.answered = false;
     this.keyAsked = false;
+    if (this.data.canRemember) this.setData({ canRemember: false });
   },
   watch() {
     if (this.timer) clearTimeout(this.timer);
@@ -169,6 +254,7 @@ Page({
   onNetwork() {
     if (!this.target) return;
     this.prepare();
+    this.where = { host: this.target.host, port: this.target.port };
     const socket = this.link.tcp(this.target.host, this.target.port);
     this.port = socket;
     socket.onMessage((event) => this.onBytes(event.message));
@@ -186,6 +272,8 @@ Page({
   open(name, baud) {
     if (!name) return;
     this.prepare();
+    const listed = this.ports[name] || {};
+    this.where = { serial: name, vid: listed.vid || '', pid: listed.pid || '' };
     this.link.serial.open(name, { baudRate: baud || 115200 }).then((port) => {
       this.port = port;
       port.onMessage((event) => this.onBytes(event.message));
@@ -220,7 +308,7 @@ Page({
       if (frame.command !== deconz.VERSION || frame.status !== 0) continue;
       const info = deconz.firmware(frame.payload);
       if (!info) continue;
-      this.saw = true;
+      this.markAnswered();
       if (this.timer) clearTimeout(this.timer);
       const word = ((info.major << 24) | (info.minor << 16) | (info.platform << 8)) >>> 0;
       this.setData({ busy: false, radio: 'deconz', status: 'deCONZ ' + word.toString(16) });
@@ -244,14 +332,14 @@ Page({
       const frame = frames[i];
       if (frame.subsystem !== 1 && frame.subsystem !== znp.ZDO && frame.subsystem !== znp.AF) continue;
       if (frame.command === znp.PING) {
-        this.saw = true;
+        this.markAnswered();
         this.port.write(znp.version());
         this.setData({ status: 'ZNP' });
       }
       if (frame.command === znp.VERSION) {
         const info = znp.versionInfo(frame.data);
         if (!info) continue;
-        this.saw = true;
+        this.markAnswered();
         if (this.timer) clearTimeout(this.timer);
         this.setData({ busy: false, radio: 'znp', status: 'ZNP ' + info.major + '.' + info.minor + '.' + info.maint });
         this.port.write(znp.registerEndpoint());
@@ -299,12 +387,12 @@ Page({
       const item = events[i];
       if (item.reply && this.port) this.port.write(item.reply);
       if (item.frame.type === 'rstack') {
-        this.saw = true;
+        this.markAnswered();
         this.port.write(this.ncp.version(8));
         this.setData({ status: 'ASH ' + item.frame.version + ', reset 0x' + (item.frame.code || 0).toString(16) });
       }
       if (item.version) {
-        this.saw = true;
+        this.markAnswered();
         if (this.timer) clearTimeout(this.timer);
         this.setData({ status: this.data.t.live + ' EZSP ' + item.version.protocol });
         this.port.write(this.ncp.command(ezsp.NETWORK_INIT, ezsp.networkInit()));
@@ -411,17 +499,20 @@ Page({
       if (key !== 'status') this.network[key] = part[key];
     });
     if (!this.network.key) return;
-    this.link.config.set('network', {
+    this.scope().set(NETWORK, this.networkValue()).catch(() => {});
+    if (this.data.status.indexOf(this.data.t.saved) < 0) {
+      this.setData({ status: this.data.status + this.data.t.saved });
+    }
+  },
+  networkValue() {
+    return {
       key: this.network.key,
       sequence: this.network.sequence,
       frameCounter: this.network.frameCounter,
       panId: this.network.panId,
       channel: this.network.channel,
       extendedPanId: this.network.extendedPanId,
-    }).catch(() => {});
-    if (this.data.status.indexOf(this.data.t.saved) < 0) {
-      this.setData({ status: this.data.status + this.data.t.saved });
-    }
+    };
   },
   remember(eui, nwk, endpoint) {
     let model = this.models[eui];
@@ -437,7 +528,7 @@ Page({
   },
   save() {
     const list = Object.keys(this.models).map((eui) => this.models[eui]);
-    this.link.config.set('devices', list).catch(() => {});
+    this.scope().set(DEVICES, list).catch(() => {});
   },
   refresh(model) {
     const wanted = devices.entitiesOf(model);

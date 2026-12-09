@@ -20,6 +20,10 @@
     <button wx:if="{{state === 2}}" class="primary" disabled="{{busy}}" bindtap="onPermit">{{t.permit}}</button>
     <button wx:if="{{state === 2}}" disabled="{{busy}}" bindtap="onCloseJoin">{{t.closeJoin}}</button>
   </view>
+  <view wx:if="{{canRemember || remembered}}" class="card">
+    <button wx:if="{{canRemember}}" class="primary" bindtap="onRemember">{{t.remember}}</button>
+    <text wx:else class="muted">{{t.remembered}}</text>
+  </view>
   <entity-list groups="{{groups}}" locale="{{locale}}" bindcall="onEntityCall"></entity-list>
   <view wx:for="{{ports}}" wx:key="name" class="card">
     <text class="title">{{item.name}}</text>

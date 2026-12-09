@@ -196,7 +196,14 @@ Page({
     if (!this.link.available) this.setData({ subtitle: t('update') });
     return this.findRecord()
       .then(() => this.addressToUse())
-      .then((address) => this.open(address));
+      .then((address) => this.openOrAsk(address));
+  },
+
+  /** Opens `address`, or asks for the server's address when there is none (a setup launch). */
+  openOrAsk(address) {
+    if (address) return this.open(address);
+    this.setData({ editServer: true, serverPort: String(zwavejs.DEFAULT_PORT), status: '' });
+    return null;
   },
 
   stop() {
@@ -220,6 +227,7 @@ Page({
         const hints = this.record && this.record.hints;
         if (endpoint.host && endpoint.port) return { host: endpoint.host, port: endpoint.port };
         if (hints && hints.host) return { host: hints.host, port: Number(hints.port) || zwavejs.DEFAULT_PORT };
+        if (oih.context.match === 'setup') return null;
         return { host: endpoint.host || '127.0.0.1', port: endpoint.port || zwavejs.DEFAULT_PORT };
       });
   },
@@ -494,7 +502,7 @@ Page({
 
   onRetry() {
     this.addressToUse()
-      .then((address) => this.open(address))
+      .then((address) => this.openOrAsk(address))
       .catch((error) => this.setData({ error: error.message }));
   },
 

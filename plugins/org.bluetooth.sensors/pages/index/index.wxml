@@ -10,5 +10,13 @@
     <input class="field" value="{{password}}" maxlength="4" data-field="password" bindinput="onInput" />
     <button class="primary" bindtap="onSavePassword">{{t.savePassword}}</button>
   </view>
+  <view wx:if="{{sensors.length}}" class="card">
+    <text class="label">{{t.heard}}</text>
+    <view wx:for="{{sensors}}" wx:key="address" class="action">
+      <text class="muted" data-address="{{item.address}}" bindtap="onPick">{{item.name}} · {{item.address}}</text>
+      <button wx:if="{{canRemember && !item.saved}}" class="primary action" data-address="{{item.address}}" bindtap="onRemember">{{t.remember}}</button>
+      <text wx:elif="{{item.saved}}" class="muted">{{t.remembered}}</text>
+    </view>
+  </view>
   <entity-list groups="{{groups}}" locale="{{locale}}" bindcall="onEntityCall"></entity-list>
 </view>
