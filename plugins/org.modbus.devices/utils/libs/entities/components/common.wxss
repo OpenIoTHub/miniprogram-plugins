@@ -1,0 +1,153 @@
+/* Shared by the entity components (each imports it). Colours come from the
+   page's --oih-* variables (oih.themeStyle()), with fallbacks. */
+
+.entity {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 0;
+}
+
+.entity.unavailable {
+  opacity: 0.5;
+}
+
+.head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+}
+
+.title {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  margin-right: 8px;
+}
+
+.name {
+  font-size: 15px;
+  color: var(--oih-on-surface, #1b1b1f);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.state {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--oih-on-surface-variant, #46464f);
+}
+
+.value {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--oih-on-surface, #1b1b1f);
+}
+
+.unit {
+  margin-left: 4px;
+  font-size: 13px;
+  color: var(--oih-on-surface-variant, #46464f);
+}
+
+.row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+}
+
+.label {
+  font-size: 13px;
+  color: var(--oih-on-surface-variant, #46464f);
+}
+
+.control {
+  width: 100%;
+  margin: 0;
+}
+
+.chips {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.chip {
+  margin: 6px 6px 0 0;
+  padding: 0 14px;
+  height: 32px;
+  line-height: 32px;
+  border-radius: 16px;
+  font-size: 13px;
+  text-align: center;
+  background: var(--oih-surface, #ffffff);
+  color: var(--oih-on-surface, #1b1b1f);
+}
+
+.chip.active {
+  background: var(--oih-primary, #3b5ba9);
+  color: var(--oih-on-primary, #ffffff);
+}
+
+.chip.disabled {
+  opacity: 0.4;
+}
+
+.picker {
+  font-size: 14px;
+  color: var(--oih-primary, #3b5ba9);
+}
+
+.swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  border: 1px solid var(--oih-outline, #777680);
+}
+
+.stepper {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.step {
+  width: 34px;
+  height: 34px;
+  line-height: 34px;
+  border-radius: 17px;
+  text-align: center;
+  font-size: 18px;
+  background: var(--oih-surface, #ffffff);
+  color: var(--oih-on-surface, #1b1b1f);
+}
+
+.big {
+  min-width: 72px;
+  font-size: 20px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--oih-on-surface, #1b1b1f);
+}
+
+.field {
+  flex: 1;
+  height: 34px;
+  margin-right: 8px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--oih-surface, #ffffff);
+  color: var(--oih-on-surface, #1b1b1f);
+}
+
+.media-title {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--oih-on-surface, #1b1b1f);
+}

@@ -1,0 +1,6 @@
+{
+  "name": "modbus",
+  "version": "1.0.0",
+  "description": "Modbus TCP and RTU: the MBAP header, the common function codes, the register data types of Home Assistant's modbus integration, and a hub that keeps a register table as entities.",
+  "requires": ["bytes", "net", "entities"]
+}
