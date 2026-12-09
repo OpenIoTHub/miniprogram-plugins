@@ -10,6 +10,7 @@ const texts = {
   looking: { en: 'Looking for serial ports…', zh: '正在查找串口…' },
   none: { en: 'No port was listed. Type the name the gateway uses.', zh: '没有列出串口。请填写网关上的串口名。' },
   pick: { en: 'Choose the coordinator. The link is reset at 115200.', zh: '选择协调器。链路按 115200 复位。' },
+  network: { en: 'Open the coordinator on the network', zh: '打开网络上的协调器' },
   placeholder: { en: '/dev/ttyUSB0', zh: '/dev/ttyUSB0' },
   open: { en: 'Open', zh: '打开' },
   waiting: { en: 'Waiting for the coordinator…', zh: '正在等待协调器…' },
@@ -28,6 +29,15 @@ const networkText = {
 };
 const tOf = () => Object.fromEntries(Object.entries(texts).map(([key, value]) => [key, oih.localize(value)]));
 
+function networkTarget() {
+  const endpoint = oih.endpoint || {};
+  const txt = endpoint.txt || {};
+  let host = txt['ha.host'] || endpoint.remoteHost || '';
+  if (!host && endpoint.host && endpoint.host !== '127.0.0.1') host = endpoint.host;
+  if (!host) return null;
+  return { host, port: ezsp.socketPort(endpoint.remotePort) };
+}
+
 function detail(port) {
   const parts = [];
   if (port.description) parts.push(port.description);
@@ -36,7 +46,7 @@ function detail(port) {
 }
 
 Page({
-  data: { style: '', locale: 'en', t: {}, status: '', error: '', ports: [], groups: [], manual: false, name: '', busy: false, state: null },
+  data: { style: '', locale: 'en', t: {}, status: '', error: '', ports: [], groups: [], manual: false, name: '', network: '', busy: false, state: null },
   onLoad(query) {
     oih.ready(query).then(() => {
       this.setData({ style: oih.themeStyle(), locale: oih.locale || 'en', t: tOf(), status: tOf().looking });
@@ -45,6 +55,8 @@ Page({
       this.store = entities.createStore();
       this.view = entities.attach(this, this.store, { locale: oih.locale || 'en' });
       this.store.handle((call) => this.onCall(call));
+      this.target = networkTarget();
+      if (this.target) this.setData({ network: this.target.host + ':' + this.target.port });
       this.link.config.get('devices').then((saved) => {
         if (!Array.isArray(saved)) return;
         saved.forEach((item) => {
@@ -57,7 +69,8 @@ Page({
           this.refresh(model);
         });
       }).catch(() => {});
-      return this.link.serial.list();
+      const canSerial = typeof this.link.supports !== 'function' || this.link.supports('serial') === true;
+      return canSerial ? this.link.serial.list() : [];
     }).then((ports) => {
       const list = (ports || []).map((port) => ({ name: port.name, detail: detail(port) }));
       this.setData({
@@ -89,12 +102,35 @@ Page({
     if (this.port) this.port.close();
     this.port = null;
   },
-  open(name) {
-    if (!name) return;
+  prepare() {
     this.stop();
     this.setData({ busy: true, error: '', status: this.data.t.waiting });
     this.ncp = ezsp.createController();
     this.saw = false;
+    this.keyAsked = false;
+  },
+  onNetwork() {
+    if (!this.target) return;
+    this.prepare();
+    const socket = this.link.tcp(this.target.host, this.target.port);
+    this.port = socket;
+    socket.onMessage((event) => this.onBytes(event.message));
+    socket.onError((event) => {
+      if (!this.saw) this.setData({ busy: false, error: (event && event.errMsg) || 'the coordinator did not connect' });
+    });
+    socket.onClose(() => {
+      if (!this.saw) this.setData({ busy: false, error: 'the connection closed' });
+    });
+    socket.onConnect(() => {
+      socket.write(this.ncp.rst());
+      this.timer = setTimeout(() => {
+        if (!this.saw) this.setData({ busy: false, error: 'the coordinator did not answer EZSP' });
+      }, 3000);
+    });
+  },
+  open(name) {
+    if (!name) return;
+    this.prepare();
     this.link.serial.open(name, { baudRate: 115200 }).then((port) => {
       this.port = port;
       port.onMessage((event) => this.onBytes(event.message));

@@ -18,6 +18,7 @@ var GET_NETWORK_PARAMETERS = 0x0028;
 var EXPORT_KEY = 0x0114;
 var NETWORK_KEY_INFO = 0x0116;
 var KEY_NETWORK = 1;
+var SOCKET_PORT = 6638;
 var SEND_UNICAST = 0x0034;
 var INCOMING_MESSAGE = 0x0045;
 var HA_PROFILE = 0x0104;
@@ -95,6 +96,15 @@ function hexOf(bytes, start, length) {
     text += HEX.charAt((value >> 4) & 15) + HEX.charAt(value & 15);
   }
   return text;
+}
+
+/**
+ * The TCP port of a LAN coordinator. The advertised mDNS port is used, except
+ * 80 and 443, which are the web page; the Zigbee socket then defaults to 6638.
+ */
+function socketPort(advertised) {
+  if (advertised === 80 || advertised === 443 || !advertised) return SOCKET_PORT;
+  return advertised;
 }
 
 /** The security-manager context that exports the current network key. */
@@ -249,6 +259,7 @@ module.exports = {
   EXPORT_KEY: EXPORT_KEY,
   NETWORK_KEY_INFO: NETWORK_KEY_INFO,
   KEY_NETWORK: KEY_NETWORK,
+  SOCKET_PORT: SOCKET_PORT,
   SEND_UNICAST: SEND_UNICAST,
   INCOMING_MESSAGE: INCOMING_MESSAGE,
   HA_PROFILE: HA_PROFILE,
@@ -261,6 +272,7 @@ module.exports = {
   networkInit: networkInit,
   permitJoining: permitJoining,
   exportNetworkKey: exportNetworkKey,
+  socketPort: socketPort,
   keyOf: keyOf,
   networkOf: networkOf,
   networkKeyInfo: networkKeyInfo,

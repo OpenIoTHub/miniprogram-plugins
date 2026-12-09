@@ -4,4 +4,7 @@ network, forms one on channel 15, and opens or closes joining. A ZDO
 device announce is stored with the account. The page reads On/Off, level,
 color, temperature, humidity, occupancy, IAS zone and power, and shows
 whatever comes back. The current network key, its sequence and frame
-counter, and the PAN are saved in the account. The page does not show the key. No upstream code is copied.
+counter, and the PAN are saved in the account. The page does not show the key.
+A LAN coordinator (SLZB-06M and the same mDNS types ZHA lists) is the same
+byte stream on TCP, port 6638 unless the service advertises another port.
+A Z-Stack coordinator does not answer EZSP. No upstream code is copied.

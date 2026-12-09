@@ -5,8 +5,8 @@
   "version": "0.1.0",
   "name": { "en": "Zigbee gateway", "zh": "Zigbee 网关" },
   "description": {
-    "en": "Opens a Silicon Labs Zigbee coordinator on a gateway serial port. Announced devices become a switch or a light, plus temperature, humidity, occupancy, alarm and power when reported. The network key is saved with the account and is not shown. Written after the Home Assistant integration \"zha\".",
-    "zh": "打开网关串口上的芯科 Zigbee 协调器。入网公告变成开关或灯；上报时还有温度、湿度、占用、报警和功率。网络密钥随账号保存，页面不显示。参照 Home Assistant 集成「zha」编写。"
+    "en": "Opens a Silicon Labs Zigbee coordinator on a gateway serial port or on a LAN adapter such as SLZB-06M (TCP 6638). Announced devices become a switch or a light, plus temperature, humidity, occupancy, alarm and power when reported. The network key is saved with the account and is not shown. A Z-Stack stick does not answer. Written after the Home Assistant integration \"zha\".",
+    "zh": "打开网关串口上或局域网适配器（如 SLZB-06M，TCP 6638）上的芯科 Zigbee 协调器。入网公告变成开关或灯；上报时还有温度、湿度、占用、报警和功率。网络密钥随账号保存，页面不显示。Z-Stack 协调器不会应答。参照 Home Assistant 集成「zha」编写。"
   },
   "author": { "name": "OpenIoTHub", "url": "https://github.com/OpenIoTHub" },
   "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
@@ -23,8 +23,16 @@
       { "vid": "10c4", "pid": "ea60", "description": "*skyconnect*" },
       { "vid": "10c4", "pid": "ea60", "description": "*zbt-1*" },
       { "vid": "1a86", "pid": "55d4", "description": "*sonoff*plus*" }
+    ],
+    "zeroconf": [
+      { "type": "_slzb-06._tcp", "name": "slzb-06*" },
+      { "type": "_zigstar_gw._tcp", "name": "*zigstar*" },
+      { "type": "_uzg-01._tcp" },
+      { "type": "_xzg._tcp" },
+      { "type": "_czc._tcp" },
+      { "type": "_zigbee-coordinator._tcp" }
     ]
   },
-  "requires": { "host": ["link", "link-serial"] },
-  "permissions": { "network": ["serial"] }
+  "requires": { "host": ["link"] },
+  "permissions": { "network": ["serial", "tcp", "mdns"] }
 }
