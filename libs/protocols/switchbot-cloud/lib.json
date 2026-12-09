@@ -1,0 +1,6 @@
+{
+  "name": "switchbot-cloud",
+  "version": "1.0.0",
+  "description": "SwitchBot devices through the SwitchBot cloud (Open API v1.1) with the user's open token and secret: the signed requests, the device list with infrared remotes, status and commands, and a hub that keeps plugs, switches, curtains, lights, locks, sensors and remote buttons as entities and polls within the daily quota.",
+  "requires": ["cloud", "entities"]
+}

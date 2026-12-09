@@ -1,0 +1,25 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.switchbot.cloud",
+  "version": "0.1.0",
+  "name": "SwitchBot Cloud",
+  "description": {
+    "en": "Controls a SwitchBot account's devices through the SwitchBot cloud with the token and secret from the SwitchBot app's Developer Options: plugs, relays and Bots, curtains and roller shades, bulbs and lights, locks, humidifiers, meters and sensors, and infrared remote buttons. Add it from \"Other device\" and save devices to my devices. Bluetooth devices need a hub with cloud service on. Status is read at most once a minute. Written after Home Assistant's \"switchbot_cloud\".",
+    "zh": "用 SwitchBot 应用开发者选项里的令牌和密钥，经 SwitchBot 云控制账号里的设备：插座、继电器和 Bot、窗帘与卷帘、灯泡和灯、门锁、加湿器、温湿度计与传感器，以及红外遥控按钮。从「其他设备」添加，把设备保存到我的设备。蓝牙设备需要开了云服务的网关。状态最多每分钟读一次。参照 Home Assistant 的「switchbot_cloud」编写。"
+  },
+  "author": {
+    "name": "OpenIoTHub"
+  },
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "setup": ["cloud"],
+  "requires": {
+    "host": ["link", "link-cloud", "link-tls"]
+  },
+  "permissions": {
+    "network": ["tcp"],
+    "internet": ["https://api.switch-bot.com"]
+  }
+}
