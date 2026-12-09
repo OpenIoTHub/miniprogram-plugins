@@ -65,7 +65,11 @@ export class FakeBroker {
       send(packet) {
         if (!conn.open) return;
         const data = broker.packet.encode(packet);
-        setTimeout(() => conn.open && emit('message', { message: data.buffer.slice(data.byteOffset, data.byteOffset + data.length) }), 0);
+        // Queued while open. kill() in the same turn clears `open` before this
+        // timer; the frame must still arrive, or a refused CONNACK is lost and
+        // the client retries forever.
+        const message = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+        setTimeout(() => emit('message', { message }), 0);
       },
       kill() {
         if (!conn.open) return;
