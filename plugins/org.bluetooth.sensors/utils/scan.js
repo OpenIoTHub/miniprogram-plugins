@@ -1,0 +1,143 @@
+// Turns advertisements from link.ble() into entities. A bind key, hex, is
+// kept per address in link.config under `bindkeys`.
+
+'use strict';
+
+var bthome = require('./libs/protocols/bthome/parse.js');
+var mibeacon = require('./libs/protocols/mibeacon/parse.js');
+var switchbot = require('./libs/protocols/switchbot/parse.js');
+var govee = require('./libs/protocols/govee-ble/parse.js');
+
+function macBytes(address) {
+  var parts = String(address).split(':');
+  var out = new Uint8Array(parts.length);
+  for (var i = 0; i < parts.length; i++) out[i] = parseInt(parts[i], 16) || 0;
+  return out;
+}
+
+function hexKey(text) {
+  if (!text) return null;
+  var clean = String(text).replace(/\s+/g, '');
+  if (clean.length !== 32) return null;
+  var out = new Uint8Array(16);
+  for (var i = 0; i < 16; i++) out[i] = parseInt(clean.substr(i * 2, 2), 16);
+  return out;
+}
+
+function idOf(address) {
+  return 'ble_' + String(address).toLowerCase().replace(/[^0-9a-f]/g, '');
+}
+
+function addSensor(store, deviceId, name, suffix, value, unit, deviceClass) {
+  var entityId = 'sensor.' + deviceId + '_' + suffix;
+  var attributes = {};
+  if (unit) attributes.unit_of_measurement = unit;
+  if (deviceClass) attributes.device_class = deviceClass;
+  if (!store.get(entityId)) {
+    store.add({ entityId: entityId, deviceId: deviceId, name: name, state: value, attributes: attributes });
+  } else {
+    store.update({ entityId: entityId, state: value, available: true });
+  }
+}
+
+function Hub(link, store) {
+  this.link = link;
+  this.store = store;
+  this.channel = null;
+  this.keys = {};
+  this.seen = {};
+  var self = this;
+  store.handle(function (call) {
+    return self.press(call);
+  });
+}
+
+Hub.prototype.setKeys = function (keys) {
+  this.keys = keys || {};
+};
+
+Hub.prototype.start = function () {
+  var self = this;
+  return this.link.ble().then(function (channel) {
+    self.channel = channel;
+    channel.onAdvertisement(function (advertisement) {
+      self.onAdvertisement(advertisement);
+    });
+    return channel.scan({ active: true });
+  });
+};
+
+Hub.prototype.onAdvertisement = function (advertisement) {
+  var address = advertisement.address;
+  if (!address) return;
+  var deviceId = idOf(address);
+  var data = new Uint8Array(advertisement.data || []);
+  var mac = macBytes(address);
+  var home = bthome.parse(data, mac, hexKey(this.keys[address.toLowerCase()]));
+  var beacon = home ? null : mibeacon.parse(data);
+  var meter = home || beacon ? null : switchbot.parse(data);
+  var climate = home || beacon || meter ? null : govee.parse(data);
+  if (!home && !beacon && !meter && !climate) return;
+  if (!this.seen[deviceId]) {
+    this.seen[deviceId] = true;
+    var title = home ? 'BTHome' : beacon ? 'Xiaomi' : meter ? 'SwitchBot' : 'Govee';
+    this.store.setDevice({ deviceId: deviceId, name: title + ' ' + address.slice(-8), manufacturer: title });
+  }
+  if (home) this.measurements(deviceId, home.measurements);
+  if (beacon) this.measurements(deviceId, beacon.measurements);
+  if (meter && meter.kind === 'meter') {
+    addSensor(this.store, deviceId, { en: 'Temperature', zh: '温度' }, 'temperature', meter.temperature, '°C', 'temperature');
+    addSensor(this.store, deviceId, { en: 'Humidity', zh: '湿度' }, 'humidity', meter.humidity, '%', 'humidity');
+    addSensor(this.store, deviceId, { en: 'Battery', zh: '电量' }, 'battery', meter.battery, '%', 'battery');
+  }
+  if (meter && meter.kind === 'bot') {
+    var button = 'button.' + deviceId + '_press';
+    if (!this.store.get(button)) {
+      this.store.add({ entityId: button, deviceId: deviceId, name: { en: 'Press', zh: '按下' }, state: null });
+    }
+    this.seen[deviceId + ':address'] = address;
+  }
+  if (climate) {
+    addSensor(this.store, deviceId, { en: 'Temperature', zh: '温度' }, 'temperature', climate.temperature, '°C', 'temperature');
+    addSensor(this.store, deviceId, { en: 'Humidity', zh: '湿度' }, 'humidity', climate.humidity, '%', 'humidity');
+  }
+};
+
+Hub.prototype.measurements = function (deviceId, list) {
+  for (var i = 0; i < list.length; i++) {
+    var item = list[i];
+    if (item.name === 'packet_id' || item.name === 'button') continue;
+    addSensor(this.store, deviceId, item.name, item.name, item.value, item.unit, item.deviceClass);
+  }
+};
+
+/** Presses a SwitchBot Bot. The characteristic is found by its UUID. */
+Hub.prototype.press = function (call) {
+  if (call.domain !== 'button') return Promise.reject(new Error('unsupported'));
+  var address = this.seen[call.entity.deviceId + ':address'];
+  var channel = this.channel;
+  if (!address || !channel) return Promise.reject(new Error('the button is not in range'));
+  return channel.connect(address).then(function (opened) {
+    return channel.services(opened.conn).then(function (services) {
+      var handle = null;
+      for (var i = 0; i < services.length && handle === null; i++) {
+        var characteristics = services[i].characteristics || [];
+        for (var c = 0; c < characteristics.length; c++) {
+          if (String(characteristics[c].uuid).toLowerCase() === switchbot.WRITE_UUID) handle = characteristics[c].handle;
+        }
+      }
+      if (handle === null) throw new Error('the SwitchBot command characteristic was not found');
+      return channel.write(opened.conn, handle, switchbot.PRESS).then(function () {
+        return channel.disconnect(opened.conn);
+      });
+    });
+  });
+};
+
+Hub.prototype.close = function () {
+  if (this.channel) this.channel.close();
+  this.channel = null;
+  this.store.handle(null);
+};
+
+module.exports = { Hub: Hub };

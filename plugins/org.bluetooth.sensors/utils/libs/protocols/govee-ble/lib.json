@@ -1,0 +1,6 @@
+{
+  "name": "govee-ble",
+  "version": "1.0.0",
+  "description": "Govee H5074 and H5075 temperature and humidity from manufacturer data, company id 0xec88.",
+  "requires": ["protocols/ble-adv"]
+}

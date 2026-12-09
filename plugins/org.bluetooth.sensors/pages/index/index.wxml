@@ -1,0 +1,11 @@
+<view class="page" style="{{style}}">
+  <view class="card">
+    <text class="muted">{{status}}</text>
+    <text wx:if="{{error}}" class="error">{{error}}</text>
+    <text class="label">{{t.key}}</text>
+    <input class="field" value="{{address}}" placeholder="AA:BB:CC:DD:EE:FF" data-field="address" bindinput="onInput" />
+    <input class="field" value="{{bindkey}}" placeholder="32 hex digits" data-field="bindkey" bindinput="onInput" />
+    <button class="primary" bindtap="onSaveKey">{{t.save}}</button>
+  </view>
+  <entity-list groups="{{groups}}" locale="{{locale}}" bindcall="onEntityCall"></entity-list>
+</view>

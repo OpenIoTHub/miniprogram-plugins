@@ -1,0 +1,5 @@
+{
+  "name": "ble-adv",
+  "version": "1.0.0",
+  "description": "Bluetooth LE advertising data: AD structures, 16-bit service data and manufacturer data."
+}
