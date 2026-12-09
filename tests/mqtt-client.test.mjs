@@ -1,0 +1,176 @@
+// libs/protocols/mqtt: the client against a broker in this process (behind a
+// fake link): subscriptions, QoS 1 both ways, resending after a reconnect,
+// refusals, keepalive, and TLS only when the app really did it.
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { FakeBroker, fakeLink, loadMqtt, tick, until } from './fixtures/mqtt/fakes.mjs';
+
+const { mqtt } = loadMqtt();
+
+function setup(options = {}, brokerOptions = {}) {
+  const broker = new FakeBroker(mqtt.packet, brokerOptions);
+  broker.topic = mqtt.topic;
+  const link = fakeLink(broker);
+  const client = new mqtt.Client(link, {
+    host: '192.168.1.10',
+    route: 'link',
+    clientId: 'test',
+    reconnect: { min: 10, max: 20 },
+    ...options,
+  });
+  return { broker, link, client };
+}
+
+test('connects with the account, watches a filter and gets messages', async () => {
+  const { broker, client } = setup({ username: 'u', password: 'p' });
+  const got = [];
+  client.watch('zigbee2mqtt/+', (message) => got.push([message.topic, message.text()]));
+  client.start();
+  await client.opened();
+  const connect = broker.sent('connect')[0];
+  assert.equal(connect.username, 'u');
+  assert.equal(connect.clientId, 'test');
+  await until(() => broker.sent('subscribe').length === 1, 1000, 'SUBSCRIBE');
+  assert.equal(broker.sent('subscribe')[0].subscriptions[0].topic, 'zigbee2mqtt/+');
+  await tick(10);
+  broker.publish('zigbee2mqtt/Plug', '{"state":"ON"}');
+  broker.publish('other/Plug', 'x');
+  await until(() => got.length === 1, 1000, 'the message');
+  assert.deepEqual(got, [['zigbee2mqtt/Plug', '{"state":"ON"}']]);
+  await client.end();
+  assert.equal(broker.sent('disconnect').length, 1);
+});
+
+test('retained messages arrive on subscribing, and an unwatch unsubscribes', async () => {
+  const { broker, client } = setup();
+  broker.publish('homeassistant/switch/x/config', '{"name":"X"}', { retain: true });
+  client.start();
+  await client.opened();
+  const got = [];
+  const off = client.watch('homeassistant/#', (message) => got.push(message));
+  await until(() => got.length === 1, 1000, 'the retained message');
+  assert.equal(got[0].retain, true);
+  off();
+  await until(() => broker.sent('unsubscribe').length === 1, 1000, 'UNSUBSCRIBE');
+  await client.end();
+});
+
+test('a QoS 1 message is resent with DUP after a reconnect until acknowledged', async () => {
+  const { broker, client } = setup({}, { ackPublish: false });
+  client.start();
+  await client.opened();
+  let done = false;
+  const sent = client.publish('a/b', 'hello', { qos: 1 }).then(() => {
+    done = true;
+  });
+  await until(() => broker.sent('publish').length === 1, 1000, 'PUBLISH');
+  const first = broker.sent('publish')[0];
+  assert.equal(first.dup, false);
+  assert.equal(done, false);
+  broker.options.ackPublish = true;
+  broker.killAll();
+  await until(() => broker.sent('publish').length === 2, 2000, 'the resent PUBLISH');
+  const again = broker.sent('publish')[1];
+  assert.equal(again.dup, true);
+  assert.equal(again.packetId, first.packetId);
+  await sent;
+  assert.equal(broker.connects, 2);
+  await client.end();
+});
+
+test('subscriptions are made again after a reconnect without a session', async () => {
+  const { broker, client } = setup();
+  client.watch('a/#', () => {});
+  client.start();
+  await client.opened();
+  await until(() => broker.sent('subscribe').length === 1, 1000, 'SUBSCRIBE');
+  broker.killAll();
+  await until(() => broker.sent('subscribe').length === 2, 2000, 'the second SUBSCRIBE');
+  assert.equal(broker.sent('subscribe')[1].subscriptions[0].topic, 'a/#');
+  await client.end();
+});
+
+test('QoS 0 messages published while offline go out after connecting', async () => {
+  const { broker, client } = setup();
+  const sent = client.publish('a/b', 'early');
+  client.start();
+  await sent;
+  await until(() => broker.sent('publish').length === 1, 1000, 'PUBLISH');
+  assert.equal(Buffer.from(broker.sent('publish')[0].payload).toString(), 'early');
+  await client.end();
+});
+
+test('a wrong password ends the client with forbidden and no retry', async () => {
+  const { broker, client } = setup({ username: 'u', password: 'wrong' }, { returnCode: 4 });
+  let ended = null;
+  client.on('end', (info) => {
+    ended = info.error;
+  });
+  client.start();
+  await assert.rejects(client.opened(), { code: 'forbidden' });
+  await tick(50);
+  assert.equal(ended.code, 'forbidden');
+  assert.equal(broker.connects, 1);
+  assert.equal(client.state, 'closed');
+});
+
+test('server unavailable (CONNACK 3) is tried again', async () => {
+  const { broker, client } = setup({}, { returnCode: 3 });
+  client.start();
+  await until(() => broker.connects >= 2, 2000, 'a second CONNECT');
+  await client.end();
+});
+
+test('a broker that stops answering pings is dropped and reconnected', async () => {
+  const { broker, client } = setup({ keepalive: 1 });
+  client.start();
+  await client.opened();
+  broker.silent = true;
+  let reconnects = 0;
+  client.on('reconnect', () => reconnects++);
+  await until(() => reconnects > 0, 4000, 'a reconnect');
+  broker.silent = false;
+  await until(() => client.connected, 2000, 'connected again');
+  await client.end();
+});
+
+test('TLS: connects when the app answers with the broker certificate', async () => {
+  const { broker, client } = setup({ transport: 'tls', port: 8883, tls: 'insecure' });
+  client.start();
+  await client.opened();
+  assert.equal(broker.connections[0].options.tls, 'insecure');
+  assert.ok(client.stream.peerCertificate);
+  await client.end();
+});
+
+test('TLS: an app that ignored the request gets no byte and the client ends with unsupported', async () => {
+  const { broker, client } = setup({ transport: 'tls', port: 8883 });
+  broker.tlsResult = { peerCertificate: null, alpn: null };
+  client.start();
+  await assert.rejects(client.opened(), (error) => error.code === 'unsupported' && /TLS/.test(error.message));
+  assert.equal(broker.writes || 0, 0);
+  assert.equal(broker.connects, 0);
+});
+
+test('TLS: a link client without the tls option is refused before connecting', async () => {
+  const broker = new FakeBroker(mqtt.packet);
+  broker.topic = mqtt.topic;
+  const link = { available: true, network: ['tcp'], has: () => true, tcp: (host, port) => broker.socket(host, port) };
+  const client = new mqtt.Client(link, { host: '192.168.1.10', transport: 'tls', reconnect: false });
+  client.start();
+  await assert.rejects(client.opened(), { code: 'unsupported' });
+  assert.equal(broker.connections.length, 0);
+  assert.equal(mqtt.check(link, { transport: 'tls', host: 'x' }).ok, false);
+});
+
+test('check() tells what a setting needs', () => {
+  const broker = new FakeBroker(mqtt.packet);
+  const link = fakeLink(broker);
+  assert.deepEqual(JSON.parse(JSON.stringify(mqtt.check(link, { transport: 'tcp', host: '192.168.1.10' }))), { ok: true, route: 'link' });
+  assert.equal(mqtt.check(link, { transport: 'tls', host: 'x' }).confirmed, false);
+  assert.equal(mqtt.check(link, { transport: 'wss', host: 'x', route: 'link' }).code, 'unsupported');
+  assert.equal(mqtt.check(link, { transport: 'tls', host: 'x', route: 'direct' }).code, 'unsupported');
+  assert.equal(mqtt.check(link, { transport: 'quic', host: 'x' }).code, 'bad_request');
+});

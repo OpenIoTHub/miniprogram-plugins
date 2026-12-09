@@ -624,6 +624,7 @@ Discovery.prototype.deviceMessage = function (topic, nodeId, objectId, text) {
       config.device = payload.device;
     }
     if (payload.origin) config.origin = payload.origin;
+    if (own(payload, '~') && !own(config, '~')) config['~'] = payload['~'];
     for (var s = 0; s < SHARED.length; s++) {
       if (own(payload, SHARED[s]) && !own(config, SHARED[s])) config[SHARED[s]] = payload[SHARED[s]];
     }
@@ -670,10 +671,10 @@ Discovery.prototype.apply = function (hash, component, nodeId, objectId, payload
 
   var previous = this.entities[hash] ? this.store.get(this.entities[hash].entityId) : null;
   var previousDevice = this.entities[hash] ? this.entities[hash].deviceId : null;
-  var entityId = this.entities[hash] ? this.entities[hash].entityId : this.entityIdFor(domain, nodeId, objectId, payload);
+  var deviceId = this.registerDevice(payload.device);
+  var entityId = this.entities[hash] ? this.entities[hash].entityId : this.entityIdFor(domain, nodeId, objectId, payload, deviceId);
   if (this.entities[hash]) this.remove(hash, true, true);
 
-  var deviceId = this.registerDevice(payload.device);
   var name = this.nameOf(payload, deviceId, objectId);
   var entity = new Entity(this, hash, domain, payload, entityId, deviceId);
   entity.topic = topic;
@@ -692,9 +693,23 @@ Discovery.prototype.apply = function (hash, component, nodeId, objectId, payload
   }
 };
 
-Discovery.prototype.entityIdFor = function (domain, nodeId, objectId, payload) {
+/**
+ * HA's entity ids: `default_entity_id` or `object_id` when given, else the
+ * device's name and the entity's name (the device's name alone for `name:
+ * null`), else the node and object ids of the topic.
+ */
+Discovery.prototype.entityIdFor = function (domain, nodeId, objectId, payload, deviceId) {
   var base = payload.default_entity_id || payload.object_id;
-  var object = slug(typeof base === 'string' && base !== '' ? base.replace(/^[a-z_]+\./, '') : (nodeId ? nodeId + '_' : '') + objectId);
+  var object;
+  if (typeof base === 'string' && base !== '') {
+    object = slug(base.replace(/^[a-z_]+\./, ''));
+  } else {
+    var device = deviceId ? this.deviceInfo[deviceId] : null;
+    var deviceName = device && typeof device.name === 'string' ? device.name : '';
+    var name = typeof payload.name === 'string' ? payload.name : '';
+    var words = payload.name === null ? deviceName : deviceName && name ? deviceName + ' ' + name : name;
+    object = slug(words || (nodeId ? nodeId + '_' : '') + objectId);
+  }
   var id = domain + '.' + object;
   var n = 2;
   while (this.byEntityId[id] || this.store.get(id)) id = domain + '.' + object + '_' + n++;

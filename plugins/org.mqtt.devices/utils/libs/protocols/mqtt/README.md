@@ -164,9 +164,11 @@ once; the client never publishes with QoS 2.
   connection to the broker set `available`. `expire_after` too.
 - `json_attributes_topic` (and its template) fills the attribute
   `mqtt_attributes`.
-- The entity id is the domain and `default_entity_id`, `object_id` or
-  `<node_id>_<object_id>`; the name is `name`, the device's name for `name:
-  null`, or the object id.
+- The entity id is the domain and `default_entity_id` or `object_id`, else
+  the device's name and `name` (the device's name alone for `name: null`),
+  else `<node_id>_<object_id>`; the name is `name`, the device's name for
+  `name: null`, or the object id. A device discovery payload's `~` and shared
+  options go to every component that does not set them.
 - `enabled_by_default: false` components are left out unless
   `includeDisabled`.
 - A template the library does not understand is listed in the attribute

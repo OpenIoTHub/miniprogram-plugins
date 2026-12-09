@@ -1,0 +1,71 @@
+{
+  "_comment": "Tasmota discovery messages (SetOption19 0) in the shape Tasmota 13 sends them, written for these tests after HATasmota 0.11.0's test fixtures (not captured). A Sonoff Basic with one relay and an AM2301, and an RGBCW bulb.",
+  "plug": {
+    "config": {
+      "topic": "tasmota/discovery/DC4F22000001/config",
+      "payload": {
+        "ip": "192.168.1.51",
+        "dn": "Garden pump",
+        "fn": ["Garden pump", null, null, null, null, null, null, null],
+        "hn": "tasmota-000001",
+        "mac": "DC4F22000001",
+        "md": "Sonoff Basic",
+        "ty": 0,
+        "if": 0,
+        "ofln": "Offline",
+        "onln": "Online",
+        "state": ["OFF", "ON", "TOGGLE", "HOLD"],
+        "sw": "13.4.0",
+        "t": "pump",
+        "ft": "%prefix%/%topic%/",
+        "tp": ["cmnd", "stat", "tele"],
+        "rl": [1, 0, 0, 0, 0, 0, 0, 0],
+        "swc": [-1, -1, -1, -1, -1, -1, -1, -1],
+        "swn": [null, null, null, null, null, null, null, null],
+        "btn": [0, 0, 0, 0],
+        "so": { "4": 0, "11": 0, "13": 0, "17": 0, "20": 0, "30": 0, "68": 0, "73": 0, "82": 0, "114": 0, "117": 0 },
+        "lk": 0,
+        "lt_st": 0,
+        "sho": [0, 0, 0, 0],
+        "sht": [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]],
+        "ver": 1
+      }
+    },
+    "sensors": {
+      "topic": "tasmota/discovery/DC4F22000001/sensors",
+      "payload": { "sn": { "Time": "2026-12-09T12:00:00", "AM2301": { "Temperature": 21.4, "Humidity": 48.0, "DewPoint": 10.0 }, "TempUnit": "C" }, "ver": 1 }
+    }
+  },
+  "bulb": {
+    "config": {
+      "topic": "tasmota/discovery/DC4F22000002/config",
+      "payload": {
+        "ip": "192.168.1.52",
+        "dn": "Desk bulb",
+        "fn": ["Desk bulb", null, null, null, null, null, null, null],
+        "hn": "tasmota-000002",
+        "mac": "DC4F22000002",
+        "md": "Generic RGBCW",
+        "ty": 0,
+        "if": 0,
+        "ofln": "Offline",
+        "onln": "Online",
+        "state": ["OFF", "ON", "TOGGLE", "HOLD"],
+        "sw": "13.4.0",
+        "t": "desk",
+        "ft": "%prefix%/%topic%/",
+        "tp": ["cmnd", "stat", "tele"],
+        "rl": [2, 0, 0, 0, 0, 0, 0, 0],
+        "swc": [-1, -1, -1, -1, -1, -1, -1, -1],
+        "swn": [null, null, null, null, null, null, null, null],
+        "btn": [0, 0, 0, 0],
+        "so": { "4": 0, "11": 0, "13": 0, "17": 0, "20": 0, "30": 0, "68": 0, "73": 0, "82": 0, "114": 0, "117": 0 },
+        "lk": 1,
+        "lt_st": 5,
+        "sho": [0, 0, 0, 0],
+        "sht": [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]],
+        "ver": 1
+      }
+    }
+  }
+}
