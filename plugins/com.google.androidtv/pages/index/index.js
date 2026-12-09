@@ -1,6 +1,10 @@
 const oih = require('../../utils/oih.js');
 const linkClient = require('../../utils/link.js');
+const records = require('../../utils/libs/records/records.js');
 const androidtv = require('../../utils/libs/protocols/androidtv/protocol.js');
+
+const REMOTE = 'remote';
+const KEYS = [['mac'], ['host']];
 
 const texts = {
   needHost: { en: 'Open this from a discovered Android TV.', zh: '请从发现到的 Android TV 打开。' },
@@ -27,6 +31,7 @@ const texts = {
   play: { en: 'Play', zh: '播放' },
   upVol: { en: 'Vol +', zh: '音量+' },
   downVol: { en: 'Vol −', zh: '音量−' },
+  added: { en: 'The TV is in my devices now', zh: '这台电视已加入我的设备' },
 };
 const tOf = () => Object.fromEntries(Object.entries(texts).map(([key, value]) => [key, oih.localize(value)]));
 
@@ -36,6 +41,25 @@ function tvHost() {
   const host = txt['ha.host'] || endpoint.remoteHost || '';
   if (host) return host;
   return endpoint.host && endpoint.host !== '127.0.0.1' ? endpoint.host : '';
+}
+
+/** The TV's port the way the app saves it: the far end of a tunnel, the LAN address, else the discovery fields. */
+function tvPort() {
+  const endpoint = oih.endpoint || {};
+  if (endpoint.origin === 'tunnel' && endpoint.remotePort) return endpoint.remotePort;
+  if (endpoint.origin === 'lan' && endpoint.port) return endpoint.port;
+  return Number((endpoint.txt || {})['ha.port']) || 6466;
+}
+
+function hintsOf(host) {
+  const txt = (oih.endpoint && oih.endpoint.txt) || {};
+  return {
+    mdnsType: '_androidtvremote2._tcp',
+    instance: txt['ha.name'] || txt.instance || '',
+    host,
+    port: tvPort(),
+    mac: String(txt.bt || '').toLowerCase(),
+  };
 }
 
 function identityOf(saved) {
@@ -54,17 +78,20 @@ Page({
         this.setData({ status: this.data.t.needHost });
         return null;
       }
-      return this.link.config.get('remote');
+      return this.loadRemote();
     }).then((saved) => {
       if (!this.host) return null;
-      if (saved && saved.cert && saved.key && saved.host === this.host) return saved;
+      if (saved && saved.cert && saved.key) return saved;
       this.setData({ status: this.data.t.creating });
-      return androidtv.createIdentity({ name: 'OpenIoTHub', link: this.link }).then((created) => {
-        const stored = { host: this.host, cert: created.cert, key: created.key, paired: false };
-        return this.link.config.set('remote', stored).then(() => stored);
-      });
+      return androidtv.createIdentity({ name: 'OpenIoTHub', link: this.link }).then((created) => ({
+        host: this.host,
+        cert: created.cert,
+        key: created.key,
+        paired: false,
+      }));
     }).then((saved) => {
       if (!saved) return;
+      this.saved = saved;
       this.identity = identityOf(saved);
       this.hub = androidtv.createHub({ link: this.link, host: this.host, identity: this.identity });
       if (saved.paired) {
@@ -87,13 +114,49 @@ Page({
       this.setData({ busy: false, error: error.message, status: this.data.t.pair });
     });
   },
+  /**
+   * The certificate this TV knows: kept with its device record, or (older
+   * versions) for the whole account. One that never finished pairing is
+   * used again but not saved.
+   */
+  loadRemote() {
+    const hints = hintsOf(this.host);
+    const sameHost = (old) => !!old && old.host === this.host;
+    return records
+      .find(this.link, hints, KEYS)
+      .catch(() => null)
+      .then((record) => {
+        if (record) {
+          this.record = record;
+          records.refresh(this.link, record, hints).catch(() => null);
+          return records.deviceValue(this.link, record, REMOTE, { key: REMOTE, matches: (old) => sameHost(old) && old.paired === true });
+        }
+        return this.link.config.get(REMOTE).then((old) => {
+          if (!sameHost(old)) return null;
+          if (!old.paired) return old;
+          return this.keep(old).catch(() => null).then(() => old);
+        });
+      });
+  },
+  /** Saves the TV as a device record and the paired certificate with it. */
+  keep(remote) {
+    const name = (oih.endpoint && oih.endpoint.name) || 'Android TV';
+    return records.remember(this.link, { name, hints: hintsOf(this.host), keys: KEYS }).then((saved) => {
+      this.record = saved.record;
+      return this.link.config
+        .device(saved.record.id)
+        .set(REMOTE, remote)
+        .then(() => saved.added);
+    });
+  },
   onFinish() {
     this.setData({ busy: true, error: '' });
-    this.hub.finish(this.data.code).then(() => this.link.config.get('remote')).then((saved) => {
-      saved.paired = true;
-      return this.link.config.set('remote', saved);
-    }).then(() => {
+    this.hub.finish(this.data.code).then(() => {
+      this.saved = Object.assign({}, this.saved, { host: this.host, paired: true });
+      return this.keep(this.saved);
+    }).then((added) => {
       this.setData({ busy: false, prompted: false, status: this.data.t.connecting });
+      if (added) oih.ui.toast(this.data.t.added).catch(() => null);
       this.openRemote();
     }).catch((error) => this.setData({ busy: false, error: error.message, status: this.data.t.code }));
   },

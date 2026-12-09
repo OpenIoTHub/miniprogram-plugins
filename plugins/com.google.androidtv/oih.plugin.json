@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.google.androidtv",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "name": { "en": "Android TV", "zh": "Android TV" },
   "description": {
     "en": "Remote for an Android TV or Google TV on the local network or behind a gateway. The first time, enter the 6-digit hex code the TV shows. The client certificate is saved with the account. Keys go over TLS port 6466. Written after the Home Assistant integration \"androidtv_remote\".",

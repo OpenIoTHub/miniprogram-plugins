@@ -4,51 +4,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { requireLibrary } from '../tools/lib/libs.mjs';
+import { record, recordsLink as fakeLink } from './helpers/records-link.mjs';
 
 const records = requireLibrary('records/records.js');
-// Objects made by the library come from its own context.
-const plain = (value) => JSON.parse(JSON.stringify(value));
-
-function fakeLink({ gateway = '', via = 'local', device = '', stored = [] } = {}) {
-  const list = stored.map((record) => ({ ...record }));
-  const values = new Map();
-  const calls = [];
-  let next = list.length;
-  const config = (scope) => ({
-    get: async (name) => (values.has(`${scope}/${name}`) ? values.get(`${scope}/${name}`) : null),
-    set: async (name, value) => {
-      values.set(`${scope}/${name}`, value);
-    },
-  });
-  return {
-    calls,
-    values,
-    list,
-    gateway,
-    via,
-    device,
-    devices: {
-      list: async () => list.map((record) => ({ ...record })),
-      get: async (id) => list.find((record) => record.id === id) ?? null,
-      add: async (fields) => {
-        calls.push(['add', plain(fields)]);
-        const record = { v: 1, id: `r${++next}`, plugin: 'p', room: '', gateway: via === 'cloud' ? '' : gateway, ...fields };
-        if (via === 'cloud') record.via = 'cloud';
-        list.push(record);
-        return { ...record };
-      },
-      update: async (id, patch) => {
-        calls.push(['update', id, plain(patch)]);
-        const record = list.find((item) => item.id === id);
-        Object.assign(record, patch);
-        return { ...record };
-      },
-    },
-    config: Object.assign(config('account'), { device: (id) => config(`device:${id}`) }),
-  };
-}
-
-const record = (id, hints, extra = {}) => ({ v: 1, id, plugin: 'p', name: id, gateway: '', room: '', hints, ...extra });
 
 test('find tries the keys in order on the launch route only', async () => {
   const link = fakeLink({
