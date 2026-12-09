@@ -47,6 +47,85 @@ function lightsOf(body) {
   return out;
 }
 
+function nameOf(resource, fallback) {
+  return (resource.metadata && resource.metadata.name) || fallback;
+}
+
+function rows(body) {
+  return body && Array.isArray(body.data) ? body.data : [];
+}
+
+/** Rooms joined to their grouped light: `{ id, name, on, brightness }`. `id` is the grouped light. */
+function roomsOf(roomBody, groupedBody) {
+  var grouped = {};
+  var lights = lightsOf(groupedBody);
+  for (var i = 0; i < lights.length; i++) grouped[lights[i].id] = lights[i];
+  var out = [];
+  var rooms = rows(roomBody);
+  for (var r = 0; r < rooms.length; r++) {
+    var room = rooms[r];
+    var services = room && room.services;
+    var groupedId = null;
+    if (Array.isArray(services)) {
+      for (var s = 0; s < services.length; s++) {
+        if (services[s] && services[s].rtype === 'grouped_light') groupedId = services[s].rid;
+      }
+    }
+    var light = groupedId ? grouped[groupedId] : null;
+    if (!light) continue;
+    out.push({ id: groupedId, name: nameOf(room, light.name), on: light.on, brightness: light.brightness });
+  }
+  return out;
+}
+
+/** `{ id, name }` for each scene. */
+function scenesOf(body) {
+  var out = [];
+  var list = rows(body);
+  for (var i = 0; i < list.length; i++) {
+    if (list[i] && list[i].id) out.push({ id: list[i].id, name: nameOf(list[i], 'Scene') });
+  }
+  return out;
+}
+
+/** The body that recalls a scene. */
+function recallOf() {
+  return { recall: { action: 'active' } };
+}
+
+function temperatureOf(resource) {
+  var item = resource && resource.temperature;
+  if (!item || typeof item.temperature !== 'number' || !resource.id) return null;
+  return { id: resource.id, name: nameOf(resource, 'Temperature'), celsius: item.temperature };
+}
+
+function motionOf(resource) {
+  var item = resource && resource.motion;
+  if (!item || typeof item.motion !== 'boolean' || !resource.id) return null;
+  return { id: resource.id, name: nameOf(resource, 'Motion'), motion: item.motion };
+}
+
+/** Lux from a light_level resource. An invalid reading is null. */
+function lightLevelOf(resource) {
+  var item = resource && resource.light;
+  if (!item || item.light_level_valid === false || typeof item.light_level !== 'number' || !resource.id) return null;
+  return {
+    id: resource.id,
+    name: nameOf(resource, 'Light level'),
+    lux: Math.round(Math.pow(10, (item.light_level - 1) / 10000)),
+  };
+}
+
+function readingsOf(body, parse) {
+  var out = [];
+  var list = rows(body);
+  for (var i = 0; i < list.length; i++) {
+    var reading = parse(list[i]);
+    if (reading) out.push(reading);
+  }
+  return out;
+}
+
 /** The JSON body of a turn_on / turn_off / toggle call. */
 function commandOf(light, service, data) {
   var on = service === 'turn_on' || (service === 'toggle' && !light.on);
@@ -99,6 +178,18 @@ Client.prototype.putLight = function (id, body) {
   return this.request('PUT', '/clip/v2/resource/light/' + id, body);
 };
 
+Client.prototype.resources = function (type) {
+  return this.request('GET', '/clip/v2/resource/' + type);
+};
+
+Client.prototype.putGrouped = function (id, body) {
+  return this.request('PUT', '/clip/v2/resource/grouped_light/' + id, body);
+};
+
+Client.prototype.recall = function (id) {
+  return this.request('PUT', '/clip/v2/resource/scene/' + id, recallOf());
+};
+
 Client.prototype.close = function () {
   this.http.close();
 };
@@ -110,6 +201,8 @@ function Hub(options) {
   this.poll = options.poll === undefined ? POLL_MS : options.poll;
   this.client = new Client(options.link, options.host);
   this.lights = {};
+  this.rooms = {};
+  this.scenes = {};
   this.timer = null;
   this.closed = false;
   var self = this;
@@ -118,8 +211,20 @@ function Hub(options) {
   });
 }
 
+function slug(id) {
+  return String(id).replace(/[^a-z0-9]/gi, '').slice(0, 24);
+}
+
 function entityId(id) {
-  return 'light.hue_' + String(id).replace(/[^a-z0-9]/gi, '').slice(0, 24);
+  return 'light.hue_' + slug(id);
+}
+
+function roomEntityId(id) {
+  return 'light.hue_r' + slug(id);
+}
+
+function sceneEntityId(id) {
+  return 'button.hue_' + slug(id);
 }
 
 Hub.prototype.setKey = function (key) {
@@ -144,11 +249,93 @@ Hub.prototype.show = function (lights) {
   }
 };
 
+Hub.prototype.showRooms = function (rooms) {
+  var seen = {};
+  for (var i = 0; i < rooms.length; i++) {
+    var room = rooms[i];
+    this.rooms[room.id] = room;
+    seen[room.id] = true;
+    var id = roomEntityId(room.id);
+    var attributes = { supported_color_modes: ['brightness'], color_mode: 'brightness', brightness: room.brightness };
+    if (!this.store.get(id)) {
+      this.store.setDevice({ deviceId: 'hue_room_' + room.id, name: room.name, manufacturer: 'Philips Hue' });
+      this.store.add({ entityId: id, deviceId: 'hue_room_' + room.id, name: room.name, state: room.on ? 'on' : 'off', attributes: attributes });
+    } else {
+      this.store.update({ entityId: id, state: room.on ? 'on' : 'off', available: true, attributes: attributes });
+    }
+  }
+};
+
+Hub.prototype.showScenes = function (scenes) {
+  if (!scenes.length) return;
+  this.store.setDevice({ deviceId: 'hue_bridge', name: 'Hue', manufacturer: 'Philips Hue' });
+  for (var i = 0; i < scenes.length; i++) {
+    var scene = scenes[i];
+    this.scenes[scene.id] = scene;
+    var id = sceneEntityId(scene.id);
+    if (!this.store.get(id)) {
+      this.store.add({ entityId: id, deviceId: 'hue_bridge', name: scene.name, state: null, attributes: {} });
+    }
+  }
+};
+
+Hub.prototype.showReading = function (entityId, deviceId, name, state, attributes) {
+  if (!this.store.get(entityId)) {
+    this.store.setDevice({ deviceId: deviceId, name: name, manufacturer: 'Philips Hue' });
+    this.store.add({ entityId: entityId, deviceId: deviceId, name: name, state: state, attributes: attributes });
+  } else {
+    this.store.update({ entityId: entityId, state: state, available: true, attributes: attributes });
+  }
+};
+
+Hub.prototype.showSensors = function (temperatures, motions, levels) {
+  for (var i = 0; i < temperatures.length; i++) {
+    var temperature = temperatures[i];
+    this.showReading('sensor.hue_' + slug(temperature.id), 'hue_temp_' + temperature.id, temperature.name, temperature.celsius, {
+      device_class: 'temperature',
+      unit_of_measurement: '°C',
+      state_class: 'measurement',
+    });
+  }
+  for (var m = 0; m < motions.length; m++) {
+    var motion = motions[m];
+    this.showReading('binary_sensor.hue_' + slug(motion.id), 'hue_motion_' + motion.id, motion.name, motion.motion ? 'on' : 'off', {
+      device_class: 'motion',
+    });
+  }
+  for (var n = 0; n < levels.length; n++) {
+    var level = levels[n];
+    this.showReading('sensor.hue_l' + slug(level.id), 'hue_lux_' + level.id, level.name, level.lux, {
+      device_class: 'illuminance',
+      unit_of_measurement: 'lx',
+      state_class: 'measurement',
+    });
+  }
+};
+
+function emptyOnError(promise) {
+  return promise.catch(function () {
+    return { data: [] };
+  });
+}
+
 Hub.prototype.refresh = function () {
   var self = this;
-  return this.client.lights().then(function (lights) {
-    self.show(lights);
-    return lights;
+  var client = this.client;
+  return Promise.all([
+    client.lights(),
+    emptyOnError(client.resources('grouped_light')),
+    emptyOnError(client.resources('room')),
+    emptyOnError(client.resources('scene')),
+    emptyOnError(client.resources('temperature')),
+    emptyOnError(client.resources('motion')),
+    emptyOnError(client.resources('light_level')),
+  ]).then(function (parts) {
+    self.show(parts[0]);
+    self.showRooms(roomsOf(parts[2], parts[1]));
+    self.showScenes(scenesOf(parts[3]));
+    self.showSensors(readingsOf(parts[4], temperatureOf), readingsOf(parts[5], motionOf), readingsOf(parts[6], lightLevelOf));
+    return parts[0];
   });
 };
 
@@ -164,19 +351,31 @@ Hub.prototype.start = function () {
   });
 };
 
-Hub.prototype.carryOut = function (call) {
-  var found = null;
-  var ids = Object.keys(this.lights);
+function findByEntity(map, idOf, entityId) {
+  var ids = Object.keys(map);
   for (var i = 0; i < ids.length; i++) {
-    if (entityId(ids[i]) === call.entityId) found = this.lights[ids[i]];
+    if (idOf(ids[i]) === entityId) return map[ids[i]];
   }
-  if (!found) return Promise.reject(HueError('not_found', 'that light is not on the bridge'));
-  var body = commandOf(found, call.service, call.data);
+  return null;
+}
+
+Hub.prototype.carryOut = function (call) {
+  var scene = findByEntity(this.scenes, sceneEntityId, call.entityId);
+  if (scene) {
+    if (call.service !== 'press') return Promise.reject(HueError('not_supported', call.service + ' is not supported'));
+    return this.client.recall(scene.id);
+  }
+  var room = findByEntity(this.rooms, roomEntityId, call.entityId);
+  var light = room || findByEntity(this.lights, entityId, call.entityId);
+  if (!light) return Promise.reject(HueError('not_found', 'that light is not on the bridge'));
+  var body = commandOf(light, call.service, call.data);
   var self = this;
-  return this.client.putLight(found.id, body).then(function () {
-    found.on = body.on.on;
-    if (body.dimming) found.brightness = body.dimming.brightness;
-    self.show([found]);
+  var sent = room ? this.client.putGrouped(light.id, body) : this.client.putLight(light.id, body);
+  return sent.then(function () {
+    light.on = body.on.on;
+    if (body.dimming) light.brightness = body.dimming.brightness;
+    if (room) self.showRooms([light]);
+    else self.show([light]);
   });
 };
 
@@ -198,6 +397,12 @@ module.exports = {
   pairResult: pairResult,
   lightOf: lightOf,
   lightsOf: lightsOf,
+  roomsOf: roomsOf,
+  scenesOf: scenesOf,
+  recallOf: recallOf,
+  temperatureOf: temperatureOf,
+  motionOf: motionOf,
+  lightLevelOf: lightLevelOf,
   commandOf: commandOf,
   HueError: HueError,
 };

@@ -25,6 +25,27 @@ test('pairing wants the button, then returns the username', () => {
   assert.deepEqual(hue.pairResult([{ success: { username: 'abc' } }]), { username: 'abc' });
 });
 
+test('a room uses its grouped light, and a scene recall asks for active', () => {
+  const rooms = hue.roomsOf(
+    { data: [{ id: 'room', metadata: { name: 'Living' }, services: [{ rid: 'group', rtype: 'grouped_light' }] }] },
+    { data: [{ id: 'group', on: { on: false }, dimming: { brightness: 20 } }] },
+  );
+  assert.equal(rooms[0].name, 'Living');
+  assert.equal(rooms[0].id, 'group');
+  assert.equal(rooms[0].brightness, 20);
+  assert.deepEqual(hue.scenesOf({ data: [{ id: 's', metadata: { name: 'Relax' } }] }), [{ id: 's', name: 'Relax' }]);
+  assert.deepEqual(hue.recallOf(), { recall: { action: 'active' } });
+  assert.equal(hue.roomsOf({ data: [{ id: 'room', services: [] }] }, { data: [] }).length, 0);
+});
+
+test('temperature, motion and light level become readings', () => {
+  assert.equal(hue.temperatureOf({ id: 't', temperature: { temperature: 21.5 } }).celsius, 21.5);
+  assert.equal(hue.motionOf({ id: 'm', metadata: { name: 'Hall' }, motion: { motion: true } }).motion, true);
+  assert.equal(hue.lightLevelOf({ id: 'l', light: { light_level: 1, light_level_valid: true } }).lux, 1);
+  assert.equal(hue.lightLevelOf({ id: 'l', light: { light_level: 10001, light_level_valid: true } }).lux, 10);
+  assert.equal(hue.lightLevelOf({ id: 'l', light: { light_level: 40000, light_level_valid: false } }), null);
+});
+
 test('a CLIP v2 light becomes on, a name and a brightness', () => {
   const light = hue.lightOf({ id: '1', metadata: { name: 'Lamp' }, on: { on: true }, dimming: { brightness: 40 } });
   assert.equal(light.on, true);
