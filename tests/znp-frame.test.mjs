@@ -36,6 +36,22 @@ test('startup uses a 16-bit delay, and a state indication names the role', () =>
   assert.equal(znp.DEVICE_STATE[9], 'coordinator');
 });
 
+test('the active network key is the 16 bytes after its sequence', () => {
+  const request = znp.createParser().push(znp.nvRead(znp.NV_ACTIVE_KEY, 0))[0];
+  assert.equal(request.command, znp.NV_READ);
+  assert.equal(request.data[0], 0x3a);
+  assert.equal(request.data[1], 0x00);
+  const value = new Uint8Array(19);
+  value[0] = 0;
+  value[1] = 17;
+  value[2] = 4;
+  value[3] = 0x11;
+  const key = znp.activeKey(znp.nvValue(value));
+  assert.equal(key.sequence, 4);
+  assert.equal(key.key.slice(0, 2), '11');
+  assert.equal(key.key.length, 32);
+});
+
 test('an end-device announce and an incoming cluster payload', () => {
   const announced = znp.announce(Uint8Array.from([
     0, 0, 0xd2, 0x04, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0x11, 0x22, 0x33, 6,
