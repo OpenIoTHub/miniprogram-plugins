@@ -67,8 +67,11 @@ export function fakeDevice(lib, options = {}) {
     function deliver(data) {
       if (closed) return;
       const copy = new Uint8Array(data);
+      // A frame queued in this turn still goes out. hangUp() sets `closed`
+      // before the timer runs; dropping the frame here hides Handshake MAC
+      // failure and the plaintext marker, and the client only sees a close.
       setTimeout(() => {
-        if (!closed) emit('message', { message: copy.buffer });
+        emit('message', { message: copy.buffer });
       }, 0);
     }
 
