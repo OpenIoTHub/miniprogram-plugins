@@ -1,6 +1,6 @@
 {
   "name": "mibeacon",
-  "version": "1.0.0",
-  "description": "Unencrypted Xiaomi MiBeacon advertisements: temperature, humidity, battery and illuminance from the service data of UUID 0xfe95.",
-  "requires": ["protocols/ble-adv"]
+  "version": "1.1.0",
+  "description": "Xiaomi MiBeacon advertisements: temperature, humidity, battery and illuminance from UUID 0xfe95, including AES-CCM frames opened with a 16-byte bind key.",
+  "requires": ["protocols/ble-adv", "crypto"]
 }

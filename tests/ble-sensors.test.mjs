@@ -23,6 +23,7 @@ const bthome = load(path.join(LIBS, 'protocols/bthome/parse.js'));
 const mibeacon = load(path.join(LIBS, 'protocols/mibeacon/parse.js'));
 const switchbot = load(path.join(LIBS, 'protocols/switchbot/parse.js'));
 const govee = load(path.join(LIBS, 'protocols/govee-ble/parse.js'));
+const inkbird = load(path.join(LIBS, 'protocols/inkbird/parse.js'));
 const aes = load(path.join(LIBS, 'crypto/aes.js'));
 
 function ad16(uuid, payload) {
@@ -103,6 +104,67 @@ test('SwitchBot Meter and Govee H5075', () => {
   const reading = govee.parse(goveeFrame);
   assert.equal(reading.temperature, 25.5);
   assert.equal(reading.humidity, 50.1);
+});
+
+test('an encrypted MiBeacon opens with the bind key', () => {
+  const mac = new Uint8Array([0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff]);
+  const key = new Uint8Array(16).fill(3);
+  const product = 0x045b;
+  const frameCnt = 9;
+  const token = new Uint8Array([0x10, 0x20, 0x30]);
+  const objects = new Uint8Array([0x04, 0x10, 0x02, 0xfa, 0x00]);
+  const nonce = new Uint8Array(12);
+  nonce.set(mac);
+  nonce[6] = product & 0xff;
+  nonce[7] = product >> 8;
+  nonce[8] = frameCnt;
+  nonce.set(token, 9);
+  const sealed = aes.ccm.encrypt(key, nonce, objects, new Uint8Array(0), 4);
+  const payload = new Uint8Array(5 + 6 + sealed.length + 3);
+  payload[0] = 0x58;
+  payload[1] = 0x20;
+  payload[2] = product & 0xff;
+  payload[3] = product >> 8;
+  payload[4] = frameCnt;
+  payload.set(mac, 5);
+  payload.set(sealed.subarray(0, objects.length), 11);
+  payload.set(token, 11 + objects.length);
+  payload.set(sealed.subarray(objects.length), 11 + objects.length + 3);
+  const parsed = mibeacon.parse(ad16(0xfe95, payload), mac, key);
+  assert.equal(parsed.encrypted, true);
+  assert.equal(parsed.measurements[0].value, 25);
+  assert.equal(mibeacon.parse(ad16(0xfe95, payload), mac, new Uint8Array(16)).measurements.length, 0);
+});
+
+test('Inkbird and a SwitchBot curtain', () => {
+  const name = [0x07, 0x09, 0x49, 0x42, 0x53, 0x2d, 0x54, 0x48];
+  const temp = 2550;
+  const hum = 5010;
+  const mfg = new Uint8Array([
+    8, 0xff, 0x00, 0x00,
+    temp & 0xff, temp >> 8,
+    hum & 0xff, hum >> 8,
+    0,
+  ]);
+  const frame = new Uint8Array(name.length + mfg.length);
+  frame.set(name);
+  frame.set(mfg, name.length);
+  const probe = inkbird.parse(frame);
+  assert.equal(probe.temperature, 25.5);
+  assert.equal(probe.humidity, 50.1);
+  assert.equal(inkbird.parse(mfg), null);
+
+  const curtain = new Uint8Array(24);
+  curtain[0] = 23;
+  curtain[1] = 0x21;
+  curtain.set([0x00, 0x0d, 0xa2, 0xcb, 0x4d, 0x22, 0xe6, 0x11, 0x9f, 0xb8, 0x00, 0x02, 0xa5, 0xd5, 0xc5, 0x1b], 2);
+  curtain[18] = 0x63;
+  curtain[20] = 70;
+  curtain[21] = 40;
+  const parsed = switchbot.parse(curtain);
+  assert.equal(parsed.kind, 'curtain');
+  assert.equal(parsed.position, 40);
+  assert.equal(parsed.battery, 70);
 });
 
 test('AD structures stop at a truncated length', () => {

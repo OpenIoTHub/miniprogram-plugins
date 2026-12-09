@@ -1,0 +1,6 @@
+{
+  "name": "inkbird",
+  "version": "1.0.0",
+  "description": "Inkbird IBS, SPS and TPS temperature probes: a local name with that prefix and a little-endian temperature and humidity in the manufacturer data.",
+  "requires": ["protocols/ble-adv"]
+}

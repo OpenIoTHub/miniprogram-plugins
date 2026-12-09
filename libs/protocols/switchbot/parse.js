@@ -24,6 +24,9 @@ function parse(data) {
     var body = services[i].data;
     var kind = body[0] & 0x7f;
     var battery = body[2] & 0x7f;
+    if (kind === 0x63 && body.length >= 4) {
+      return { kind: 'curtain', battery: battery, position: body[3] & 0x7f };
+    }
     if (kind !== 0x54 && kind !== 0x69 && kind !== 0x77) {
       return { kind: kind === 0x48 ? 'bot' : 'other', battery: battery };
     }

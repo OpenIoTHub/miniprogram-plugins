@@ -1,6 +1,6 @@
 {
   "name": "switchbot",
-  "version": "1.0.0",
-  "description": "SwitchBot advertisements for the Meter, Meter Plus and Bot, and the plaintext press command of a Bot. Encrypted commands are not included.",
+  "version": "1.1.0",
+  "description": "SwitchBot advertisements for the Meter, Meter Plus, Curtain (position) and Bot, and the plaintext press command of a Bot. Encrypted commands are not included.",
   "requires": ["protocols/ble-adv"]
 }
