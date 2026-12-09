@@ -1,0 +1,6 @@
+{
+  "name": "knx",
+  "version": "1.0.0",
+  "description": "KNXnet/IP tunnelling over UDP: connect, group-value read and write, the data point types 1.001, 5.001 and 9.001, and a hub that keeps a group-address table as entities. Routing mode is not included.",
+  "requires": ["bytes", "entities"]
+}
