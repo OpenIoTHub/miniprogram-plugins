@@ -1,6 +1,6 @@
 {
   "indexVersion": 2,
-  "generatedAt": "2026-12-09T12:04:03.767Z",
+  "generatedAt": "2026-12-09T12:36:32.464Z",
   "plugins": [
     {
       "declaration": {
@@ -2295,11 +2295,11 @@
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.netatmo.cloud",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "name": "Netatmo",
         "description": {
-          "en": "Controls Netatmo thermostats and valves and reads Netatmo weather stations through the Netatmo cloud, with your own app at dev.netatmo.com: its client ID, client secret and redirect URI, then sign-in in the browser. Rooms appear as heating with setpoints and presets; stations and their modules as sensors. Add it from \"Other device\" and save rooms and stations to my devices. Written after Home Assistant's \"netatmo\".",
-          "zh": "用你在 dev.netatmo.com 上自己的应用（Client ID、Client secret 和回调地址），在浏览器里登录后，经 Netatmo 云控制 Netatmo 温控器和散热器阀门、读取 Netatmo 气象站。房间显示为带目标温度和预设模式的供暖，气象站及其模块显示为传感器。从「其他设备」添加，把房间和气象站保存到我的设备。参照 Home Assistant 的「netatmo」编写。"
+          "en": "Controls Netatmo thermostats, valves, cameras, doorbells, alarms and Legrand / BTicino lights, switches, shutters and fans, and reads weather stations and the Healthy Home Coach, through the Netatmo cloud with your own app at dev.netatmo.com: its client ID, client secret and redirect URI, then sign-in in the browser. Add it from \"Other device\" and save what you use to my devices. Written after Home Assistant's \"netatmo\".",
+          "zh": "用你在 dev.netatmo.com 上自己的应用（Client ID、Client secret 和回调地址），在浏览器里登录后，经 Netatmo 云控制 Netatmo 温控器、散热器阀门、摄像头、门铃、报警器，以及 Legrand / BTicino 的灯、开关、卷帘和风扇，并读取气象站和 Healthy Home Coach。从「其他设备」添加，把要用的保存到我的设备。参照 Home Assistant 的「netatmo」编写。"
         },
         "author": {
           "name": "OpenIoTHub"
@@ -2323,21 +2323,23 @@
             "tcp"
           ],
           "internet": [
-            "https://api.netatmo.com"
+            "https://api.netatmo.com",
+            "https://*.netatmo.net",
+            "https://*.blob.core.windows.net"
           ]
         }
       },
       "appId": "com_netatmo_cloud",
-      "versionCode": 1000,
+      "versionCode": 2000,
       "package": {
-        "path": "packages/com.netatmo.cloud-0.1.0.zip",
-        "sha256": "87b08e63f0582e4cc4a249c69c66db9674203b7c0dc215f6817b2e00d485107a",
-        "size": 184506
+        "path": "packages/com.netatmo.cloud-0.2.0.zip",
+        "sha256": "d4335c5cff1958d9e5c23891bcc99173f426423862ba330d492617781cf7b113",
+        "size": 188434
       },
       "source": {
-        "sha256": "070cc0419be0eb8fa0f15b4f79a109214a55ab62150aad9d66edf3e9d4161db0"
+        "sha256": "e9072bf7592071cba45896ef858f4d16b5816ce55e825213436beece663e41d1"
       },
-      "icon": "icons/com.netatmo.cloud-0.1.0.png"
+      "icon": "icons/com.netatmo.cloud-0.2.0.png"
     },
     {
       "declaration": {
