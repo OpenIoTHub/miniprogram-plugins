@@ -1,0 +1,6 @@
+{
+  "name": "webos",
+  "version": "1.0.0",
+  "description": "LG webOS TVs over SSAP. Registers on the TV (the user accepts the prompt), keeps the client key, and controls volume, mute, playback, inputs and apps. Newer sets use wss on port 3001 with an unchecked certificate; older sets use ws on port 3000. The signed registration manifest is the long-published sample; a TV that calls that certificate blacklisted is registered again without the signature.",
+  "requires": ["net", "entities"]
+}
