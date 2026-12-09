@@ -1,0 +1,58 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "org.dlna.server",
+  "version": "0.1.0",
+  "name": {
+    "en": "DLNA media server",
+    "zh": "DLNA 媒体服务器"
+  },
+  "description": {
+    "en": "Browses and searches the library of DLNA / UPnP media servers (NAS, media servers) found by SSDP, copies the link of a file and plays it on a DLNA renderer of the same network. Written after the Home Assistant integration dlna_dms.",
+    "zh": "浏览和搜索经 SSDP 发现的 DLNA / UPnP 媒体服务器（NAS、媒体服务器）的媒体库，复制文件链接，或在同一网络的 DLNA 渲染器上播放。参照 Home Assistant 集成 dlna_dms 编写。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "service",
+  "icon": "icon.png",
+  "match": {
+    "ssdp": [
+      {
+        "deviceType": "urn:schemas-upnp-org:device:MediaServer:1",
+        "st": "urn:schemas-upnp-org:device:MediaServer:1"
+      },
+      {
+        "deviceType": "urn:schemas-upnp-org:device:MediaServer:2",
+        "st": "urn:schemas-upnp-org:device:MediaServer:2"
+      },
+      {
+        "deviceType": "urn:schemas-upnp-org:device:MediaServer:3",
+        "st": "urn:schemas-upnp-org:device:MediaServer:3"
+      },
+      {
+        "deviceType": "urn:schemas-upnp-org:device:MediaServer:4",
+        "st": "urn:schemas-upnp-org:device:MediaServer:4"
+      }
+    ],
+    "openWith": {
+      "protocols": [
+        "tcp"
+      ]
+    }
+  },
+  "requires": {
+    "host": [
+      "link"
+    ]
+  },
+  "permissions": {
+    "network": [
+      "tcp",
+      "datagram"
+    ]
+  }
+}

@@ -1,0 +1,41 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="card">
+    <text class="muted">{{error}}</text>
+  </view>
+  <view wx:elif="{{loading}}" class="card">
+    <text class="muted">{{t.loading}}</text>
+  </view>
+  <block wx:else>
+    <view wx:if="{{canSearch}}" class="card">
+      <input class="field" type="text" value="{{query}}" placeholder="{{t.search}}" confirm-type="search" bindinput="onQuery" bindconfirm="onSearch" />
+    </view>
+    <view class="card">
+      <view class="row">
+        <text class="muted">{{here}}</text>
+        <text wx:if="{{deep}}" class="link" bindtap="onUp">{{t.up}}</text>
+      </view>
+      <text wx:if="{{!rows.length}}" class="muted">{{t.empty}}</text>
+      <view wx:for="{{rows}}" wx:key="index" class="item">
+        <view class="item-head" data-index="{{item.index}}" bindtap="onRow">
+          <text class="icon">{{item.icon}}</text>
+          <view class="item-text">
+            <text class="item-title">{{item.title}}</text>
+            <text wx:if="{{item.subtitle}}" class="muted">{{item.subtitle}}</text>
+          </view>
+        </view>
+        <view wx:if="{{selected === item.index && item.playable}}" class="actions">
+          <button class="small" bindtap="onCopy">{{t.copy}}</button>
+          <button class="small primary" bindtap="onFindRenderers">{{t.playOn}}</button>
+          <view wx:for="{{renderers}}" wx:for-item="renderer" wx:for-index="r" wx:key="location" class="renderer" data-index="{{r}}" bindtap="onPlayOn">
+            <text>▶ {{renderer.name}}</text>
+          </view>
+        </view>
+      </view>
+      <text wx:if="{{more}}" class="link" bindtap="onMore">{{more}}</text>
+    </view>
+    <view wx:if="{{canRemember}}" class="card">
+      <button wx:if="{{!remembered}}" class="primary" bindtap="onRemember">{{t.remember}}</button>
+      <text wx:else class="muted">{{t.remembered}}</text>
+    </view>
+  </block>
+</view>

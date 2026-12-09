@@ -1,0 +1,52 @@
+.link {
+  color: var(--oih-primary);
+  font-size: 14px;
+  padding: 8px 0;
+}
+
+.item {
+  border-top: 1px solid var(--oih-outline, #c4c6d0);
+  padding: 8px 0;
+}
+
+.item-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.icon {
+  width: 32px;
+  font-size: 20px;
+}
+
+.item-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.item-title {
+  font-size: 15px;
+  word-break: break-all;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 0 0 32px;
+}
+
+.small {
+  margin: 4px 0;
+  font-size: 14px;
+  border-radius: 16px;
+}
+
+.renderer {
+  padding: 8px 12px;
+  margin: 4px 0;
+  border-radius: 12px;
+  background: var(--oih-surface);
+}
