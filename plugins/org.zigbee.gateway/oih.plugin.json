@@ -5,8 +5,8 @@
   "version": "0.1.0",
   "name": { "en": "Zigbee gateway", "zh": "Zigbee 网关" },
   "description": {
-    "en": "Opens a Silicon Labs Zigbee coordinator on a gateway serial port or on a LAN adapter such as SLZB-06M (TCP 6638). Announced devices become a switch or a light, plus temperature, humidity, occupancy, alarm and power when reported. The network key is saved with the account and is not shown. A Z-Stack stick does not answer. Written after the Home Assistant integration \"zha\".",
-    "zh": "打开网关串口上或局域网适配器（如 SLZB-06M，TCP 6638）上的芯科 Zigbee 协调器。入网公告变成开关或灯；上报时还有温度、湿度、占用、报警和功率。网络密钥随账号保存，页面不显示。Z-Stack 协调器不会应答。参照 Home Assistant 集成「zha」编写。"
+    "en": "Opens a Zigbee coordinator on a gateway serial port or on a LAN adapter (TCP 6638). Silicon Labs answers EZSP. A Z-Stack coordinator that does not answer is asked with ZNP SYS_PING and SYS_VERSION; forming a Z-Stack network is not included. Written after the Home Assistant integration \"zha\".",
+    "zh": "打开网关串口上或局域网适配器（TCP 6638）上的 Zigbee 协调器。芯科协调器走 EZSP。没有应答的 Z-Stack 协调器用 ZNP 的 SYS_PING 和 SYS_VERSION 询问；Z-Stack 组网还没有。参照 Home Assistant 集成「zha」编写。"
   },
   "author": { "name": "OpenIoTHub", "url": "https://github.com/OpenIoTHub" },
   "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",

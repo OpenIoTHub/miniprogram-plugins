@@ -1,6 +1,7 @@
 const oih = require('../../utils/oih.js');
 const linkClient = require('../../utils/link.js');
 const ezsp = require('../../utils/libs/protocols/ezsp/ezsp.js');
+const znp = require('../../utils/libs/protocols/znp/frame.js');
 const zcl = require('../../utils/libs/protocols/ezsp/zcl.js');
 const zdo = require('../../utils/libs/protocols/ezsp/zdo.js');
 const devices = require('../../utils/libs/protocols/ezsp/devices.js');
@@ -106,8 +107,25 @@ Page({
     this.stop();
     this.setData({ busy: true, error: '', status: this.data.t.waiting });
     this.ncp = ezsp.createController();
+    this.radio = 'ezsp';
+    this.znpParser = null;
     this.saw = false;
     this.keyAsked = false;
+  },
+  watch() {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.probe(), this.radio === 'znp' ? 1500 : 2000);
+  },
+  probe() {
+    if (this.saw || !this.port) return;
+    if (this.radio !== 'znp') {
+      this.radio = 'znp';
+      this.znpParser = znp.createParser();
+      this.port.write(znp.ping());
+      this.watch();
+      return;
+    }
+    this.setData({ busy: false, error: 'the coordinator did not answer' });
   },
   onNetwork() {
     if (!this.target) return;
@@ -123,9 +141,7 @@ Page({
     });
     socket.onConnect(() => {
       socket.write(this.ncp.rst());
-      this.timer = setTimeout(() => {
-        if (!this.saw) this.setData({ busy: false, error: 'the coordinator did not answer EZSP' });
-      }, 3000);
+      this.watch();
     });
   },
   open(name) {
@@ -138,13 +154,34 @@ Page({
         if (!this.saw) this.setData({ busy: false, error: 'the port closed' });
       });
       port.write(this.ncp.rst());
-      this.timer = setTimeout(() => {
-        if (!this.saw) this.setData({ busy: false, error: 'the coordinator did not answer' });
-      }, 3000);
+      this.watch();
     }).catch((error) => this.setData({ busy: false, error: error.message }));
+  },
+  onZnp(chunk) {
+    const frames = this.znpParser.push(chunk);
+    for (let i = 0; i < frames.length; i++) {
+      const frame = frames[i];
+      if (frame.subsystem !== 1) continue;
+      if (frame.command === znp.PING) {
+        this.saw = true;
+        this.port.write(znp.version());
+        this.setData({ status: 'ZNP' });
+      }
+      if (frame.command === znp.VERSION) {
+        const info = znp.versionInfo(frame.data);
+        if (!info) continue;
+        this.saw = true;
+        if (this.timer) clearTimeout(this.timer);
+        this.setData({ busy: false, status: 'ZNP ' + info.major + '.' + info.minor + '.' + info.maint });
+      }
+    }
   },
   onBytes(message) {
     const chunk = message instanceof Uint8Array ? message : new Uint8Array(message);
+    if (this.radio === 'znp') {
+      this.onZnp(chunk);
+      return;
+    }
     const events = this.ncp.push(chunk);
     for (let i = 0; i < events.length; i++) {
       const item = events[i];
