@@ -1,16 +1,24 @@
-// The link client (sdk/link.js) inside a fake mini program container, against
-// a link service written from docs/STANDARD.md 4.4: CONNECT to a TCP echo
-// server, datagram frames bridged to a UDP echo server, mDNS, the gateway,
-// the configuration and the device records.
+// The link client (sdk/link.js) inside a fake mini program container: CONNECT
+// to a TCP echo server, datagram frames bridged to a UDP echo server, mDNS,
+// the gateway, the configuration and the device records. Each case runs twice:
+// against a link written from docs/STANDARD.md 4.4 here, and against the
+// development link of `npm run dev` (tools/lib/dev-link.mjs), so the two
+// cannot drift apart without a failing test.
 
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { createSocket } from 'node:dgram';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { createConnection, createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import vm from 'node:vm';
+
+import { DevLink, LanBackend } from '../tools/lib/dev-link.mjs';
+import { DevAccountStore } from '../tools/lib/dev-link-store.mjs';
 
 const SOURCE = readFileSync(new URL('../sdk/link.js', import.meta.url), 'utf8');
 const TOKEN = 'secret-token';
@@ -208,11 +216,46 @@ async function fakeLink(t, network) {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => server.close());
-  const context = {
-    link: { url: `http://127.0.0.1:${server.address().port}`, token: TOKEN, gateway: 'gw-1', lan: false, network },
+  const link = { url: `http://127.0.0.1:${server.address().port}`, token: TOKEN, gateway: 'gw-1', lan: false, network };
+  return {
+    context: (device) => ({ link: device === undefined ? link : { ...link, device } }),
+    seen,
+    gateway: 'gw-1',
+    info: { gateway: 'gw-1', lan: false, network, capabilities: [{ id: 'datagram', broadcast: true }] },
+    bodies,
   };
-  return { context, seen, config, devices, bodies };
 }
+
+/** The development link with an account file of its own and a fixed mDNS answer. */
+async function devLink(t, network) {
+  const dir = await mkdtemp(join(tmpdir(), 'oih-link-'));
+  const seen = [];
+  const backend = new LanBackend({ mdns: async (type, timeout) => [{ name: 'lamp', type, port: 6053, timeout }] });
+  const link = await DevLink.start({
+    pluginId: 'com.example.lamp',
+    network,
+    store: new DevAccountStore(join(dir, 'account.json')),
+    backend,
+    onRequest: (line) => seen.push(line.slice(0, line.lastIndexOf(' '))),
+  });
+  t.after(async () => {
+    await link.close();
+    await rm(dir, { recursive: true, force: true });
+  });
+  const { gateway, lan, features } = link.launchContext();
+  return {
+    context: (device) => ({ link: device === undefined ? link.launchContext() : link.launchContext({ device }) }),
+    seen,
+    gateway: '',
+    info: { gateway, lan, network, features, capabilities: await backend.capabilities() },
+    bodies: null,
+  };
+}
+
+const LINKS = [
+  ['standard link', fakeLink],
+  ['dev link', devLink],
+];
 
 async function echoServer(t) {
   const server = createServer((socket) => socket.pipe(socket));
@@ -235,130 +278,128 @@ test('without a link member, or with a malformed one, nothing is available', asy
   }
 });
 
-test('tcp: CONNECT through the link, then the bytes of the device both ways', async (t) => {
-  const { context, seen } = await fakeLink(t, ['tcp']);
-  const port = await echoServer(t);
-  const link = load().of(context);
-  assert.ok(link.available);
-  assert.ok(link.has('tcp'));
-  assert.ok(!link.has('datagram'));
+for (const [name, start] of LINKS) {
+  test(`${name}: tcp: CONNECT through the link, then the bytes of the device both ways`, async (t) => {
+    const { context, seen } = await start(t, ['tcp']);
+    const port = await echoServer(t);
+    const link = load().of(context());
+    assert.ok(link.available);
+    assert.ok(link.has('tcp'));
+    assert.ok(!link.has('datagram'));
 
-  const socket = link.tcp('127.0.0.1', port);
-  socket.write('early ');
-  const received = [];
-  const echoed = new Promise((resolve) => {
-    socket.onMessage(({ message }) => {
-      received.push(Buffer.from(message).toString());
-      if (received.join('') === 'early hello') resolve();
+    const socket = link.tcp('127.0.0.1', port);
+    socket.write('early ');
+    const received = [];
+    const echoed = new Promise((resolve) => {
+      socket.onMessage(({ message }) => {
+        received.push(Buffer.from(message).toString());
+        if (received.join('') === 'early hello') resolve();
+      });
     });
-  });
-  await new Promise((resolve) => socket.onConnect(resolve));
-  socket.write('hello');
-  await echoed;
-  socket.close();
-  assert.deepEqual(seen, [`CONNECT 127.0.0.1:${port}`]);
-});
-
-test('tcp: a channel that is not declared is refused before and by the link', async (t) => {
-  const { context } = await fakeLink(t, ['datagram']);
-  const link = load().of(context);
-  assert.throws(() => link.tcp('127.0.0.1', 80), { code: 'forbidden' });
-
-  const lying = load().of({ link: { ...context.link, network: ['tcp'] } });
-  const socket = lying.tcp('127.0.0.1', 80);
-  const error = await new Promise((resolve) => socket.onError(resolve));
-  assert.equal(error.code, 'forbidden');
-  assert.match(error.errMsg, /tcp is not declared/);
-});
-
-test('datagram: frames to a UDP device and its answers with the source', async (t) => {
-  const { context } = await fakeLink(t, ['datagram']);
-  const device = createSocket('udp4');
-  device.on('message', (message, from) => device.send(Buffer.concat([Buffer.from('re:'), message]), from.port, from.address));
-  device.bind(0, '127.0.0.1');
-  await once(device, 'listening');
-  t.after(() => device.close());
-
-  const channel = await load().of(context).datagram();
-  const answer = new Promise((resolve) => channel.onMessage(resolve));
-  channel.send('127.0.0.1', device.address().port, 'ping');
-  const message = plain({ ...(await answer), data: Buffer.from((await answer).data).toString() });
-  assert.deepEqual(message, { family: 4, host: '127.0.0.1', port: device.address().port, data: 're:ping' });
-
-  assert.throws(() => channel.send('lamp.local', 80, 'x'), { code: 'bad_request' });
-  const closed = new Promise((resolve) => channel.onClose(resolve));
-  channel.close();
-  await closed;
-});
-
-test('mdns, gateway and config', async (t) => {
-  const { context, config } = await fakeLink(t, ['mdns']);
-  const link = load().of(context);
-
-  assert.deepEqual(plain(await link.mdns('_esphomelib._tcp', { timeout: 1500 })), [
-    { name: 'lamp', type: '_esphomelib._tcp', port: 6053, timeout: 1500 },
-  ]);
-  assert.deepEqual(plain(await link.info()), {
-    gateway: 'gw-1',
-    lan: false,
-    network: ['mdns'],
-    capabilities: [{ id: 'datagram', broadcast: true }],
+    await new Promise((resolve) => socket.onConnect(resolve));
+    socket.write('hello');
+    await echoed;
+    socket.close();
+    assert.deepEqual(seen, [`CONNECT 127.0.0.1:${port}`]);
   });
 
-  assert.equal(await link.config.get('identity'), null);
-  await link.config.set('identity', { key: '中文 ✓' });
-  await link.config.device('lamp-1').set('psk', 'abc');
-  assert.deepEqual(plain(await link.config.get('identity')), { key: '中文 ✓' });
-  assert.deepEqual(plain(await link.config.all()), { identity: { key: '中文 ✓' } });
-  assert.deepEqual(plain(await link.config.device('lamp-1').all()), { psk: 'abc' });
-  await link.config.remove('identity');
-  assert.deepEqual([...config.keys()], ['lamp-1/psk']);
-  assert.throws(() => link.config.device('a b'), { code: 'bad_request' });
+  test(`${name}: tcp: a channel that is not declared is refused before and by the link`, async (t) => {
+    const { context } = await start(t, ['datagram']);
+    const link = load().of(context());
+    assert.throws(() => link.tcp('127.0.0.1', 80), { code: 'forbidden' });
 
-  await assert.rejects(load().of({ link: { ...context.link, token: 'wrong' } }).info(), {
-    code: 'unauthorized',
-    message: 'bad token',
+    const lying = load().of({ link: { ...context().link, network: ['tcp'] } });
+    const socket = lying.tcp('127.0.0.1', 80);
+    const error = await new Promise((resolve) => socket.onError(resolve));
+    assert.equal(error.code, 'forbidden');
+    assert.match(error.errMsg, /tcp/);
   });
-});
 
-test('devices: the records of this mini program, and the one the launch was opened from', async (t) => {
-  const { context, config, bodies } = await fakeLink(t, []);
-  assert.equal(load().of(context).device, '');
-  const link = load().of({ link: { ...context.link, device: 'opened-1' } });
-  assert.equal(link.device, 'opened-1');
+  test(`${name}: datagram: frames to a UDP device and its answers with the source`, async (t) => {
+    const { context } = await start(t, ['datagram']);
+    const device = createSocket('udp4');
+    device.on('message', (message, from) => device.send(Buffer.concat([Buffer.from('re:'), message]), from.port, from.address));
+    device.bind(0, '127.0.0.1');
+    await once(device, 'listening');
+    t.after(() => device.close());
 
-  const hints = { mdnsType: '_esphomelib._tcp', instance: 'living-light', host: '192.168.1.20', port: 6053 };
-  const added = plain(await link.devices.add({ name: '客厅灯', hints }));
-  assert.match(added.id, /^[0-9a-f]{32}$/);
-  assert.equal(added.plugin, 'com.example.lamp');
-  assert.equal(added.gateway, 'gw-1');
-  assert.equal(added.room, '');
-  assert.deepEqual(added.hints, hints);
-  assert.deepEqual(plain(await link.devices.list()), [added]);
-  assert.deepEqual(plain(await link.devices.get(added.id)), added);
-  assert.equal(await link.devices.get('missing'), null);
+    const channel = await load().of(context()).datagram();
+    const answer = new Promise((resolve) => channel.onMessage(resolve));
+    channel.send('127.0.0.1', device.address().port, 'ping');
+    const message = plain({ ...(await answer), data: Buffer.from((await answer).data).toString() });
+    assert.deepEqual(message, { family: 4, host: '127.0.0.1', port: device.address().port, data: 're:ping' });
 
-  const moved = plain(await link.devices.update(added.id, { room: '客厅' }));
-  assert.equal(moved.room, '客厅');
-  assert.equal(moved.name, '客厅灯');
-  assert.deepEqual(moved.hints, hints);
-  assert.equal(bodies.at(-1), 'PUT /v1/devices/' + added.id + ' {"room":"客厅"}');
+    assert.throws(() => channel.send('lamp.local', 80, 'x'), { code: 'bad_request' });
+    const closed = new Promise((resolve) => channel.onClose(resolve));
+    channel.close();
+    await closed;
+  });
 
-  await link.config.device(added.id).set('psk', 'abc');
-  await link.config.set('identity', 'keep');
-  assert.equal(await link.devices.remove(added.id), undefined);
-  assert.deepEqual(plain(await link.devices.list()), []);
-  assert.deepEqual([...config.keys()], ['/identity']);
-  await assert.rejects(link.devices.update(added.id, { name: 'x' }), { code: 'not_found' });
-  await assert.rejects(link.devices.remove(added.id), { code: 'not_found' });
+  test(`${name}: mdns, gateway and config`, async (t) => {
+    const { context, info } = await start(t, ['mdns']);
+    const link = load().of(context());
 
-  await assert.rejects(link.devices.add({ name: 'x'.repeat(65) }), { code: 'too_large' });
-  await assert.rejects(link.devices.add({}), { code: 'bad_request' });
-  await assert.rejects(link.devices.add({ name: 'x', hints: [] }), { code: 'bad_request' });
-  await assert.rejects(link.devices.update(added.id, null), { code: 'bad_request' });
-  await assert.rejects(link.devices.get('a b'), { code: 'bad_request' });
-  await assert.rejects(link.devices.remove(''), { code: 'bad_request' });
-});
+    assert.deepEqual(plain(await link.mdns('_esphomelib._tcp', { timeout: 1500 })), [
+      { name: 'lamp', type: '_esphomelib._tcp', port: 6053, timeout: 1500 },
+    ]);
+    assert.deepEqual(plain(await link.info()), info);
+
+    assert.equal(await link.config.get('identity'), null);
+    await link.config.set('identity', { key: '中文 ✓' });
+    await link.config.device('lamp-1').set('psk', 'abc');
+    assert.deepEqual(plain(await link.config.get('identity')), { key: '中文 ✓' });
+    assert.deepEqual(plain(await link.config.all()), { identity: { key: '中文 ✓' } });
+    assert.deepEqual(plain(await link.config.device('lamp-1').all()), { psk: 'abc' });
+    await link.config.remove('identity');
+    assert.equal(await link.config.get('identity'), null);
+    assert.deepEqual(plain(await link.config.all()), {});
+    assert.deepEqual(plain(await link.config.device('lamp-1').all()), { psk: 'abc' });
+    assert.throws(() => link.config.device('a b'), { code: 'bad_request' });
+
+    await assert.rejects(load().of({ link: { ...context().link, token: 'wrong' } }).info(), { code: 'unauthorized' });
+  });
+
+  test(`${name}: devices: the records of this mini program, and the one the launch was opened from`, async (t) => {
+    const { context, gateway, bodies } = await start(t, []);
+    assert.equal(load().of(context()).device, '');
+    const link = load().of(context('opened-1'));
+    assert.equal(link.device, 'opened-1');
+
+    const hints = { mdnsType: '_esphomelib._tcp', instance: 'living-light', host: '192.168.1.20', port: 6053 };
+    const added = plain(await link.devices.add({ name: '客厅灯', hints }));
+    assert.match(added.id, /^[0-9a-f]{32}$/);
+    assert.equal(added.plugin, 'com.example.lamp');
+    assert.equal(added.gateway, gateway);
+    assert.equal(added.room, '');
+    assert.deepEqual(added.hints, hints);
+    assert.deepEqual(plain(await link.devices.list()), [added]);
+    assert.deepEqual(plain(await link.devices.get(added.id)), added);
+    assert.equal(await link.devices.get('missing'), null);
+
+    const moved = plain(await link.devices.update(added.id, { room: '客厅' }));
+    assert.equal(moved.room, '客厅');
+    assert.equal(moved.name, '客厅灯');
+    assert.deepEqual(moved.hints, hints);
+    assert.ok(moved.updated > added.updated);
+    if (bodies) assert.equal(bodies.at(-1), 'PUT /v1/devices/' + added.id + ' {"room":"客厅"}');
+
+    await link.config.device(added.id).set('psk', 'abc');
+    await link.config.set('identity', 'keep');
+    assert.equal(await link.devices.remove(added.id), undefined);
+    assert.deepEqual(plain(await link.devices.list()), []);
+    assert.deepEqual(plain(await link.config.device(added.id).all()), {});
+    assert.deepEqual(plain(await link.config.all()), { identity: 'keep' });
+    await assert.rejects(link.devices.update(added.id, { name: 'x' }), { code: 'not_found' });
+    await assert.rejects(link.devices.remove(added.id), { code: 'not_found' });
+
+    await assert.rejects(link.devices.add({ name: 'x'.repeat(65) }), { code: 'too_large' });
+    await assert.rejects(link.devices.add({}), { code: 'bad_request' });
+    await assert.rejects(link.devices.add({ name: 'x', hints: [] }), { code: 'bad_request' });
+    await assert.rejects(link.devices.update(added.id, null), { code: 'bad_request' });
+    await assert.rejects(link.devices.get('a b'), { code: 'bad_request' });
+    await assert.rejects(link.devices.remove(''), { code: 'bad_request' });
+  });
+}
 
 test('IPv6 addresses are parsed and printed in the short form', () => {
   const link = load();
