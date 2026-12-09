@@ -168,6 +168,18 @@ test('Inkbird and a SwitchBot curtain', () => {
   assert.equal(parsed.battery, 70);
 });
 
+test('a SwitchBot password press is 0x57 0x11 and the CRC-32', () => {
+  assert.equal(switchbot.crc32('testpassword'), 0x9dcb7360);
+  const press = switchbot.command(0, 'ab12');
+  assert.deepEqual(Array.from(press.slice(0, 2)), [0x57, 0x11]);
+  assert.equal(press.length, 6);
+  const on = switchbot.command(1, 'ab12');
+  assert.equal(on.length, 7);
+  assert.equal(on[6], 0x01);
+  assert.deepEqual(Array.from(switchbot.command(0, '')), [0x57, 0x01, 0x00]);
+  assert.throws(() => switchbot.command(0, 'no'), /4 letters or digits/);
+});
+
 test('Flower Care realtime bytes are temperature, lux, moisture and conductivity', () => {
   const sample = Uint8Array.from([0xf6, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x32, 0x2c, 0x01]);
   const value = miflora.reading(sample);

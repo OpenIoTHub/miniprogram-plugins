@@ -1,6 +1,8 @@
 // SwitchBot service data of UUID cba20d00-224d-11e6-9fb8-0002a5d5c51b.
-// Meter temperature and humidity, and the Bot's plaintext press command.
-// No code of PySwitchbot is copied.
+// Meter temperature and humidity, and Bot commands. A password is four
+// letters or digits. The protected command is 0x57 0x11, the CRC-32 of the
+// password (big-endian), and the action when it is not a press. CRC-32 of
+// "testpassword" is 0x9dcb7360. No code of PySwitchbot is copied.
 
 'use strict';
 
@@ -8,6 +10,36 @@ var ad = require('../ble-adv/ad.js');
 
 var UUID = [0x00, 0x0d, 0xa2, 0xcb, 0x4d, 0x22, 0xe6, 0x11, 0x9f, 0xb8, 0x00, 0x02, 0xa5, 0xd5, 0xc5, 0x1b];
 var PRESS = new Uint8Array([0x57, 0x01, 0x00]);
+
+/** CRC-32 (ISO-HDLC) of a text. */
+function crc32(text) {
+  var crc = 0xffffffff;
+  var value = String(text);
+  for (var i = 0; i < value.length; i++) {
+    crc ^= value.charCodeAt(i);
+    for (var bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+/**
+ * A Bot action. `password` empty keeps the plaintext `57 01 action`.
+ * A press (`action` 0) with a password is `57 11` and the checksum.
+ * Any other action appends that byte after the checksum.
+ */
+function command(action, password) {
+  var code = action & 0xff;
+  if (password === undefined || password === null || password === '') {
+    return new Uint8Array([0x57, 0x01, code]);
+  }
+  if (!/^[A-Za-z0-9]{4}$/.test(password)) {
+    throw new Error('the SwitchBot password is 4 letters or digits');
+  }
+  var sum = crc32(password);
+  var out = [0x57, 0x11, (sum >>> 24) & 0xff, (sum >>> 16) & 0xff, (sum >>> 8) & 0xff, sum & 0xff];
+  if (code !== 0) out.push(code);
+  return new Uint8Array(out);
+}
 
 /** A curtain position from 0 (open) to 100 (closed), as the plaintext command. */
 function positionCommand(position) {
@@ -50,4 +82,11 @@ function parse(data) {
   return null;
 }
 
-module.exports = { parse: parse, PRESS: PRESS, positionCommand: positionCommand, WRITE_UUID: WRITE_UUID };
+module.exports = {
+  parse: parse,
+  PRESS: PRESS,
+  command: command,
+  crc32: crc32,
+  positionCommand: positionCommand,
+  WRITE_UUID: WRITE_UUID,
+};
