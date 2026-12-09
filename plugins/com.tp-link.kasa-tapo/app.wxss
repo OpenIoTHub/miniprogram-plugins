@@ -1,0 +1,54 @@
+/* The app's colours arrive as --oih-* variables (oih.themeStyle() on the page). */
+page {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--oih-background, #f8f9ff);
+}
+
+.page {
+  min-height: 100vh;
+  padding: 16px;
+  box-sizing: border-box;
+  background: var(--oih-background);
+  color: var(--oih-on-surface);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 16px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--oih-surface-variant);
+}
+
+.bar {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.action {
+  margin: 0 8px 8px 0;
+  background: var(--oih-primary);
+  color: var(--oih-on-primary);
+  border-radius: 16px;
+}
+
+.field {
+  margin-bottom: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--oih-surface);
+}
+
+.status {
+  display: block;
+  margin-bottom: 12px;
+}
+
+.muted {
+  color: var(--oih-on-surface-variant);
+  font-size: 14px;
+}

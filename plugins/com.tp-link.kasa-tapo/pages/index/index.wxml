@@ -1,0 +1,26 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="card">
+    <text class="muted">{{error}}</text>
+  </view>
+  <block wx:else>
+    <view class="bar">
+      <button class="action" size="mini" disabled="{{busy}}" bindtap="onScan">{{labels.scan}}</button>
+      <button class="action" size="mini" bindtap="onAccount">{{labels.account}}</button>
+      <button wx:if="{{canSave}}" class="action" size="mini" bindtap="onSave">{{labels.save}}</button>
+      <text wx:if="{{saved}}" class="muted">{{labels.saved}}</text>
+    </view>
+    <view wx:if="{{asking}}" class="card">
+      <text wx:if="{{askText}}" class="status">{{askText}}</text>
+      <input class="field" type="text" value="{{username}}" placeholder="{{labels.username}}" bindinput="onUsername" />
+      <input class="field" password="{{true}}" value="{{password}}" placeholder="{{labels.password}}" bindinput="onPassword" confirm-type="done" bindconfirm="onApply" />
+      <text class="muted status">{{labels.accountNote}}</text>
+      <view class="bar">
+        <button class="action" size="mini" bindtap="onApply">{{labels.apply}}</button>
+        <button class="action" size="mini" bindtap="onCancel">{{labels.cancel}}</button>
+        <button wx:if="{{hasAccount}}" class="action" size="mini" bindtap="onForget">{{labels.forget}}</button>
+      </view>
+    </view>
+    <text wx:if="{{status}}" class="muted status">{{status}}</text>
+    <entity-list groups="{{groups}}" locale="{{locale}}" empty="{{empty}}" bindcall="onEntityCall"></entity-list>
+  </block>
+</view>

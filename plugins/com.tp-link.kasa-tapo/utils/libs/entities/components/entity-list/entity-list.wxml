@@ -1,0 +1,27 @@
+<view class="list">
+  <view wx:for="{{groups}}" wx:for-item="group" wx:for-index="g" wx:key="key" class="group">
+    <view wx:if="{{group.title}}" class="group-head">
+      <text class="group-title">{{group.title}}</text>
+      <text wx:if="{{group.subtitle}}" class="group-subtitle">{{group.subtitle}}</text>
+    </view>
+    <view wx:for="{{group.entities}}" wx:for-item="entity" wx:for-index="i" wx:key="entityId" class="item {{i > 0 ? 'divided' : ''}}">
+      <entity-switch wx:if="{{entity.domain === 'switch'}}" entity="{{entity}}" locale="{{locale}}" bindcall="onCall"></entity-switch>
+      <entity-light wx:elif="{{entity.domain === 'light'}}" entity="{{entity}}" locale="{{locale}}" bindcall="onCall"></entity-light>
+      <entity-sensor wx:elif="{{entity.domain === 'sensor'}}" entity="{{entity}}" locale="{{locale}}" bindcall="onCall"></entity-sensor>
+      <entity-binary-sensor wx:elif="{{entity.domain === 'binary_sensor'}}" entity="{{entity}}" locale="{{locale}}" bindcall="onCall"></entity-binary-sensor>
+      <entity-climate wx:elif="{{entity.domain === 'climate'}}" entity="{{entity}}" locale="{{locale}}" bindcall="onCall"></entity-climate>
+      <entity-cover wx:elif="{{entity.domain === 'cover'}}" entity="{{entity}}" locale="{{locale}}" bindcall="onCall"></entity-cover>
+      <entity-lock wx:elif="{{entity.domain === 'lock'}}" entity="{{entity}}" locale="{{locale}}" bindcall="onCall"></entity-lock>
+      <entity-fan wx:elif="{{entity.domain === 'fan'}}" entity="{{entity}}" locale="{{locale}}" bindcall="onCall"></entity-fan>
+      <entity-vacuum wx:elif="{{entity.domain === 'vacuum'}}" entity="{{entity}}" locale="{{locale}}" bindcall="onCall"></entity-vacuum>
+      <entity-valve wx:elif="{{entity.domain === 'valve'}}" entity="{{entity}}" locale="{{locale}}" bindcall="onCall"></entity-valve>
+      <entity-button wx:elif="{{entity.domain === 'button'}}" entity="{{entity}}" locale="{{locale}}" bindcall="onCall"></entity-button>
+      <entity-select wx:elif="{{entity.domain === 'select'}}" entity="{{entity}}" locale="{{locale}}" bindcall="onCall"></entity-select>
+      <entity-number wx:elif="{{entity.domain === 'number'}}" entity="{{entity}}" locale="{{locale}}" bindcall="onCall"></entity-number>
+      <entity-media-player wx:elif="{{entity.domain === 'media_player'}}" entity="{{entity}}" locale="{{locale}}" bindcall="onCall"></entity-media-player>
+    </view>
+  </view>
+  <view wx:if="{{!groups.length}}" class="empty">
+    <text>{{emptyText}}</text>
+  </view>
+</view>
