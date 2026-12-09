@@ -11,8 +11,8 @@ A Z-Stack coordinator is identified with SYS_PING and SYS_VERSION, then
 started with ZDO_STARTUP_FROM_APP. Endpoint 1 is registered, end-device
 announcements are listed, and On/Off and the other clusters go out as
 AF_DATA_REQUEST. Once the stick is a coordinator, router, or end device,
-SYS_OSAL_NV_READ reads item 0x003A (sequence byte, then 16 key bytes) and
-PAN item 0x0083. ZDO_MGMT_PERMIT_JOIN_REQ opens joining on this coordinator
+SYS_OSAL_NV_READ reads item 0x003A (sequence byte, then 16 key bytes),
+PAN item 0x0083, and item 0x0082 for the frame counter after that key. ZDO_MGMT_PERMIT_JOIN_REQ opens joining on this coordinator
 for 180 seconds, or closes it. ConBee has no matching duration command in
 protocol 1.22. A ConBee is identified with VERSION; DEVICE_STATE reads
 the network and CHANGE_NETWORK_STATE asks it to connect. Indications are

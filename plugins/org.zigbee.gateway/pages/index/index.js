@@ -363,7 +363,14 @@ Page({
       this.port.write(znp.nvRead(znp.NV_PAN_ID, 0));
       return;
     }
-    if (value && value.length >= 2) this.noteNetwork({ status: 0, panId: value[0] | (value[1] << 8) });
+    if (this.nvNext === 'pan') {
+      if (value && value.length >= 2) this.noteNetwork({ status: 0, panId: value[0] | (value[1] << 8) });
+      this.nvNext = 'counter';
+      this.port.write(znp.nvRead(znp.NV_NWK_KEY, 0));
+      return;
+    }
+    const items = znp.keyItems(value);
+    if (items) this.noteNetwork({ status: 0, frameCounter: items.frameCounter });
   },
   fetchDeconzKey() {
     if (this.keyAsked || !this.port) return;
