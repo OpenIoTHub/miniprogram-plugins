@@ -3,6 +3,8 @@ const linkClient = require('../../utils/link.js');
 const ezsp = require('../../utils/libs/protocols/ezsp/ezsp.js');
 const zcl = require('../../utils/libs/protocols/ezsp/zcl.js');
 const zdo = require('../../utils/libs/protocols/ezsp/zdo.js');
+const devices = require('../../utils/libs/protocols/ezsp/devices.js');
+const entities = require('../../utils/libs/entities/index.js');
 
 const texts = {
   looking: { en: 'Looking for serial ports…', zh: '正在查找串口…' },
@@ -15,7 +17,6 @@ const texts = {
   form: { en: 'Form a network on channel 15', zh: '在 15 信道组网' },
   permit: { en: 'Allow joining for 3 minutes', zh: '允许加入 3 分钟' },
   closeJoin: { en: 'Stop joining', zh: '停止加入' },
-  toggle: { en: 'Toggle', zh: '开关' },
 };
 const networkText = {
   0: { en: 'No network', zh: '没有网络' },
@@ -34,16 +35,26 @@ function detail(port) {
 }
 
 Page({
-  data: { style: '', locale: 'en', t: {}, status: '', error: '', ports: [], devices: [], manual: false, name: '', busy: false, state: null },
+  data: { style: '', locale: 'en', t: {}, status: '', error: '', ports: [], groups: [], manual: false, name: '', busy: false, state: null },
   onLoad(query) {
     oih.ready(query).then(() => {
       this.setData({ style: oih.themeStyle(), locale: oih.locale || 'en', t: tOf(), status: tOf().looking });
       this.link = linkClient.of(oih.context);
-      this.devices = [];
+      this.models = {};
+      this.store = entities.createStore();
+      this.view = entities.attach(this, this.store, { locale: oih.locale || 'en' });
+      this.store.handle((call) => this.onCall(call));
       this.link.config.get('devices').then((saved) => {
         if (!Array.isArray(saved)) return;
-        this.devices = saved;
-        this.setData({ devices: saved });
+        saved.forEach((item) => {
+          if (!item || !item.eui) return;
+          const model = devices.blank(item.eui, item.nwk);
+          ['on', 'level', 'hue', 'sat', 'temperature', 'humidity', 'occupancy', 'alarm', 'power', 'endpoint'].forEach((key) => {
+            if (item[key] !== undefined) model[key] = item[key];
+          });
+          this.models[item.eui] = model;
+          this.refresh(model);
+        });
       }).catch(() => {});
       return this.link.serial.list();
     }).then((ports) => {
@@ -56,7 +67,11 @@ Page({
     }).catch(() => this.setData({ manual: true, status: this.data.t.none }));
   },
   onUnload() {
+    if (this.view) this.view.detach();
     this.stop();
+  },
+  onEntityCall(event) {
+    entities.handleCall(this.store, event).catch((error) => this.setData({ error: error.message }));
   },
   onName(event) {
     this.setData({ name: event.detail.value });
@@ -132,26 +147,110 @@ Page({
       else this.setData({ busy: false, error: '0x' + status.toString(16) });
     }
   },
-  onIncoming(params) {
-    const message = ezsp.incomingMessage(params);
-    if (!message || message.profileId !== ezsp.ZDO_PROFILE || message.clusterId !== zdo.DEVICE_ANNOUNCE) return;
-    const device = zdo.deviceAnnounce(message.message);
-    if (!device) return;
-    const list = (this.devices || []).filter((item) => item.eui !== device.eui);
-    list.push({ eui: device.eui, nwk: device.nwk });
-    this.devices = list;
-    this.setData({ devices: list });
+  remember(eui, nwk, endpoint) {
+    let model = this.models[eui];
+    if (!model) {
+      model = devices.blank(eui, nwk);
+      this.models[eui] = model;
+    }
+    model.nwk = nwk;
+    if (endpoint) model.endpoint = endpoint;
+    this.refresh(model);
+    this.save();
+    return model;
+  },
+  save() {
+    const list = Object.keys(this.models).map((eui) => this.models[eui]);
     this.link.config.set('devices', list).catch(() => {});
   },
-  onToggle(event) {
-    const nwk = Number(event.currentTarget.dataset.nwk);
+  refresh(model) {
+    const wanted = devices.entitiesOf(model);
+    const keep = {};
+    this.store.setDevice({ deviceId: 'zb_' + model.eui, name: model.eui.slice(-4), manufacturer: 'Zigbee' });
+    wanted.forEach((entity) => {
+      keep[entity.entityId] = true;
+      if (!this.store.get(entity.entityId)) this.store.add(entity);
+      else this.store.update({ entityId: entity.entityId, state: entity.state, available: true, attributes: entity.attributes });
+    });
+    (model.shown || []).forEach((id) => {
+      if (!keep[id]) this.store.remove(id);
+    });
+    model.shown = Object.keys(keep);
+  },
+  sendCluster(model, cluster, payload) {
     if (!this.port || !this.ncp) return;
     this.zclSeq = ((this.zclSeq || 0) + 1) & 0xff;
-    const payload = zcl.onOff(zcl.TOGGLE, this.zclSeq);
+    payload[1] = this.zclSeq;
     this.port.write(this.ncp.command(
       ezsp.SEND_UNICAST,
-      ezsp.sendUnicast(nwk, ezsp.HA_PROFILE, zcl.ON_OFF, 1, 1, this.zclSeq, payload, this.zclSeq),
+      ezsp.sendUnicast(model.nwk, ezsp.HA_PROFILE, cluster, 1, model.endpoint || 1, this.zclSeq, payload, this.zclSeq),
     ));
+  },
+  ask(model) {
+    const self = this;
+    devices.READS.forEach((item) => {
+      self.zclSeq = ((self.zclSeq || 0) + 1) & 0xff;
+      const payload = zcl.read(item.attributes, self.zclSeq);
+      self.port.write(self.ncp.command(
+        ezsp.SEND_UNICAST,
+        ezsp.sendUnicast(model.nwk, ezsp.HA_PROFILE, item.cluster, 1, model.endpoint || 1, self.zclSeq, payload, self.zclSeq),
+      ));
+    });
+  },
+  onIncoming(params) {
+    const message = ezsp.incomingMessage(params);
+    if (!message) return;
+    if (message.profileId === ezsp.ZDO_PROFILE && message.clusterId === zdo.DEVICE_ANNOUNCE) {
+      const announced = zdo.deviceAnnounce(message.message);
+      if (!announced) return;
+      const model = this.remember(announced.eui, announced.nwk);
+      this.ask(model);
+      return;
+    }
+    if (message.profileId !== ezsp.HA_PROFILE) return;
+    const frame = zcl.decode(message.message);
+    const items = zcl.reports(frame).concat(zcl.readResponse(frame));
+    if (!items.length) return;
+    const found = Object.keys(this.models).map((key) => this.models[key]).find((item) => item.nwk === message.sender);
+    if (!found) return;
+    found.endpoint = message.sourceEndpoint || found.endpoint;
+    devices.apply(found, message.clusterId, items);
+    this.refresh(found);
+    this.save();
+  },
+  modelOf(entityId) {
+    const keys = Object.keys(this.models);
+    for (let i = 0; i < keys.length; i++) {
+      if (entityId.indexOf(keys[i]) >= 0) return this.models[keys[i]];
+    }
+    return null;
+  },
+  onCall(call) {
+    const model = this.modelOf(call.entityId);
+    if (!model) return Promise.reject(new Error('that device is not known'));
+    const data = call.data || {};
+    if (call.service === 'turn_off') {
+      this.sendCluster(model, zcl.ON_OFF, zcl.onOff(zcl.OFF, 0));
+      return Promise.resolve();
+    }
+    if (call.service === 'toggle') {
+      this.sendCluster(model, zcl.ON_OFF, zcl.onOff(zcl.TOGGLE, 0));
+      return Promise.resolve();
+    }
+    if (call.service === 'turn_on') {
+      if (typeof data.brightness === 'number') {
+        this.sendCluster(model, zcl.LEVEL, zcl.moveToLevel(Math.round((data.brightness * 254) / 255), 0));
+      } else this.sendCluster(model, zcl.ON_OFF, zcl.onOff(zcl.ON, 0));
+      if (Array.isArray(data.hs_color)) {
+        this.sendCluster(model, zcl.COLOR, zcl.moveToHueSat(
+          Math.round((data.hs_color[0] * 254) / 360),
+          Math.round((data.hs_color[1] * 254) / 100),
+          0,
+        ));
+      }
+      return Promise.resolve();
+    }
+    return Promise.reject(new Error(call.service + ' is not supported'));
   },
   onForm() {
     const stamp = Date.now() >>> 0;
