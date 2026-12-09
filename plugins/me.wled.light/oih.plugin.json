@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "me.wled.light",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "name": "WLED",
   "description": {
     "en": "Controls WLED LED controllers on the local network or behind a gateway: the light and its segments with colour, colour temperature and effects, palettes, presets and playlists, effect speed and intensity, nightlight, sync and restart. Follows the device over its WebSocket. Written after the Home Assistant integration \"wled\".",

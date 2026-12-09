@@ -2,8 +2,9 @@
 //
 // Copy this file next to oih.js (for example utils/link.js) when the mini
 // program needs more than the endpoint it was opened for: other hosts of the
-// local network (TCP), UDP datagrams with broadcast and multicast, mDNS
-// browsing, configuration stored with the user's account, and the devices the
+// local network (TCP, with TLS made by the app), UDP datagrams with broadcast
+// and multicast, the gateway's Bluetooth LE and serial ports, mDNS browsing,
+// secure random bytes, configuration stored with the user's account, and the devices the
 // user added with this mini program (device records). The app runs
 // the link service for each launch on 127.0.0.1 and passes its address in the
 // launch context (`link`); this file speaks its protocol over
@@ -231,7 +232,19 @@ function linkOf(context) {
           return CHANNELS.indexOf(name) >= 0;
         })
       : [],
+    // An app older than this list has none: supports() is then false for everything.
+    features: Array.isArray(value.features)
+      ? value.features.filter(function (name) {
+          return typeof name === 'string';
+        })
+      : [],
   };
+}
+
+/** 'tls' and 'link-tls' are the same feature; 'link' is the link itself. */
+function featureName(name) {
+  var text = String(name);
+  return text === 'link' || text.indexOf('link-') === 0 ? text : 'link-' + text;
 }
 
 var STATUS_CODES = {
@@ -241,6 +254,7 @@ var STATUS_CODES = {
   404: 'not_found',
   413: 'too_large',
   501: 'unsupported',
+  409: 'busy',
   502: 'gateway',
   507: 'quota',
 };
@@ -470,6 +484,191 @@ function request(state, method, path, value, binary) {
   });
 }
 
+/**
+ * `GET path` with `Upgrade: protocol`. Resolves after the 101 with
+ * { write(bytes), onClose(listener), close() }; `onData(bytes)` receives what
+ * the link sends from then on. A refusal rejects with the link's error.
+ */
+function upgradeTo(state, path, protocol, onData) {
+  return new Promise(function (resolve, reject) {
+    var closeListeners = [];
+    var upgraded = false;
+    var settled = false;
+    var closed = false;
+    var errorStatus = null;
+    var errorBody = new Uint8Array(0);
+    var socket = openToLink(
+      state,
+      'GET ' + path + ' HTTP/1.1\r\n' +
+        'Host: ' + state.authority + '\r\n' +
+        'Authorization: Bearer ' + state.token + '\r\n' +
+        'Upgrade: ' + protocol + '\r\nConnection: Upgrade\r\n\r\n',
+      null,
+      {
+        head: function (parsed, rest) {
+          if (parsed.status !== 101) {
+            errorStatus = parsed.status;
+            errorBody = rest;
+            return;
+          }
+          upgraded = true;
+          settled = true;
+          resolve(pipe);
+          if (rest.length > 0) onData(rest, pipe);
+        },
+        data: function (data) {
+          if (errorStatus !== null) errorBody = concatBytes(errorBody, data);
+          else onData(data, pipe);
+        },
+        error: function (error) {
+          if (settled) return;
+          settled = true;
+          reject(error);
+        },
+        close: function () {
+          if (closed) return;
+          closed = true;
+          if (!settled) {
+            settled = true;
+            reject(
+              errorStatus !== null
+                ? statusError(errorStatus, parseJson(errorBody))
+                : LinkError('failed', 'the link closed the connection without an answer')
+            );
+          }
+          if (upgraded) {
+            closeListeners.slice().forEach(function (listener) {
+              listener({});
+            });
+          }
+        },
+      }
+    );
+    var pipe = {
+      write: function (bytes) {
+        if (!closed) socket.write(toArrayBuffer(bytes));
+      },
+      onClose: function (listener) {
+        if (typeof listener === 'function') closeListeners.push(listener);
+      },
+      close: function () {
+        socket.close();
+      },
+    };
+  });
+}
+
+/** `port` of datagram({ port }): a local UDP port from 1 to 65535. */
+function localUdpPort(value) {
+  if (typeof value !== 'number' || value % 1 !== 0 || value < 1 || value > 65535) {
+    throw LinkError('bad_request', 'port is a local UDP port from 1 to 65535');
+  }
+  return value;
+}
+
+/** `group:port` of datagram({ listen }): an IPv4 multicast group (224.0.0.0/4) and a port. */
+function multicastTarget(value) {
+  var match = typeof value === 'string' ? /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3}):(\d{1,5})$/.exec(value) : null;
+  var port = match ? Number(match[5]) : 0;
+  var valid =
+    match !== null &&
+    Number(match[1]) >= 224 &&
+    Number(match[1]) <= 239 &&
+    Number(match[2]) <= 255 &&
+    Number(match[3]) <= 255 &&
+    Number(match[4]) <= 255 &&
+    port >= 1 &&
+    port <= 65535;
+  if (!valid) throw LinkError('bad_request', 'listen is an IPv4 multicast group and a port, such as 224.0.1.187:5683');
+  return [Number(match[1]), Number(match[2]), Number(match[3]), Number(match[4])].join('.') + ':' + port;
+}
+
+// ------------------------------------------------------------------- ble
+
+var MAX_BLE_FRAME = 65536;
+var BLE_ERRORS = ['bad_request', 'busy', 'not_connected', 'timeout', 'gatt', 'failed'];
+
+function toHex(bytes) {
+  var out = '';
+  for (var i = 0; i < bytes.length; i++) out += (bytes[i] < 16 ? '0' : '') + bytes[i].toString(16);
+  return out;
+}
+
+function fromHex(text) {
+  var value = typeof text === 'string' ? text : '';
+  if (value.length % 2 !== 0 || !/^[0-9a-fA-F]*$/.test(value)) return new Uint8Array(0);
+  var out = new Uint8Array(value.length / 2);
+  for (var i = 0; i < out.length; i++) out[i] = parseInt(value.substr(2 * i, 2), 16);
+  return out;
+}
+
+function encodeBleFrame(message) {
+  var body = encodeUtf8(JSON.stringify(message));
+  var frame = new Uint8Array(4 + body.length);
+  frame[0] = (body.length >>> 24) & 0xff;
+  frame[1] = (body.length >>> 16) & 0xff;
+  frame[2] = (body.length >>> 8) & 0xff;
+  frame[3] = body.length & 0xff;
+  frame.set(body, 4);
+  return frame;
+}
+
+function bleError(reply) {
+  var code = BLE_ERRORS.indexOf(reply.error) >= 0 ? reply.error : 'failed';
+  var error = LinkError(code, typeof reply.message === 'string' ? reply.message : 'ble ' + code);
+  if (typeof reply.att === 'number') error.att = reply.att;
+  return error;
+}
+
+function checkConn(conn) {
+  if (typeof conn !== 'number' || conn % 1 !== 0) throw LinkError('bad_request', 'conn is the number connect() gave');
+}
+
+function checkHandle(handle) {
+  if (typeof handle !== 'number' || handle % 1 !== 0 || handle < 1 || handle > 0xffff) {
+    throw LinkError('bad_request', 'a handle is an integer from 1 to 65535, taken from services()');
+  }
+}
+
+// ----------------------------------------------------------------- serial
+
+var SERIAL_OPTIONS = {
+  baudRate: 'number',
+  dataBits: 'number',
+  stopBits: 'number',
+  parity: 'string',
+  rtscts: 'boolean',
+  interCharacterTimeout: 'number',
+  minimumReadSize: 'number',
+};
+
+var RS485_OPTIONS = {
+  enable: 'rs485',
+  rtsHighDuringSend: 'rs485RtsHighDuringSend',
+  rtsHighAfterSend: 'rs485RtsHighAfterSend',
+  rxDuringTx: 'rs485RxDuringTx',
+  delayRtsBeforeSend: 'rs485DelayRtsBeforeSend',
+  delayRtsAfterSend: 'rs485DelayRtsAfterSend',
+};
+
+function serialQuery(name, options) {
+  if (typeof name !== 'string' || name === '') throw LinkError('bad_request', 'name is a serial port of the gateway');
+  var parts = ['name=' + encodeURIComponent(name)];
+  var given = options || {};
+  Object.keys(SERIAL_OPTIONS).forEach(function (key) {
+    if (given[key] === undefined) return;
+    if (typeof given[key] !== SERIAL_OPTIONS[key]) throw LinkError('bad_request', key + ' is a ' + SERIAL_OPTIONS[key]);
+    parts.push(key + '=' + encodeURIComponent(String(given[key])));
+  });
+  if (given.rs485 !== undefined) {
+    if (!given.rs485 || typeof given.rs485 !== 'object') throw LinkError('bad_request', 'rs485 is an object');
+    Object.keys(RS485_OPTIONS).forEach(function (key) {
+      if (given.rs485[key] !== undefined) parts.push(RS485_OPTIONS[key] + '=' + encodeURIComponent(String(given.rs485[key])));
+    });
+  }
+  return parts.join('&');
+}
+
 function unavailable() {
   return LinkError('unsupported', 'this app has no link; update the OpenIoTHub app');
 }
@@ -504,8 +703,10 @@ function create(context) {
    * here are plaintext: true or 'verify' (system roots and host name),
    * 'insecure' (any certificate; compare it yourself), or { mode, serverName,
    * alpn, cert, key }. onConnect then receives { tls: { peerCertificate
-   * (ArrayBuffer of DER, or null), alpn (or null) } }; a failed handshake is
-   * an onError with the code tls_certificate or tls_handshake.
+   * (ArrayBuffer of DER), alpn (or null) } }; a failed handshake is an
+   * onError with the code tls_certificate or tls_handshake, and an app
+   * without TLS (supports('tls') false) gives onError with `unsupported`
+   * before anything is sent.
    */
   function tcp(host, port, options) {
     permit('tcp');
@@ -541,6 +742,13 @@ function create(context) {
             errorBody = rest;
             return;
           }
+          if (tls && !parsed.headers['oih-tls-peer-certificate']) {
+            // An app without link-tls ignored OIH-TLS: nothing queued may go out in plain text.
+            pending = [];
+            emit('error', { errMsg: 'this app cannot make TLS connections; update the OpenIoTHub app', code: 'unsupported' });
+            socket.close();
+            return;
+          }
           open = true;
           pending.forEach(function (data) {
             socket.write(data);
@@ -548,9 +756,8 @@ function create(context) {
           pending = [];
           var result = {};
           if (tls) {
-            var der = parsed.headers['oih-tls-peer-certificate'];
             result.tls = {
-              peerCertificate: der ? toArrayBuffer(decodeBase64(der)) : null,
+              peerCertificate: toArrayBuffer(decodeBase64(parsed.headers['oih-tls-peer-certificate'])),
               alpn: parsed.headers['oih-tls-alpn'] || null,
             };
           }
@@ -604,11 +811,25 @@ function create(context) {
    * with { send(host, port, data), onMessage(listener({ host, port, family,
    * data })), onClose(listener), close() }. Broadcast and multicast targets
    * work when info() lists them in the capability "datagram".
+   *
+   * With `{ listen: 'group:port' }` (an IPv4 multicast group) the channel
+   * receives what is sent to that group instead and cannot send. Through a
+   * gateway the source is not known: `host` is '0.0.0.0' and `port` 0.
    */
-  function datagram() {
+  function datagram(options) {
     return attempt('datagram', function () {
+      var listen = options && options.listen !== undefined ? multicastTarget(options.listen) : null;
+      var port = options && options.port !== undefined ? localUdpPort(options.port) : null;
+      if (listen !== null && port !== null) throw LinkError('bad_request', 'give listen or port, not both');
+      var path =
+        listen !== null
+          ? '/v1/datagram?listen=' + encodeURIComponent(listen)
+          : port !== null
+            ? '/v1/datagram?port=' + port
+            : '/v1/datagram';
       return new Promise(function (resolve, reject) {
         var listeners = { message: [], close: [] };
+        var queued = [];
         var buffer = new Uint8Array(0);
         var upgraded = false;
         var settled = false;
@@ -616,6 +837,10 @@ function create(context) {
         var errorBody = new Uint8Array(0);
         var closed = false;
         function emit(name, value) {
+          if (name === 'message' && listeners.message.length === 0) {
+            queued.push(value);
+            return;
+          }
           listeners[name].slice().forEach(function (listener) {
             listener(value);
           });
@@ -641,7 +866,7 @@ function create(context) {
         }
         var socket = openToLink(
           state,
-          'GET /v1/datagram HTTP/1.1\r\n' +
+          'GET ' + path + ' HTTP/1.1\r\n' +
             'Host: ' + state.authority + '\r\n' +
             'Authorization: Bearer ' + state.token + '\r\n' +
             'Upgrade: oih-datagram\r\nConnection: Upgrade\r\n\r\n',
@@ -653,8 +878,24 @@ function create(context) {
                 errorBody = rest;
                 return;
               }
-              upgraded = true;
               settled = true;
+              if (listen !== null && parsed.headers['oih-datagram-listen'] === undefined) {
+                // An app older than multicast listening opened an ordinary socket.
+                reject(LinkError('unsupported', 'this app cannot listen to multicast; update the OpenIoTHub app'));
+                socket.close();
+                return;
+              }
+              if (port !== null) {
+                // An app older than local-port binding ignores `port` and binds one the system picks.
+                var reported = Number(parsed.headers['oih-datagram-port']);
+                if (reported !== port) {
+                  reject(LinkError('unsupported', 'this app cannot bind a local UDP port; update the OpenIoTHub app'));
+                  socket.close();
+                  return;
+                }
+                channel.port = port;
+              }
+              upgraded = true;
               resolve(channel);
               if (rest.length > 0) readFrames(rest);
             },
@@ -683,7 +924,10 @@ function create(context) {
           },
         );
         var channel = {
+          /** The local port this channel was bound to, or null when the app picked one. */
+          port: null,
           send: function (host, port, data) {
+            if (listen !== null) throw LinkError('bad_request', 'a channel that listens to a multicast group only receives');
             checkPort(port);
             var v4 = parseIPv4(host);
             var address = v4 || parseIPv6(host);
@@ -702,7 +946,12 @@ function create(context) {
             socket.write(toArrayBuffer(frame));
           },
           onMessage: function (listener) {
-            if (typeof listener === 'function') listeners.message.push(listener);
+            if (typeof listener !== 'function') return;
+            listeners.message.push(listener);
+            // A frame can arrive with the 101, before the caller listens.
+            var pending = queued;
+            queued = [];
+            pending.forEach(listener);
           },
           onClose: function (listener) {
             if (typeof listener === 'function') listeners.close.push(listener);
@@ -714,6 +963,248 @@ function create(context) {
       });
     });
   }
+
+  /**
+   * The gateway's Bluetooth (or the phone's own on the local network, where
+   * the app can give real addresses: Android). Resolves with a channel whose
+   * commands return Promises; see docs/API.md. The frames are those of the
+   * gateway protocol (PROTOCOL §6.6), with binary values as ArrayBuffers here.
+   */
+  function ble() {
+    return attempt('ble', function () {
+      var listeners = { advertisement: [], notify: [], disconnected: [], close: [] };
+      var pending = {};
+      var nextId = 1;
+      var buffer = new Uint8Array(0);
+      var pipe = null;
+      var ended = false;
+      function emit(name, value) {
+        listeners[name].slice().forEach(function (listener) {
+          listener(value);
+        });
+      }
+      function dispatch(message) {
+        if (!message || typeof message !== 'object' || Array.isArray(message)) return;
+        if (typeof message.event === 'string') {
+          if (message.event === 'adv') {
+            emit('advertisement', {
+              address: message.address,
+              addressType: typeof message.addressType === 'string' ? message.addressType : null,
+              rssi: typeof message.rssi === 'number' ? message.rssi : 127,
+              data: toArrayBuffer(fromHex(message.data)),
+              scanResponse: typeof message.scanResponse === 'string' ? toArrayBuffer(fromHex(message.scanResponse)) : null,
+              connectable: message.connectable !== false,
+            });
+          } else if (message.event === 'notify') {
+            emit('notify', { conn: message.conn, handle: message.handle, value: toArrayBuffer(fromHex(message.value)) });
+          } else if (message.event === 'disconnected') {
+            emit('disconnected', { conn: message.conn, reason: typeof message.reason === 'number' ? message.reason : 0 });
+          }
+          return;
+        }
+        var waiting = typeof message.id === 'number' ? pending[message.id] : null;
+        if (!waiting) return;
+        delete pending[message.id];
+        if (message.ok === true) waiting.resolve(message);
+        else waiting.reject(bleError(message));
+      }
+      function readFrames(data, opened) {
+        buffer = concatBytes(buffer, data);
+        while (buffer.length >= 4) {
+          var length = buffer[0] * 16777216 + (buffer[1] << 16) + (buffer[2] << 8) + buffer[3];
+          if (length === 0 || length > MAX_BLE_FRAME) {
+            opened.close();
+            return;
+          }
+          if (buffer.length < 4 + length) return;
+          var text = decodeUtf8(buffer.subarray(4, 4 + length));
+          buffer = buffer.subarray(4 + length);
+          var message;
+          try {
+            message = JSON.parse(text);
+          } catch (error) {
+            opened.close();
+            return;
+          }
+          dispatch(message);
+        }
+      }
+      function end() {
+        if (ended) return;
+        ended = true;
+        Object.keys(pending).forEach(function (id) {
+          pending[id].reject(LinkError('failed', 'the ble channel closed'));
+        });
+        pending = {};
+        emit('close', {});
+      }
+      /** Sends { op, ...fields } and resolves with the whole reply. */
+      function send(op, fields) {
+        return new Promise(function (resolve, reject) {
+          if (ended) throw LinkError('failed', 'the ble channel is closed');
+          var id = nextId++;
+          var message = { id: id, op: op };
+          Object.keys(fields || {}).forEach(function (key) {
+            if (key !== 'id' && key !== 'op') message[key] = fields[key];
+          });
+          var frame = encodeBleFrame(message);
+          if (frame.length - 4 > MAX_BLE_FRAME) throw LinkError('too_large', 'a ble frame is at most 64 KiB');
+          pending[id] = { resolve: resolve, reject: reject };
+          pipe.write(frame);
+        });
+      }
+      function command(op, fields, check) {
+        try {
+          if (check) check();
+          return send(op, fields);
+        } catch (error) {
+          return Promise.reject(error);
+        }
+      }
+      function on(name) {
+        return function (listener) {
+          if (typeof listener === 'function') listeners[name].push(listener);
+        };
+      }
+      var channel = {
+        /** Starts (or changes) the scan; `active` asks for scan responses. */
+        scan: function (options) {
+          return command('scan', { active: !!(options && options.active) }).then(function () {});
+        },
+        stopScan: function () {
+          return command('stopScan', {}).then(function () {});
+        },
+        /** Resolves with { conn, mtu }. `options`: addressType ('public' | 'random'), timeout (ms). */
+        connect: function (address, options) {
+          var fields = { address: String(address || '').toUpperCase() };
+          var given = options || {};
+          if (given.addressType !== undefined) fields.addressType = given.addressType;
+          if (given.timeout !== undefined) fields.timeout = given.timeout;
+          return command('connect', fields, function () {
+            if (!/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(fields.address)) {
+              throw LinkError('bad_request', 'address is AA:BB:CC:DD:EE:FF');
+            }
+          }).then(function (reply) {
+            return { conn: reply.conn, mtu: reply.mtu };
+          });
+        },
+        disconnect: function (conn) {
+          return command('disconnect', { conn: conn }, function () {
+            checkConn(conn);
+          }).then(function () {});
+        },
+        /** The primary services with their characteristics and descriptors (and their handles). */
+        services: function (conn) {
+          return command('services', { conn: conn }, function () {
+            checkConn(conn);
+          }).then(function (reply) {
+            return reply.services || [];
+          });
+        },
+        /** Resolves with the value as an ArrayBuffer. */
+        read: function (conn, handle) {
+          return command('read', { conn: conn, handle: handle }, function () {
+            checkConn(conn);
+            checkHandle(handle);
+          }).then(function (reply) {
+            return toArrayBuffer(fromHex(reply.value));
+          });
+        },
+        /** `options.response` (default true): a write request rather than a write command. */
+        write: function (conn, handle, value, options) {
+          var fields = { conn: conn, handle: handle, response: !(options && options.response === false) };
+          return command('write', fields, function () {
+            checkConn(conn);
+            checkHandle(handle);
+            fields.value = toHex(bytesOf(value));
+          }).then(function () {});
+        },
+        /** Notifications of a characteristic value handle; `options`: enable (default true), indicate. */
+        subscribe: function (conn, handle, options) {
+          var given = options || {};
+          var fields = { conn: conn, handle: handle, enable: given.enable !== false, indicate: !!given.indicate };
+          return command('subscribe', fields, function () {
+            checkConn(conn);
+            checkHandle(handle);
+          }).then(function () {});
+        },
+        /** Any command of the gateway protocol: resolves with its reply. */
+        request: function (op, fields) {
+          return command(String(op), fields || {});
+        },
+        onAdvertisement: on('advertisement'),
+        onNotify: on('notify'),
+        onDisconnected: on('disconnected'),
+        onClose: on('close'),
+        close: function () {
+          pipe.close();
+        },
+      };
+      return upgradeTo(state, '/v1/ble', 'oih-ble', readFrames).then(function (opened) {
+        pipe = opened;
+        pipe.onClose(end);
+        return channel;
+      });
+    });
+  }
+
+  /** Serial ports on the gateway: list() and open(name, options). */
+  var serial = {
+    /**
+     * The ports of the gateway with their USB ids: [{ name, description,
+     * manufacturer, serialNumber, vid, pid }]. Fails with `unsupported` when
+     * the gateway cannot list them (ask the user for the name instead).
+     */
+    list: function () {
+      return attempt('serial', function () {
+        return request(state, 'GET', '/v1/serial').then(function (result) {
+          return (result && result.ports) || [];
+        });
+      });
+    },
+    /**
+     * Opens a port. `options`: baudRate (115200), dataBits (8), stopBits (1),
+     * parity ('none' | 'odd' | 'even'), rtscts, interCharacterTimeout (ms),
+     * minimumReadSize (1), rs485 { enable, rtsHighDuringSend,
+     * rtsHighAfterSend, rxDuringTx, delayRtsBeforeSend, delayRtsAfterSend }.
+     * Resolves with { write(data), onMessage(listener({ message })),
+     * onClose(listener), close() }.
+     */
+    open: function (name, options) {
+      return attempt('serial', function () {
+        var query = serialQuery(name, options);
+        var messageListeners = [];
+        var early = [];
+        return upgradeTo(state, '/v1/serial?' + query, 'oih-serial', function (data) {
+          var copy = toArrayBuffer(data);
+          if (messageListeners.length === 0) {
+            early.push(copy);
+            return;
+          }
+          messageListeners.slice().forEach(function (listener) {
+            listener({ message: copy });
+          });
+        }).then(function (pipe) {
+          return {
+            write: function (data) {
+              pipe.write(bytesOf(data));
+            },
+            onMessage: function (listener) {
+              if (typeof listener !== 'function') return;
+              messageListeners.push(listener);
+              var queued = early;
+              early = [];
+              queued.forEach(function (message) {
+                listener({ message: message });
+              });
+            },
+            onClose: pipe.onClose,
+            close: pipe.close,
+          };
+        });
+      });
+    },
+  };
 
   /**
    * Browses an mDNS service type on the gateway's network (or the local one).
@@ -894,10 +1385,24 @@ function create(context) {
     has: function (channel) {
       return state !== null && state.network.indexOf(channel) >= 0;
     },
+    /**
+     * Whether the app knows a feature of the link: 'tls', 'ble', 'serial',
+     * 'multicast', 'random' (or their requires.host names, 'link-tls' …).
+     * False for everything in an app older than this list. Whether the
+     * gateway of this launch has the hardware shows in info().capabilities.
+     */
+    supports: function (feature) {
+      if (state === null) return false;
+      var name = featureName(feature);
+      return name === 'link' || state.features.indexOf(name) >= 0;
+    },
+    features: state ? state.features.slice() : [],
     info: gateway,
     random: random,
     tcp: tcp,
     datagram: datagram,
+    ble: ble,
+    serial: serial,
     mdns: mdns,
     config: config(),
     devices: devices(),

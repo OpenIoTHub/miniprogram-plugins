@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "io.zwave-js.server",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "name": "Z-Wave JS",
   "description": {
     "en": "Controls the Z-Wave devices of a Z-Wave JS Server you already run (Z-Wave JS UI, the Home Assistant add-on, zwave-js-server): switches, dimmers, colour lights, covers, fans, thermostats, locks, sensors and meters, with live updates, and adds and removes devices with S2 security. Written after the Home Assistant integration \"zwave_js\".",

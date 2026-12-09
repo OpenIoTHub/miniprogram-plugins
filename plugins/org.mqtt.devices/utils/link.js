@@ -254,6 +254,7 @@ var STATUS_CODES = {
   404: 'not_found',
   413: 'too_large',
   501: 'unsupported',
+  409: 'busy',
   502: 'gateway',
   507: 'quota',
 };
@@ -557,6 +558,14 @@ function upgradeTo(state, path, protocol, onData) {
   });
 }
 
+/** `port` of datagram({ port }): a local UDP port from 1 to 65535. */
+function localUdpPort(value) {
+  if (typeof value !== 'number' || value % 1 !== 0 || value < 1 || value > 65535) {
+    throw LinkError('bad_request', 'port is a local UDP port from 1 to 65535');
+  }
+  return value;
+}
+
 /** `group:port` of datagram({ listen }): an IPv4 multicast group (224.0.0.0/4) and a port. */
 function multicastTarget(value) {
   var match = typeof value === 'string' ? /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3}):(\d{1,5})$/.exec(value) : null;
@@ -810,9 +819,17 @@ function create(context) {
   function datagram(options) {
     return attempt('datagram', function () {
       var listen = options && options.listen !== undefined ? multicastTarget(options.listen) : null;
-      var path = listen === null ? '/v1/datagram' : '/v1/datagram?listen=' + encodeURIComponent(listen);
+      var port = options && options.port !== undefined ? localUdpPort(options.port) : null;
+      if (listen !== null && port !== null) throw LinkError('bad_request', 'give listen or port, not both');
+      var path =
+        listen !== null
+          ? '/v1/datagram?listen=' + encodeURIComponent(listen)
+          : port !== null
+            ? '/v1/datagram?port=' + port
+            : '/v1/datagram';
       return new Promise(function (resolve, reject) {
         var listeners = { message: [], close: [] };
+        var queued = [];
         var buffer = new Uint8Array(0);
         var upgraded = false;
         var settled = false;
@@ -820,6 +837,10 @@ function create(context) {
         var errorBody = new Uint8Array(0);
         var closed = false;
         function emit(name, value) {
+          if (name === 'message' && listeners.message.length === 0) {
+            queued.push(value);
+            return;
+          }
           listeners[name].slice().forEach(function (listener) {
             listener(value);
           });
@@ -864,6 +885,16 @@ function create(context) {
                 socket.close();
                 return;
               }
+              if (port !== null) {
+                // An app older than local-port binding ignores `port` and binds one the system picks.
+                var reported = Number(parsed.headers['oih-datagram-port']);
+                if (reported !== port) {
+                  reject(LinkError('unsupported', 'this app cannot bind a local UDP port; update the OpenIoTHub app'));
+                  socket.close();
+                  return;
+                }
+                channel.port = port;
+              }
               upgraded = true;
               resolve(channel);
               if (rest.length > 0) readFrames(rest);
@@ -893,6 +924,8 @@ function create(context) {
           },
         );
         var channel = {
+          /** The local port this channel was bound to, or null when the app picked one. */
+          port: null,
           send: function (host, port, data) {
             if (listen !== null) throw LinkError('bad_request', 'a channel that listens to a multicast group only receives');
             checkPort(port);
@@ -913,7 +946,12 @@ function create(context) {
             socket.write(toArrayBuffer(frame));
           },
           onMessage: function (listener) {
-            if (typeof listener === 'function') listeners.message.push(listener);
+            if (typeof listener !== 'function') return;
+            listeners.message.push(listener);
+            // A frame can arrive with the 101, before the caller listens.
+            var pending = queued;
+            queued = [];
+            pending.forEach(listener);
           },
           onClose: function (listener) {
             if (typeof listener === 'function') listeners.close.push(listener);

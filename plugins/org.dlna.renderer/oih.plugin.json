@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "org.dlna.renderer",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "name": {
     "en": "DLNA media renderer",
     "zh": "DLNA 媒体渲染器"

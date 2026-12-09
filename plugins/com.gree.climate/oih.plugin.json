@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.gree.climate",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "name": "Gree",
   "description": {
     "en": "Controls Gree air conditioners (and brands with the same Wi-Fi module) on the local network or behind a gateway: modes, target temperature, fan speed, presets, vertical and horizontal swing, panel light, quiet, fresh air, XFan and health mode. Finds them with the Gree scan broadcast on UDP 7000 and binds them with AES-ECB or, on newer firmware, AES-GCM. Written after the Home Assistant integration \"gree\".",

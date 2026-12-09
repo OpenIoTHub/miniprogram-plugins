@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "de.dresden-elektronik.deconz",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "name": {
     "en": "deCONZ (ConBee, RaspBee)",
     "zh": "deCONZ（ConBee、RaspBee）"

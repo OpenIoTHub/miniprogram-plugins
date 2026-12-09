@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.yeelight.light",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "name": {
     "en": "Yeelight",
     "zh": "Yeelight 易来"

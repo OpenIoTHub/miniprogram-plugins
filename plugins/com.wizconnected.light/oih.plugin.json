@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.wizconnected.light",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "name": "WiZ",
   "description": {
     "en": "Controls WiZ lights and sockets on the local network or behind a gateway: on and off, brightness, colour, colour temperature and scenes, signal strength and socket power. Finds them with the WiZ registration broadcast. Written after the Home Assistant integration \"wiz\".",

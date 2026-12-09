@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.shelly.devices",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "name": "Shelly",
   "description": {
     "en": "Controls Shelly relays, plugs, dimmers, lights, roller shutters, energy meters and sensors on the local network or behind a gateway: the first generation over HTTP and CoIoT, the second and later generations over RPC with live updates. Written after the Home Assistant integration \"shelly\".",
