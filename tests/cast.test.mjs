@@ -65,6 +65,55 @@ test('receiver status keeps volume and ignores the backdrop', () => {
   assert.equal(entity.name, 'Kitchen');
 });
 
+test('an http address becomes a buffered LOAD, and anything else is refused', () => {
+  assert.equal(cast.mediaOf('https://example.com/a.mp3').contentType, 'audio/mpeg');
+  assert.equal(cast.mediaOf('http://example.com/v.mp4?x=1', 'video/mp4').streamType, 'BUFFERED');
+  assert.throws(() => cast.mediaOf('ftp://example.com/a.mp3'), /http or https/);
+});
+
+test('loading a url launches the default receiver, then sends LOAD', async () => {
+  const session = new cast.Session(null, '10.0.0.8');
+  const sent = [];
+  session.connection = {
+    write(data) {
+      const message = cast.decode(data.subarray(4));
+      sent.push(message);
+      const payload = JSON.parse(message.payload);
+      if (payload.type === 'LAUNCH') {
+        session.handle({
+          sourceId: 'receiver-0',
+          payload: JSON.stringify({
+            type: 'RECEIVER_STATUS',
+            requestId: payload.requestId,
+            status: {
+              applications: [{ appId: 'CC1AD845', displayName: 'Default Media Receiver', sessionId: 's', transportId: 'web-1' }],
+            },
+          }),
+        });
+      } else if (payload.type === 'GET_STATUS' || payload.type === 'LOAD') {
+        session.handle({
+          sourceId: 'web-1',
+          payload: JSON.stringify({
+            type: 'MEDIA_STATUS',
+            requestId: payload.requestId,
+            status: payload.type === 'LOAD' ? [{ mediaSessionId: 1, playerState: 'BUFFERING' }] : [],
+          }),
+        });
+      }
+    },
+  };
+  await session.load('https://example.com/talk.mp3');
+  const load = sent.map((message) => ({ message, payload: JSON.parse(message.payload) })).find((item) => item.payload.type === 'LOAD');
+  assert.equal(load.message.destinationId, 'web-1');
+  assert.equal(load.message.namespace, cast.MEDIA);
+  assert.equal(load.payload.media.contentId, 'https://example.com/talk.mp3');
+  assert.equal(load.payload.media.contentType, 'audio/mpeg');
+  assert.equal(load.payload.autoplay, true);
+  sent.length = 0;
+  await session.load('https://example.com/clip.mp4');
+  assert.equal(sent.some((message) => JSON.parse(message.payload).type === 'LAUNCH'), false);
+});
+
 test('a PING is answered and a receiver status updates the session', () => {
   const session = new cast.Session(null, '10.0.0.8');
   const sent = [];
