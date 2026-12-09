@@ -20,7 +20,12 @@ export function listenUdp(onMessage) {
 }
 
 export function listenTcp(onConnection) {
-  const server = net.createServer(onConnection);
+  const server = net.createServer((socket) => {
+    // A forwarded connection can reset when the proxy closes. That is the
+    // peer going away, not a failure of the device.
+    socket.on('error', () => {});
+    onConnection(socket);
+  });
   return new Promise((resolve, reject) => {
     server.once('error', reject);
     server.listen(0, '127.0.0.1', () => {
