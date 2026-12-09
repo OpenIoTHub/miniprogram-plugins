@@ -230,6 +230,86 @@ function pingResponse(val1) {
   return new Uint8Array(out);
 }
 
+/** What the TV sends when a text field is focused: counters live here, not in the batch echo. */
+function imeFocus(imeCounter, fieldCounter) {
+  var app = [];
+  writeVarintField(app, 1, imeCounter >>> 0);
+  var status = [];
+  writeVarintField(status, 1, fieldCounter >>> 0);
+  var inject = [];
+  writeBytes(inject, 1, new Uint8Array(app));
+  writeBytes(inject, 2, new Uint8Array(status));
+  var out = [];
+  writeBytes(out, 20, new Uint8Array(inject));
+  return new Uint8Array(out);
+}
+
+/** What the TV sends to show the keyboard. Only the field counter is in this message. */
+function imeShow(fieldCounter) {
+  var status = [];
+  writeVarintField(status, 1, fieldCounter >>> 0);
+  var show = [];
+  writeBytes(show, 2, new Uint8Array(status));
+  var out = [];
+  writeBytes(out, 22, new Uint8Array(show));
+  return new Uint8Array(out);
+}
+
+/**
+ * RemoteImeBatchEdit. `start` and `end` are the cursor after the text.
+ * Counters must be the ones from [imeFocus], not from an earlier batch echo.
+ */
+function textEdit(text, imeCounter, fieldCounter) {
+  var value = String(text || '');
+  var cursor = Array.from(value).length;
+  var object = [];
+  writeVarintField(object, 1, cursor);
+  writeVarintField(object, 2, cursor);
+  writeString(object, 3, value);
+  var edit = [];
+  writeVarintField(edit, 1, 1);
+  writeBytes(edit, 2, new Uint8Array(object));
+  var batch = [];
+  writeVarintField(batch, 1, (imeCounter || 0) >>> 0);
+  writeVarintField(batch, 2, (fieldCounter || 0) >>> 0);
+  writeBytes(batch, 3, new Uint8Array(edit));
+  var out = [];
+  writeBytes(out, 21, new Uint8Array(batch));
+  return new Uint8Array(out);
+}
+
+/** RemoteAppLinkLaunchRequest. `url` is the link the TV should open. */
+function appLink(url) {
+  var text = String(url || '').trim();
+  if (!text) throw AtvError('invalid', 'the link is empty');
+  var inner = [];
+  writeString(inner, 1, text);
+  var out = [];
+  writeBytes(out, 90, new Uint8Array(inner));
+  return new Uint8Array(out);
+}
+
+function noteIme(session, fields) {
+  if (fields[20]) {
+    var inject = decode(fields[20]);
+    if (inject[1]) {
+      var app = decode(inject[1]);
+      if (typeof app[1] === 'number') session.imeCounter = app[1];
+    }
+    if (inject[2]) {
+      var status = decode(inject[2]);
+      if (typeof status[1] === 'number') session.fieldCounter = status[1];
+    }
+  }
+  if (fields[22]) {
+    var show = decode(fields[22]);
+    if (show[2]) {
+      var shown = decode(show[2]);
+      if (typeof shown[1] === 'number') session.fieldCounter = shown[1];
+    }
+  }
+}
+
 function keyInject(name) {
   var code = KEYS[name];
   if (!code) throw AtvError('not_supported', name + ' is not a key');
@@ -252,6 +332,8 @@ function Session(link, host, identity) {
   this.server = null;
   this.pending = null;
   this.onReady = null;
+  this.imeCounter = 0;
+  this.fieldCounter = 0;
 }
 
 Session.prototype.tls = function () {
@@ -310,6 +392,7 @@ Session.prototype.onPair = function (fields) {
 };
 
 Session.prototype.onRemote = function (fields) {
+  noteIme(this, fields);
   if (fields[3]) {
     this.settle(AtvError('refused', 'the TV rejected the remote'));
     return;
@@ -417,6 +500,14 @@ Session.prototype.press = function (name) {
   this.sendBody(keyInject(name));
 };
 
+Session.prototype.text = function (text) {
+  this.sendBody(textEdit(text, this.imeCounter, this.fieldCounter));
+};
+
+Session.prototype.openLink = function (url) {
+  this.sendBody(appLink(url));
+};
+
 Session.prototype.close = function () {
   var task = this.connection;
   this.connection = null;
@@ -449,6 +540,14 @@ Hub.prototype.press = function (name) {
   this.session.press(name);
 };
 
+Hub.prototype.text = function (text) {
+  this.session.text(text);
+};
+
+Hub.prototype.openLink = function (url) {
+  this.session.openLink(url);
+};
+
 Hub.prototype.close = function () {
   this.session.close();
 };
@@ -470,6 +569,10 @@ module.exports = {
   pairingSecret: pairingSecret,
   configureReply: configureReply,
   keyInject: keyInject,
+  imeFocus: imeFocus,
+  imeShow: imeShow,
+  textEdit: textEdit,
+  appLink: appLink,
   pingResponse: pingResponse,
   Session: Session,
   createHub: createHub,

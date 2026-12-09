@@ -86,6 +86,28 @@ test('an ack is answered with options, and a ping is echoed', () => {
   assert.equal(atv.decode(atv.decode(sent[2].subarray(4))[9])[1], 9);
 });
 
+test('text uses the counters from a focused field, not the batch echo', () => {
+  const edit = atv.decode(atv.decode(atv.textEdit('hi', 5, 9))[21]);
+  assert.equal(edit[1], 5);
+  assert.equal(edit[2], 9);
+  const info = atv.decode(atv.decode(edit[3])[2]);
+  assert.equal(info[1], 2);
+  assert.equal(info[2], 2);
+  assert.equal(Buffer.from(info[3]).toString(), 'hi');
+  const session = new atv.Session(null, '10.0.0.4', { cert: 'c', key: 'k', n: 1n, e: 3n });
+  const sent = [];
+  session.connection = { write: (data) => sent.push(data) };
+  session.mode = 'remote';
+  session.handle(atv.decode(atv.imeFocus(5, 9)));
+  session.handle(atv.decode(atv.textEdit('stale', 1, 1)));
+  session.handle(atv.decode(atv.imeShow(40)));
+  session.text('hi');
+  assert.equal(hex(sent[0].subarray(4)), hex(atv.textEdit('hi', 5, 40)));
+  const link = atv.decode(atv.appLink('https://example.com/show'));
+  assert.equal(Buffer.from(atv.decode(link[90])[1]).toString(), 'https://example.com/show');
+  assert.throws(() => atv.appLink('  '), /empty/);
+});
+
 test('a certificate carries the key it was signed with', async () => {
   const id = await atv.createIdentity({ bits: 512, name: 'Test' });
   assert.match(id.cert, /BEGIN CERTIFICATE/);
