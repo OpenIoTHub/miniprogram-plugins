@@ -308,11 +308,11 @@ export async function copiedLibraries(directory) {
 }
 
 /**
- * Loads a module of a library the way a mini program does (CommonJS, relative
- * requires inside libs/) for tests and tools. `path` is relative to libs/,
- * such as `net/index.js`; `globals` become globals of the module (`wx`).
+ * One mini-program context. Relative requires share its module cache, so a
+ * test can reach the same module a protocol required. `globals` become
+ * globals of the module (`wx`).
  */
-export function requireLibrary(path, globals = {}, root = libsRoot) {
+export function openLibraries(globals = {}, root = libsRoot) {
   const cache = new Map();
   const context = vm.createContext({
     console,
@@ -342,7 +342,16 @@ export function requireLibrary(path, globals = {}, root = libsRoot) {
     });
     return module.exports;
   }
-  return load(resolve(root, path));
+  return (path) => load(resolve(root, path));
+}
+
+/**
+ * Loads a module of a library the way a mini program does (CommonJS, relative
+ * requires inside libs/) for tests and tools. `path` is relative to libs/,
+ * such as `net/index.js`.
+ */
+export function requireLibrary(path, globals = {}, root = libsRoot) {
+  return openLibraries(globals, root)(path);
 }
 
 async function main(argv) {

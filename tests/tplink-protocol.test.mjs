@@ -8,11 +8,12 @@ import { readFileSync } from 'node:fs';
 import { createHash, createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { test } from 'node:test';
 
-import { requireLibrary } from '../tools/lib/libs.mjs';
+import { openLibraries, requireLibrary } from '../tools/lib/libs.mjs';
 
-const tplink = requireLibrary('protocols/tplink/index.js');
+const load = openLibraries();
+const tplink = load('protocols/tplink/index.js');
 const entities = requireLibrary('entities/index.js');
-const random = requireLibrary('crypto/random.js');
+const random = load('crypto/random.js');
 const { xor, discovery, klap, rsa, iot, smart, passthrough } = tplink;
 const hex = (data) => Buffer.from(data).toString('hex');
 const plain = (value) => JSON.parse(JSON.stringify(value));
@@ -172,7 +173,7 @@ function fakeLink(devices) {
         onError: (fn) => (handlers.error = fn),
         write(data) {
           const answer = device.tcp(port, new Uint8Array(data));
-          if (answer) setTimeout(() => handlers.message && handlers.message({ data: Uint8Array.from(answer).buffer }), 1);
+          if (answer) setTimeout(() => handlers.message && handlers.message({ message: Uint8Array.from(answer).buffer }), 1);
         },
         close() {
           setTimeout(() => handlers.close && handlers.close({}), 0);
