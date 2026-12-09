@@ -1,0 +1,6 @@
+{
+  "name": "midea",
+  "version": "1.0.0",
+  "description": "Midea appliances on the local network: the UDP 6445 and 20086 discovery broadcast, the 5a5a packets with AES-ECB, the protocol 3 handshake and AES-256-CBC frames with a token and key the user enters, AA frames, and the air conditioner and dehumidifier with their Home Assistant entities.",
+  "requires": ["bytes", "crypto", "net"]
+}

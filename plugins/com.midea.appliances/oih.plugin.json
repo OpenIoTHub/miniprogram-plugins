@@ -1,0 +1,39 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.midea.appliances",
+  "version": "0.1.0",
+  "name": "Midea",
+  "description": {
+    "en": "Controls Midea air conditioners and dehumidifiers on the local network or behind a gateway: modes, target temperature or humidity, fan speed, swing, presets, child lock and the room sensors. Finds them with the Midea discovery broadcast on UDP 6445 and 20086. Older appliances (protocol 2) work as they are; newer ones (protocol 3) need the token and key of the appliance, which you enter once (there is no Midea cloud login). Written after the Home Assistant integration \"midea\".",
+    "zh": "控制局域网里或网关后面的美的空调与除湿机：模式、目标温度或湿度、风速、摆风、预设、童锁与室内传感器。用 UDP 6445 与 20086 的美的发现广播找到设备。旧家电（协议 2）直接可用；新家电（协议 3）需要家电的 token 与 key，填写一次即可（不登录美的云）。参照 Home Assistant 集成「midea」编写。"
+  },
+  "author": {
+    "name": "OpenIoTHub"
+  },
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "broadcast": [
+      {
+        "port": 6445,
+        "payload": "5a5a0111480092000000000000000000000000000000000000000000000000000000000000000000007f75bd6b3e4f8b762e849c6e578d6590036e9d4342a50f1f569eb8ec918e92e5"
+      },
+      {
+        "port": 20086,
+        "payload": "5a5a0111480092000000000000000000000000000000000000000000000000000000000000000000007f75bd6b3e4f8b762e849c6e578d6590036e9d4342a50f1f569eb8ec918e92e5"
+      }
+    ],
+    "openWith": {
+      "ports": [6444],
+      "protocols": ["tcp"]
+    }
+  },
+  "requires": {
+    "host": ["link"]
+  },
+  "permissions": {
+    "network": ["tcp", "datagram"]
+  }
+}
