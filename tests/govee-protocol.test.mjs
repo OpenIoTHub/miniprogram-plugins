@@ -40,10 +40,10 @@ test('messages and answers', () => {
 test('turn_on plans', () => {
   const off = { on: false, brightness: 100, rgb: [255, 255, 255], kelvin: 0 };
   const plan = protocol.turnOnOf({ brightness: 255, hs_color: [120, 100] }, off);
-  assert.deepEqual(plan.messages.map((message) => JSON.parse(text(message)).msg.cmd), ['turn', 'brightness', 'colorwc']);
+  assert.deepEqual(plain(plan.messages.map((message) => JSON.parse(text(message)).msg.cmd)), ['turn', 'brightness', 'colorwc']);
   assert.deepEqual(plain(plan.state.rgb), [0, 255, 0]);
   const warm = protocol.turnOnOf({ color_temp_kelvin: 2700 }, { ...off, on: true });
-  assert.deepEqual(warm.messages.map((message) => JSON.parse(text(message)).msg.cmd), ['colorwc']);
+  assert.deepEqual(plain(warm.messages.map((message) => JSON.parse(text(message)).msg.cmd)), ['colorwc']);
   assert.equal(warm.state.kelvin, 2700);
 });
 

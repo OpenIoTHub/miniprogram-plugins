@@ -450,26 +450,26 @@ test('framing: lines, delimiters, length fields and varints across chunks', () =
   const { net } = load();
   const { framing } = net;
   const lines = framing.lines();
-  assert.deepEqual(lines.push('{"id":1}\r\n{"id"'), ['{"id":1}']);
-  assert.deepEqual(lines.push(':2}\n\n'), ['{"id":2}', '']);
+  assert.deepEqual(plain(lines.push('{"id":1}\r\n{"id"')), ['{"id":1}']);
+  assert.deepEqual(plain(lines.push(':2}\n\n')), ['{"id":2}', '']);
   const skipping = framing.lines({ skipEmpty: true });
-  assert.deepEqual(skipping.push('a\n\nb\n'), ['a', 'b']);
+  assert.deepEqual(plain(skipping.push('a\n\nb\n')), ['a', 'b']);
 
   const zero = framing.delimited([0]);
-  assert.deepEqual(zero.push([1, 2, 0, 3]).map((m) => [...m]), [[1, 2]]);
+  assert.deepEqual(plain(zero.push([1, 2, 0, 3]).map((m) => [...m])), [[1, 2]]);
   assert.equal(zero.pending(), 1);
 
   const length = framing.lengthPrefixed({ size: 2, payload: true });
-  assert.deepEqual(length.push([0, 3, 0x61]).map((m) => [...m]), []);
-  assert.deepEqual(length.push([0x62, 0x63, 0, 1, 0x64]).map((m) => [...m]), [[0x61, 0x62, 0x63], [0x64]]);
+  assert.deepEqual(plain(length.push([0, 3, 0x61]).map((m) => [...m])), []);
+  assert.deepEqual(plain(length.push([0x62, 0x63, 0, 1, 0x64]).map((m) => [...m])), [[0x61, 0x62, 0x63], [0x64]]);
 
   const inclusive = framing.lengthPrefixed({ size: 2, littleEndian: true, offset: 1, inclusive: true });
-  assert.deepEqual(inclusive.push([0xaa, 5, 0, 1, 2, 0xbb]).map((m) => [...m]), [[0xaa, 5, 0, 1, 2]]);
+  assert.deepEqual(plain(inclusive.push([0xaa, 5, 0, 1, 2, 0xbb]).map((m) => [...m])), [[0xaa, 5, 0, 1, 2]]);
 
   // MQTT: PUBLISH 0x30, remaining length 130 as the varint 0x82 0x01.
   const mqtt = framing.varintPrefixed({ offset: 1, maxBytes: 4 });
   const packet = [0x30, 0x82, 0x01, ...new Array(130).fill(7)];
-  assert.deepEqual(mqtt.push(packet.slice(0, 2)), []);
+  assert.deepEqual(plain(mqtt.push(packet.slice(0, 2))), []);
   const [whole] = mqtt.push(packet.slice(2));
   assert.equal(whole.length, 133);
 

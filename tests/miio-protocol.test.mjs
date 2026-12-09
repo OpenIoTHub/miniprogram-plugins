@@ -11,6 +11,9 @@ import { requireLibrary } from '../tools/lib/libs.mjs';
 const miio = requireLibrary('protocols/miio/index.js');
 const entities = requireLibrary('entities/index.js');
 const tick = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms));
+// The library runs in its own vm context. deepStrictEqual rejects those
+// objects when only the prototype differs, so compare a host copy.
+const plain = (value) => JSON.parse(JSON.stringify(value));
 
 const TOKEN = '00112233445566778899aabbccddeeff';
 const md5 = (...parts) => createHash('md5').update(Buffer.concat(parts.map((part) => Buffer.from(part)))).digest();
@@ -100,7 +103,7 @@ test('packets match the reference and decode both ways', () => {
   const decoded = miio.packet.decode(TOKEN, new Uint8Array(theirs));
   assert.equal(decoded.header.deviceId, 0x0123abcd);
   assert.equal(decoded.header.stamp, 1001);
-  assert.deepEqual(miio.packet.parseJson(decoded.data), { id: 7, method: 'miIO.info', params: [] });
+  assert.deepEqual(plain(miio.packet.parseJson(decoded.data)), { id: 7, method: 'miIO.info', params: [] });
   assert.throws(() => miio.packet.decode('ffeeddccbbaa99887766554433221100', new Uint8Array(theirs)), { code: 'checksum' });
 });
 
@@ -119,9 +122,9 @@ test('the hello and its answer', () => {
 
 test('parseJson repairs what firmwares write', () => {
   const bytes = (text) => new TextEncoder().encode(text);
-  assert.deepEqual(miio.packet.parseJson(bytes('{"id":1,"result":["ok"]}\u0000\u0000')), { id: 1, result: ['ok'] });
-  assert.deepEqual(miio.packet.parseJson(bytes('{"id":1,"result":{"a":,"b":2}}')), { id: 1, result: { a: null, b: 2 } });
-  assert.deepEqual(miio.packet.parseJson(bytes('{"id":1,,"result":1}')), { id: 1, result: 1 });
+  assert.deepEqual(plain(miio.packet.parseJson(bytes('{"id":1,"result":["ok"]}\u0000\u0000'))), { id: 1, result: ['ok'] });
+  assert.deepEqual(plain(miio.packet.parseJson(bytes('{"id":1,"result":{"a":,"b":2}}'))), { id: 1, result: { a: null, b: 2 } });
+  assert.deepEqual(plain(miio.packet.parseJson(bytes('{"id":1,,"result":1}'))), { id: 1, result: 1 });
   assert.throws(() => miio.packet.parseJson(bytes('nope')), { code: 'protocol' });
 });
 
@@ -190,15 +193,15 @@ test('MIoT properties and actions', async () => {
   assert.equal(values.errors['9-9'], -4003);
   await client.setProperties([{ siid: 2, piid: 1, value: false }]);
   assert.equal(state['2-1'], false);
-  assert.deepEqual(await client.action(3, 1, []), []);
-  assert.deepEqual(device.requests.at(-1).params, { did: 'call-3-1', siid: 3, aiid: 1, in: [] });
+  assert.deepEqual(plain(await client.action(3, 1, [])), []);
+  assert.deepEqual(plain(device.requests.at(-1).params), { did: 'call-3-1', siid: 3, aiid: 1, in: [] });
 });
 
 test('discovery by broadcast, one entry per device', async () => {
   const link = fakeLink({ '192.168.1.20': simulated(() => null), '192.168.1.21': simulated(() => null, { id: 99, exposed: true }) });
   const udp = await miio.open(link);
   const found = await miio.discover(udp, { timeout: 1500 });
-  assert.deepEqual(found.map((device) => device.host).sort(), ['192.168.1.20', '192.168.1.21']);
+  assert.deepEqual(plain(found.map((device) => device.host).sort()), ['192.168.1.20', '192.168.1.21']);
   assert.equal(found.find((device) => device.deviceId === 99).token, TOKEN);
   assert.equal(link.sent[0].host, '255.255.255.255');
 });
