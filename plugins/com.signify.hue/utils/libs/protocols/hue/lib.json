@@ -1,0 +1,6 @@
+{
+  "name": "hue",
+  "version": "1.0.0",
+  "description": "Philips Hue: press the bridge button to create an application key, then CLIP v2 over HTTPS for lights. The bridge certificate is self-signed, so the link's TLS is insecure. Event streams are not included; the hub polls.",
+  "requires": ["bytes", "net", "entities"]
+}
