@@ -45,6 +45,34 @@ test('network parameters place the channel, pan and mask', () => {
   assert.deepEqual(Array.from(ezsp.networkInit()), [0, 0]);
 });
 
+test('the exported network key and the network parameters', () => {
+  const context = ezsp.exportNetworkKey();
+  assert.equal(context.length, 18);
+  assert.equal(context[0], ezsp.KEY_NETWORK);
+  assert.equal(context[1], 0);
+  const key = new Uint8Array(20);
+  key.set([0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x01], 4);
+  assert.equal(ezsp.keyOf(key).status, 0);
+  assert.equal(ezsp.keyOf(key).key, '112233445566778899aabbccddeeff01');
+  const params = new Uint8Array(25);
+  params[4] = 1;
+  params.set([8, 7, 6, 5, 4, 3, 2, 1], 5);
+  params[13] = 0x34;
+  params[14] = 0x12;
+  params[16] = 15;
+  const network = ezsp.networkOf(params);
+  assert.equal(network.panId, 0x1234);
+  assert.equal(network.channel, 15);
+  assert.equal(network.extendedPanId, '0807060504030201');
+  const info = new Uint8Array(12);
+  info[4] = 1;
+  info[6] = 3;
+  info[8] = 0x78;
+  info[9] = 0x56;
+  assert.equal(ezsp.networkKeyInfo(info).sequence, 3);
+  assert.equal(ezsp.networkKeyInfo(info).frameCounter, 0x5678);
+});
+
 test('after the version reply, commands use the extended header', () => {
   const ncp = ezsp.createController();
   const host = ezsp.createController();
