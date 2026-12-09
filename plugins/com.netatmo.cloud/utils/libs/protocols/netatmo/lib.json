@@ -1,6 +1,6 @@
 {
   "name": "netatmo",
-  "version": "1.0.0",
-  "description": "Netatmo thermostats, valves and weather stations through the Netatmo Connect API of the user's own app: OAuth 2.0 sign-in, rotating tokens, homes, rooms and stations as climate and sensor entities.",
+  "version": "1.1.0",
+  "description": "Netatmo thermostats, valves, weather stations, Home Coaches, cameras, doorbells, alarms and Legrand / BTicino lights, switches, shutters and fans through the Netatmo Connect API of the user's own app: OAuth 2.0 sign-in, rotating tokens, homes and modules as climate, sensor, switch, light, cover, fan, select and binary sensor entities, plus camera snapshots.",
   "requires": ["cloud", "entities"]
 }

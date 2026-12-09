@@ -43,6 +43,13 @@
       </view>
     </view>
     <text wx:if="{{status}}" class="muted status">{{status}}</text>
+    <view wx:if="{{shots.length > 0}}" class="card">
+      <text class="title">{{t.snapshot}}</text>
+      <view wx:for="{{shots}}" wx:key="id" class="shot">
+        <text class="muted">{{item.name}}</text>
+        <image class="shot-image" src="{{item.src}}" mode="widthFix" />
+      </view>
+    </view>
     <entity-list wx:if="{{mode === 'devices' || mode === 'device'}}" groups="{{groups}}" locale="{{locale}}" empty="{{mode === 'devices' ? empty : ''}}" bindcall="onEntityCall"></entity-list>
   </block>
 </view>

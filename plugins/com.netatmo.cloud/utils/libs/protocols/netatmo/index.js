@@ -1,8 +1,10 @@
-// libs/protocols/netatmo: Netatmo thermostats, valves and weather stations
-// through the Netatmo Connect API, signed in with the user's own Netatmo app
-// (api.js). A hub keeps the rooms and stations it is given as entities of a
-// libs/entities store (devices.js), reads each home's status and the
-// stations on a schedule, and sends climate calls as setpoints or home modes.
+// libs/protocols/netatmo: Netatmo thermostats, valves, weather stations, Home
+// Coaches, cameras, doorbells, alarms and Legrand / BTicino modules through
+// the Netatmo Connect API, signed in with the user's own Netatmo app
+// (api.js). A hub keeps the items it is given as entities of a libs/entities
+// store (devices.js), reads each home's status, the stations, the coaches
+// and the alarm events on a schedule, and sends calls as setpoints, home
+// modes or module changes.
 //
 //   var netatmo = require('../../utils/libs/protocols/netatmo/index.js');
 //   netatmo.login(link, http, { clientId: id, clientSecret: secret, redirect: address })
@@ -47,6 +49,14 @@ function Hub(options) {
   });
 }
 
+/** Where an item's status comes from: a home, one station, one coach, or a home's events. */
+Hub.prototype.read = function (item) {
+  if (item.kind === 'station') return this.stationOf(item);
+  if (item.kind === 'coach') return this.coachOf(item);
+  if (item.kind === 'smoke' || item.kind === 'co') return this.api.events(item.home, item.module);
+  return this.api.homeStatus(item.home);
+};
+
 /** Adds an item of api.list() and resolves with { id, itemId, entities } once its status is in. */
 Hub.prototype.add = function (item) {
   var self = this;
@@ -54,8 +64,7 @@ Hub.prototype.add = function (item) {
   if (existing) return Promise.resolve(existing.info());
   var device = new Device(this, item);
   this.devices[device.id] = device;
-  var read = item.kind === 'room' ? this.api.homeStatus(item.home) : this.stationOf(item);
-  return read
+  return this.read(item)
     .then(function (status) {
       if (self.closed) throw CloudError('closed', 'the hub is closed');
       if (self.devices[device.id] !== device) return device.info();
@@ -77,6 +86,13 @@ Hub.prototype.stationOf = function (item) {
   });
 };
 
+Hub.prototype.coachOf = function (item) {
+  return this.api.homeCoaches(item.coach).then(function (coaches) {
+    for (var i = 0; i < coaches.length; i++) if (coaches[i]._id === item.coach) return coaches[i];
+    throw CloudError('not_found', 'Netatmo no longer lists this Home Coach');
+  });
+};
+
 Hub.prototype.byItemId = function (itemId) {
   var ids = Object.keys(this.devices);
   for (var i = 0; i < ids.length; i++) if (this.devices[ids[i]].item.id === itemId) return this.devices[ids[i]];
@@ -90,7 +106,10 @@ Hub.prototype.remove = function (itemId) {
   this.store.removeDevice(device.id);
 };
 
-/** Reads each home with rooms here once and all stations in one request. */
+/** The kinds whose status is the home of api.homeStatus(). */
+var HOME_KINDS = ['room', 'camera', 'door', 'siren', 'light', 'switch', 'cover', 'fan'];
+
+/** Reads each home once, the stations once, the coaches once and each alarmed home's events once. */
 Hub.prototype.refresh = function () {
   var self = this;
   var list = Object.keys(this.devices).map(function (id) {
@@ -98,27 +117,56 @@ Hub.prototype.refresh = function () {
   });
   if (list.length === 0) return Promise.resolve();
   var homes = [];
+  var alarmed = [];
   var stations = false;
+  var coaches = false;
   list.forEach(function (device) {
-    if (device.item.kind === 'room' && homes.indexOf(device.item.home) < 0) homes.push(device.item.home);
-    if (device.item.kind === 'station') stations = true;
+    var item = device.item;
+    if (HOME_KINDS.indexOf(item.kind) >= 0 && homes.indexOf(item.home) < 0) homes.push(item.home);
+    if ((item.kind === 'smoke' || item.kind === 'co') && alarmed.indexOf(item.home) < 0) alarmed.push(item.home);
+    if (item.kind === 'station') stations = true;
+    if (item.kind === 'coach') coaches = true;
   });
+  function matches(device, kind, key, status) {
+    if (device.item.kind !== kind) return false;
+    return device.item[key[0]] === key[1];
+  }
   function each(kind, key, status) {
     Object.keys(self.devices).forEach(function (id) {
       var device = self.devices[id];
-      if (device.item.kind === kind && device.item[key[0]] === key[1]) device.apply(status);
+      if (matches(device, kind, key, status)) device.apply(status);
     });
   }
   var reads = homes.map(function (home) {
     return self.api.homeStatus(home).then(function (status) {
-      each('room', ['home', home], status);
+      HOME_KINDS.forEach(function (kind) {
+        each(kind, ['home', home], status);
+      });
     });
+  });
+  alarmed.forEach(function (home) {
+    reads.push(
+      self.api.events(home).then(function (events) {
+        ['smoke', 'co'].forEach(function (kind) {
+          each(kind, ['home', home], events);
+        });
+      })
+    );
   });
   if (stations) {
     reads.push(
       self.api.stations().then(function (found) {
         found.forEach(function (station) {
           each('station', ['station', station._id], station);
+        });
+      })
+    );
+  }
+  if (coaches) {
+    reads.push(
+      self.api.homeCoaches().then(function (found) {
+        found.forEach(function (coach) {
+          each('coach', ['coach', coach._id], coach);
         });
       })
     );
@@ -200,13 +248,16 @@ Device.prototype.apply = function (status) {
   }
 };
 
-/** Sends the setpoint or home mode of a call, then reads the home after `settle` ms. */
+/** Sends the setpoint, home mode or module change of a call, then reads again after `settle` ms. */
 Device.prototype.carryOut = function (call) {
   var self = this;
-  var command = this.item.kind === 'room' ? devices.commandOf(this.item, call) : null;
+  var command = devices.commandOf(this.item, call);
   if (!command) throw CloudError('unsupported', call.domain + '.' + call.service + ' is not supported by Netatmo');
   var api = this.hub.api;
-  var sent = command.home ? api.setThermMode(this.item.home, command.home) : api.setRoomThermpoint(this.item.home, this.item.room, command.room, command.temp);
+  var sent;
+  if (command.home) sent = api.setThermMode(this.item.home, command.home);
+  else if (command.module) sent = api.setState(this.item.home, [command.module]);
+  else sent = api.setRoomThermpoint(this.item.home, this.item.room, command.room, command.temp);
   return sent.then(function () {
     self.hub.later();
     return null;

@@ -42,13 +42,26 @@ const texts = {
     en: 'This device belongs to a Netatmo account that is not signed in here. Sign in again.',
     zh: '这台设备所属的 Netatmo 账号不在这里，请重新登录。',
   },
-  gone: { en: 'Netatmo no longer lists this room or station.', zh: 'Netatmo 里已经没有这个房间或气象站。' },
-  devices: { en: 'Rooms and weather stations', zh: '房间和气象站' },
+  gone: { en: 'Netatmo no longer lists this.', zh: 'Netatmo 里已经没有这个了。' },
+  devices: { en: 'Netatmo devices', zh: 'Netatmo 设备' },
   loading: { en: 'Loading…', zh: '正在读取…' },
-  none: { en: 'No rooms with a thermostat or valves, and no weather stations.', zh: '没有装温控器或阀门的房间，也没有气象站。' },
+  none: { en: 'This account has nothing this mini program shows.', zh: '这个账号里没有这个小程序能显示的设备。' },
   thermostat: { en: 'Thermostat', zh: '温控器' },
   valves: { en: 'Radiator valves', zh: '散热器阀门' },
   station: { en: 'Weather station', zh: '气象站' },
+  coach: { en: 'Home Coach', zh: '空气质量监测' },
+  camera: { en: 'Camera', zh: '摄像头' },
+  doorbell: { en: 'Doorbell', zh: '门铃' },
+  door: { en: 'Door tag', zh: '门磁' },
+  siren: { en: 'Siren', zh: '警报器' },
+  smoke: { en: 'Smoke alarm', zh: '烟雾报警器' },
+  co: { en: 'CO alarm', zh: '一氧化碳报警器' },
+  light: { en: 'Light', zh: '灯' },
+  switch: { en: 'Switch', zh: '开关' },
+  cover: { en: 'Shutter', zh: '卷帘' },
+  fan: { en: 'Fan', zh: '风扇' },
+  snapshot: { en: 'Latest picture', zh: '最近的画面' },
+  noPicture: { en: 'No picture yet.', zh: '还没有画面。' },
   show: { en: 'Show', zh: '显示' },
   hide: { en: 'Hide', zh: '隐藏' },
   remember: { en: 'Add to my devices', zh: '添加到我的设备' },
@@ -56,7 +69,7 @@ const texts = {
   added: { en: 'Added to my devices', zh: '已添加到我的设备' },
   change: { en: 'Change account', zh: '更换账号' },
   forget: { en: 'Sign out', zh: '退出登录' },
-  empty: { en: 'Tap Show on a room or station to see it here.', zh: '点房间或气象站的「显示」在这里查看。' },
+  empty: { en: 'Tap Show on a device to see it here.', zh: '点设备的「显示」在这里查看。' },
 };
 const t = (key, values = {}) =>
   oih.localize(texts[key]).replace(/\{(\w+)\}/g, (match, name) => (values[name] === undefined ? match : String(values[name])));
@@ -84,6 +97,7 @@ Page({
     items: [],
     groups: [],
     empty: '',
+    shots: [],
   },
 
   onLoad(query) {
@@ -130,6 +144,7 @@ Page({
     this.store.listDevices().forEach((device) => this.store.removeDevice(device.deviceId));
     this.list = null;
     this.shown = {};
+    this.shots = {};
     this.api = netatmo.api(this.client, {
       clientId: stored.clientId,
       clientSecret: stored.clientSecret,
@@ -163,8 +178,10 @@ Page({
         this.setData({ status: t('gone') });
         return;
       }
+      this.shown[item.id] = true;
       await this.hub.add(item);
       this.setData({ status: '' });
+      await this.pictures([item]);
     } catch (error) {
       this.failed(error);
     }
@@ -188,8 +205,14 @@ Page({
     return ids;
   },
 
+  kindOf(item) {
+    if (item.kind === 'room') return item.valves ? t('valves') : t('thermostat');
+    if (item.kind === 'camera' && !item.hls) return t('doorbell');
+    return t(item.kind);
+  },
+
   itemOf(item, saved) {
-    const kind = item.kind === 'station' ? t('station') : item.valves ? t('valves') : t('thermostat');
+    const kind = this.kindOf(item);
     return { id: item.id, name: item.name, detail: item.place ? `${item.place} · ${kind}` : kind, saved: !!saved[item.id], shown: !!this.shown[item.id] };
   },
 
@@ -304,11 +327,14 @@ Page({
     if (!item || !this.hub) return;
     if (this.shown[item.id]) {
       delete this.shown[item.id];
+      delete this.shots[item.id];
       this.hub.remove(item.id);
+      this.showShots();
     } else {
       this.shown[item.id] = true;
       try {
         await this.hub.add(item);
+        await this.pictures([item]);
       } catch (error) {
         delete this.shown[item.id];
         this.failed(error);
@@ -317,10 +343,50 @@ Page({
     this.refreshItems();
   },
 
+  /** The latest picture of the cameras that are shown, as data URLs. */
+  async pictures(items) {
+    const cameras = items.filter((item) => item.kind === 'camera' && this.shown[item.id]);
+    const events = {};
+    for (const item of cameras) {
+      try {
+        const bytes = await this.pictureOf(item, events);
+        if (bytes) this.shots[item.id] = { name: item.name, src: `data:image/jpeg;base64,${bytesToBase64(bytes)}` };
+      } catch (error) {
+        this.failed(error);
+      }
+    }
+    if (cameras.length > 0) this.showShots();
+  },
+
+  /** A camera's live snapshot, or the picture of its latest event when it has no live address. */
+  async pictureOf(item, events) {
+    const home = await this.api.homeStatus(item.home);
+    const live = netatmo.devices.snapshotOf(item, home);
+    if (live) return this.api.picture(live);
+    if (!events[item.home]) events[item.home] = await this.api.events(item.home).catch(() => []);
+    const picture = (netatmo.devices.latestEvent(events[item.home], item.module) || {}).picture;
+    if (!picture) return null;
+    if (picture.url) return this.api.picture(picture.url);
+    if (picture.id) return this.api.cameraPicture(picture.id, picture.key);
+    return null;
+  },
+
+  showShots() {
+    this.setData({ shots: Object.keys(this.shots).map((id) => ({ id, ...this.shots[id] })) });
+  },
+
+  hintsOf(item) {
+    const hints = { account: this.label, id: item.id, kind: item.kind };
+    if (item.kind === 'room') return { ...hints, home: item.home, room: item.room };
+    if (item.kind === 'station') return { ...hints, station: item.station };
+    if (item.kind === 'coach') return { ...hints, coach: item.coach };
+    return { ...hints, home: item.home, module: item.module };
+  },
+
   async onRemember(event) {
     const item = this.itemById(event.currentTarget.dataset.id);
     if (!item) return;
-    const hints = item.kind === 'room' ? { account: this.label, id: item.id, kind: 'room', home: item.home, room: item.room } : { account: this.label, id: item.id, kind: 'station', station: item.station };
+    const hints = this.hintsOf(item);
     try {
       const saved = await records.remember(this.link, { name: item.name, room: item.kind === 'room' ? item.name : undefined, hints, keys: [['id']] });
       if (saved.added) oih.ui.toast(t('added'));
@@ -334,3 +400,16 @@ Page({
     entities.handleCall(this.store, event).catch((error) => oih.ui.toast(describe(error), { error: true }));
   },
 });
+
+/** Bytes as base64, for a picture shown as a data URL. */
+function bytesToBase64(data) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  let out = '';
+  for (let i = 0; i < data.length; i += 3) {
+    const a = data[i];
+    const b = i + 1 < data.length ? data[i + 1] : 0;
+    const c = i + 2 < data.length ? data[i + 2] : 0;
+    out += alphabet[a >> 2] + alphabet[((a & 3) << 4) | (b >> 4)] + (i + 1 < data.length ? alphabet[((b & 15) << 2) | (c >> 6)] : '=') + (i + 2 < data.length ? alphabet[c & 63] : '=');
+  }
+  return out;
+}

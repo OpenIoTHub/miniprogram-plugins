@@ -1,9 +1,10 @@
 // The Netatmo Connect API with the user's own Netatmo app: OAuth 2.0 sign-in
 // in the system browser (libs/cloud oauth2), tokens refreshed three hours at
 // most after they were issued and written back every time (Netatmo renews
-// the refresh token on each refresh), and the Energy and Weather endpoints.
-// Answers are { body, status: "ok" }; errors { error: { code, message } },
-// with HTTP 403 and code 2 or 3 for an invalid or expired access token.
+// the refresh token on each refresh), and the Energy, Weather and Security
+// endpoints. Answers are { body, status: "ok" }; errors
+// { error: { code, message } }, with HTTP 403 and code 2 or 3 for an invalid
+// or expired access token.
 
 'use strict';
 
@@ -15,7 +16,33 @@ var CloudError = cloud.CloudError;
 var AUTHORIZE_URL = 'https://api.netatmo.com/oauth2/authorize';
 var TOKEN_URL = 'https://api.netatmo.com/oauth2/token';
 var API = 'https://api.netatmo.com/api';
-var SCOPES = ['read_station', 'read_thermostat', 'write_thermostat'];
+// Weather and heating, then security (cameras, doorbell, presence, smoke and
+// CO alarms) and the Legrand / BTicino control modules (lights, switches,
+// shutters, fans), then the Healthy Home Coach.
+var SCOPES = [
+  'read_station',
+  'read_thermostat',
+  'write_thermostat',
+  'read_camera',
+  'write_camera',
+  'read_presence',
+  'write_presence',
+  'read_smokedetector',
+  'read_carbonmonoxidedetector',
+  'read_magellan',
+  'write_magellan',
+  'read_bubendorff',
+  'write_bubendorff',
+  'read_smarther',
+  'write_smarther',
+  'read_mhs1',
+  'write_mhs1',
+  'read_mx',
+  'write_mx',
+  'read_bfi',
+  'write_bfi',
+  'read_homecoach',
+];
 
 /** Codes of an invalid (2) or expired (3) access token: refresh and send again once. */
 var TOKEN_CODES = [2, 3];
@@ -55,12 +82,14 @@ function Api(http, options) {
   });
 }
 
-/** Resolves with `body` of an answer; `params` go in the query (GET) or the form (POST). */
-Api.prototype.call = function (method, path, params) {
+/** Resolves with `body` of an answer; `params` go in the query (GET) or the form (POST). `options.json` sends a JSON body instead. */
+Api.prototype.call = function (method, path, params, options) {
   var self = this;
+  var settings = options || {};
   function attempt(renew) {
     var request = { method: method, url: API + path };
-    if (method === 'GET') request.query = params || {};
+    if (settings.json !== undefined) request.json = settings.json;
+    else if (method === 'GET') request.query = params || {};
     else request.form = params || {};
     var ready = renew ? self.session.refresh() : Promise.resolve();
     return ready
@@ -111,6 +140,82 @@ Api.prototype.setThermMode = function (homeId, mode) {
   return this.call('POST', '/setthermmode', { home_id: homeId, mode: mode });
 };
 
+/**
+ * Changes modules of a home (POST /setstate): lights, switches, shutters,
+ * fans, camera monitoring and the Presence floodlight. `changes` is
+ * { id, …fields } per module, as Netatmo documents them.
+ */
+Api.prototype.setState = function (homeId, changes) {
+  return this.call('POST', '/setstate', null, {
+    json: { home: { id: homeId, modules: changes } },
+  });
+};
+
+/** The Healthy Home Coaches and their last measures (GET /gethomecoachsdata). */
+Api.prototype.homeCoaches = function (deviceId) {
+  var query = {};
+  if (deviceId) query.device_id = deviceId;
+  return this.call('GET', '/gethomecoachsdata', query).then(function (body) {
+    return body.devices || [];
+  });
+};
+
+/** The recent events of a home (GET /getevents): cameras, smoke and CO alarms. */
+Api.prototype.events = function (homeId, deviceId, size) {
+  var query = { home_id: homeId };
+  if (deviceId) query.device_id = deviceId;
+  if (size) query.size = size;
+  return this.call('GET', '/getevents', query).then(function (body) {
+    var home = body.home || {};
+    return home.events || [];
+  });
+};
+
+/**
+ * One event picture (GET /getcamerapicture), as bytes. `image` is the id of
+ * the event and `key` its snapshot or vignette id, as getevents reports them.
+ */
+Api.prototype.cameraPicture = function (imageId, key) {
+  return this.bytes('GET', '/getcamerapicture', { image_id: imageId, key: key });
+};
+
+/**
+ * Bytes from an address that is not the API: a camera's vpn_url snapshot or
+ * an event picture hosted by Netatmo. Only https addresses of netatmo.net
+ * are fetched; anything else resolves with null.
+ */
+Api.prototype.picture = function (url) {
+  var target = typeof url === 'string' ? url : '';
+  var match = /^https:\/\/([^/]+\.netatmo\.net)(\/[^?#]*)/.exec(target);
+  if (!match) return Promise.resolve(null);
+  return this.bytes('GET', match[2], null, 'https://' + match[1]);
+};
+
+/** Resolves with the raw bytes of an answer; null when there are none. */
+Api.prototype.bytes = function (method, path, params, base) {
+  var self = this;
+  function attempt(renew) {
+    var ready = renew ? self.session.refresh() : Promise.resolve();
+    return ready
+      .then(function () {
+        return self.session.request({ method: method, url: (base || API) + path, query: params || {}, headers: { Accept: 'image/jpeg' } });
+      })
+      .then(function (answer) {
+        if (answer.ok) return answer.body && answer.body.length > 0 ? answer.body : null;
+        var value = null;
+        try {
+          value = answer.json();
+        } catch (error) {
+          value = null;
+        }
+        var code = value && value.error && typeof value.error === 'object' ? Number(value.error.code) : null;
+        if (!renew && TOKEN_CODES.indexOf(code) >= 0) return attempt(true);
+        throw errorOf(answer, value);
+      });
+  }
+  return attempt(false);
+};
+
 /** The weather stations with their modules and last measures (GET /getstationsdata). */
 Api.prototype.stations = function (deviceId) {
   var query = { get_favorites: 'false' };
@@ -128,12 +233,14 @@ function orNone(read) {
   });
 }
 
-/** The rooms that heat and the weather stations of the account, as devices.itemsOf(). */
+/** The rooms, modules, weather stations and Home Coaches of the account, as devices.itemsOf(). */
 Api.prototype.list = function () {
   var self = this;
   return orNone(this.homes()).then(function (homes) {
     return orNone(self.stations()).then(function (stations) {
-      return devices.itemsOf(homes, stations);
+      return orNone(self.homeCoaches()).then(function (coaches) {
+        return devices.itemsOf(homes, stations, coaches);
+      });
     });
   });
 };

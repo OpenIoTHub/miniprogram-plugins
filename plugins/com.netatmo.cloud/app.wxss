@@ -94,3 +94,13 @@ page {
   font-size: 13px;
   word-break: break-all;
 }
+
+.shot {
+  margin-top: 8px;
+}
+
+.shot-image {
+  width: 100%;
+  margin-top: 4px;
+  border-radius: 8px;
+}

@@ -34,7 +34,7 @@ function open(link, context = SETUP) {
 async function setup(t, { browser: browserOptions, server: serverOptions, ...linkOptions } = {}) {
   const server = await netatmoServer(t, serverOptions);
   const browser = netatmoBrowser(server, browserOptions);
-  const link = cloudLink({ servers: { [HOST]: server.port }, authorize: browser.authorize, ...linkOptions });
+  const link = cloudLink({ servers: { [HOST]: server.port, 'prodvpn-eu-2.netatmo.net': server.port }, authorize: browser.authorize, ...linkOptions });
   return { server, browser, link };
 }
 
@@ -58,23 +58,30 @@ test('setup launch: signs in in the browser, keeps the account, lists rooms and 
   page.onInput(input('clientId', ` ${CLIENT_ID} `));
   page.onInput(input('clientSecret', CLIENT_SECRET));
   await page.onSignIn();
-  await until(() => page.data.mode === 'devices' && page.data.items.length === 3, 'the list');
+  await until(() => page.data.mode === 'devices' && page.data.items.length === 15, 'the list');
   assert.equal(browser.asked[0].redirect, REDIRECT, 'the app listens on the loopback redirect');
   assert.ok(new URL(browser.asked[0].url).searchParams.get('code_challenge'));
   const kept = link.values.get('account/account');
   assert.deepEqual([kept.clientId, kept.clientSecret, kept.redirect, kept.token.access_token, kept.token.refresh_token], [CLIENT_ID, CLIENT_SECRET, REDIRECT, 'access-1', 'refresh-1']);
   assert.ok(link.connections.every((connection) => connection.host === HOST && connection.tls === 'verify'));
+  const listed = (id) => page.data.items.find((item) => item.id === id);
   assert.deepEqual(
-    page.data.items.map((item) => [item.id, item.name, item.detail, item.saved]),
+    ['room:home1:r1', 'room:home1:r2', STATION, 'coach:coach1', 'module:home1:cam1', 'module:home1:bell1', 'module:home1:smoke1', 'module:home1:dim1', 'module:home1:blind1'].map((id) => [listed(id).name, listed(id).detail, listed(id).saved]),
     [
-      ['room:home1:r1', 'Living room', 'Flat · Thermostat', false],
-      ['room:home1:r2', 'Bedroom', 'Flat · Radiator valves', false],
-      [STATION, 'Weather', 'Flat · Weather station', false],
+      ['Living room', 'Flat · Thermostat', false],
+      ['Bedroom', 'Flat · Radiator valves', false],
+      ['Weather', 'Flat · Weather station', false],
+      ['Air', 'Flat · Home Coach', false],
+      ['Welcome', 'Flat · Camera', false],
+      ['Doorbell', 'Flat · Doorbell', false],
+      ['Smoke alarm', 'Flat · Smoke alarm', false],
+      ['Dimmer', 'Flat · Light', false],
+      ['Blind', 'Flat · Shutter', false],
     ]
   );
 
   await page.onRemember(tap('room:home1:r2'));
-  await until(() => page.data.items[1].saved, 'the saved mark');
+  await until(() => listed('room:home1:r2').saved, 'the saved mark');
   assert.deepEqual(page.toasts, ['Added to my devices']);
   assert.equal(link.list.length, 1);
   assert.equal(link.list[0].via, 'cloud');
@@ -105,7 +112,7 @@ test('setup launch: when the app cannot listen, the pasted address finishes the 
   assert.equal(page.data.mode, 'login');
   page.onInput(input('pasted', ` ${browser.addresses[0]} `));
   await page.onPaste();
-  await until(() => page.data.mode === 'devices' && page.data.items.length === 3, 'the list');
+  await until(() => page.data.mode === 'devices' && page.data.items.length === 15, 'the list');
   const kept = link.values.get('account/account');
   assert.deepEqual([kept.redirect, kept.token.access_token], [redirect, 'access-1']);
   page.onUnload();
@@ -116,7 +123,7 @@ test('a room shown from the list is a climate entity, and its calls reach Netatm
   link.values.set('account/account', account(server));
   const { page, opened } = open(link);
   await opened;
-  await until(() => page.data.items.length === 3, 'the list');
+  await until(() => page.data.items.length === 15, 'the list');
 
   await page.onToggleShow(tap('room:home1:r1'));
   await until(() => entityIds(page).includes('climate.netatmo_room_home1_r1'), 'the climate entity');
@@ -137,7 +144,7 @@ test('the refreshed token replaces the kept one, with the rest of the account un
   link.values.set('account/account', account(server, { note: 'mine' }));
   const { page, opened } = open(link);
   await opened;
-  await until(() => page.data.items.length === 3, 'the list');
+  await until(() => page.data.items.length === 15, 'the list');
   assert.equal(server.state.refreshes, 1);
   const kept = link.values.get('account/account');
   assert.deepEqual([kept.token.access_token, kept.token.refresh_token, kept.clientSecret, kept.note], ['access-1', 'refresh-1', CLIENT_SECRET, 'mine']);
@@ -165,7 +172,7 @@ test('a saved room Netatmo no longer lists says so', async (t) => {
   link.values.set('account/account', account(server));
   const { page, opened } = open(link, { match: 'record', endpoint: { id: 'record:r1', host: '', port: 0 } });
   await opened;
-  await until(() => page.data.status === 'Netatmo no longer lists this room or station.', 'the message');
+  await until(() => page.data.status === 'Netatmo no longer lists this.', 'the message');
   assert.deepEqual(entityIds(page), []);
   page.onUnload();
 });
@@ -195,7 +202,7 @@ test('a sign-in Netatmo no longer accepts goes back to the form; signing out for
   assert.equal(page.data.clientId, CLIENT_ID, 'the app details stay filled in');
 
   await page.onSignIn();
-  await until(() => page.data.mode === 'devices' && page.data.items.length === 3, 'the list');
+  await until(() => page.data.mode === 'devices' && page.data.items.length === 15, 'the list');
   await page.onForget();
   assert.equal(link.values.has('account/account'), false);
   assert.equal(page.data.mode, 'account');
@@ -229,5 +236,56 @@ test('the form checks its fields; an app without link.authorize and a cancelled 
   assert.equal(page.data.mode, 'account');
   await until(() => browser.cancelled() === 1, 'the cancelled sign-in');
   assert.equal(link.values.has('account/account'), false);
+  page.onUnload();
+});
+
+test('a camera, the smoke alarm, a light and a shutter from the list, with the camera picture', async (t) => {
+  const { server, link } = await setup(t);
+  link.values.set('account/account', account(server));
+  const { page, opened } = open(link);
+  await opened;
+  await until(() => page.data.items.length === 15, 'the list');
+
+  await page.onToggleShow(tap('module:home1:cam1'));
+  await until(() => page.data.shots.length === 1, 'the snapshot');
+  assert.equal(page.data.shots[0].name, 'Welcome');
+  assert.ok(page.data.shots[0].src.startsWith('data:image/jpeg;base64,'));
+  await until(() => entityIds(page).includes('switch.netatmo_module_home1_cam1'), 'the camera switch');
+
+  await page.onToggleShow(tap('module:home1:bell1'));
+  await until(() => page.data.shots.length === 2, 'the doorbell picture from its latest event');
+  assert.equal(server.state.pictures.some((path) => String(path).includes('getcamerapicture') || (path && path.image_id)), true);
+
+  await page.onToggleShow(tap('module:home1:smoke1'));
+  await until(() => entityIds(page).includes('binary_sensor.netatmo_module_home1_smoke1'), 'the smoke alarm');
+  assert.equal(page.store.get('binary_sensor.netatmo_module_home1_smoke1').state, 'on');
+
+  await page.onToggleShow(tap('module:home1:dim1'));
+  await until(() => entityIds(page).includes('light.netatmo_module_home1_dim1'), 'the dimmer');
+  page.onEntityCall({ detail: { entityId: 'light.netatmo_module_home1_dim1', service: 'turn_on', data: { brightness: 255 } } });
+  await until(() => server.state.changes.length === 1, 'the brightness');
+  assert.deepEqual([server.state.changes[0].id, server.state.changes[0].brightness, server.state.changes[0].bridge], ['dim1', 100, 'relay1']);
+
+  await page.onRemember(tap('module:home1:cam1'));
+  await until(() => page.data.items.find((item) => item.id === 'module:home1:cam1').saved, 'the saved camera');
+  assert.deepEqual(link.list[0].hints, { id: 'module:home1:cam1', kind: 'camera', home: 'home1', module: 'cam1' });
+
+  await page.onToggleShow(tap('module:home1:cam1'));
+  await until(() => page.data.shots.length === 1, 'the hidden camera picture');
+  page.onUnload();
+});
+
+test('a saved camera opens alone and shows its picture', async (t) => {
+  const { server, link } = await setup(t, {
+    device: 'r1',
+    stored: [record('r1', { account: 'home', id: 'module:home1:cam1', kind: 'camera', home: 'home1', module: 'cam1' }, { via: 'cloud', name: 'Welcome' })],
+  });
+  link.values.set('account/account.home', account(server));
+  const { page, opened } = open(link, { match: 'record', endpoint: { id: 'record:r1', host: '', port: 0 } });
+  await opened;
+  await until(() => page.data.shots.length === 1, 'the snapshot');
+  assert.equal(page.data.mode, 'device');
+  assert.equal(page.data.shots[0].src.startsWith('data:image/jpeg;base64,'), true);
+  await until(() => entityIds(page).includes('switch.netatmo_module_home1_cam1'), 'the camera switch');
   page.onUnload();
 });

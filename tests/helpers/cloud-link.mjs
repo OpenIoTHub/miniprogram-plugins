@@ -101,13 +101,14 @@ export async function cloudServer(t, handler) {
       } catch (error) {
         answer = { status: 500, json: { message: error.message } };
       }
-      const text = answer.json !== undefined ? JSON.stringify(answer.json) : (answer.body ?? '');
+      const payload = answer.json !== undefined ? JSON.stringify(answer.json) : (answer.body ?? '');
+      const bytes = Buffer.isBuffer(payload) || payload instanceof Uint8Array ? Buffer.from(payload) : Buffer.from(String(payload));
       response.writeHead(answer.status ?? 200, {
         'content-type': answer.json !== undefined ? 'application/json' : 'text/plain',
-        'content-length': Buffer.byteLength(text),
+        'content-length': bytes.length,
         ...(answer.headers ?? {}),
       });
-      response.end(text);
+      response.end(bytes);
     });
   });
   server.listen(0, '127.0.0.1');

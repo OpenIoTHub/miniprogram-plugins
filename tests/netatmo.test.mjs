@@ -1,15 +1,16 @@
 // libs/protocols/netatmo against a local stand-in for api.netatmo.com: the
 // sign-in in the browser (coming back to the app, or pasted), the token
 // that changes on every refresh and is written back, Netatmo's 403 for an
-// expired token, errors, the rooms and stations of an account, climate and
-// sensor entities, and climate calls as setpoints and home modes.
+// expired token, errors, the rooms, stations, coaches and modules of an
+// account, their entities, and calls as setpoints, home modes and module
+// changes.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { requireLibrary } from '../tools/lib/libs.mjs';
 import { cloudLink } from './helpers/cloud-link.mjs';
-import { CLIENT_ID, CLIENT_SECRET, HOST, REDIRECT, netatmoBrowser, netatmoServer } from './helpers/netatmo-server.mjs';
+import { CLIENT_ID, CLIENT_SECRET, HOST, PICTURE, REDIRECT, netatmoBrowser, netatmoServer } from './helpers/netatmo-server.mjs';
 
 const plain = (value) => JSON.parse(JSON.stringify(value));
 const globals = { crypto: globalThis.crypto };
@@ -24,7 +25,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function setup(t, options = {}, browserOptions = {}) {
   const server = await netatmoServer(t, options);
   const browser = netatmoBrowser(server, browserOptions);
-  const link = cloudLink({ servers: { [HOST]: server.port }, authorize: browser.authorize });
+  const link = cloudLink({ servers: { [HOST]: server.port, 'prodvpn-eu-2.netatmo.net': server.port }, authorize: browser.authorize });
   const http = cloud.client(link);
   t.after(() => http.close());
   return { server, browser, link, http };
@@ -47,7 +48,8 @@ test('login: the sign-in page asks for the scopes with PKCE, and the app comes b
   assert.equal(url.origin + url.pathname, 'https://api.netatmo.com/oauth2/authorize');
   assert.equal(url.searchParams.get('client_id'), CLIENT_ID);
   assert.equal(url.searchParams.get('redirect_uri'), REDIRECT);
-  assert.equal(url.searchParams.get('scope'), 'read_station read_thermostat write_thermostat');
+  assert.equal(url.searchParams.get('scope'), netatmo.SCOPES.join(' '));
+  assert.ok(netatmo.SCOPES.includes('read_smokedetector') && netatmo.SCOPES.includes('write_magellan') && netatmo.SCOPES.includes('read_homecoach'));
   assert.equal(url.searchParams.get('code_challenge_method'), 'S256');
   assert.equal(browser.asked[0].redirect, REDIRECT, 'the app listens on the loopback address');
   assert.equal(login.listening, true);
@@ -115,7 +117,7 @@ test('Api.list: rooms with a thermostat or valves and the weather stations; a mi
   const { api } = await signedIn(t);
   const items = plain(await api.list());
   assert.deepEqual(
-    items.map((item) => [item.kind, item.id, item.name, item.place, item.types, item.valves]),
+    items.filter((item) => item.kind === 'room' || item.kind === 'station').map((item) => [item.kind, item.id, item.name, item.place, item.types, item.valves]),
     [
       ['room', 'room:home1:r1', 'Living room', 'Flat', ['NATherm1'], false],
       ['room', 'room:home1:r2', 'Bedroom', 'Flat', ['NRV'], true],
@@ -126,7 +128,9 @@ test('Api.list: rooms with a thermostat or valves and the weather stations; a mi
 
   const partial = await signedIn(t, { noStations: true });
   assert.deepEqual(
-    plain(await partial.api.list()).map((item) => item.id),
+    plain(await partial.api.list())
+      .filter((item) => item.kind === 'room' || item.kind === 'station')
+      .map((item) => item.id),
     ['room:home1:r1', 'room:home1:r2']
   );
   await assert.rejects(partial.api.stations(), { code: 'permission_denied' });
@@ -281,7 +285,7 @@ test('hub.refresh: one status read per home and one stations read, whatever the 
   server.state.status.rooms[0].therm_measured_temperature = 22;
   await hub.refresh();
   const paths = server.requests.slice(before).map((request) => request.path);
-  assert.deepEqual(paths.sort(), ['/api/getstationsdata', '/api/homestatus']);
+  assert.deepEqual(paths.sort(), ['/api/getevents', '/api/gethomecoachsdata', '/api/getstationsdata', '/api/homestatus']);
   assert.equal(store.get('climate.netatmo_room_home1_r1').attributes.current_temperature, 22);
   assert.deepEqual(errors, []);
 
@@ -289,4 +293,179 @@ test('hub.refresh: one status read per home and one stations read, whatever the 
   assert.equal(store.get('climate.netatmo_room_home1_r1'), null);
   await assert.rejects(hub.add({ kind: 'station', id: 'station:gone', station: 'gone', name: 'Gone' }), { code: 'not_found' });
   assert.equal(hub.byItemId('station:gone'), null);
+});
+
+test('Api.list: cameras, alarms and Legrand modules are items; a missing coach scope leaves them out', async (t) => {
+  const { api } = await signedIn(t);
+  const items = plain(await api.list());
+  const of = (kind) => items.filter((item) => item.kind === kind).map((item) => [item.id, item.name, item.types[0], item.dimmer || false]);
+  assert.deepEqual(of('camera'), [
+    ['module:home1:cam1', 'Welcome', 'NACamera', false],
+    ['module:home1:noc1', 'Presence', 'NOC', false],
+    ['module:home1:bell1', 'Doorbell', 'NDB', false],
+  ]);
+  assert.deepEqual(of('door'), [['module:home1:tag1', 'Front door', 'NACamDoorTag', false]]);
+  assert.deepEqual(of('siren'), [['module:home1:siren1', 'Siren', 'NIS', false]]);
+  assert.deepEqual(of('smoke'), [['module:home1:smoke1', 'Smoke alarm', 'NSD', false]]);
+  assert.deepEqual(of('co'), [['module:home1:co1', 'CO alarm', 'NCO', false]]);
+  assert.deepEqual(of('light'), [['module:home1:dim1', 'Dimmer', 'NLF', true]]);
+  assert.deepEqual(of('switch'), [['module:home1:plug1', 'Plug', 'NLP', false]]);
+  assert.deepEqual(of('cover'), [['module:home1:blind1', 'Blind', 'NLV', false]]);
+  assert.deepEqual(of('fan'), [['module:home1:fan1', 'Fan', 'NLLF', false]]);
+  assert.deepEqual(of('coach'), [['coach:coach1', 'Air', 'NHC', false]]);
+  assert.equal(items.find((item) => item.id === 'module:home1:noc1').hls, true);
+  assert.equal(items.find((item) => item.id === 'module:home1:bell1').hls, false);
+  assert.equal(items.find((item) => item.id === 'module:home1:dim1').bridge, 'relay1');
+
+  const partial = await signedIn(t, { noCoaches: true });
+  assert.equal(plain(await partial.api.list()).some((item) => item.kind === 'coach'), false);
+  assert.equal(plain(await partial.api.list()).some((item) => item.kind === 'camera'), true, 'the home half stays');
+});
+
+test('hub: cameras, the door tag and the siren read their status; calls change monitoring and the floodlight', async (t) => {
+  const { api, server } = await signedIn(t);
+  const items = plain(await api.list());
+  const store = entities.createStore({ optimistic: true });
+  const hub = netatmo.createHub({ api, store, poll: 0, settle: 5 });
+  t.after(() => hub.close());
+  const item = (id) => items.find((candidate) => candidate.id === id);
+  await hub.add(item('module:home1:cam1'));
+  await hub.add(item('module:home1:noc1'));
+  await hub.add(item('module:home1:bell1'));
+  await hub.add(item('module:home1:tag1'));
+  await hub.add(item('module:home1:siren1'));
+  const read = (id) => plain(store.get(id));
+  assert.equal(read('switch.netatmo_module_home1_cam1').state, 'on');
+  assert.equal(read('switch.netatmo_module_home1_noc1').state, 'off');
+  assert.equal(read('select.netatmo_module_home1_noc1_floodlight').state, 'auto');
+  assert.deepEqual(read('select.netatmo_module_home1_noc1_floodlight').attributes.options, ['on', 'off', 'auto']);
+  assert.equal(read('switch.netatmo_module_home1_bell1').state, 'off', 'a doorbell has no monitoring');
+  assert.equal(read('binary_sensor.netatmo_module_home1_tag1').state, 'off', 'closed');
+  assert.equal(read('sensor.netatmo_module_home1_tag1_battery').state, 64);
+  assert.equal(read('sensor.netatmo_module_home1_siren1').state, 'no_sound');
+
+  await store.call('switch.netatmo_module_home1_cam1', 'turn_off', {});
+  await store.call('select.netatmo_module_home1_noc1_floodlight', 'select_option', { option: 'on' });
+  assert.deepEqual(
+    server.state.changes.map((change) => [change.id, change.monitoring, change.floodlight]),
+    [
+      ['cam1', 'off', undefined],
+      ['noc1', undefined, 'on'],
+    ]
+  );
+  await delay(60);
+  assert.equal(read('switch.netatmo_module_home1_cam1').state, 'off');
+  assert.equal(read('select.netatmo_module_home1_noc1_floodlight').state, 'on');
+
+  server.state.status.modules.find((module) => module.id === 'tag1').status = 'open';
+  server.state.status.modules.find((module) => module.id === 'bell1').alim_status = 1;
+  delete server.state.status.modules.find((module) => module.id === 'bell1').vpn_url;
+  await hub.refresh();
+  assert.equal(read('binary_sensor.netatmo_module_home1_tag1').state, 'on');
+  assert.equal(read('switch.netatmo_module_home1_bell1').available, false, 'a doorbell without power is unavailable');
+  await assert.rejects(store.call('sensor.netatmo_module_home1_siren1', 'turn_on', {}), { code: 'unsupported' }, 'the siren is read only');
+});
+
+test('hub: snapshots come from the vpn address, the local address when reported, or nowhere', async (t) => {
+  const { api } = await signedIn(t);
+  const items = plain(await api.list());
+  const home = await api.homeStatus('home1');
+  const shot = (id) => netatmo.devices.snapshotOf(items.find((candidate) => candidate.id === id), home);
+  assert.equal(shot('module:home1:cam1'), 'https://prodvpn-eu-2.netatmo.net/cam1/live/snapshot_720.jpg');
+  assert.equal(shot('module:home1:noc1'), 'https://prodvpn-eu-2.netatmo.net/noc1/local/live/snapshot_720.jpg', 'the local address wins');
+  assert.equal(shot('module:home1:bell1'), null, 'a restricted token reports no vpn address');
+  assert.equal(shot('module:home1:tag1'), null, 'a door tag has no picture');
+
+  const bytes = await api.picture(shot('module:home1:cam1'));
+  assert.deepEqual(bytes, PICTURE);
+  assert.equal(await api.picture('https://netatmocameraimage.blob.core.windows.net/production/x'), null, 'pictures outside netatmo.net are not fetched');
+  assert.equal(await api.picture('http://prodvpn-eu-2.netatmo.net/cam1/live/snapshot_720.jpg'), null);
+});
+
+test('hub: smoke and CO alarms follow their latest event; camera events carry their picture', async (t) => {
+  const { api, server } = await signedIn(t);
+  const items = plain(await api.list());
+  const store = entities.createStore();
+  const hub = netatmo.createHub({ api, store, poll: 0 });
+  t.after(() => hub.close());
+  await hub.add(items.find((item) => item.id === 'module:home1:smoke1'));
+  await hub.add(items.find((item) => item.id === 'module:home1:co1'));
+  const read = (id) => plain(store.get(id));
+  assert.equal(read('binary_sensor.netatmo_module_home1_smoke1').state, 'on');
+  assert.equal(read('sensor.netatmo_module_home1_smoke1_event').state, 'Smoke detected');
+  assert.equal(read('binary_sensor.netatmo_module_home1_co1').state, 'on');
+  assert.equal(read('binary_sensor.netatmo_module_home1_co1').attributes.device_class, 'carbon_monoxide');
+
+  server.state.events.push({ id: 'e5', type: 'smoke', time: 1765000500, module_id: 'smoke1', sub_type: 0, message: 'Smoke cleared' });
+  await hub.refresh();
+  assert.equal(read('binary_sensor.netatmo_module_home1_smoke1').state, 'off');
+  assert.equal(read('sensor.netatmo_module_home1_smoke1_event').state, 'Smoke cleared');
+
+  const events = await api.events('home1');
+  const motion = netatmo.devices.latestEvent(events, 'cam1');
+  assert.equal(motion.picture.url, 'https://prodvpn-eu-2.netatmo.net/events/e1.jpg');
+  const person = netatmo.devices.latestEvent(events, 'noc1');
+  assert.deepEqual([person.sub, person.message, person.picture.id, person.picture.key], ['human', 'Person seen', 'shot2', 'k2']);
+  const fetched = await api.cameraPicture(person.picture.id, person.picture.key);
+  assert.deepEqual(fetched, PICTURE);
+  assert.deepEqual(server.state.pictures.at(-1), { image_id: 'shot2', key: 'k2' });
+  assert.equal(netatmo.devices.latestEvent(events, 'nobody'), null);
+});
+
+test('hub: lights, switches, shutters and fans, and the Home Coach', async (t) => {
+  const { api, server } = await signedIn(t);
+  const items = plain(await api.list());
+  const store = entities.createStore({ optimistic: true });
+  const hub = netatmo.createHub({ api, store, poll: 0, settle: 5 });
+  t.after(() => hub.close());
+  const item = (id) => items.find((candidate) => candidate.id === id);
+  for (const id of ['module:home1:dim1', 'module:home1:plug1', 'module:home1:blind1', 'module:home1:fan1', 'coach:coach1']) await hub.add(item(id));
+  const read = (id) => plain(store.get(id));
+  const dimmer = 'light.netatmo_module_home1_dim1';
+  assert.equal(read(dimmer).state, 'off');
+  assert.deepEqual(read(dimmer).attributes.supported_color_modes, ['brightness']);
+  assert.equal(read('switch.netatmo_module_home1_plug1').state, 'on');
+  assert.deepEqual([read('cover.netatmo_module_home1_blind1').state, read('cover.netatmo_module_home1_blind1').attributes.current_position], ['open', 40]);
+  assert.equal(read('fan.netatmo_module_home1_fan1').state, 'on');
+  assert.equal(read('fan.netatmo_module_home1_fan1').attributes.preset_mode, 'speed_1');
+  const coach = 'sensor.netatmo_coach_coach1';
+  assert.deepEqual([read(`${coach}_temperature`).state, read(`${coach}_co2`).state, read(`${coach}_health_idx`).state], [22.1, 740, 1]);
+
+  await store.call(dimmer, 'turn_on', { brightness: 128 });
+  await store.call('switch.netatmo_module_home1_plug1', 'turn_off', {});
+  await store.call('switch.netatmo_module_home1_plug1', 'toggle', {});
+  await store.call('cover.netatmo_module_home1_blind1', 'set_cover_position', { position: 100 });
+  await store.call('cover.netatmo_module_home1_blind1', 'stop_cover', {});
+  await store.call('fan.netatmo_module_home1_fan1', 'set_preset_mode', { preset_mode: 'speed_2' });
+  await store.call('fan.netatmo_module_home1_fan1', 'turn_off', {});
+  assert.deepEqual(
+    server.state.changes.map((change) => [change.id, change.bridge, change.brightness, change.on, change.target_position, change.fan_speed]),
+    [
+      ['dim1', 'relay1', 50, undefined, undefined, undefined],
+      ['plug1', 'relay1', undefined, false, undefined, undefined],
+      ['plug1', 'relay1', undefined, true, undefined, undefined],
+      ['blind1', 'relay1', undefined, undefined, 100, undefined],
+      ['blind1', 'relay1', undefined, undefined, -1, undefined],
+      ['fan1', 'relay1', undefined, undefined, undefined, 2],
+      ['fan1', 'relay1', undefined, undefined, undefined, 0],
+    ]
+  );
+  await delay(60);
+  assert.equal(read(dimmer).state, 'on');
+  assert.equal(read(dimmer).attributes.brightness, 128);
+  assert.equal(read('switch.netatmo_module_home1_plug1').state, 'on');
+  assert.deepEqual([read('cover.netatmo_module_home1_blind1').state, read('cover.netatmo_module_home1_blind1').attributes.current_position], ['open', 100]);
+  assert.equal(read('fan.netatmo_module_home1_fan1').attributes.preset_mode, null, 'a stopped fan has no speed');
+
+  await store.call(dimmer, 'turn_off', {});
+  await store.call('cover.netatmo_module_home1_blind1', 'close_cover', {});
+  await store.call('cover.netatmo_module_home1_blind1', 'open_cover', {});
+  await store.call('fan.netatmo_module_home1_fan1', 'turn_on', {});
+  assert.deepEqual(server.state.changes.slice(-4).map((change) => [change.brightness, change.target_position, change.fan_speed]), [
+    [0, undefined, undefined],
+    [undefined, 0, undefined],
+    [undefined, 100, undefined],
+    [undefined, undefined, 1],
+  ]);
+  assert.equal(netatmo.devices.commandOf(item('module:home1:dim1'), { service: 'turn_on', data: { hs_color: [0, 100] } }).module.brightness, 100);
 });
