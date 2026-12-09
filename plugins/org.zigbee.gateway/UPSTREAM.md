@@ -20,4 +20,5 @@ read with APS_DATA_INDICATION and sent with APS_DATA_REQUEST. When the
 network is connected, READ_PARAMETER reads the network key (0x18), PAN,
 channel, extended PAN, and frame counter. The key is saved and not shown.
 ConBee I (USB 1cf1:0030) is opened at 38400 baud; later ConBee sticks stay
-at 115200. No upstream code is copied.
+at 115200. When discovery opened this page for one serial port (`ha.serial`),
+that port is opened at the baud for its USB ids. No upstream code is copied.

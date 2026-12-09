@@ -33,9 +33,16 @@ const networkText = {
 };
 const tOf = () => Object.fromEntries(Object.entries(texts).map(([key, value]) => [key, oih.localize(value)]));
 
+function discoveredPort() {
+  const txt = (oih.endpoint && oih.endpoint.txt) || {};
+  if (txt['ha.source'] !== 'serial' || !txt['ha.serial']) return null;
+  return { name: txt['ha.serial'], vid: txt['ha.vid'], pid: txt['ha.pid'] };
+}
+
 function networkTarget() {
   const endpoint = oih.endpoint || {};
   const txt = endpoint.txt || {};
+  if (txt['ha.source'] === 'serial') return null;
   let host = txt['ha.host'] || endpoint.remoteHost || '';
   if (!host && endpoint.host && endpoint.host !== '127.0.0.1') host = endpoint.host;
   if (!host) return null;
@@ -93,6 +100,8 @@ Page({
         manual: list.length === 0,
         status: list.length ? this.data.t.pick : this.data.t.none,
       });
+      const chosen = discoveredPort();
+      if (chosen) this.open(chosen.name, baudOf(chosen));
     }).catch(() => this.setData({ manual: true, status: this.data.t.none }));
   },
   onUnload() {
