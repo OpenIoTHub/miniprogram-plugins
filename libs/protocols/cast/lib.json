@@ -1,0 +1,6 @@
+{
+  "name": "cast",
+  "version": "1.0.0",
+  "description": "Google Cast v2 on TLS port 8009: a length-prefixed protobuf CastMessage whose payload is JSON. Connects to receiver-0, answers PINGs, reads receiver and media status, and sets volume, mute, play, pause and stop. The device certificate is not checked (tls insecure). Launching arbitrary apps and loading URLs are not included.",
+  "requires": ["bytes", "net", "entities"]
+}
