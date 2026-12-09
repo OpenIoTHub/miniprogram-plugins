@@ -1,0 +1,6 @@
+{
+  "name": "mqtt",
+  "version": "1.0.0",
+  "description": "MQTT 3.1.1 client over the link's TCP channel, TLS (when the host offers it), WebSocket or secure WebSocket, with QoS 0 and 1, retained messages, a will and reconnects; Home Assistant MQTT discovery and Tasmota discovery into a libs/entities store.",
+  "requires": ["bytes", "net"]
+}

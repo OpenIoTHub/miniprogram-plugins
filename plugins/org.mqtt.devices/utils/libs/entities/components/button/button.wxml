@@ -1,0 +1,9 @@
+<view wx:if="{{v}}" class="entity {{v.available ? '' : 'unavailable'}}">
+  <view class="head">
+    <view class="title">
+      <text class="name">{{v.name}}</text>
+      <text wx:if="{{v.stateText}}" class="state">{{v.stateText}}</text>
+    </view>
+    <view class="chip active {{v.available ? '' : 'disabled'}}" bindtap="onPress">{{v.t.press}}</view>
+  </view>
+</view>

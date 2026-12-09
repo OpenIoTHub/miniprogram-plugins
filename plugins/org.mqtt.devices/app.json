@@ -1,0 +1,10 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/broker/broker",
+    "pages/devices/devices"
+  ],
+  "window": {
+    "navigationBarTitleText": "MQTT"
+  }
+}

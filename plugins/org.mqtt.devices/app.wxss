@@ -1,0 +1,153 @@
+/* The app's colours arrive as --oih-* variables (oih.themeStyle() on the page). */
+page {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--oih-background, #f8f9ff);
+}
+
+.page {
+  min-height: 100vh;
+  padding: 16px;
+  box-sizing: border-box;
+  background: var(--oih-background);
+  color: var(--oih-on-surface);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 16px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--oih-surface-variant);
+}
+
+.title {
+  margin-bottom: 4px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--oih-on-surface-variant);
+  font-size: 14px;
+}
+
+.status {
+  margin: 6px 0 2px;
+  font-size: 15px;
+}
+
+.spaced {
+  margin-top: 12px;
+}
+
+.primary {
+  background: var(--oih-primary);
+  color: var(--oih-on-primary);
+  border-radius: 20px;
+  font-size: 15px;
+}
+
+.secondary {
+  background: transparent;
+  color: var(--oih-primary);
+  border: 1px solid var(--oih-outline, #79747e);
+  border-radius: 20px;
+  font-size: 15px;
+}
+
+.danger {
+  background: transparent;
+  color: var(--oih-error, #b3261e);
+  border: 1px solid var(--oih-error, #b3261e);
+  border-radius: 20px;
+  font-size: 15px;
+}
+
+.small {
+  flex: none;
+  margin: 0 0 0 8px;
+  padding: 0 14px;
+  font-size: 13px;
+  line-height: 30px;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--oih-outline-variant, rgba(0, 0, 0, 0.08));
+}
+
+.line {
+  flex-direction: row;
+  align-items: center;
+}
+
+.grow {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.tags {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.tag {
+  margin: 0 8px 4px 0;
+  padding: 2px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  background: var(--oih-surface);
+  color: var(--oih-on-surface-variant);
+}
+
+.tag.active {
+  background: var(--oih-primary-container, #e8def8);
+  color: var(--oih-on-primary-container, #1d192b);
+}
+
+.label {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--oih-on-surface-variant);
+}
+
+.field {
+  margin-top: 4px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--oih-surface);
+  font-size: 15px;
+}
+
+.switch-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+
+.error {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--oih-error, #b3261e);
+  font-size: 14px;
+}
+
+.actions {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+
+.actions button {
+  flex: 1;
+  margin: 0 4px;
+}

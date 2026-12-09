@@ -17,10 +17,11 @@ var DEFAULT_PORTS = { tcp: 1883, tls: 8883, ws: 80, wss: 443 };
 var DEFAULT_TIMEOUT = 10000;
 
 /**
- * Whether the link can open a TCP connection with TLS (`link.tcp(host, port,
- * { tls })`). The link client says so with `supports('tls')`, `tls: true` or
- * `features` containing `tls`; a link that says nothing cannot, and is never
- * handed a `tls` option it might ignore (the broker would get plain bytes).
+ * Whether the link client takes `link.tcp(host, port, { tls })` (sdk/link.js
+ * since the `link-tls` feature). Whether the app behind it makes the TLS
+ * connection shows only when connecting: an app with `link-tls` answers with
+ * the peer's certificate, an older one ignores the request and would carry
+ * plain bytes, so openTls() closes before anything is written.
  */
 function linkHasTls(link) {
   if (!link || !link.available || typeof link.tcp !== 'function') return false;
@@ -31,9 +32,11 @@ function linkHasTls(link) {
       return false;
     }
   }
-  if (link.tls === true) return true;
-  return Array.isArray(link.features) && link.features.indexOf('tls') >= 0;
+  return link.tcp.length >= 3;
 }
+
+var NO_TLS_MESSAGE =
+  'this version of the OpenIoTHub app cannot open TLS connections yet; update the app, or use the plain MQTT port (1883) or a WebSocket';
 
 /** A stream over a socket with onConnect/onOpen, onMessage, onError, onClose (a link socket, a SocketTask). */
 function Stream(kind, route, host, port) {
@@ -154,15 +157,7 @@ function openTls(link, host, port, settings, timeout) {
   if (typeof link.has === 'function' && !link.has('tcp')) {
     return failLater(stream, MqttError('forbidden', 'declare "tcp" in permissions.network'));
   }
-  if (!linkHasTls(link)) {
-    return failLater(
-      stream,
-      MqttError(
-        'unsupported',
-        'this version of the OpenIoTHub app cannot open TLS connections yet; update the app, or use the plain MQTT port (1883) or a WebSocket'
-      )
-    );
-  }
+  if (!linkHasTls(link)) return failLater(stream, MqttError('unsupported', NO_TLS_MESSAGE));
   startTimer(stream, timeout);
   var socket;
   try {
@@ -174,7 +169,13 @@ function openTls(link, host, port, settings, timeout) {
   stream.send = function (chunk) {
     socket.write(bytes.toArrayBuffer(chunk));
   };
-  socket.onConnect(function () {
+  socket.onConnect(function (result) {
+    var tls = result && result.tls;
+    if (!tls || !tls.peerCertificate) {
+      stream.finish(MqttError('unsupported', NO_TLS_MESSAGE));
+      return;
+    }
+    stream.peerCertificate = tls.peerCertificate;
     stream.opening();
   });
   socket.onMessage(function (result) {
@@ -325,8 +326,8 @@ function check(link, options) {
     if (kind === 'tls') {
       if (settings.route === 'direct') throw MqttError('unsupported', 'MQTT over TLS goes through the link');
       if (!link || !link.available) throw MqttError('unsupported', 'MQTT over TLS needs the link of the OpenIoTHub app');
-      if (!linkHasTls(link)) throw MqttError('unsupported', 'this version of the OpenIoTHub app cannot open TLS connections yet');
-      return { ok: true, route: 'link' };
+      if (!linkHasTls(link)) throw MqttError('unsupported', NO_TLS_MESSAGE);
+      return { ok: true, route: 'link', confirmed: false };
     }
     if (kind === 'wss') {
       if (settings.route === 'link') throw MqttError('unsupported', 'a secure WebSocket cannot go through the link yet');

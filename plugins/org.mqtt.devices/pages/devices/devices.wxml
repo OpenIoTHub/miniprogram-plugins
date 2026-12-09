@@ -1,0 +1,36 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="card">
+    <text class="muted">{{error}}</text>
+  </view>
+
+  <block wx:else>
+    <view class="card">
+      <text class="title">{{labels.found}}</text>
+      <text class="muted">{{labels.addHint}}</text>
+      <text wx:if="{{!found.length}}" class="muted spaced">{{labels.none}}</text>
+      <view wx:for="{{found}}" wx:key="index" class="row line">
+        <view class="grow">
+          <text>{{item.name}}</text>
+          <text class="muted">{{item.subtitle}}</text>
+          <view class="tags">
+            <text wx:if="{{item.added}}" class="tag">{{labels.added}}</text>
+            <text wx:if="{{item.offline}}" class="tag">{{labels.offline}}</text>
+          </view>
+        </view>
+        <button wx:if="{{!item.added}}" class="secondary small" data-index="{{item.index}}" bindtap="onAdd">{{labels.add}}</button>
+      </view>
+    </view>
+
+    <view class="card">
+      <text class="title">{{labels.records}}</text>
+      <text wx:if="{{!records.length}}" class="muted">{{labels.none}}</text>
+      <view wx:for="{{records}}" wx:key="id" class="row line">
+        <view class="grow">
+          <text>{{item.name}}</text>
+          <text class="muted">{{item.subtitle}}</text>
+        </view>
+        <button class="danger small" data-id="{{item.id}}" bindtap="onRemove">{{labels.remove}}</button>
+      </view>
+    </view>
+  </block>
+</view>

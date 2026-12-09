@@ -1,0 +1,40 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "org.mqtt.devices",
+  "version": "0.1.0",
+  "name": "MQTT devices",
+  "description": {
+    "en": "Connects to your MQTT broker (Mosquitto, EMQX, the Home Assistant add-on…) over TCP, TLS or WebSocket and controls the devices that announce themselves there: Home Assistant MQTT discovery (Zigbee2MQTT, ESPHome, Tasmota, Shelly, OpenMQTTGateway and others) and Tasmota's own discovery. Switches, lights, sensors, covers, fans, thermostats, locks, buttons, selects, numbers and valves, with live updates. Written after the Home Assistant integrations \"mqtt\" and \"tasmota\".",
+    "zh": "通过 TCP、TLS 或 WebSocket 连接你的 MQTT 服务器（Mosquitto、EMQX、Home Assistant 加载项等），控制在其上自动发现的设备：Home Assistant MQTT 发现（Zigbee2MQTT、ESPHome、Tasmota、Shelly、OpenMQTTGateway 等）和 Tasmota 自带的发现。支持开关、灯、传感器、窗帘、风扇、温控器、门锁、按钮、选择器、数值和阀门，实时更新。参照 Home Assistant 集成「mqtt」和「tasmota」编写。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "zeroconf": [
+      {
+        "type": "_mqtt._tcp"
+      }
+    ],
+    "openWith": {
+      "ports": [1883, 8883, 8083, 8084],
+      "protocols": ["tcp"]
+    }
+  },
+  "requires": {
+    "host": [
+      "link"
+    ]
+  },
+  "permissions": {
+    "network": [
+      "tcp"
+    ]
+  }
+}

@@ -1,0 +1,70 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="card">
+    <text class="muted">{{error}}</text>
+  </view>
+
+  <block wx:else>
+    <view class="card">
+      <text class="label">{{labels.name}}</text>
+      <input class="field" value="{{form.name}}" data-field="name" bindinput="onInput" />
+      <text class="label">{{labels.transport}}</text>
+      <picker range="{{transports}}" value="{{transportIndex}}" bindchange="onTransport">
+        <view class="field">{{transports[transportIndex]}}</view>
+      </picker>
+      <text class="label">{{labels.host}}</text>
+      <input class="field" value="{{form.host}}" placeholder="192.168.1.10" data-field="host" bindinput="onInput" />
+      <text class="label">{{labels.port}}</text>
+      <input class="field" type="number" value="{{form.port}}" data-field="port" bindinput="onInput" />
+      <block wx:if="{{form.transport === 'ws' || form.transport === 'wss'}}">
+        <text class="label">{{labels.path}}</text>
+        <input class="field" value="{{form.path}}" placeholder="/mqtt" data-field="path" bindinput="onInput" />
+      </block>
+      <block wx:if="{{form.transport === 'tls'}}">
+        <view class="switch-row">
+          <text>{{labels.verify}}</text>
+          <switch checked="{{form.verify}}" data-field="verify" bindchange="onSwitch" />
+        </view>
+        <text class="muted">{{labels.verifyHint}}</text>
+      </block>
+      <text wx:if="{{note}}" class="muted spaced">{{note}}</text>
+    </view>
+
+    <view class="card">
+      <text class="label">{{labels.username}}</text>
+      <input class="field" value="{{form.username}}" data-field="username" bindinput="onInput" />
+      <text class="label">{{labels.password}}</text>
+      <input class="field" password="{{true}}" value="{{form.password}}" data-field="password" bindinput="onInput" />
+      <text class="label">{{labels.clientId}}</text>
+      <input class="field" value="{{form.clientId}}" placeholder="oih-…" data-field="clientId" bindinput="onInput" />
+    </view>
+
+    <view class="card">
+      <view class="switch-row">
+        <text>{{labels.ha}}</text>
+        <switch checked="{{form.ha}}" data-field="ha" bindchange="onSwitch" />
+      </view>
+      <block wx:if="{{form.ha}}">
+        <text class="label">{{labels.haPrefix}}</text>
+        <input class="field" value="{{form.haPrefix}}" data-field="haPrefix" bindinput="onInput" />
+      </block>
+      <view class="switch-row">
+        <text>{{labels.tasmota}}</text>
+        <switch checked="{{form.tasmota}}" data-field="tasmota" bindchange="onSwitch" />
+      </view>
+      <block wx:if="{{form.tasmota}}">
+        <text class="label">{{labels.tasmotaPrefix}}</text>
+        <input class="field" value="{{form.tasmotaPrefix}}" data-field="tasmotaPrefix" bindinput="onInput" />
+      </block>
+    </view>
+
+    <text wx:if="{{problem}}" class="error">{{problem}}</text>
+    <text wx:if="{{status}}" class="muted">{{status}}</text>
+    <view class="actions">
+      <button class="secondary" disabled="{{busy}}" bindtap="onCancel">{{labels.cancel}}</button>
+      <button class="primary" disabled="{{busy}}" bindtap="onSave">{{labels.save}}</button>
+    </view>
+    <view wx:if="{{known}}" class="actions">
+      <button class="danger" disabled="{{busy}}" bindtap="onRemove">{{labels.remove}}</button>
+    </view>
+  </block>
+</view>

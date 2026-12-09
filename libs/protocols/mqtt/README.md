@@ -45,12 +45,18 @@ var discovery = mqtt.attach(client, store, { ha: true, tasmota: true });
 
 `transport` picks the byte stream (`transport.js`); `mqtt.check(link,
 options)` tells without opening anything whether a setting can work in this
-container (`{ ok, route, code?, message? }`), for a settings page.
+container (`{ ok, route, code?, message? }`; for `tls` also `confirmed:
+false`, as only connecting shows whether the app does TLS), for a settings
+page.
+
+A mini program that offers TLS should not declare `requires.host:
+["link-tls"]` just for it: that keeps the whole mini program from opening on
+older apps, where plain MQTT and WebSocket still work.
 
 | `transport` | Default port | How |
 | --- | --- | --- |
 | `tcp` | 1883 | `net.connect` of libs/net: through the link, or straight from the container (`route`: `auto`, `link`, `direct`) |
-| `tls` | 8883 | the link's `tcp(host, port, { tls })`: the host does TLS and hands over plain bytes. Only when the link says it can (`link.supports('tls')`, `link.tls === true` or `'tls'` in `link.features`); otherwise the client ends with `unsupported` ("this version of the OpenIoTHub app cannot open TLS connections yet …") instead of sending plain bytes to a TLS port. `options.tls` goes to the link unchanged (default `true`: verify the certificate; see the link's documentation for `'insecure'` or a server name) |
+| `tls` | 8883 | the link's `tcp(host, port, { tls })` (host feature `link-tls`): the app does TLS and hands over plain bytes. An app with `link-tls` answers with the broker's certificate; an older app ignores the request, so a connection without a certificate is closed before anything is written and the client ends with `unsupported` ("this version of the OpenIoTHub app cannot open TLS connections yet …"). `options.tls` goes to the link unchanged: `true` or `'verify'` (default), `'insecure'` (self-signed brokers), or `{ mode, serverName, alpn, cert, key }` (client certificates). A certificate that does not verify ends the client with `tls_certificate`; other handshake failures are `tls_handshake` and tried again. The certificate is on `client.stream.peerCertificate` (DER) for pinning |
 | `ws` | 80 | `net.webSocket` of libs/net (`path`, default `/`; `protocols`, default `['mqtt']`; `headers`) |
 | `wss` | 443 | `wx.connectSocket` of the container, straight only; `route: 'link'` is `unsupported` until libs/net has TLS |
 
@@ -115,7 +121,8 @@ once; the client never publishes with QoS 2.
 | `forbidden` | CONNACK 4 (bad user name or password) or 5 (not authorised); `tcp` missing from `permissions.network` | no |
 | `refused` | CONNACK 1 (protocol version) or 2 (client id); a refused subscription (rejects that call only) | no |
 | `unavailable` | CONNACK 3 (server unavailable) | yes |
-| `unreachable`, `timeout`, `closed`, `protocol`, `too_large`, `offline` | network and broker trouble | yes |
+| `tls_certificate` | the broker's certificate does not verify (`tls: 'verify'`) | no |
+| `unreachable`, `timeout`, `closed`, `protocol`, `too_large`, `offline`, `tls_handshake` | network and broker trouble | yes |
 
 ## Topics, packets, templates
 

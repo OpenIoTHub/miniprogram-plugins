@@ -1,0 +1,40 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="card">
+    <text class="muted">{{error}}</text>
+  </view>
+
+  <view wx:elif="{{view === 'loading'}}" class="card">
+    <text class="muted">…</text>
+  </view>
+
+  <view wx:elif="{{view === 'setup'}}" class="card">
+    <text class="title">{{labels.setupTitle}}</text>
+    <text class="muted">{{labels.setupHint}}</text>
+    <button class="primary spaced" bindtap="onAddBroker">{{labels.addBroker}}</button>
+  </view>
+
+  <block wx:else>
+    <view class="card">
+      <text class="title">{{brokerName}}</text>
+      <text class="muted">{{address}}</text>
+      <text class="status">{{status}}</text>
+      <text wx:if="{{counts}}" class="muted">{{counts}}</text>
+      <text wx:if="{{skipped}}" class="muted">{{skipped}}</text>
+      <view wx:if="{{brokerList.length > 1}}" class="tags">
+        <text wx:for="{{brokerList}}" wx:key="id" class="tag {{item.active ? 'active' : ''}}" data-id="{{item.id}}" bindtap="onPickBroker">{{item.name}}</text>
+      </view>
+      <view class="actions">
+        <button wx:if="{{canRetry}}" class="secondary" bindtap="onRetry">{{labels.retry}}</button>
+        <button wx:if="{{!single}}" class="secondary" bindtap="onSettings">{{labels.settings}}</button>
+        <button wx:if="{{!single}}" class="secondary" bindtap="onDevices">{{labels.devices}}</button>
+      </view>
+    </view>
+    <view wx:if="{{empty}}" class="card">
+      <text class="muted">{{single ? labels.waitingDevice : labels.noEntities}}</text>
+    </view>
+    <entity-list groups="{{groups}}" locale="{{locale}}" bindcall="onEntityCall"></entity-list>
+    <view wx:if="{{!single}}" class="actions">
+      <button class="secondary" bindtap="onAddBroker">{{labels.addBroker}}</button>
+    </view>
+  </block>
+</view>

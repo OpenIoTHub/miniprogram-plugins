@@ -14,7 +14,7 @@ var MqttError = require('./errors.js').MqttError;
 
 var EVENTS = ['state', 'connect', 'close', 'reconnect', 'message', 'error', 'end'];
 /** Errors after which trying again cannot help. */
-var PERMANENT = ['bad_request', 'unsupported', 'forbidden'];
+var PERMANENT = ['bad_request', 'unsupported', 'forbidden', 'tls_certificate'];
 /** CONNACK return codes after which trying again cannot help (3 is "server unavailable"). */
 var PERMANENT_REFUSALS = [1, 2, 4, 5];
 var SUBSCRIBE_BATCH = 64;
