@@ -61,7 +61,9 @@ function open(key, label, sealed) {
 
 const ED_SPKI = Buffer.from('302a300506032b6570032100', 'hex');
 const X_SPKI = Buffer.from('302a300506032b656e032100', 'hex');
-const rawPublic = (key) => createPublicKey(key).export({ format: 'der', type: 'spki' }).subarray(-32);
+const rawPublic = (key) => key.export({ format: 'der', type: 'spki' }).subarray(-32);
+/** HAP kTLVError_Authentication. tlv8.ERROR maps this number onto the name. */
+const AUTHENTICATION = 2;
 const edPublic = (raw) => createPublicKey({ key: Buffer.concat([ED_SPKI, raw]), format: 'der', type: 'spki' });
 const xPublic = (raw) => createPublicKey({ key: Buffer.concat([X_SPKI, raw]), format: 'der', type: 'spki' });
 
@@ -92,7 +94,7 @@ function accessory(pin, id = 'AA:BB:CC:DD:EE:FF') {
       const M1 = sha512(group, sha512('Pair-Setup'), salt, pad(A, L), pad(B, L), K);
       if (!M1.equals(Buffer.from(map[T.proof]))) {
         state.tries += 1;
-        return tlv8.encode([[T.state, 4], [T.error, tlv8.ERROR.authentication]]);
+        return tlv8.encode([[T.state, 4], [T.error, AUTHENTICATION]]);
       }
       state.K = K;
       return tlv8.encode([[T.state, 4], [T.proof, sha512(pad(A, L), map[T.proof], K)]]);
@@ -133,7 +135,7 @@ function accessory(pin, id = 'AA:BB:CC:DD:EE:FF') {
       const controllerId = Buffer.from(inner[T.identifier]).toString();
       const ltpk = state.controllers[controllerId];
       if (!ltpk || !verify(null, Buffer.concat([theirs, Buffer.from(controllerId), ours]), edPublic(ltpk), Buffer.from(inner[T.signature]))) {
-        return tlv8.encode([[T.state, 4], [T.error, tlv8.ERROR.authentication]]);
+        return tlv8.encode([[T.state, 4], [T.error, AUTHENTICATION]]);
       }
       state.keys = {
         read: hkdf(shared, 'Control-Salt', 'Control-Write-Encryption-Key'),

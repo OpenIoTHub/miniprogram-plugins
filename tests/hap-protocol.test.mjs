@@ -49,12 +49,14 @@ test('TLV8: errors carry the HAP error and the retry delay', () => {
 });
 
 test('setup codes: formats, trivial codes refused unless allowed', () => {
-  assert.equal(pairing.setupCode('12345678'), '123-45-678');
-  assert.equal(pairing.setupCode('123-45-678'), '123-45-678');
-  assert.equal(pairing.setupCode(' 1234 5678 '), '123-45-678');
+  assert.equal(pairing.setupCode('51808582'), '518-08-582');
+  assert.equal(pairing.setupCode('518-08-582'), '518-08-582');
+  assert.equal(pairing.setupCode(' 5180 8582 '), '518-08-582');
   assert.throws(() => pairing.setupCode('1234567'), { code: 'bad_code' });
   assert.throws(() => pairing.setupCode('111-11-111'), { code: 'insecure_code' });
+  assert.throws(() => pairing.setupCode('12345678'), { code: 'insecure_code' });
   assert.equal(pairing.setupCode('111-11-111', true), '111-11-111');
+  assert.equal(pairing.setupCode('12345678', true), '123-45-678');
 });
 
 function nodeSeal(key, counter, plain) {
