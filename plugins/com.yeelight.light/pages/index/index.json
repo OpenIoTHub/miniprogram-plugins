@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "Yeelight",
+  "usingComponents": {
+    "entity-list": "../../utils/libs/entities/components/entity-list/entity-list"
+  }
+}

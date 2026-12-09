@@ -1,0 +1,6 @@
+{
+  "name": "yeelight",
+  "version": "1.0.0",
+  "description": "Yeelight LAN control: the multicast search on 239.255.255.250:1982 (ST wifi_bulb), the JSON line protocol on TCP 55443 with its property pushes, and a driver that keeps the main light, the background light and the night light in libs/entities.",
+  "requires": ["bytes", "net"]
+}

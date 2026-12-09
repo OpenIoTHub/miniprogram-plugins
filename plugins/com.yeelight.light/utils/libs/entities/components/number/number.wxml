@@ -1,0 +1,17 @@
+<view wx:if="{{v}}" class="entity {{v.available ? '' : 'unavailable'}}">
+  <view class="head">
+    <view class="title">
+      <text class="name">{{v.name}}</text>
+    </view>
+    <view wx:if="{{v.slider}}">
+      <text class="value">{{v.valueText || '—'}}</text>
+      <text wx:if="{{v.unit}}" class="unit">{{v.unit}}</text>
+    </view>
+  </view>
+  <slider wx:if="{{v.slider}}" class="control" min="{{v.min}}" max="{{v.max}}" step="{{v.step}}" value="{{v.value}}" block-size="20" disabled="{{!v.available}}" bindchanging="onSliding" bindchange="onSlide" />
+  <view wx:else class="row">
+    <input class="field" type="digit" value="{{v.valueText}}" disabled="{{!v.available}}" bindinput="onInput" bindconfirm="onSet" />
+    <text wx:if="{{v.unit}}" class="unit">{{v.unit}}</text>
+    <view class="chip active {{v.available ? '' : 'disabled'}}" bindtap="onSet">{{v.t.set}}</view>
+  </view>
+</view>

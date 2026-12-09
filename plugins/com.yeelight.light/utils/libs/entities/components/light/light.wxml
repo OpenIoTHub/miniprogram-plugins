@@ -1,0 +1,44 @@
+<view wx:if="{{v}}" class="entity {{v.available ? '' : 'unavailable'}}">
+  <view class="head">
+    <view class="title">
+      <text class="name">{{v.name}}</text>
+      <text class="state">{{v.on && v.dimmable ? v.brightnessText : v.stateText}}</text>
+    </view>
+    <view wx:if="{{v.on && v.showColor}}" class="swatch" style="background: {{v.swatch}};"></view>
+    <switch checked="{{v.on}}" disabled="{{!v.available}}" bindchange="onToggle" />
+  </view>
+  <block wx:if="{{v.on && v.available}}">
+    <block wx:if="{{v.dimmable}}">
+      <view class="row">
+        <text class="label">{{v.t.brightness}}</text>
+        <text class="label">{{v.brightnessText}}</text>
+      </view>
+      <slider class="control" min="1" max="100" step="1" value="{{v.brightness}}" block-size="20" bindchanging="onBrightnessChanging" bindchange="onBrightness" />
+    </block>
+    <block wx:if="{{v.hasTemp}}">
+      <view class="row">
+        <text class="label">{{v.t.colorTemp}}</text>
+        <text class="label">{{v.kelvinText}}</text>
+      </view>
+      <slider class="control" min="{{v.minKelvin}}" max="{{v.maxKelvin}}" step="50" value="{{v.kelvin}}" block-size="20" bindchanging="onKelvinChanging" bindchange="onKelvin" />
+    </block>
+    <block wx:if="{{v.hasColor}}">
+      <view class="row">
+        <text class="label">{{v.t.hue}}</text>
+        <text class="label">{{v.hueText}}</text>
+      </view>
+      <slider class="control" min="0" max="360" step="1" value="{{v.hue}}" block-size="20" bindchanging="onHueChanging" bindchange="onHue" />
+      <view class="row">
+        <text class="label">{{v.t.saturation}}</text>
+        <text class="label">{{v.saturationText}}</text>
+      </view>
+      <slider class="control" min="0" max="100" step="1" value="{{v.saturation}}" block-size="20" bindchanging="onSaturationChanging" bindchange="onSaturation" />
+    </block>
+    <view wx:if="{{v.hasEffects}}" class="row">
+      <text class="label">{{v.t.effect}}</text>
+      <picker mode="selector" range="{{v.effects}}" value="{{v.effectIndex}}" bindchange="onEffect">
+        <text class="picker">{{v.effect}}</text>
+      </picker>
+    </view>
+  </block>
+</view>

@@ -1,0 +1,48 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.yeelight.light",
+  "version": "0.1.0",
+  "name": {
+    "en": "Yeelight",
+    "zh": "Yeelight 易来"
+  },
+  "description": {
+    "en": "Controls Yeelight lamps on the local network with their LAN control (TCP 55443): on and off, brightness, colour temperature, colour, transitions, colour flows, the background light and the night light of ceiling lamps, updated as the lamp reports. Written after the Home Assistant integration \"yeelight\".",
+    "zh": "用 Yeelight 的局域网控制（TCP 55443）在局域网里控制灯：开关、亮度、色温、颜色、渐变、流光效果，吸顶灯的背景灯和夜灯，状态随灯的推送更新。参照 Home Assistant 集成「yeelight」编写。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "zeroconf": [
+      {
+        "type": "_miio._udp",
+        "name": "yeelink-*"
+      }
+    ],
+    "broadcast": [
+      {
+        "address": "239.255.255.250",
+        "port": 1982,
+        "payload": "4d2d534541524348202a20485454502f312e310d0a484f53543a203233392e3235352e3235352e3235303a313938320d0a4d414e3a2022737364703a646973636f766572220d0a53543a20776966695f62756c620d0a"
+      }
+    ]
+  },
+  "requires": {
+    "host": [
+      "link"
+    ]
+  },
+  "permissions": {
+    "network": [
+      "tcp",
+      "datagram"
+    ]
+  }
+}

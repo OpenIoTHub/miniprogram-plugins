@@ -1,0 +1,68 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="card">
+    <text class="muted">{{error}}</text>
+  </view>
+
+  <block wx:elif="{{mode === 'list'}}">
+    <block wx:if="{{records.length > 0}}">
+      <text class="section">{{t.myLamps}}</text>
+      <view class="card">
+        <view wx:for="{{records}}" wx:key="id" class="row" data-id="{{item.id}}" bindtap="onRecordTap">
+          <view class="grow">
+            <text>{{item.name}}</text>
+            <text class="muted">{{item.detail}}</text>
+          </view>
+          <text class="muted">{{t.open}}</text>
+        </view>
+      </view>
+    </block>
+
+    <text class="section">{{t.found}}</text>
+    <view class="card">
+      <view wx:for="{{found}}" wx:key="key" class="row" data-index="{{index}}" bindtap="onFoundTap">
+        <view class="grow">
+          <text>{{item.title}}</text>
+          <text class="muted">{{item.detail}}</text>
+        </view>
+        <text class="muted">{{item.recordId ? t.saved : t.open}}</text>
+      </view>
+      <text wx:if="{{scanning}}" class="muted">{{t.scanning}}</text>
+      <text wx:elif="{{scanNote}}" class="muted">{{scanNote}}</text>
+      <view class="buttons">
+        <button class="secondary" disabled="{{scanning}}" bindtap="onScan">{{t.scan}}</button>
+        <button class="secondary" bindtap="onAddByAddress">{{t.byAddress}}</button>
+      </view>
+    </view>
+  </block>
+
+  <block wx:elif="{{mode === 'add'}}">
+    <view class="card">
+      <text class="title">{{t.addTitle}}</text>
+      <text class="label">{{t.host}}</text>
+      <input class="field" type="text" value="{{form.host}}" data-field="host" bindinput="onInput" placeholder="192.168.1.30" />
+      <text wx:if="{{formError}}" class="muted">{{formError}}</text>
+      <view class="buttons">
+        <button class="secondary" bindtap="onCancel">{{t.cancel}}</button>
+        <button class="primary" bindtap="onConnect">{{t.connect}}</button>
+      </view>
+    </view>
+  </block>
+
+  <block wx:else>
+    <view class="card">
+      <view class="row">
+        <view class="grow">
+          <text class="title">{{control.name}}</text>
+          <text class="muted">{{control.detail}}</text>
+        </view>
+        <button class="secondary small" bindtap="onBack">{{t.back}}</button>
+      </view>
+      <text wx:if="{{control.note}}" class="muted">{{control.note}}</text>
+    </view>
+    <entity-list groups="{{groups}}" locale="{{locale}}" bindcall="onEntityCall"></entity-list>
+    <view class="buttons">
+      <button wx:if="{{control.saved}}" class="danger" bindtap="onRemove">{{t.remove}}</button>
+      <button wx:else class="primary" bindtap="onSave">{{t.save}}</button>
+    </view>
+  </block>
+</view>
