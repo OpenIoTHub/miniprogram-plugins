@@ -21,6 +21,7 @@ function load(file) {
 const zcl = load(path.join(LIBS, 'protocols/ezsp/zcl.js'));
 const zdo = load(path.join(LIBS, 'protocols/ezsp/zdo.js'));
 const ezsp = load(path.join(LIBS, 'protocols/ezsp/ezsp.js'));
+const devices = load(path.join(LIBS, 'protocols/ezsp/devices.js'));
 
 test('an on command and a temperature report', () => {
   const on = zcl.onOff(zcl.ON, 4);
@@ -66,4 +67,19 @@ test('an incoming message yields the APS cluster and the ZCL payload', () => {
   assert.equal(sent[2], 0x04);
   assert.equal(sent[16], 3);
   assert.equal(sent[19], zcl.TOGGLE);
+});
+
+test('a read response becomes a light and a temperature', () => {
+  const frame = zcl.decode(Uint8Array.from([0x08, 1, 0x01, 0x00, 0x00, 0x00, 0x20, 127, 0x01, 0x00, 0x86]));
+  const items = zcl.readResponse(frame);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].value, 127);
+  const device = devices.blank('332211eeddccbbaa', 0x04d2);
+  devices.apply(device, zcl.LEVEL, items);
+  devices.apply(device, zcl.TEMPERATURE, [{ id: 0, type: 0x29, value: 2150 }]);
+  const entities = devices.entitiesOf(device);
+  assert.equal(entities[0].entityId, 'light.zb_332211eeddccbbaa');
+  assert.equal(entities[0].attributes.brightness, Math.round((127 * 255) / 254));
+  assert.equal(entities[1].state, 21.5);
+  assert.equal(entities[1].attributes.unit_of_measurement, '°C');
 });
