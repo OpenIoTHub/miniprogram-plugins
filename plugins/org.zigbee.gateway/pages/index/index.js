@@ -61,7 +61,7 @@ function detail(port) {
 }
 
 Page({
-  data: { style: '', locale: 'en', t: {}, status: '', error: '', ports: [], groups: [], manual: false, name: '', network: '', radio: '', busy: false, state: null, deconzState: '' },
+  data: { style: '', locale: 'en', t: {}, status: '', error: '', ports: [], groups: [], manual: false, name: '', network: '', radio: '', busy: false, state: null, deconzState: '', joined: false },
   onLoad(query) {
     oih.ready(query).then(() => {
       this.setData({ style: oih.themeStyle(), locale: oih.locale || 'en', t: tOf(), status: tOf().looking });
@@ -255,9 +255,15 @@ Page({
       if (frame.subsystem === znp.ZDO && frame.command === znp.STATE && frame.data.length) {
         const name = znp.DEVICE_STATE[frame.data[0]] || String(frame.data[0]);
         this.setData({ status: 'ZNP ' + name });
-        if (frame.data[0] === 6 || frame.data[0] === 7 || frame.data[0] === 9) this.fetchZnpKey();
+        if (frame.data[0] === 6 || frame.data[0] === 7 || frame.data[0] === 9) {
+          this.setData({ joined: true });
+          this.fetchZnpKey();
+        }
       }
       if (frame.subsystem === 1 && frame.command === znp.NV_READ) this.onNv(frame.data);
+      if (frame.subsystem === znp.ZDO && frame.command === znp.PERMIT && frame.data.length) {
+        this.setData({ busy: false, error: frame.data[0] === 0 ? '' : '0x' + frame.data[0].toString(16) });
+      }
       if (frame.subsystem === znp.ZDO && frame.command === znp.ANNOUNCE) {
         const device = znp.announce(frame.data);
         if (!device) continue;
@@ -545,10 +551,12 @@ Page({
   },
   onPermit() {
     this.setData({ busy: true, error: '' });
-    this.port.write(this.ncp.command(ezsp.PERMIT_JOINING, ezsp.permitJoining(180)));
+    if (this.radio === 'znp') this.port.write(znp.permitJoin(180));
+    else this.port.write(this.ncp.command(ezsp.PERMIT_JOINING, ezsp.permitJoining(180)));
   },
   onCloseJoin() {
     this.setData({ busy: true, error: '' });
-    this.port.write(this.ncp.command(ezsp.PERMIT_JOINING, ezsp.permitJoining(0)));
+    if (this.radio === 'znp') this.port.write(znp.permitJoin(0));
+    else this.port.write(this.ncp.command(ezsp.PERMIT_JOINING, ezsp.permitJoining(0)));
   },
 });

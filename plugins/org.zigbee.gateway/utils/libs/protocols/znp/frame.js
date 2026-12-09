@@ -18,6 +18,7 @@ var INCOMING = 0x81;
 var NV_READ = 0x08;
 var NV_ACTIVE_KEY = 0x003a;
 var NV_PAN_ID = 0x0083;
+var PERMIT = 0x36;
 var STARTUP_STATUS = ['restored', 'new network', 'not started'];
 // Z-Stack devStates_t, in order.
 var DEVICE_STATE = [
@@ -60,6 +61,15 @@ function nvValue(data) {
   var length = data[1];
   if (data.length < 2 + length) return null;
   return data.subarray(2, 2 + length);
+}
+
+/**
+ * ZDO_MGMT_PERMIT_JOIN_REQ for this coordinator (16-bit address 0).
+ * `seconds` is 0 to close, 255 to leave joining open, or 1–254 for that many seconds.
+ * Trust-center significance is 1.
+ */
+function permitJoin(seconds) {
+  return encode(SREQ, ZDO, PERMIT, new Uint8Array([0x02, 0x00, 0x00, seconds & 0xff, 0x01]));
 }
 
 /** `{ sequence, key }` from ZCD_NV_NWK_ACTIVE_KEY_INFO. The first byte is the sequence. */
@@ -232,6 +242,7 @@ module.exports = {
   NV_READ: NV_READ,
   NV_ACTIVE_KEY: NV_ACTIVE_KEY,
   NV_PAN_ID: NV_PAN_ID,
+  PERMIT: PERMIT,
   STARTUP_STATUS: STARTUP_STATUS,
   DEVICE_STATE: DEVICE_STATE,
   encode: encode,
@@ -245,6 +256,7 @@ module.exports = {
   nvRead: nvRead,
   nvValue: nvValue,
   activeKey: activeKey,
+  permitJoin: permitJoin,
   capabilities: capabilities,
   versionInfo: versionInfo,
   createParser: createParser,
