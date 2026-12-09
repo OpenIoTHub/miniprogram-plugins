@@ -36,6 +36,31 @@ test('startup uses a 16-bit delay, and a state indication names the role', () =>
   assert.equal(znp.DEVICE_STATE[9], 'coordinator');
 });
 
+test('an end-device announce and an incoming cluster payload', () => {
+  const announced = znp.announce(Uint8Array.from([
+    0, 0, 0xd2, 0x04, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0x11, 0x22, 0x33, 6,
+  ]));
+  assert.equal(announced.nwk, 0x04d2);
+  assert.equal(announced.eui, '332211eeddccbbaa');
+  const data = new Uint8Array(20);
+  data[2] = 0x06;
+  data[4] = 0xd2;
+  data[5] = 0x04;
+  data[6] = 1;
+  data[16] = 3;
+  data[17] = 0x01;
+  data[19] = 0x02;
+  const message = znp.incoming(data);
+  assert.equal(message.cluster, 0x0006);
+  assert.equal(message.source, 0x04d2);
+  assert.equal(message.data[2], 0x02);
+  const request = znp.createParser().push(znp.dataRequest(0x04d2, 1, 1, 0x0006, 4, message.data))[0];
+  assert.equal(request.subsystem, znp.AF);
+  assert.equal(request.command, 0x01);
+  assert.equal(request.data[0], 0xd2);
+  assert.equal(request.data[4], 0x06);
+});
+
 test('a version split across reads comes out, and a bad checksum is dropped', () => {
   const frame = Uint8Array.from([0xfe, 0x05, 0x61, 0x02, 0x02, 0x01, 0x03, 0x00, 0x00]);
   let fcs = 0;
