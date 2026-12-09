@@ -2,10 +2,12 @@
 // payloads. The devices multicast their status to 224.0.1.187 and answer a
 // GET of /cit/s (status) and /cit/d (description) to whoever asked.
 //
-// A mini program has one UDP socket on the gateway through the link's
-// `datagram` channel. That socket does not join the multicast group, so this
-// module asks: it sends GET /cit/s to the device's own address and takes the
-// answer, and passes on any periodic message that reaches the socket anyway.
+// Two channels of the link serve it. `datagram({ listen })` joins the group
+// on the gateway (or the phone) and hears every announcement, at once when
+// something changes and about every 15 seconds otherwise; where that is not
+// possible (no capability `multicast`, an iPhone on its own network, an app
+// older than it) the plain `datagram` socket asks instead: it sends GET
+// /cit/s to the device's own address and takes the answer.
 
 'use strict';
 
@@ -69,25 +71,50 @@ function extended(nibble, data, offset) {
 }
 
 /**
- * A CoIoT message: `{ type ('periodic' or 'reply'), code, messageId,
- * options: { number: Uint8Array }, device: { type, id, revision } | null,
- * payload }`. Throws `protocol` for anything else (other codes, no JSON).
+ * Where the JSON value that starts at `start` ends (one past its last byte),
+ * or -1 when it does not end. Only braces, brackets and strings are
+ * followed: bytes of multi-byte UTF-8 characters never look like them.
  */
-function decode(data) {
-  var message = bytes.of(data);
-  if (message.length < 4) throw common.ShellyError('protocol', 'a CoAP message has at least 4 bytes');
-  var tokenLength = message[0] & 0x0f;
-  var code = message[1];
+function jsonEnd(data, start) {
+  var i = start;
+  while (i < data.length && (data[i] === 0x20 || data[i] === 0x0a || data[i] === 0x0d || data[i] === 0x09)) i++;
+  if (i >= data.length || (data[i] !== 0x7b && data[i] !== 0x5b)) return -1;
+  var depth = 0;
+  var inString = false;
+  for (; i < data.length; i++) {
+    var c = data[i];
+    if (inString) {
+      if (c === 0x5c) i++;
+      else if (c === 0x22) inString = false;
+    } else if (c === 0x22) {
+      inString = true;
+    } else if (c === 0x7b || c === 0x5b) {
+      depth++;
+    } else if (c === 0x7d || c === 0x5d) {
+      depth--;
+      if (depth === 0) return i + 1;
+    }
+  }
+  return -1;
+}
+
+/** One message from `start`: `{ message, end }`; `end` is where the next one would start. */
+function decodeAt(data, start) {
+  var message = data;
+  if (message.length - start < 4) throw common.ShellyError('protocol', 'a CoAP message has at least 4 bytes');
+  var tokenLength = message[start] & 0x0f;
+  var code = message[start + 1];
+  if ((message[start] & 0xc0) !== 0x40) throw common.ShellyError('protocol', 'not CoAP version 1');
   if (code !== CODE_PERIODIC && code !== CODE_CONTENT) {
     throw common.ShellyError('protocol', 'not a CoIoT status or description (code ' + code + ')');
   }
-  var offset = 4 + tokenLength;
+  var offset = start + 4 + tokenLength;
   var options = {};
   var number = 0;
-  var payload = null;
+  var payloadStart = -1;
   while (offset < message.length) {
     if (message[offset] === 0xff) {
-      payload = message.subarray(offset + 1);
+      payloadStart = offset + 1;
       break;
     }
     var head = message[offset];
@@ -98,8 +125,13 @@ function decode(data) {
     options[number] = message.subarray(length.offset, length.offset + length.value);
     offset = length.offset + length.value;
   }
-  if (!payload || payload.length === 0) throw common.ShellyError('protocol', 'a CoIoT message without a payload');
-  var text = bytes.toText(payload);
+  if (payloadStart < 0 || payloadStart >= message.length) throw common.ShellyError('protocol', 'a CoIoT message without a payload');
+  // A datagram carries one message, so its payload runs to the end. Through
+  // the server datagrams that arrived together can come as one block: the
+  // JSON value then ends before the block does and the next message follows.
+  var end = jsonEnd(message, payloadStart);
+  if (end < 0) end = message.length;
+  var text = bytes.toText(message.subarray(payloadStart, end));
   var json;
   try {
     json = JSON.parse(text);
@@ -112,13 +144,49 @@ function decode(data) {
     if (parts.length >= 2) device = { type: parts[0], id: parts[1], revision: parts[2] || '' };
   }
   return {
-    type: code === CODE_PERIODIC ? 'periodic' : 'reply',
-    code: code,
-    messageId: (message[2] << 8) | message[3],
-    options: options,
-    device: device,
-    payload: json,
+    message: {
+      type: code === CODE_PERIODIC ? 'periodic' : 'reply',
+      code: code,
+      messageId: (message[start + 2] << 8) | message[start + 3],
+      options: options,
+      device: device,
+      payload: json,
+    },
+    end: end,
   };
+}
+
+/**
+ * A CoIoT message: `{ type ('periodic' or 'reply'), code, messageId,
+ * options: { number: Uint8Array }, device: { type, id, revision } | null,
+ * payload }`. Throws `protocol` for anything else (other codes, no JSON).
+ * Bytes after the message's JSON payload are ignored (see decodeAll).
+ */
+function decode(data) {
+  return decodeAt(bytes.of(data), 0).message;
+}
+
+/**
+ * Every CoIoT message of a block that may hold several back to back (what
+ * the server can make of datagrams that arrived together). What cannot be
+ * read ends the list: the rest is dropped.
+ */
+function decodeAll(data) {
+  var block = bytes.of(data);
+  var list = [];
+  var offset = 0;
+  while (block.length - offset >= 4) {
+    var next;
+    try {
+      next = decodeAt(block, offset);
+    } catch (error) {
+      break;
+    }
+    list.push(next.message);
+    if (next.end <= offset) break;
+    offset = next.end;
+  }
+  return list;
 }
 
 /** `{ <sensor id>: value }` of a status payload (`{"G": [[channel, id, value], …]}`), or null. */
@@ -133,46 +201,226 @@ function statusValues(payload) {
 }
 
 /**
- * CoIoT on one datagram channel of the link (`link.datagram()`), shared by
- * every first-generation device of the mini program. Messages are given to
- * the subscriber of the device's address, or of the last six hex digits of
- * its MAC address (what the device option carries).
+ * The sensors of a description payload (`/cit/d`, `{"blk": [{I, D}], "sen":
+ * [{I, T, D, U?, L}]}`): `{ <sensor id>: { block, channel, name, type, unit } }`,
+ * where `block` is the block's kind (`relay`, `roller`, `light`, `emeter`,
+ * `input`, `sensor`, `device`) and `channel` its number. Null when it is not
+ * a description.
  */
-function Channel(datagram) {
-  var self = this;
-  this.datagram = datagram;
-  this.subscribers = {};
-  this.closed = false;
-  datagram.onMessage(function (event) {
-    var message;
-    try {
-      message = decode(event.data);
-    } catch (error) {
-      return;
-    }
-    message.host = event.host;
-    message.port = event.port;
-    var key = message.device ? common.macKey(message.device.id).slice(-6) : '';
-    var listener = (key && self.subscribers['id:' + key]) || self.subscribers['ip:' + event.host];
-    if (listener) listener(message);
-  });
-  datagram.onClose(function () {
-    self.closed = true;
-  });
+function describe(payload) {
+  if (!payload || !Array.isArray(payload.blk) || !Array.isArray(payload.sen)) return null;
+  var blocks = {};
+  for (var i = 0; i < payload.blk.length; i++) {
+    var blk = payload.blk[i];
+    if (!blk || blk.I === undefined) continue;
+    var parts = String(blk.D || '').split('_');
+    var channel = parts.length > 1 ? parseInt(parts[parts.length - 1], 10) : 0;
+    blocks[blk.I] = { block: parts[0], channel: isFinite(channel) ? channel : 0 };
+  }
+  var sensors = {};
+  for (var j = 0; j < payload.sen.length; j++) {
+    var sen = payload.sen[j];
+    if (!sen || sen.I === undefined) continue;
+    var links = Array.isArray(sen.L) ? sen.L : [sen.L];
+    var owner = blocks[links[0]];
+    if (!owner) continue;
+    sensors[sen.I] = { block: owner.block, channel: owner.channel, name: String(sen.D || ''), type: String(sen.T || ''), unit: sen.U || '' };
+  }
+  return sensors;
 }
 
-/** Sends GET /cit/<path> to the device at `host` (an IPv4 address). */
+function setIn(patch, list, index, key, value) {
+  if (!patch[list]) patch[list] = [];
+  while (patch[list].length <= index) patch[list].push(undefined);
+  if (!patch[list][index]) patch[list][index] = {};
+  patch[list][index][key] = value;
+}
+
+function setOn(patch, member, key, value) {
+  if (!common.isObject(patch[member])) patch[member] = {};
+  patch[member][key] = value;
+}
+
+function number(value) {
+  return typeof value === 'number' && isFinite(value) ? value : null;
+}
+
+/** /status members of the quantities CoIoT carries for a block, after the names of aioshelly's sensor descriptions. */
+var TO_STATUS = {
+  relay: {
+    output: function (p, c, v) { setIn(p, 'relays', c, 'ison', v === 1 || v === true); },
+    power: function (p, c, v) { setIn(p, 'meters', c, 'power', number(v)); },
+    energy: function (p, c, v) { setIn(p, 'meters', c, 'total', number(v)); },
+    input: function (p, c, v) { setIn(p, 'inputs', c, 'input', v === 1 || v === true ? 1 : 0); },
+  },
+  roller: {
+    roller: function (p, c, v) { if (v === 'open' || v === 'close' || v === 'stop') setIn(p, 'rollers', c, 'state', v); },
+    rollerPos: function (p, c, v) { if (number(v) !== null) setIn(p, 'rollers', c, 'current_pos', v); },
+    rollerPower: function (p, c, v) { setIn(p, 'meters', c, 'power', number(v)); },
+    rollerEnergy: function (p, c, v) { setIn(p, 'meters', c, 'total', number(v)); },
+  },
+  light: {
+    output: function (p, c, v) { setIn(p, 'lights', c, 'ison', v === 1 || v === true); },
+    brightness: function (p, c, v) { if (number(v) !== null) setIn(p, 'lights', c, 'brightness', v); },
+    gain: function (p, c, v) { if (number(v) !== null) setIn(p, 'lights', c, 'gain', v); },
+    red: function (p, c, v) { if (number(v) !== null) setIn(p, 'lights', c, 'red', v); },
+    green: function (p, c, v) { if (number(v) !== null) setIn(p, 'lights', c, 'green', v); },
+    blue: function (p, c, v) { if (number(v) !== null) setIn(p, 'lights', c, 'blue', v); },
+    white: function (p, c, v) { if (number(v) !== null) setIn(p, 'lights', c, 'white', v); },
+    colorTemp: function (p, c, v) { if (number(v) !== null) setIn(p, 'lights', c, 'temp', v); },
+    mode: function (p, c, v) { if (v === 'color' || v === 'white') setIn(p, 'lights', c, 'mode', v); },
+    power: function (p, c, v) { setIn(p, 'meters', c, 'power', number(v)); },
+    energy: function (p, c, v) { setIn(p, 'meters', c, 'total', number(v)); },
+  },
+  emeter: {
+    power: function (p, c, v) { setIn(p, 'emeters', c, 'power', number(v)); },
+    voltage: function (p, c, v) { setIn(p, 'emeters', c, 'voltage', number(v)); },
+    current: function (p, c, v) { setIn(p, 'emeters', c, 'current', number(v)); },
+    powerFactor: function (p, c, v) { setIn(p, 'emeters', c, 'pf', number(v)); },
+    energy: function (p, c, v) { setIn(p, 'emeters', c, 'total', number(v)); },
+    energyReturned: function (p, c, v) { setIn(p, 'emeters', c, 'total_returned', number(v)); },
+  },
+  input: {
+    input: function (p, c, v) { setIn(p, 'inputs', c, 'input', v === 1 || v === true ? 1 : 0); },
+  },
+  sensor: {
+    temp: function (p, c, v, unit) { if (unit !== 'F' && number(v) !== null) setOn(p, 'tmp', 'tC', v); },
+    humidity: function (p, c, v) { if (number(v) !== null) setOn(p, 'hum', 'value', v); },
+    luminosity: function (p, c, v) { if (number(v) !== null) setOn(p, 'lux', 'value', v); },
+    dwIsOpened: function (p, c, v) { if (v === 0 || v === 1) setOn(p, 'sensor', 'state', v === 1 ? 'open' : 'close'); },
+    motion: function (p, c, v) { if (v === 0 || v === 1) setOn(p, 'sensor', 'motion', v === 1); },
+    flood: function (p, c, v) { if (v === 0 || v === 1) p.flood = v === 1; },
+    smoke: function (p, c, v) { if (v === 0 || v === 1) p.smoke = v === 1; },
+  },
+  device: {
+    battery: function (p, c, v) { if (number(v) !== null) setOn(p, 'bat', 'value', v); },
+    deviceTemp: function (p, c, v, unit) { if (unit !== 'F' && number(v) !== null) p.temperature = v; },
+  },
+};
+
+/**
+ * What a status (`statusValues`) says, as members of /status for
+ * `common.merge`: `{ relays: [ , { ison }], tmp: { tC }, … }`. Quantities
+ * without a counterpart are left out; `{}` when nothing is known.
+ */
+function toStatus(sensors, values) {
+  var patch = {};
+  if (!sensors || !values) return patch;
+  var ids = Object.keys(values);
+  for (var i = 0; i < ids.length; i++) {
+    var sensor = sensors[ids[i]];
+    if (!sensor) continue;
+    var kind = TO_STATUS[sensor.block];
+    var set = kind && Object.prototype.hasOwnProperty.call(kind, sensor.name) ? kind[sensor.name] : null;
+    if (set) set(patch, sensor.channel, values[ids[i]], sensor.unit);
+  }
+  return patch;
+}
+
+/**
+ * Merges `patch` of toStatus into `status`, list entries by index, members
+ * that /status has only. Returns whether anything changed.
+ */
+function applyStatus(status, patch) {
+  var changed = false;
+  var keys = Object.keys(patch);
+  for (var i = 0; i < keys.length; i++) {
+    var key = keys[i];
+    var value = patch[key];
+    if (Array.isArray(value)) {
+      if (!Array.isArray(status[key])) continue;
+      for (var j = 0; j < value.length; j++) {
+        if (!value[j] || !common.isObject(status[key][j])) continue;
+        changed = mergeChanged(status[key][j], value[j]) || changed;
+      }
+    } else if (common.isObject(value)) {
+      if (!common.isObject(status[key])) continue;
+      changed = mergeChanged(status[key], value) || changed;
+    } else if (value !== null && value !== undefined && key in status && status[key] !== value) {
+      status[key] = value;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+function mergeChanged(target, values) {
+  var changed = false;
+  var keys = Object.keys(values);
+  for (var i = 0; i < keys.length; i++) {
+    if (values[keys[i]] === null) continue;
+    if (target[keys[i]] !== values[keys[i]]) {
+      target[keys[i]] = values[keys[i]];
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+/**
+ * CoIoT through the link, shared by every first-generation device of the
+ * mini program: `datagram` (`link.datagram()`) to ask devices, `multicast`
+ * (`link.datagram({ listen: '224.0.1.187:5683' })`) to hear what they
+ * announce; either may be null. Messages go to the subscriber of the last
+ * six hex digits of the device's MAC address (what the device option
+ * carries), else to the subscriber of the sender's address. Through a
+ * gateway a multicast message has no sender (`0.0.0.0`), so only the device
+ * option tells whose it is.
+ */
+function Channel(datagram, multicast) {
+  var self = this;
+  this.datagram = datagram || null;
+  this.multicast = multicast || null;
+  this.subscribers = {};
+  this.closed = false;
+  this.multicastOpen = !!this.multicast;
+  function receive(via) {
+    return function (event) {
+      var messages = decodeAll(event.data);
+      for (var i = 0; i < messages.length; i++) {
+        var message = messages[i];
+        message.host = event.host;
+        message.port = event.port;
+        message.via = via;
+        var key = message.device ? common.macKey(message.device.id).slice(-6) : '';
+        var listener = (key && self.subscribers['id:' + key]) ||
+          (event.host && event.host !== '0.0.0.0' ? self.subscribers['ip:' + event.host] : null);
+        if (listener) listener(message);
+      }
+    };
+  }
+  if (this.datagram) {
+    this.datagram.onMessage(receive('datagram'));
+    this.datagram.onClose(function () {
+      self.datagram = null;
+    });
+  }
+  if (this.multicast) {
+    this.multicast.onMessage(receive('multicast'));
+    this.multicast.onClose(function () {
+      self.multicast = null;
+      self.multicastOpen = false;
+    });
+  }
+}
+
+/** Sends GET /cit/<path> to the device at `host` (an IPv4 address); false without a datagram channel. */
 Channel.prototype.request = function (host, path) {
-  if (this.closed) return false;
+  if (this.closed || !this.datagram) return false;
   this.datagram.send(host, PORT, encodeRequest(path || 's'));
   return true;
+};
+
+/** Whether the multicast group is being listened to. */
+Channel.prototype.listening = function () {
+  return !this.closed && this.multicastOpen;
 };
 
 /** Calls `listener(message)` for the device at `host` or with MAC `mac`; returns the function that stops it. */
 Channel.prototype.subscribe = function (host, mac, listener) {
   var self = this;
   var keys = [];
-  if (host) keys.push('ip:' + host);
+  if (host && host !== '0.0.0.0') keys.push('ip:' + host);
   var id = common.macKey(mac).slice(-6);
   if (id) keys.push('id:' + id);
   for (var i = 0; i < keys.length; i++) this.subscribers[keys[i]] = listener;
@@ -185,24 +433,65 @@ Channel.prototype.subscribe = function (host, mac, listener) {
 
 Channel.prototype.close = function () {
   this.closed = true;
-  this.datagram.close();
+  this.multicastOpen = false;
+  if (this.datagram) this.datagram.close();
+  if (this.multicast) this.multicast.close();
+  this.datagram = null;
+  this.multicast = null;
 };
 
 /**
- * Opens CoIoT through the link: resolves with a Channel, or with null when
- * the link has no `datagram` (an older app, not declared, or a gateway
- * without it). The devices still work over HTTP then, only slower.
+ * Listens to the CoIoT group through the link: resolves with the channel of
+ * `link.datagram({ listen })`, or with null when that is not possible: the
+ * capability list has no `multicast` (an iPhone on its own network, a
+ * gateway without it), the app is older than multicast listening
+ * (`unsupported`), or the group cannot be joined (`gateway`).
  */
-function open(link) {
+function listen(link) {
   if (!link || !link.available || typeof link.has !== 'function' || !link.has('datagram')) return Promise.resolve(null);
-  return link.datagram().then(
+  return link
+    .info()
+    .then(function (info) {
+      var capabilities = (info && info.capabilities) || [];
+      var multicast = capabilities.some(function (capability) {
+        return capability && capability.id === 'multicast';
+      });
+      if (!multicast) return null;
+      return link.datagram({ listen: MULTICAST + ':' + PORT });
+    })
+    .then(
+      function (channel) {
+        return channel || null;
+      },
+      function () {
+        return null;
+      }
+    );
+}
+
+/**
+ * Opens CoIoT through the link: resolves with a Channel that asks devices
+ * (the link's `datagram`) and hears the group (listen) as far as each is
+ * possible, or with null when neither is. The devices still work over HTTP
+ * then, only slower. `options.ask: false` opens no socket for asking (no
+ * device address is known), `options.listen: false` does not listen.
+ */
+function open(link, options) {
+  if (!link || !link.available || typeof link.has !== 'function' || !link.has('datagram')) return Promise.resolve(null);
+  var ask = !options || options.ask !== false;
+  var hear = !options || options.listen !== false;
+  var asking = !ask ? Promise.resolve(null) : link.datagram().then(
     function (datagram) {
-      return new Channel(datagram);
+      return datagram;
     },
     function () {
       return null;
     }
   );
+  return Promise.all([asking, hear ? listen(link) : null]).then(function (both) {
+    if (!both[0] && !both[1]) return null;
+    return new Channel(both[0], both[1]);
+  });
 }
 
 module.exports = {
@@ -213,7 +502,12 @@ module.exports = {
   OPTION_DEVICE: OPTION_DEVICE,
   encodeRequest: encodeRequest,
   decode: decode,
+  decodeAll: decodeAll,
   statusValues: statusValues,
+  describe: describe,
+  toStatus: toStatus,
+  applyStatus: applyStatus,
   Channel: Channel,
+  listen: listen,
   open: open,
 };

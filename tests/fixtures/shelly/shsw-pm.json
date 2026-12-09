@@ -1,0 +1,38 @@
+{
+  "shelly": { "type": "SHSW-PM", "mac": "A4CF12F3D5C7", "auth": false, "fw": "20230913-112003/v1.14.0-gcb84623" },
+  "settings": {
+    "device": { "type": "SHSW-PM", "mac": "A4CF12F3D5C7", "hostname": "shelly1pm-F3D5C7" },
+    "name": "Kitchen",
+    "mode": "relay",
+    "relays": [{ "name": null, "appliance_type": "General", "btn_type": "toggle" }],
+    "coiot": { "enabled": true, "update_period": 15, "peer": "" }
+  },
+  "status": {
+    "relays": [{ "ison": false, "has_timer": false, "source": "http" }],
+    "meters": [{ "power": 0, "is_valid": true, "total": 6000 }],
+    "inputs": [{ "input": 0, "event": "", "event_cnt": 0 }],
+    "temperature": 41.2,
+    "tmp": { "tC": 41.2, "tF": 106.2, "is_valid": true },
+    "wifi_sta": { "connected": true, "ssid": "home", "ip": "192.168.1.40", "rssi": -61 },
+    "cloud": { "enabled": false, "connected": false }
+  },
+  "citD": {
+    "blk": [
+      { "I": 1, "D": "relay_0" },
+      { "I": 2, "D": "device" }
+    ],
+    "sen": [
+      { "I": 9103, "T": "EVC", "D": "cfgChanged", "R": "U16", "L": 2 },
+      { "I": 1101, "T": "S", "D": "output", "R": "0/1", "L": 1 },
+      { "I": 2101, "T": "S", "D": "input", "R": "0/1", "L": 1 },
+      { "I": 4101, "T": "P", "D": "power", "U": "W", "R": ["0/3500", "-1"], "L": 1 },
+      { "I": 4103, "T": "E", "D": "energy", "U": "Wmin", "R": ["U32", "-1"], "L": 1 },
+      { "I": 3104, "T": "T", "D": "deviceTemp", "U": "C", "R": ["-40/300", "999"], "L": 2 },
+      { "I": 3105, "T": "T", "D": "deviceTemp", "U": "F", "R": ["-40/572", "999"], "L": 2 }
+    ]
+  },
+  "citS": {
+    "on": { "G": [[0, 9103, 0], [0, 1101, 1], [0, 2101, 0], [0, 4101, 57.3], [0, 4103, 6120], [0, 3104, 43.5], [0, 3105, 110.3]] },
+    "config": { "G": [[0, 9103, 1], [0, 1101, 1], [0, 2101, 0], [0, 4101, 57.3], [0, 4103, 6120], [0, 3104, 43.5], [0, 3105, 110.3]] }
+  }
+}

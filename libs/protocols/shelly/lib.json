@@ -1,6 +1,6 @@
 {
   "name": "shelly",
-  "version": "0.1.0",
-  "description": "Shelly devices after Home Assistant's shelly integration (aioshelly 14.8.0): the RPC of the second and later generations over WebSocket and HTTP with digest authentication, the HTTP API and CoIoT (CoAP over the link's datagram channel) of the first generation, and their entities in a libs/entities store.",
+  "version": "0.2.0",
+  "description": "Shelly devices after Home Assistant's shelly integration (aioshelly 14.8.0): the RPC of the second and later generations over WebSocket and HTTP with digest authentication, the HTTP API and CoIoT (CoAP heard on the multicast group through the link, else asked over its datagram channel) of the first generation, and their entities in a libs/entities store.",
   "requires": ["net", "bytes"]
 }

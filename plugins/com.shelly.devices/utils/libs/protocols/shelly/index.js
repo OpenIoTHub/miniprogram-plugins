@@ -107,7 +107,9 @@ function discover(link, options) {
  * CoIoT; may be null), `host`, `port`, `coapHost`, `auth` (`{ username,
  * password }`; the second generation only uses the password), `name`,
  * `onState(state)`, `onEvent(event)` (second generation: NotifyEvent),
- * `coiot` (a shared coiot.Channel; opened from `link` when not given).
+ * `coiot` (a shared coiot.Channel; opened from `link` when not given:
+ * the multicast group where the link can listen to it, the datagram socket
+ * that asks when `coapHost` is known).
  *
  * Resolves after the first read with `{ gen, info, state, handle(call),
  * refresh(), setAuth(auth), close() }`; `handle` is what `store.handle`
@@ -119,8 +121,9 @@ function connect(options) {
     var auth = options.auth || null;
     var device;
     var channel = Promise.resolve(options.coiot || null);
-    if (info.gen === 1 && !options.coiot && options.coapHost) {
-      channel = coiot.open(options.link).then(function (opened) {
+    if (info.gen === 1 && !options.coiot && options.link) {
+      // Without the device's own address only the group can be heard.
+      channel = coiot.open(options.link, { ask: !!options.coapHost }).then(function (opened) {
         ownChannel = opened;
         return opened;
       });

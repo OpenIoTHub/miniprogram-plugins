@@ -44,15 +44,23 @@ the integration (`switch.py`, `cover.py`, `light.py`, `sensor.py`,
 `match.openWith` (TCP) is added so a port mapping of a Shelly can be opened by hand.
 
 `permissions.network` is `tcp` (HTTP and the WebSocket to the device through the link), `datagram`
-(CoIoT, CoAP on UDP 5683, of the first generation) and `mdns` (finding a device of a record again
-when its address changed).
+(CoIoT, CoAP on UDP 5683, of the first generation: the multicast group heard with
+`datagram({ listen })`, and the socket that asks a device) and `mdns` (finding a device of a record
+again when its address changed).
+
+`requires.host` stays `["link"]` and does **not** list `link-multicast`: an app without that
+feature refuses to open a mini program that requires it, and this one works without it (it asks the
+device or polls). Whether the group can be heard is found out at run time: the capability
+`multicast` in `link.info()`, and `datagram({ listen })` not failing with `unsupported` (an iPhone on
+its own network, an older app) or `gateway`.
 
 ## What is followed and what is not
 
 | Home Assistant / aioshelly | Here |
 | --- | --- |
 | Gen1: `/shelly`, `/settings`, `/status`, control by `/relay`, `/roller`, `/light`, `/color`, `/white` | Same |
-| Gen1: CoIoT multicast listener on 224.0.1.187:5683, `cit/d` blocks for the entities | The link's datagram socket does not join the group: GET `/cit/s` every 3 s to the device, `/status` read again when the values change; entities come from `/status` |
+| Gen1: CoIoT multicast listener on 224.0.1.187:5683, `cit/d` blocks for the entities | The group is heard through `link.datagram({ listen: '224.0.1.187:5683' })` where the link can; messages are matched by the device option (the sender is `0.0.0.0` through a gateway). Otherwise GET `/cit/s` every 3 s to the device, otherwise `/status` every 5 s. Entities come from `/status`; `/cit/d` names the CoIoT values so they update the entities directly, and values it does not name trigger a read of `/status` |
+| Gen1: sleeping devices kept from CoIoT and the last values | Same while the group is heard (not polled, last values kept); without it they are polled and unavailable while asleep |
 | Gen1: HTTP Basic authentication | Same |
 | Gen2+: WebSocket `/rpc`, `NotifyStatus` / `NotifyFullStatus` / `NotifyEvent`, digest in the frame, poll every 60 s | Same; HTTP `POST /rpc` (HTTP Digest) every 5 s while the WebSocket is down |
 | Gen2+: outbound WebSocket server for sleeping devices | Not possible in a mini program; sleeping devices are read while awake |
