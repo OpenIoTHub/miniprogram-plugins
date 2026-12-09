@@ -1,0 +1,6 @@
+{
+  "name": "miio",
+  "version": "1.0.0",
+  "description": "The Xiaomi miIO local protocol over UDP 54321: packets with MD5 checksums and AES-128-CBC from the device token, the hello handshake and broadcast discovery, miIO commands and MIoT properties and actions, and drivers that map common plugs, lights, air purifiers and vacuums to libs/entities.",
+  "requires": ["bytes", "crypto"]
+}
