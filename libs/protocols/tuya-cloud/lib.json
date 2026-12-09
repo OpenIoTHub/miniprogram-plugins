@@ -1,0 +1,6 @@
+{
+  "name": "tuya-cloud",
+  "version": "1.0.0",
+  "description": "Tuya devices through the Tuya cloud API of the user's own cloud project: signed requests, tokens, the linked accounts' devices, and entities made from each device's data points.",
+  "requires": ["cloud", "entities"]
+}

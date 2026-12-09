@@ -1,0 +1,73 @@
+<view wx:if="{{v}}" class="entity {{v.available ? '' : 'unavailable'}}">
+  <view class="head">
+    <view class="title">
+      <text class="name">{{v.name}}</text>
+      <text class="state">{{v.stateText}}{{v.action ? ' · ' + v.action : ''}}</text>
+    </view>
+    <switch wx:if="{{v.canPower}}" checked="{{v.on}}" disabled="{{!v.available}}" bindchange="onPower" />
+  </view>
+  <view wx:if="{{v.current || v.currentHumidity}}" class="row">
+    <text class="label">{{v.t.current}}</text>
+    <text class="label">{{v.current}}{{v.current && v.currentHumidity ? ' · ' : ''}}{{v.currentHumidity}}</text>
+  </view>
+  <view wx:if="{{v.single}}" class="row">
+    <text class="label">{{v.t.target}} ({{v.unit}})</text>
+    <view class="stepper">
+      <view class="step" data-which="temperature" data-delta="-1" bindtap="onStep">−</view>
+      <text class="big">{{v.targetText}}</text>
+      <view class="step" data-which="temperature" data-delta="1" bindtap="onStep">+</view>
+    </view>
+  </view>
+  <block wx:if="{{v.range}}">
+    <view class="row">
+      <text class="label">{{v.t.low}} ({{v.unit}})</text>
+      <view class="stepper">
+        <view class="step" data-which="low" data-delta="-1" bindtap="onStep">−</view>
+        <text class="big">{{v.lowText}}</text>
+        <view class="step" data-which="low" data-delta="1" bindtap="onStep">+</view>
+      </view>
+    </view>
+    <view class="row">
+      <text class="label">{{v.t.high}} ({{v.unit}})</text>
+      <view class="stepper">
+        <view class="step" data-which="high" data-delta="-1" bindtap="onStep">−</view>
+        <text class="big">{{v.highText}}</text>
+        <view class="step" data-which="high" data-delta="1" bindtap="onStep">+</view>
+      </view>
+    </view>
+  </block>
+  <view wx:if="{{v.modes.length}}" class="chips">
+    <view wx:for="{{v.modes}}" wx:key="value" class="chip {{item.active ? 'active' : ''}}" data-mode="{{item.value}}" bindtap="onMode">{{item.label}}</view>
+  </view>
+  <view wx:if="{{v.fan.values.length}}" class="row">
+    <text class="label">{{v.t.fanMode}}</text>
+    <picker mode="selector" range="{{v.fan.labels}}" value="{{v.fan.index}}" data-kind="fan" disabled="{{!v.available}}" bindchange="onPick">
+      <text class="picker">{{v.fan.current}}</text>
+    </picker>
+  </view>
+  <view wx:if="{{v.preset.values.length}}" class="row">
+    <text class="label">{{v.t.preset}}</text>
+    <picker mode="selector" range="{{v.preset.labels}}" value="{{v.preset.index}}" data-kind="preset" disabled="{{!v.available}}" bindchange="onPick">
+      <text class="picker">{{v.preset.current}}</text>
+    </picker>
+  </view>
+  <view wx:if="{{v.swing.values.length}}" class="row">
+    <text class="label">{{v.t.swing}}</text>
+    <picker mode="selector" range="{{v.swing.labels}}" value="{{v.swing.index}}" data-kind="swing" disabled="{{!v.available}}" bindchange="onPick">
+      <text class="picker">{{v.swing.current}}</text>
+    </picker>
+  </view>
+  <view wx:if="{{v.swingH.values.length}}" class="row">
+    <text class="label">{{v.t.swingHorizontal}}</text>
+    <picker mode="selector" range="{{v.swingH.labels}}" value="{{v.swingH.index}}" data-kind="swingH" disabled="{{!v.available}}" bindchange="onPick">
+      <text class="picker">{{v.swingH.current}}</text>
+    </picker>
+  </view>
+  <block wx:if="{{v.hasHumidity}}">
+    <view class="row">
+      <text class="label">{{v.t.humidity}}</text>
+      <text class="label">{{v.humidityText}}</text>
+    </view>
+    <slider class="control" min="{{v.humidityMin}}" max="{{v.humidityMax}}" step="{{v.humidityStep}}" value="{{v.humidity}}" block-size="20" disabled="{{!v.available}}" bindchanging="onHumidityChanging" bindchange="onHumidity" />
+  </block>
+</view>

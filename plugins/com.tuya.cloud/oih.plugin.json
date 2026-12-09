@@ -1,0 +1,33 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.tuya.cloud",
+  "version": "0.1.0",
+  "name": "Tuya Cloud",
+  "description": {
+    "en": "Controls the devices of Smart Life and Tuya Smart accounts through the Tuya cloud, with your own cloud project on the Tuya Developer Platform: its Access ID, Access Secret and data centre, and the app accounts linked to it. Lights, plugs, switches, curtains, sensors and other devices appear by their data points. Add it from \"Other device\" and save devices to my devices. Written after Home Assistant's \"tuya\".",
+    "zh": "用你在涂鸦开发者平台上自己的云项目（Access ID、Access Secret、数据中心，以及关联到项目的 App 账号），经涂鸦云控制「智能生活」和「涂鸦智能」账号里的设备。灯、插座、开关、窗帘、传感器等设备按功能点显示。从「其他设备」添加，把设备保存到我的设备。参照 Home Assistant 的「tuya」编写。"
+  },
+  "author": {
+    "name": "OpenIoTHub"
+  },
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "setup": ["cloud"],
+  "requires": {
+    "host": ["link", "link-cloud", "link-tls"]
+  },
+  "permissions": {
+    "network": ["tcp"],
+    "internet": [
+      "https://openapi.tuyacn.com",
+      "https://openapi.tuyaus.com",
+      "https://openapi-ueaz.tuyaus.com",
+      "https://openapi.tuyaeu.com",
+      "https://openapi-weaz.tuyaeu.com",
+      "https://openapi.tuyain.com",
+      "https://openapi-sg.iotbing.com"
+    ]
+  }
+}
