@@ -114,6 +114,45 @@ test('loading a url launches the default receiver, then sends LOAD', async () =>
   assert.equal(sent.some((message) => JSON.parse(message.payload).type === 'LAUNCH'), false);
 });
 
+test('a speaker group lists members and sets one volume', async () => {
+  const parsed = cast.devicesOf({
+    devices: [{ deviceId: 'living', name: 'Living', volume: { level: 0.4, muted: false } }],
+  });
+  assert.equal(parsed[0].name, 'Living');
+  assert.equal(parsed[0].level, 0.4);
+  const session = new cast.Session(null, '10.0.0.8');
+  let removed = [];
+  session.onZones = (list, gone) => {
+    removed = gone;
+  };
+  session.handle({
+    payload: JSON.stringify({
+      type: 'MULTIZONE_STATUS',
+      status: {
+        devices: [
+          { deviceId: 'living', name: 'Living', volume: { level: 0.4, muted: false } },
+          { deviceId: 'kitchen', name: 'Kitchen', volume: { level: 0.1, muted: true } },
+        ],
+      },
+    }),
+  });
+  assert.equal(session.devices.kitchen.muted, true);
+  session.handle({ payload: JSON.stringify({ type: 'DEVICE_REMOVED', deviceId: 'kitchen' }) });
+  assert.equal(session.devices.kitchen, undefined);
+  assert.deepEqual(removed, ['kitchen']);
+  const sent = [];
+  session.connection = { write: (data) => sent.push(cast.decode(data.subarray(4))) };
+  const pending = session.setDeviceVolume('living', { level: 0.5 });
+  const message = JSON.parse(sent[0].payload);
+  assert.equal(sent[0].namespace, cast.MULTIZONE);
+  assert.equal(message.type, 'SET_DEVICE_VOLUME');
+  assert.equal(message.deviceId, 'living');
+  session.handle({
+    payload: JSON.stringify({ type: 'SET_DEVICE_VOLUME', requestId: message.requestId }),
+  });
+  await pending;
+});
+
 test('a PING is answered and a receiver status updates the session', () => {
   const session = new cast.Session(null, '10.0.0.8');
   const sent = [];

@@ -1,7 +1,7 @@
 // Google Cast v2, written from the public channel description: a 4-byte
 // big-endian length, then one protobuf CastMessage (protocol 0, string
-// payload). The JSON namespaces are connection, heartbeat, receiver and
-// media. No code of PyChromecast is copied.
+// payload). The JSON namespaces are connection, heartbeat, receiver, media
+// and multizone. No code of PyChromecast is copied.
 
 'use strict';
 
@@ -12,6 +12,7 @@ var CONNECTION = 'urn:x-cast:com.google.cast.tp.connection';
 var HEARTBEAT = 'urn:x-cast:com.google.cast.tp.heartbeat';
 var RECEIVER = 'urn:x-cast:com.google.cast.receiver';
 var MEDIA = 'urn:x-cast:com.google.cast.media';
+var MULTIZONE = 'urn:x-cast:com.google.cast.multizone';
 var BACKDROP = 'E8C28D3C';
 var DEFAULT_MEDIA = 'CC1AD845';
 var MAX_FRAME = 1048576;
@@ -232,6 +233,8 @@ function Session(link, host, port) {
   this.timer = null;
   this.mediaTransport = null;
   this.onStatus = null;
+  this.onZones = null;
+  this.devices = {};
   this.closed = false;
 }
 
@@ -305,6 +308,9 @@ Session.prototype.handle = function (message) {
   }
   if (payload.type === 'RECEIVER_STATUS' && payload.status) this.applyReceiver(payload.status);
   if (payload.type === 'MEDIA_STATUS') this.applyMedia(payload.status);
+  if (payload.type === 'MULTIZONE_STATUS') this.replaceZones(payload.status || {});
+  if ((payload.type === 'DEVICE_UPDATED' || payload.type === 'DEVICE_ADDED') && payload.device) this.mergeZone(payload.device);
+  if (payload.type === 'DEVICE_REMOVED') this.removeZone(payload.deviceId || (payload.device && payload.device.deviceId));
   var wait = payload.requestId !== undefined ? this.pending[payload.requestId] : null;
   if (!wait) return;
   delete this.pending[payload.requestId];
@@ -349,12 +355,77 @@ Session.prototype.start = function () {
       self.send(HEARTBEAT, 'receiver-0', { type: 'PING' });
       self.request(RECEIVER, 'receiver-0', { type: 'GET_STATUS' }).catch(function () {});
     }, 5000);
-    return self.request(RECEIVER, 'receiver-0', { type: 'GET_STATUS' });
+    return self.request(RECEIVER, 'receiver-0', { type: 'GET_STATUS' }).then(function (status) {
+      self.request(MULTIZONE, 'receiver-0', { type: 'GET_STATUS' }).catch(function () {});
+      return status;
+    });
   });
 };
 
 Session.prototype.setVolume = function (volume) {
   return this.request(RECEIVER, 'receiver-0', { type: 'SET_VOLUME', volume: volume });
+};
+
+/** `{ id, name, level, muted }[]` from a MULTIZONE_STATUS `status`. */
+function devicesOf(status) {
+  var list = status && status.devices;
+  if (!Array.isArray(list)) return [];
+  var out = [];
+  for (var i = 0; i < list.length; i++) {
+    var device = list[i];
+    if (!device || !device.deviceId) continue;
+    var volume = device.volume || {};
+    out.push({
+      id: device.deviceId,
+      name: device.name || device.deviceId,
+      level: typeof volume.level === 'number' ? volume.level : null,
+      muted: volume.muted === true,
+    });
+  }
+  return out;
+}
+
+Session.prototype.zoneList = function () {
+  var ids = Object.keys(this.devices);
+  var out = [];
+  for (var i = 0; i < ids.length; i++) out.push(this.devices[ids[i]]);
+  return out;
+};
+
+Session.prototype.publishZones = function (removed) {
+  if (typeof this.onZones === 'function') this.onZones(this.zoneList(), removed || []);
+};
+
+Session.prototype.replaceZones = function (status) {
+  var list = devicesOf(status);
+  var next = {};
+  for (var i = 0; i < list.length; i++) next[list[i].id] = list[i];
+  var removed = [];
+  var ids = Object.keys(this.devices);
+  for (var j = 0; j < ids.length; j++) if (!next[ids[j]]) removed.push(ids[j]);
+  this.devices = next;
+  this.publishZones(removed);
+};
+
+Session.prototype.mergeZone = function (device) {
+  var list = devicesOf({ devices: [device] });
+  if (!list.length) return;
+  this.devices[list[0].id] = list[0];
+  this.publishZones([]);
+};
+
+Session.prototype.removeZone = function (id) {
+  if (!id || !this.devices[id]) return;
+  delete this.devices[id];
+  this.publishZones([id]);
+};
+
+Session.prototype.setDeviceVolume = function (deviceId, volume) {
+  return this.request(MULTIZONE, 'receiver-0', {
+    type: 'SET_DEVICE_VOLUME',
+    deviceId: deviceId,
+    volume: volume,
+  });
 };
 
 var EXTENSIONS = {
@@ -464,6 +535,10 @@ function Hub(options) {
   this.session.onStatus = function (view) {
     self.show(view);
   };
+  this.zones = {};
+  this.session.onZones = function (list, removed) {
+    self.showZones(list, removed);
+  };
   this.store.handle(function (call) {
     return self.carryOut(call);
   });
@@ -479,11 +554,45 @@ Hub.prototype.show = function (view) {
   }
 };
 
+function zoneEntityId(id) {
+  return 'media_player.zone_' + String(id).replace(/[^a-z0-9]/gi, '').slice(0, 40);
+}
+
+Hub.prototype.showZones = function (list, removed) {
+  var i;
+  for (i = 0; i < list.length; i++) {
+    var zone = list[i];
+    var id = zoneEntityId(zone.id);
+    this.zones[id] = zone;
+    var attributes = { supported_features: 12, device_class: 'speaker', is_volume_muted: zone.muted };
+    if (typeof zone.level === 'number') attributes.volume_level = zone.level;
+    if (!this.store.get(id)) {
+      this.store.setDevice({ deviceId: 'zone_' + zone.id, name: zone.name, manufacturer: 'Google' });
+      this.store.add({ entityId: id, deviceId: 'zone_' + zone.id, name: zone.name, state: 'idle', attributes: attributes });
+    } else {
+      this.store.update({ entityId: id, name: zone.name, state: 'idle', available: true, attributes: attributes });
+    }
+  }
+  var gone = removed || [];
+  for (i = 0; i < gone.length; i++) {
+    var entityId = zoneEntityId(gone[i]);
+    delete this.zones[entityId];
+    if (this.store.get(entityId)) this.store.update({ entityId: entityId, available: false });
+  }
+};
+
 Hub.prototype.start = function () {
   return this.session.start();
 };
 
 Hub.prototype.carryOut = function (call) {
+  var zone = this.zones[call.entityId];
+  if (zone) {
+    var volume = call.data || {};
+    if (call.service === 'volume_set') return this.session.setDeviceVolume(zone.id, { level: clampLevel(volume.volume_level) });
+    if (call.service === 'volume_mute') return this.session.setDeviceVolume(zone.id, { muted: volume.is_volume_muted === true });
+    return Promise.reject(CastError('not_supported', call.service + ' is not supported'));
+  }
   if (call.entityId !== 'media_player.cast') {
     return Promise.reject(CastError('not_found', 'that entity is not the Cast player'));
   }
@@ -531,6 +640,8 @@ module.exports = {
   HEARTBEAT: HEARTBEAT,
   RECEIVER: RECEIVER,
   MEDIA: MEDIA,
+  MULTIZONE: MULTIZONE,
+  devicesOf: devicesOf,
   encode: encode,
   decode: decode,
   frame: frame,
