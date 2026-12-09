@@ -1,0 +1,15 @@
+<view wx:if="{{v}}" class="entity {{v.available ? '' : 'unavailable'}}">
+  <view class="head">
+    <view class="title">
+      <text class="name">{{v.name}}</text>
+      <text class="state">{{v.stateText}}</text>
+    </view>
+    <view class="chip {{v.locked ? '' : 'active'}} {{v.available ? '' : 'disabled'}}" bindtap="onAct">{{v.actionText}}</view>
+  </view>
+  <view wx:if="{{v.needsCode}}" class="row">
+    <input class="field" password="{{true}}" type="text" placeholder="{{v.t.code}}" bindinput="onCode" />
+  </view>
+  <view wx:if="{{v.canOpen}}" class="chips">
+    <view class="chip {{v.available ? '' : 'disabled'}}" data-service="open" bindtap="onAct">{{v.t.open}}</view>
+  </view>
+</view>

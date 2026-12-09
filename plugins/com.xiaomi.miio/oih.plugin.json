@@ -1,0 +1,46 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.xiaomi.miio",
+  "version": "0.1.0",
+  "name": {
+    "en": "Xiaomi Home (miIO)",
+    "zh": "米家（miIO）"
+  },
+  "description": {
+    "en": "Controls Xiaomi Home devices on the local network with the miIO protocol (UDP 54321) and the token you enter: plugs, Philips lights, air purifiers and Roborock vacuums as entities, any other model with miIO and MIoT commands. Written after the Home Assistant integration \"xiaomi_miio\".",
+    "zh": "用 miIO 协议（UDP 54321）和你填写的令牌在局域网里控制米家设备：插座、飞利浦灯、空气净化器、石头扫地机显示为实体，其他型号可以直接发 miIO 与 MIoT 命令。参照 Home Assistant 集成「xiaomi_miio」编写。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "zeroconf": [
+      {
+        "type": "_miio._udp"
+      }
+    ],
+    "broadcast": [
+      {
+        "port": 54321,
+        "payload": "21310020ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      }
+    ]
+  },
+  "requires": {
+    "host": [
+      "link"
+    ]
+  },
+  "permissions": {
+    "network": [
+      "datagram",
+      "mdns"
+    ]
+  }
+}
