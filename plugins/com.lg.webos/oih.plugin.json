@@ -1,0 +1,21 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.lg.webos",
+  "version": "0.1.0",
+  "name": { "en": "LG webOS", "zh": "LG webOS" },
+  "description": {
+    "en": "Controls an LG webOS TV on the local network or behind a gateway. Accept the prompt on the TV once; the client key is saved with the account. Volume, mute, playback, inputs and apps use SSAP. Newer TVs use wss on port 3001, older ones ws on port 3000. Written after the Home Assistant integration \"webostv\".",
+    "zh": "控制局域网里或网关后面的 LG webOS 电视。在电视上接受一次提示，客户端密钥随账号保存。音量、静音、播放、输入和应用走 SSAP。新电视用 3001 的 wss，旧电视用 3000 的 ws。参照 Home Assistant 集成「webostv」编写。"
+  },
+  "author": { "name": "OpenIoTHub", "url": "https://github.com/OpenIoTHub" },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "ssdp": [{ "st": "urn:lge-com:service:webos-second-screen:1" }]
+  },
+  "requires": { "host": ["link"] },
+  "permissions": { "network": ["tcp"] }
+}
