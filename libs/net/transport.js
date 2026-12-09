@@ -1,6 +1,7 @@
 // TCP connections for libs/net: through the link's `tcp` channel (sdk/link.js,
 // the gateway's network) or straight from the container (wx.createTCPSocket,
-// the phone's own network). A connection has one interface either way.
+// the phone's own network). A connection has one interface either way. TLS
+// is made by the app on the link (`tls`); the container has none.
 
 'use strict';
 
@@ -48,6 +49,24 @@ function routeOf(link, host, route) {
   return linkUsable(link) && !isLoopback(host) ? 'link' : 'direct';
 }
 
+function hasTlsOption(tls) {
+  return tls !== undefined && tls !== null && tls !== false;
+}
+
+/** Why TLS cannot be had on this route, or null. */
+function tlsRefusal(link, route) {
+  if (route !== 'link') {
+    return NetError('unsupported', 'TLS goes through the link only: the container has no TLS sockets');
+  }
+  if (typeof link.supports !== 'function') {
+    return NetError('unsupported', 'this copy of utils/link.js has no TLS; copy sdk/link.js again');
+  }
+  if (link.supports('tls') !== true) {
+    return NetError('unsupported', 'this app cannot make TLS connections; update the OpenIoTHub app');
+  }
+  return null;
+}
+
 function checkTarget(host, port) {
   if (typeof host !== 'string' || host === '' || /[\s\/]/.test(host)) {
     throw NetError('bad_request', 'host is a name or an address');
@@ -93,6 +112,8 @@ function Connection(route, host, port) {
   this.socket = null;
   this.pending = [];
   this.timer = null;
+  /** With `tls`: { peerCertificate (ArrayBuffer, DER), alpn } once connected. */
+  this.tls = null;
   this.listeners = { connect: [], data: [], close: [] };
 }
 
@@ -180,7 +201,8 @@ Connection.prototype.opening = function () {
 Connection.prototype.attach = function (socket) {
   var self = this;
   this.socket = socket;
-  socket.onConnect(function () {
+  socket.onConnect(function (result) {
+    self.tls = (result && result.tls) || null;
     self.opening();
   });
   socket.onMessage(function (result) {
@@ -203,8 +225,13 @@ Connection.prototype.attach = function (socket) {
 /**
  * A TCP connection to `host:port`. `link` is the object of sdk/link.js
  * (`require('…/link.js').of(oih.context)`) or null. `options`: `route`
- * (auto, link or direct, see routeOf) and `timeout` (ms to connect, default
- * 10000). Errors, also a refused route, arrive as the `close` event.
+ * (auto, link or direct, see routeOf), `timeout` (ms to connect, default
+ * 10000) and `tls`, given to link.tcp: true, 'verify', 'insecure' or
+ * { mode, serverName, alpn, cert, key } (sdk/link.js). With `tls` the route
+ * must be the link of an app that supports('tls'); otherwise the connection
+ * closes with `unsupported` before anything is sent, and after `connect`
+ * `connection.tls` holds the peer's certificate. Errors, also a refused
+ * route, arrive as the `close` event.
  */
 function connect(link, host, port, options) {
   var settings = options || {};
@@ -214,6 +241,7 @@ function connect(link, host, port, options) {
   try {
     checkTarget(host, port);
     route = routeOf(link, host, settings.route);
+    if (hasTlsOption(settings.tls)) failure = tlsRefusal(link, route);
   } catch (error) {
     failure = error;
     route = 'direct';
@@ -230,7 +258,7 @@ function connect(link, host, port, options) {
   }, timeout);
   try {
     if (route === 'link') {
-      connection.attach(link.tcp(host, port));
+      connection.attach(hasTlsOption(settings.tls) ? link.tcp(host, port, { tls: settings.tls }) : link.tcp(host, port));
     } else {
       var socket = wxApi().createTCPSocket();
       connection.attach(socket);
@@ -257,6 +285,7 @@ function connect(link, host, port, options) {
 module.exports = {
   connect: connect,
   routeOf: routeOf,
+  hasTlsOption: hasTlsOption,
   isLoopback: isLoopback,
   Connection: Connection,
 };

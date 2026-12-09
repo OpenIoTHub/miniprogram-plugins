@@ -501,7 +501,11 @@ checked; default the `CONNECT` host, no SNI for an IP address), `OIH-TLS-ALPN`
 certificate chain and its private key, each the base64 of a PEM file; the
 whole request head is at most 8 KiB). The `200` then carries
 `OIH-TLS-Peer-Certificate` (the base64 of the peer's leaf certificate, DER)
-and `OIH-TLS-ALPN` when one was chosen. A failed handshake answers `502` with
+and `OIH-TLS-ALPN` when one was chosen. A host with `link-tls` always sends
+`OIH-TLS-Peer-Certificate` with a TLS `200`, through a gateway and on the
+phone's own network alike (a handshake without a server certificate is a
+`tls_handshake` failure), so a `200` without it comes from a host that
+ignored `OIH-TLS`: close the connection before writing anything. A failed handshake answers `502` with
 `{ "error", "code" }`, `code` being `tls_certificate` (the chain or the name
 did not verify) or `tls_handshake` (anything else, including a timeout of 15
 seconds). The channel is `tcp`; a mini program that needs this declares
@@ -562,14 +566,25 @@ answer otherwise). Through a gateway each datagram is one write on a byte
 stream; when the gateway is reached through the server, datagrams that
 arrive together may reach the mini program as one.
 
-Features for `requires.host`: `link` (this link), `link-tls` (TLS on
-`CONNECT`), `link-ble` and `link-serial` (the `ble` and `serial` channels),
-`link-multicast` (`listen`).
-An older app that has the link answers `ble` and `serial` with 501,
-ignores `OIH-TLS`, so the connection would carry the raw TLS bytes, and
-ignores `listen`, answering an ordinary datagram socket without
-`OIH-Datagram-Listen`;
-declaring the feature makes it ask the user to update instead.
+**Host features.** Features for `requires.host`: `link` (this link),
+`link-tls` (TLS on `CONNECT`), `link-ble` and `link-serial` (the `ble` and
+`serial` channels), `link-multicast` (`listen`), `link-random`
+(`/v1/random`). The host lists the ones it has, without `link`, in
+`features` of the context's `link` and of the `/v1/gateway` answer:
+`"features": ["link-ble", "link-multicast", "link-random", "link-serial",
+"link-tls"]`. A feature says that the app knows the request; whether the
+gateway of this launch has the hardware shows in `capabilities` (and in a
+`501`). An older app that has the link has no `features`; it answers `ble`
+and `serial` with 501, ignores `OIH-TLS`, so the connection would carry the
+raw TLS bytes, and ignores `listen`, answering an ordinary datagram socket
+without `OIH-Datagram-Listen`. A mini program chooses one of two ways:
+
+- declare the feature in `requires.host` and use it: a host without it asks
+  the user to update instead of opening the mini program;
+- or leave it out, check `features` at run time (`link.supports('tls')` of
+  `sdk/link.js`, false for everything in an app without `features`) and fall
+  back, for example to plain MQTT on 1883 when TLS is missing, so the mini
+  program still installs on older apps.
 
 The link lives as long as the launch (5.3). A host may lack it — older apps
 do, and a host may fail to start it — so a mini program checks `link` in the
@@ -670,11 +685,14 @@ mini program).
 What the container does **not** enforce: Dimina has no list of allowed
 addresses. A mini program can send requests to any address its device can
 reach — other hosts of the local network, the internet. `permissions.internet`
-is a declaration for the user and for review, not a barrier. Therefore:
+is a declaration for the user and for review, not a barrier. An address the
+user typed in (an MQTT broker, a server of their own) may be connected to
+without appearing in `permissions.internet`; the origins there are the ones
+the mini program itself chose. Therefore:
 
 - **Review.** Every mini program in the catalog was read by a maintainer
   ([CONTRIBUTING.md](../CONTRIBUTING.md)), who checks that it talks only to
-  its device and to the origins it declares. Packages are identified by their
+  its device, to the origins it declares and to addresses the user entered. Packages are identified by their
   SHA-256, and a published version never changes.
 - **Consent.** The host shows the author and the declared permissions before
   the first installation and before an update that asks for more.

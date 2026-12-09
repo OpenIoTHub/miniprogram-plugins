@@ -2,6 +2,7 @@
 
 declare namespace OihLink {
   type Channel = 'tcp' | 'datagram' | 'ble' | 'serial' | 'mdns';
+  type Feature = 'tls' | 'ble' | 'serial' | 'multicast' | 'random';
   type Data = string | ArrayBuffer | ArrayBufferView | number[];
 
   /** `link` of the launch context. */
@@ -13,6 +14,8 @@ declare namespace OihLink {
     network: Channel[];
     /** The device record the launch was opened from, or `''`. */
     device?: string;
+    /** Host features of the link (requires.host names); absent in an older app. */
+    features?: string[];
   }
 
   interface Capability {
@@ -24,6 +27,8 @@ declare namespace OihLink {
     gateway: string;
     lan: boolean;
     network: Channel[];
+    /** The same list as Link.features; absent in an older app. */
+    features?: string[];
     capabilities: Capability[];
   }
 
@@ -40,8 +45,8 @@ declare namespace OihLink {
   }
 
   interface TlsResult {
-    /** The peer's leaf certificate, DER. */
-    peerCertificate: ArrayBuffer | null;
+    /** The peer's leaf certificate, DER; always there (STANDARD 4.4). */
+    peerCertificate: ArrayBuffer;
     alpn: string | null;
   }
 
@@ -255,10 +260,23 @@ declare namespace OihLink {
     /** The id of the device record this launch was opened from, or `''`. */
     readonly device: string;
     has(channel: Channel): boolean;
+    /**
+     * Whether the app knows a feature of the link, at once from the launch
+     * context: 'tls', 'ble', 'serial', 'multicast', 'random', or the
+     * requires.host names ('link-tls' …). False for everything in an app
+     * older than the feature list. The hardware of the gateway shows in
+     * info().capabilities.
+     */
+    supports(feature: Feature | `link-${Feature}` | 'link'): boolean;
+    /** The requires.host names the app lists, such as 'link-tls'; [] in an older app. */
+    readonly features: string[];
     info(): Promise<Info>;
     /** n (1 to 1024) bytes from the app's secure random generator; needs no channel. */
     random(n: number): Promise<Uint8Array>;
-    /** Errors of a TLS handshake arrive in onError with the code `tls_certificate` or `tls_handshake`. */
+    /**
+     * Errors of a TLS handshake arrive in onError with the code `tls_certificate` or `tls_handshake`;
+     * an app without TLS (`supports('tls')` false) gives `unsupported` before anything is sent.
+     */
     tcp(host: string, port: number, options?: { tls?: boolean | 'verify' | 'insecure' | TlsOptions }): TcpSocket;
     /**
      * `listen`: 'group:port' of an IPv4 multicast group (224.0.0.0/4). The

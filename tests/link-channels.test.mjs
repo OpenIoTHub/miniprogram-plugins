@@ -10,10 +10,14 @@ import { readFileSync } from 'node:fs';
 import { createSocket } from 'node:dgram';
 import { createConnection, createServer } from 'node:net';
 import { test } from 'node:test';
-import { createServer as createTlsServer } from 'node:tls';
+import { createServer as createHttpsServer } from 'node:https';
+import { connect as tlsConnect, createServer as createTlsServer } from 'node:tls';
 import vm from 'node:vm';
 
-import { DevLink, multicastTarget, tlsOptions } from '../tools/lib/dev-link.mjs';
+import { WebSocketServer } from 'ws';
+
+import { DevLink, LINK_FEATURES, multicastTarget, tlsOptions } from '../tools/lib/dev-link.mjs';
+import { requireLibrary } from '../tools/lib/libs.mjs';
 
 const SOURCE = readFileSync(new URL('../sdk/link.js', import.meta.url), 'utf8');
 const TOKEN = 'secret-token';
@@ -508,4 +512,161 @@ test('dev link: listen joins the group on this computer, 101 with OIH-Datagram-L
   );
   assert.equal(wrong.status, 400);
   wrong.socket.destroy();
+});
+
+// ------------------------------------------------------------ host features
+
+test('supports(): from the features of the context; false for everything in an older app', () => {
+  const base = { url: 'http://127.0.0.1:9', token: TOKEN, gateway: '', lan: true, network: ['tcp'] };
+  const current = load().of({ link: { ...base, features: LINK_FEATURES } });
+  for (const feature of ['tls', 'ble', 'serial', 'multicast', 'random', 'link-tls', 'link']) {
+    assert.equal(current.supports(feature), true, feature);
+  }
+  assert.equal(current.supports('teleport'), false);
+  assert.deepEqual(plain(current.features), LINK_FEATURES);
+
+  const older = load().of({ link: base });
+  for (const feature of ['tls', 'ble', 'serial', 'multicast', 'random']) assert.equal(older.supports(feature), false, feature);
+  assert.deepEqual(plain(older.features), []);
+  assert.equal(load().of({}).supports('tls'), false);
+});
+
+test('dev link: features in the launch context and in /v1/gateway', async (t) => {
+  const link = await devLink(t, []);
+  assert.deepEqual(link.launchContext().features, LINK_FEATURES);
+  const answer = await exchange(link, `GET /v1/gateway HTTP/1.1\r\n${auth(link)}\r\n`);
+  assert.deepEqual(JSON.parse(answer.body.toString()).features, LINK_FEATURES);
+  answer.socket.destroy();
+});
+
+test('tcp({ tls }): a 200 without the peer certificate is an app that ignored OIH-TLS; nothing is sent', async (t) => {
+  const written = [];
+  const server = createServer((socket) => {
+    socket.once('data', () => {
+      socket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+      socket.on('data', (data) => written.push(data));
+    });
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const link = load().of({
+    link: { url: `http://127.0.0.1:${server.address().port}`, token: TOKEN, gateway: '', lan: true, network: ['tcp'] },
+  });
+  const socket = link.tcp('192.168.1.20', 8883, { tls: true });
+  socket.write('CONNECT packet');
+  let connected = false;
+  socket.onConnect(() => (connected = true));
+  const error = await new Promise((resolve) => socket.onError(resolve));
+  assert.equal(error.code, 'unsupported');
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal(connected, false);
+  assert.deepEqual(written, []);
+});
+
+test('dev link + sdk: a TLS 200 always has the peer certificate', async (t) => {
+  const device = createTlsServer({ cert: CERTIFICATE, key: PRIVATE_KEY }, (socket) => socket.pipe(socket));
+  device.listen(0, '127.0.0.1');
+  await once(device, 'listening');
+  t.after(() => device.close());
+  const dev = await devLink(t, ['tcp']);
+  const link = load().of({ link: dev.launchContext() });
+  const socket = link.tcp('127.0.0.1', device.address().port, { tls: { mode: 'insecure', serverName: 'device.local' } });
+  const { tls } = await new Promise((resolve, reject) => {
+    socket.onConnect(resolve);
+    socket.onError(reject);
+  });
+  assert.ok(tls.peerCertificate.byteLength > 0);
+  socket.close();
+});
+
+// ------------------------------------------------------------- libs/net wss
+
+function loadNet() {
+  const wx = { createTCPSocket: () => netSocket(), getSystemInfoSync: () => ({ platform: 'devtools' }) };
+  return requireLibrary('net/index.js', { wx });
+}
+
+/** A link whose tcp() makes TLS (insecure) to `port` on this machine, as the app would. */
+function tlsLink(port, { supports = true } = {}) {
+  const calls = [];
+  const link = {
+    calls,
+    available: true,
+    has: (channel) => channel === 'tcp',
+    tcp(host, target, options) {
+      calls.push({ host, port: target, tls: options && options.tls });
+      const listeners = { connect: [], message: [], error: [], close: [] };
+      const emit = (name, value) => listeners[name].forEach((listener) => listener(value));
+      const serverName = options?.tls?.serverName ?? host;
+      const secure = tlsConnect({ host: '127.0.0.1', port, servername: serverName, rejectUnauthorized: false }, () => {
+        const raw = secure.getPeerCertificate().raw;
+        emit('connect', { tls: { peerCertificate: raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length), alpn: null } });
+      });
+      secure.on('data', (data) => emit('message', { message: data.buffer.slice(data.byteOffset, data.byteOffset + data.length) }));
+      secure.on('error', (error) => emit('error', { errMsg: error.message }));
+      secure.on('close', () => emit('close', {}));
+      return {
+        onConnect: (listener) => listeners.connect.push(listener),
+        onMessage: (listener) => listeners.message.push(listener),
+        onError: (listener) => listeners.error.push(listener),
+        onClose: (listener) => listeners.close.push(listener),
+        write: (data) => secure.write(Buffer.from(new Uint8Array(data))),
+        close: () => secure.destroy(),
+      };
+    },
+  };
+  if (supports !== null) link.supports = (feature) => supports && (feature === 'tls' || feature === 'link-tls');
+  return link;
+}
+
+test('libs/net webSocket({ tls }): wss through the link, Host is the name TLS checks', async (t) => {
+  const server = createHttpsServer({ cert: CERTIFICATE, key: PRIVATE_KEY });
+  const hosts = [];
+  const wss = new WebSocketServer({ server });
+  wss.on('connection', (socket, request) => {
+    hosts.push(request.headers.host);
+    socket.on('message', (data) => socket.send(`echo ${data}`));
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => {
+    wss.close();
+    server.close();
+  });
+  const port = server.address().port;
+  const link = tlsLink(port);
+  const net = loadNet();
+  const socket = net.webSocket(link, { host: '192.168.1.30', port, tls: { mode: 'insecure', serverName: 'device.local' } });
+  const opened = await new Promise((resolve, reject) => {
+    socket.onOpen(resolve);
+    socket.onError(reject);
+  });
+  assert.ok(opened.tls.peerCertificate.byteLength > 0);
+  const echoed = new Promise((resolve) => socket.onMessage(resolve));
+  socket.send({ data: 'hello' });
+  assert.equal((await echoed).data, 'echo hello');
+  socket.close({ code: 1000 });
+  assert.deepEqual(hosts, [`device.local:${port}`]);
+  assert.equal(link.calls[0].host, '192.168.1.30');
+  assert.deepEqual(link.calls[0].tls, { mode: 'insecure', serverName: 'device.local' });
+});
+
+test('libs/net: tls defaults to port 443, and fails with unsupported without a link that supports it', async () => {
+  const net = loadNet();
+  const link = tlsLink(1);
+  const pending = net.webSocket(link, { host: 'broker.local', tls: true, timeout: 200 });
+  await new Promise((resolve) => pending.onClose(resolve));
+  assert.deepEqual([link.calls[0].host, link.calls[0].port], ['broker.local', 443]);
+
+  for (const [name, candidate, route] of [
+    ['an app without TLS', tlsLink(1, { supports: false }), undefined],
+    ['an old copy of link.js', tlsLink(1, { supports: null }), undefined],
+    ['the direct route', tlsLink(1), 'direct'],
+  ]) {
+    const socket = net.webSocket(candidate, { host: 'broker.local', port: 8884, tls: true, route });
+    const error = await new Promise((resolve) => socket.onError(resolve));
+    assert.equal(error.code, 'unsupported', name);
+    assert.deepEqual(candidate.calls, [], name);
+  }
 });

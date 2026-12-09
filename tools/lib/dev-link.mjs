@@ -34,6 +34,13 @@ import { isDeviceId, LinkError } from './dev-link-store.mjs';
 
 export { LinkError };
 
+/**
+ * The host features of the link, named as in requires.host, as the app lists
+ * them in the launch context and in /v1/gateway (link.supports() reads them).
+ * The same as the app's: ble and serial are known here but answer 501.
+ */
+export const LINK_FEATURES = ['link-ble', 'link-multicast', 'link-random', 'link-serial', 'link-tls'];
+
 /** The channels of `permissions.network`, in the order the app lists them. */
 export const LINK_CHANNELS = ['tcp', 'datagram', 'ble', 'serial', 'mdns'];
 
@@ -633,7 +640,7 @@ export function tlsOptions(headers) {
 }
 
 /**
- * A TLS client on `socket`. Resolves with { socket, certificate (DER or null),
+ * A TLS client on `socket`. Resolves with { socket, certificate (DER),
  * alpn }; rejects with an Error whose code is `tls_certificate` or
  * `tls_handshake`, or a LinkError 400 when the client certificate is unusable.
  */
@@ -670,11 +677,12 @@ export function startTls(socket, host, options) {
       clearTimeout(timer);
       secure.removeAllListeners('error');
       const peer = secure.getPeerCertificate();
-      resolve({
-        socket: secure,
-        certificate: peer && peer.raw ? peer.raw : null,
-        alpn: secure.alpnProtocol || null,
-      });
+      if (!peer || !peer.raw) {
+        // as the app: a TLS 200 always carries OIH-TLS-Peer-Certificate
+        fail('tls_handshake', 'the server sent no certificate');
+        return;
+      }
+      resolve({ socket: secure, certificate: peer.raw, alpn: secure.alpnProtocol || null });
     });
   });
 }
@@ -799,6 +807,7 @@ export class DevLink {
       lan: this.#backend.lan,
       network: [...this.network],
       device,
+      features: [...LINK_FEATURES],
     };
   }
 
@@ -887,6 +896,7 @@ export class DevLink {
           gateway: this.#backend.gateway,
           lan: this.#backend.lan,
           network: [...this.network],
+          features: [...LINK_FEATURES],
           capabilities: await this.#backend.capabilities(),
         });
       } else if (path === '/v1/config' || path.startsWith('/v1/config/')) {
@@ -990,7 +1000,7 @@ export class DevLink {
       remote = session.socket;
       remote.on('error', () => {});
       this.#track(remote);
-      if (session.certificate) extra += `OIH-TLS-Peer-Certificate: ${session.certificate.toString('base64')}\r\n`;
+      extra += `OIH-TLS-Peer-Certificate: ${session.certificate.toString('base64')}\r\n`;
       if (session.alpn) extra += `OIH-TLS-ALPN: ${session.alpn}\r\n`;
     }
     const rest = incoming.release();

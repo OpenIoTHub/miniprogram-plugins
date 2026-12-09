@@ -337,6 +337,7 @@ await link.devices.remove(lamp.id);                      // with config.device(l
 | `available` | `false` when the context has no `link`; every call then fails with `unsupported`. |
 | `gateway`, `lan`, `network` | From the context: the gateway of the launch, whether the device is on the phone's own network, the channels allowed. |
 | `has(channel)` | Whether `network` lists the channel. Using one it does not list fails with `forbidden`. |
+| `supports(feature)`, `features` | Whether the app knows a feature of the link: `'tls'`, `'ble'`, `'serial'`, `'multicast'`, `'random'` (or `'link-tls'` …, the `requires.host` names). Answered at once from the launch context; `false` for everything in an app older than the feature list. `features` is the list itself. |
 | `info()` | `{ gateway, lan, network, capabilities }` from the link. |
 | `random(n)` | A `Uint8Array` of `n` (1–1024) bytes from the app's secure generator. Needs no channel. The Dimina containers have no `wx.getRandomValues` and their engines no Web Crypto, so `libs/crypto` seeds itself from here (`crypto.random.ready(link)`, see its README). |
 | `tcp(host, port, { tls })` | A socket like `wx.createTCPSocket()`, connected through `CONNECT`. `onConnect` fires when the device accepted; a refusal arrives as `onError` with a `code`. Writes before that are queued. With `tls` the app makes the TLS connection and you read and write plaintext (see below). |
@@ -349,22 +350,41 @@ await link.devices.remove(lamp.id);                      // with config.device(l
 | `device` | The `id` of the device record this launch was opened from, or `''`. |
 | `devices` | `list()`, `add({ name, room, hints })`, `get(id)` (`null` when there is no such record), `update(id, { name, room, hints })` (only the members given), `remove(id)` (also the values of `config.device(id)`). A record is `{ v, updated, id, plugin, name, gateway, room, hints }`; the host picks `id`, `plugin` and `gateway`. |
 
+**Declare, or check at run time.** A feature in `requires.host` keeps an
+older app from opening the mini program at all (it asks the user to update).
+When the mini program can do without it, leave it out and check instead:
+
+```js
+const transport = link.supports('tls') ? 'tls' : 'tcp';     // 8883, or plain 1883 on an older app
+if (link.supports('multicast')) { /* listen */ } else { /* poll */ }
+```
+
+`supports` says the app knows the request; the gateway may still lack the
+hardware (`info().capabilities`, or a `501` / `unsupported`).
+
 **TLS.** The containers have no TLS for raw sockets, so the app does it
-(`requires.host: ["link-tls"]`):
+(`requires.host: ["link-tls"]`, or `link.supports('tls')`):
 
 ```js
 const socket = link.tcp('192.168.1.30', 8009, { tls: 'insecure' });   // a Cast device
 socket.onConnect(({ tls }) => {
-  // tls.peerCertificate: ArrayBuffer (DER) to pin; tls.alpn: the protocol chosen, or null
+  // tls.peerCertificate: ArrayBuffer (DER) to pin, always there; tls.alpn: the protocol chosen, or null
 });
 socket.onError(({ code }) => {
   // 'tls_certificate': the chain or the name did not verify ('verify' only)
   // 'tls_handshake': any other handshake failure, or no answer within 15 s
+  // 'unsupported': an app without TLS; nothing was sent
 });
 link.tcp('example.com', 443, {
   tls: { mode: 'verify', serverName: 'example.com', alpn: ['http/1.1'], cert: certPem, key: keyPem },
 });
 ```
+
+`libs/net` (1.1.0) takes the same `tls` for `webSocket(link, { host, port,
+tls })` and `connect(link, host, port, { tls })`: a `wss://` WebSocket to a
+host of the gateway's network, the `Host` header carrying the name TLS
+checks. It needs the link route and fails with `unsupported` before sending
+anything when the app lacks `supports('tls')`.
 
 `tls` is `true` (same as `'verify'`), `'verify'`, `'insecure'`, or an object:
 `mode`, `serverName` (SNI and the name checked; default the host, none for an
