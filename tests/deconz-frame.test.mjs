@@ -38,6 +38,20 @@ test('device state is eight bytes and connecting asks for state 2', () => {
   assert.equal(deconz.networkState(1), 'joining');
 });
 
+test('a parameter read returns the id and the following bytes', () => {
+  const request = deconz.createParser().push(deconz.readParameter(2, deconz.PARAM_KEY))[0];
+  assert.equal(request.command, deconz.READ_PARAMETER);
+  assert.equal(request.payload[2], deconz.PARAM_KEY);
+  const payload = new Uint8Array(19);
+  payload[0] = 17;
+  payload[2] = deconz.PARAM_KEY;
+  payload[3] = 0xab;
+  const item = deconz.parameter(payload);
+  assert.equal(item.id, deconz.PARAM_KEY);
+  assert.equal(item.value.length, 16);
+  assert.equal(item.value[0], 0xab);
+});
+
 test('an APS indication and a data request use the short address', () => {
   const asdu = Uint8Array.from([0x01, 2, 0x01]);
   const request = deconz.createParser().push(deconz.apsRequest(5, 0x04d2, 1, 1, 0x0006, asdu))[0];
