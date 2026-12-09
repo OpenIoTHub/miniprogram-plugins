@@ -203,7 +203,7 @@ icon.png              the icon named by the declaration
 | `match.mdnsTypes` | no | Way 1. Up to 16 types such as `_example-plug._tcp`. The service name after the leading `_` is letters, digits, `-` and `_`, and starts and ends with a letter or digit (`_zigstar_gw._tcp`); the same holds for the `type` of `match.zeroconf`. |
 | `match.txt` | no | Way 2. Up to 32 TXT rules besides the built-in one. |
 | `match.openWith` | no | Way 3. `{ "ports"?: [..], "protocols"?: ["tcp"], "order"?: 100 }`. Present (even empty) means: list me under *Open with*. |
-| `match.zeroconf` | no | Discovery. Up to 32 `{ "type", "name"?, "txt"? }`: an mDNS type that is shared (`_http._tcp`), told apart by the instance name or TXT values (`*` is a wildcard). Does not own the type. |
+| `match.zeroconf` | no | Discovery. Up to 32 `{ "type", "name"?, "txt"? }`: an mDNS type that is shared (`_http._tcp`), told apart by the instance name or TXT values. A TXT value may contain `*`, or be `&mask=bits` (decimal): `(value & mask)` equals `bits`. HomeKit accessories that are not paired yet are `sf` of `&1=1`, so the add card is only for those. Does not own the type. |
 | `match.ssdp` | no | Discovery. Up to 32 rules on the SSDP answer and the UPnP description: `st`, `nt`, `manufacturer`, `manufacturerURL`, `deviceType`, `modelName`, `modelNumber`, `modelDescription`. |
 | `match.ble` | no | Discovery. Up to 32 rules on Bluetooth LE advertisements: `localName`, `serviceUuid`, `serviceDataUuid` (lower case), `manufacturerId`, `manufacturerData` (hex prefix), `connectable`. |
 | `match.serial` | no | Discovery. Up to 32 `{ "vid", "pid", "manufacturer"?, "description"? }` of USB serial adapters on the gateway; ids are four lower-case hex digits. |

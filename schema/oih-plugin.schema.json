@@ -140,7 +140,7 @@
                 "$ref": "#/$defs/glob"
               },
               "txt": {
-                "description": "TXT values that must match; values may contain *.",
+                "description": "TXT values that must match. A value may contain *, or be &mask=bits (decimal): the TXT value is a number and (value & mask) must equal bits. HomeKit accessories that are not paired yet are sf with &1=1.",
                 "type": "object",
                 "minProperties": 1,
                 "maxProperties": 8,

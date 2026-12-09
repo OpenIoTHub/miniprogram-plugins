@@ -22,7 +22,8 @@
   "match": {
     "zeroconf": [
       {
-        "type": "_hap._tcp"
+        "type": "_hap._tcp",
+        "txt": { "sf": "&1=1" }
       }
     ]
   },
