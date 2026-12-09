@@ -12,6 +12,9 @@ var ESC_ESC = 0xdd;
 var VERSION = 0x0d;
 var DEVICE_STATE = 0x07;
 var CHANGE_NETWORK = 0x08;
+var DATA_INDICATION = 0x17;
+var DATA_REQUEST = 0x12;
+var STATE_CHANGED = 0x0e;
 var NETWORK = ['offline', 'joining', 'connected', 'leaving'];
 
 function checksum(bytes) {
@@ -53,6 +56,90 @@ function deviceState(sequence) {
 /** CHANGE_NETWORK_STATE. `state` 2 connects or forms; 0 leaves. */
 function changeNetwork(sequence, state) {
   return finish(new Uint8Array([CHANGE_NETWORK, sequence & 0xff, 0, 6, 0, state & 0xff]));
+}
+
+/** A command whose payload follows the 7-byte header. */
+function command(id, sequence, payload) {
+  var extra = payload && payload.length ? payload.length : 0;
+  var body = new Uint8Array(7 + extra);
+  body[0] = id;
+  body[1] = sequence & 0xff;
+  var length = 7 + extra;
+  body[3] = length & 0xff;
+  body[4] = (length >> 8) & 0xff;
+  body[5] = extra & 0xff;
+  body[6] = (extra >> 8) & 0xff;
+  if (extra) body.set(payload, 7);
+  return finish(body);
+}
+
+/** Ask for the next received APS frame. */
+function readData(sequence) {
+  return command(DATA_INDICATION, sequence, null);
+}
+
+/** Enqueue an APS request to a short address. `profile` defaults to Home Automation. */
+function apsRequest(sequence, destination, destinationEndpoint, sourceEndpoint, cluster, asdu, profile) {
+  var data = asdu && asdu.length ? asdu : new Uint8Array(0);
+  var id = profile === undefined ? 0x0104 : profile;
+  var payload = new Uint8Array(15 + data.length);
+  payload[0] = sequence & 0xff;
+  payload[2] = 0x02;
+  payload[3] = destination & 0xff;
+  payload[4] = (destination >> 8) & 0xff;
+  payload[5] = destinationEndpoint & 0xff;
+  payload[6] = id & 0xff;
+  payload[7] = (id >> 8) & 0xff;
+  payload[8] = cluster & 0xff;
+  payload[9] = (cluster >> 8) & 0xff;
+  payload[10] = sourceEndpoint & 0xff;
+  payload[11] = data.length & 0xff;
+  payload[12] = (data.length >> 8) & 0xff;
+  if (data.length) payload.set(data, 13);
+  payload[13 + data.length] = 0x04;
+  return command(DATA_REQUEST, sequence, payload);
+}
+
+/**
+ * One APS_DATA_INDICATION payload (after the payload-length field). Returns
+ * null unless both addresses are 16-bit. `{ source, sourceEndpoint, profile, cluster, asdu, deviceState }`.
+ */
+function indication(payload) {
+  if (!payload || payload.length < 4) return null;
+  var declared = payload[0] | (payload[1] << 8);
+  if (payload.length < 2 + declared) return null;
+  var rest = payload.subarray(2, 2 + declared);
+  var at = 1;
+  var destMode = rest[at++];
+  if (destMode === 0x01 || destMode === 0x02) at += 2;
+  else if (destMode === 0x03) at += 8;
+  else return null;
+  if (destMode === 0x02 || destMode === 0x03) at += 1;
+  if (at >= rest.length) return null;
+  var sourceMode = rest[at++];
+  var source = null;
+  if (sourceMode === 0x02 || sourceMode === 0x04) {
+    source = rest[at] | (rest[at + 1] << 8);
+    at += 2;
+  }
+  if (sourceMode === 0x03 || sourceMode === 0x04) at += 8;
+  if (source === null || at + 7 > rest.length) return null;
+  var sourceEndpoint = rest[at++];
+  var profile = rest[at] | (rest[at + 1] << 8);
+  at += 2;
+  var cluster = rest[at] | (rest[at + 1] << 8);
+  at += 2;
+  var size = rest[at] | (rest[at + 1] << 8);
+  at += 2;
+  if (at + size > rest.length) return null;
+  return {
+    deviceState: rest[0],
+    source: source,
+    sourceEndpoint: sourceEndpoint,
+    profile: profile,
+    cluster: cluster,
+    asdu: rest.subarray(at, at + size),
+  };
 }
 
 /** The network state in the low two bits of a device-state byte. */
@@ -134,11 +221,17 @@ module.exports = {
   VERSION: VERSION,
   DEVICE_STATE: DEVICE_STATE,
   CHANGE_NETWORK: CHANGE_NETWORK,
+  DATA_INDICATION: DATA_INDICATION,
+  DATA_REQUEST: DATA_REQUEST,
+  STATE_CHANGED: STATE_CHANGED,
   NETWORK: NETWORK,
   versionRequest: versionRequest,
   deviceState: deviceState,
   changeNetwork: changeNetwork,
   networkState: networkState,
+  readData: readData,
+  apsRequest: apsRequest,
+  indication: indication,
   firmware: firmware,
   checksum: checksum,
   createParser: createParser,

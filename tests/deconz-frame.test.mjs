@@ -38,6 +38,37 @@ test('device state is eight bytes and connecting asks for state 2', () => {
   assert.equal(deconz.networkState(1), 'joining');
 });
 
+test('an APS indication and a data request use the short address', () => {
+  const asdu = Uint8Array.from([0x01, 2, 0x01]);
+  const request = deconz.createParser().push(deconz.apsRequest(5, 0x04d2, 1, 1, 0x0006, asdu))[0];
+  assert.equal(request.command, deconz.DATA_REQUEST);
+  const body = request.payload.subarray(2);
+  assert.equal(body[2], 0x02);
+  assert.equal(body[3], 0xd2);
+  assert.equal(body[4], 0x04);
+  const fields = new Uint8Array(20);
+  fields[0] = 18;
+  fields[2] = 0x0a;
+  fields[3] = 0x02;
+  fields[4] = 0x00;
+  fields[5] = 0x00;
+  fields[6] = 1;
+  fields[7] = 0x02;
+  fields[8] = 0xd2;
+  fields[9] = 0x04;
+  fields[10] = 1;
+  fields[11] = 0x04;
+  fields[12] = 0x01;
+  fields[13] = 0x06;
+  fields[15] = 3;
+  fields.set(asdu, 17);
+  const message = deconz.indication(fields);
+  assert.equal(message.source, 0x04d2);
+  assert.equal(message.cluster, 0x0006);
+  assert.equal(message.profile, 0x0104);
+  assert.deepEqual(Array.from(message.asdu), Array.from(asdu));
+});
+
 test('the example firmware word is major, minor and platform', () => {
   const body = Uint8Array.from([0x0d, 1, 0, 9, 0, 0x00, 0x05, 0x33, 0x26]);
   const crc = deconz.checksum(body);
