@@ -1,0 +1,6 @@
+{
+  "name": "govee",
+  "version": "1.0.0",
+  "description": "Govee lights with the LAN API: the JSON messages of UDP ports 4001 to 4003 (scan, devStatus, turn, brightness, colorwc), discovery by multicast, and a hub that keeps the lights as entities, with an assumed state while the link cannot receive on port 4002.",
+  "requires": ["bytes"]
+}
