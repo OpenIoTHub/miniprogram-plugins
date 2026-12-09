@@ -338,12 +338,34 @@ await link.devices.remove(lamp.id);                      // with config.device(l
 | `has(channel)` | Whether `network` lists the channel. Using one it does not list fails with `forbidden`. |
 | `info()` | `{ gateway, lan, network, capabilities }` from the link. |
 | `random(n)` | A `Uint8Array` of `n` (1–1024) bytes from the app's secure generator. Needs no channel. The Dimina containers have no `wx.getRandomValues` and their engines no Web Crypto, so `libs/crypto` seeds itself from here (`crypto.random.ready(link)`, see its README). |
-| `tcp(host, port)` | A socket like `wx.createTCPSocket()`, connected through `CONNECT`. `onConnect` fires when the device accepted; a refusal arrives as `onError` with a `code`. Writes before that are queued. |
+| `tcp(host, port, { tls })` | A socket like `wx.createTCPSocket()`, connected through `CONNECT`. `onConnect` fires when the device accepted; a refusal arrives as `onError` with a `code`. Writes before that are queued. With `tls` the app makes the TLS connection and you read and write plaintext (see below). |
 | `datagram()` | `{ send(host, port, data), onMessage, onClose, close() }`. `host` is an IPv4 or IPv6 address. |
 | `mdns(type, { timeout })` | The services found, `timeout` in ms (500–10000, default 3000). |
 | `config` | `get(name)`, `all()`, `set(name, value)`, `remove(name)`, and `device(id)` with the same four. |
 | `device` | The `id` of the device record this launch was opened from, or `''`. |
 | `devices` | `list()`, `add({ name, room, hints })`, `get(id)` (`null` when there is no such record), `update(id, { name, room, hints })` (only the members given), `remove(id)` (also the values of `config.device(id)`). A record is `{ v, updated, id, plugin, name, gateway, room, hints }`; the host picks `id`, `plugin` and `gateway`. |
+
+**TLS.** The containers have no TLS for raw sockets, so the app does it
+(`requires.host: ["link-tls"]`):
+
+```js
+const socket = link.tcp('192.168.1.30', 8009, { tls: 'insecure' });   // a Cast device
+socket.onConnect(({ tls }) => {
+  // tls.peerCertificate: ArrayBuffer (DER) to pin; tls.alpn: the protocol chosen, or null
+});
+socket.onError(({ code }) => {
+  // 'tls_certificate': the chain or the name did not verify ('verify' only)
+  // 'tls_handshake': any other handshake failure, or no answer within 15 s
+});
+link.tcp('example.com', 443, {
+  tls: { mode: 'verify', serverName: 'example.com', alpn: ['http/1.1'], cert: certPem, key: keyPem },
+});
+```
+
+`tls` is `true` (same as `'verify'`), `'verify'`, `'insecure'`, or an object:
+`mode`, `serverName` (SNI and the name checked; default the host, none for an
+IP address), `alpn`, and `cert` with `key` for a client certificate (PEM text;
+both together, at most about 6 KiB).
 
 Besides the codes above, link calls fail with `forbidden` (channel not
 declared), `unauthorized`, `not_found`, `too_large` (a value over 32 KiB, a

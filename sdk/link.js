@@ -245,9 +245,81 @@ var STATUS_CODES = {
   507: 'quota',
 };
 
+// Codes the link may give in the body, beside the one of the status.
+var BODY_CODES = ['tls_certificate', 'tls_handshake'];
+
 function statusError(status, body) {
   var message = body && typeof body.error === 'string' ? body.error : 'the link answered ' + status;
-  return LinkError(STATUS_CODES[status] || 'failed', message);
+  var code = body && BODY_CODES.indexOf(body.code) >= 0 ? body.code : STATUS_CODES[status] || 'failed';
+  return LinkError(code, message);
+}
+
+var BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+function encodeBase64(bytes) {
+  var out = '';
+  for (var i = 0; i < bytes.length; i += 3) {
+    var a = bytes[i];
+    var b = i + 1 < bytes.length ? bytes[i + 1] : 0;
+    var c = i + 2 < bytes.length ? bytes[i + 2] : 0;
+    out += BASE64.charAt(a >> 2) + BASE64.charAt(((a & 3) << 4) | (b >> 4));
+    out += i + 1 < bytes.length ? BASE64.charAt(((b & 15) << 2) | (c >> 6)) : '=';
+    out += i + 2 < bytes.length ? BASE64.charAt(c & 63) : '=';
+  }
+  return out;
+}
+
+function decodeBase64(text) {
+  var clean = String(text).replace(/[^A-Za-z0-9+/]/g, '');
+  var out = new Uint8Array(Math.floor((clean.length * 3) / 4));
+  var bits = 0;
+  var value = 0;
+  var n = 0;
+  for (var i = 0; i < clean.length; i++) {
+    value = (value << 6) | BASE64.indexOf(clean.charAt(i));
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      out[n++] = (value >> bits) & 0xff;
+    }
+  }
+  return out.subarray(0, n);
+}
+
+/**
+ * The OIH-TLS request headers of `tls`: true or 'verify', 'insecure', or
+ * { mode, serverName, alpn, cert, key } with PEM text (or bytes) for cert and key.
+ */
+function tlsHeaders(tls) {
+  if (tls === undefined || tls === null || tls === false) return '';
+  var options = typeof tls === 'object' ? tls : { mode: tls === true ? 'verify' : tls };
+  var mode = options.mode === undefined ? 'verify' : options.mode;
+  if (mode !== 'verify' && mode !== 'insecure') {
+    throw LinkError('bad_request', 'tls is true, "verify", "insecure" or { mode, serverName, alpn, cert, key }');
+  }
+  var head = 'OIH-TLS: ' + mode + '\r\n';
+  if (options.serverName !== undefined && options.serverName !== null) {
+    if (!/^[A-Za-z0-9._-]{1,253}$/.test(String(options.serverName))) {
+      throw LinkError('bad_request', 'tls.serverName is a host name');
+    }
+    head += 'OIH-TLS-SNI: ' + options.serverName + '\r\n';
+  }
+  if (options.alpn !== undefined) {
+    if (!Array.isArray(options.alpn) || options.alpn.some(function (item) {
+      return typeof item !== 'string' || item === '' || /[,\s]/.test(item);
+    })) {
+      throw LinkError('bad_request', 'tls.alpn is an array of protocol names');
+    }
+    if (options.alpn.length > 0) head += 'OIH-TLS-ALPN: ' + options.alpn.join(', ') + '\r\n';
+  }
+  var hasCert = options.cert !== undefined && options.cert !== null;
+  var hasKey = options.key !== undefined && options.key !== null;
+  if (hasCert !== hasKey) throw LinkError('bad_request', 'tls.cert and tls.key come together');
+  if (hasCert) {
+    head += 'OIH-TLS-Cert: ' + encodeBase64(bytesOf(options.cert)) + '\r\n';
+    head += 'OIH-TLS-Key: ' + encodeBase64(bytesOf(options.key)) + '\r\n';
+  }
+  return head;
 }
 
 /** The status line and the body of an HTTP/1.1 response. */
@@ -427,13 +499,21 @@ function create(context) {
    * ArrayBuffer }), onError({ errMsg }), onClose, write(data), close(). It
    * connects after the current task, so listeners registered right away are
    * in place; onConnect fires when the device accepted the connection.
+   *
+   * `options.tls` makes the app a TLS client on the connection, so the bytes
+   * here are plaintext: true or 'verify' (system roots and host name),
+   * 'insecure' (any certificate; compare it yourself), or { mode, serverName,
+   * alpn, cert, key }. onConnect then receives { tls: { peerCertificate
+   * (ArrayBuffer of DER, or null), alpn (or null) } }; a failed handshake is
+   * an onError with the code tls_certificate or tls_handshake.
    */
-  function tcp(host, port) {
+  function tcp(host, port, options) {
     permit('tcp');
     checkPort(port);
     if (typeof host !== 'string' || host === '' || /[\s/]/.test(host)) {
       throw LinkError('bad_request', 'host is a name or an address');
     }
+    var tls = tlsHeaders(options ? options.tls : undefined);
     var listeners = { connect: [], message: [], error: [], close: [] };
     var open = false;
     var closed = false;
@@ -450,7 +530,9 @@ function create(context) {
       state,
       'CONNECT ' + target + ' HTTP/1.1\r\n' +
         'Host: ' + target + '\r\n' +
-        'Proxy-Authorization: Bearer ' + state.token + '\r\n\r\n',
+        'Proxy-Authorization: Bearer ' + state.token + '\r\n' +
+        tls +
+        '\r\n',
       null,
       {
         head: function (parsed, rest) {
@@ -464,7 +546,15 @@ function create(context) {
             socket.write(data);
           });
           pending = [];
-          emit('connect', {});
+          var result = {};
+          if (tls) {
+            var der = parsed.headers['oih-tls-peer-certificate'];
+            result.tls = {
+              peerCertificate: der ? toArrayBuffer(decodeBase64(der)) : null,
+              alpn: parsed.headers['oih-tls-alpn'] || null,
+            };
+          }
+          emit('connect', result);
           if (rest.length > 0) emit('message', { message: toArrayBuffer(rest) });
         },
         data: function (data) {

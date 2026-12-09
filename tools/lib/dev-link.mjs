@@ -5,7 +5,8 @@
 // lib/plugins/miniprogram/link/link.dart with its LanLinkBackend); where the
 // two differ, the app is right.
 //
-//   CONNECT host:port                        tcp       a TCP connection from this computer
+//   CONNECT host:port                        tcp       a TCP connection from this computer;
+//                                                      with OIH-TLS, a TLS client on it
 //   GET /v1/datagram, Upgrade: oih-datagram  datagram  UDP sockets of this computer, broadcast on
 //   POST /v1/mdns {type, timeout}            mdns      an mDNS browse on this computer's networks
 //   GET /v1/gateway                          always    {gateway: "", lan: true, network, capabilities}
@@ -21,6 +22,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { createSocket } from 'node:dgram';
 import { connect, createServer, isIPv4, isIPv6 } from 'node:net';
 import { networkInterfaces } from 'node:os';
+import { connect as tlsConnect } from 'node:tls';
 
 import { Bonjour } from 'bonjour-service';
 
@@ -488,6 +490,94 @@ export function parseAuthority(authority) {
   return { host, port };
 }
 
+// ------------------------------------------------------------- TLS on CONNECT
+
+const TLS_SERVER_NAME = /^[A-Za-z0-9._-]{1,253}$/;
+export const TLS_HANDSHAKE_TIMEOUT_MS = 15_000;
+
+function tlsHeaderBase64(headers, name, label) {
+  const value = headers[name];
+  if (value === undefined) return null;
+  const bytes = Buffer.from(value, 'base64');
+  if (bytes.length === 0 || bytes.toString('base64').replace(/=+$/, '') !== value.replace(/=+$/, '')) {
+    throw new LinkError(400, `${label} is the base64 of a PEM file`);
+  }
+  return bytes;
+}
+
+/** The TLS of a CONNECT (`OIH-TLS: verify | insecure` and its companions), or null. */
+export function tlsOptions(headers) {
+  const mode = headers['oih-tls'];
+  if (mode === undefined) {
+    for (const name of ['oih-tls-sni', 'oih-tls-alpn', 'oih-tls-cert', 'oih-tls-key']) {
+      if (name in headers) throw new LinkError(400, 'OIH-TLS-* headers need OIH-TLS');
+    }
+    return null;
+  }
+  const lower = mode.toLowerCase();
+  if (lower !== 'verify' && lower !== 'insecure') throw new LinkError(400, 'OIH-TLS is verify or insecure');
+  const serverName = headers['oih-tls-sni'] ?? null;
+  if (serverName !== null && !TLS_SERVER_NAME.test(serverName)) throw new LinkError(400, 'OIH-TLS-SNI is a host name');
+  const alpn = (headers['oih-tls-alpn'] ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter((item) => item !== '');
+  if (alpn.some((item) => Buffer.byteLength(item) > 255)) {
+    throw new LinkError(400, 'an ALPN protocol is at most 255 bytes');
+  }
+  const cert = tlsHeaderBase64(headers, 'oih-tls-cert', 'OIH-TLS-Cert');
+  const key = tlsHeaderBase64(headers, 'oih-tls-key', 'OIH-TLS-Key');
+  if ((cert === null) !== (key === null)) throw new LinkError(400, 'OIH-TLS-Cert and OIH-TLS-Key come together');
+  return { verify: lower === 'verify', serverName, alpn, cert, key };
+}
+
+/**
+ * A TLS client on `socket`. Resolves with { socket, certificate (DER or null),
+ * alpn }; rejects with an Error whose code is `tls_certificate` or
+ * `tls_handshake`, or a LinkError 400 when the client certificate is unusable.
+ */
+export function startTls(socket, host, options) {
+  return new Promise((resolve, reject) => {
+    const name = options.serverName ?? host;
+    let secure;
+    try {
+      secure = tlsConnect({
+        socket,
+        servername: isIPv4(name) || isIPv6(name) ? undefined : name,
+        host: name,
+        rejectUnauthorized: false,
+        ALPNProtocols: options.alpn.length > 0 ? options.alpn : undefined,
+        cert: options.cert ?? undefined,
+        key: options.key ?? undefined,
+      });
+    } catch (error) {
+      reject(new LinkError(400, `the client certificate cannot be used: ${error.message}`));
+      return;
+    }
+    const fail = (code, message) => {
+      clearTimeout(timer);
+      secure.destroy();
+      reject(Object.assign(new Error(message), { code }));
+    };
+    const timer = setTimeout(() => fail('tls_handshake', 'the TLS handshake timed out'), TLS_HANDSHAKE_TIMEOUT_MS);
+    secure.once('error', (error) => fail('tls_handshake', error.message));
+    secure.once('secureConnect', () => {
+      if (options.verify && !secure.authorized) {
+        fail('tls_certificate', `certificate verify failed: ${secure.authorizationError}`);
+        return;
+      }
+      clearTimeout(timer);
+      secure.removeAllListeners('error');
+      const peer = secure.getPeerCertificate();
+      resolve({
+        socket: secure,
+        certificate: peer && peer.raw ? peer.raw : null,
+        alpn: secure.alpnProtocol || null,
+      });
+    });
+  });
+}
+
 function write(socket, bytes) {
   return new Promise((resolve) => {
     if (socket.destroyed || !socket.writable) {
@@ -765,6 +855,7 @@ export class DevLink {
   async #connect(socket, incoming, request) {
     this.#permit('tcp');
     const target = parseAuthority(request.target);
+    const options = tlsOptions(request.headers);
     let remote;
     try {
       remote = await this.#backend.connectTcp(target.host, target.port);
@@ -778,9 +869,27 @@ export class DevLink {
       remote.destroy();
       return;
     }
+    let extra = '';
+    if (options) {
+      let session;
+      try {
+        session = await startTls(remote, target.host, options);
+      } catch (error) {
+        remote.destroy();
+        if (error instanceof LinkError) throw error;
+        this.#log(request, 502);
+        await respond(socket, 502, { error: `tls: ${error.message}`, code: error.code });
+        return;
+      }
+      remote = session.socket;
+      remote.on('error', () => {});
+      this.#track(remote);
+      if (session.certificate) extra += `OIH-TLS-Peer-Certificate: ${session.certificate.toString('base64')}\r\n`;
+      if (session.alpn) extra += `OIH-TLS-ALPN: ${session.alpn}\r\n`;
+    }
     const rest = incoming.release();
     this.#log(request, 200);
-    await write(socket, Buffer.from('HTTP/1.1 200 Connection Established\r\n\r\n', 'latin1'));
+    await write(socket, Buffer.from(`HTTP/1.1 200 Connection Established\r\n${extra}\r\n`, 'latin1'));
     if (rest.length > 0) remote.write(rest);
     await join(socket, remote);
   }

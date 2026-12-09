@@ -473,7 +473,7 @@ answers 204 with CORS headers.
 
 | Request | Channel | Answer |
 | --- | --- | --- |
-| `CONNECT host:port` | `tcp` | `200`, then the bytes of a TCP connection to `host:port` in the gateway's network. |
+| `CONNECT host:port` | `tcp` | `200`, then the bytes of a TCP connection to `host:port` in the gateway's network; with `OIH-TLS`, the plaintext of a TLS connection the host made on it (below). |
 | `GET /v1/datagram` with `Upgrade: oih-datagram` | `datagram` | `101`, then datagram frames both ways: `[u16 N][family 4 or 6][address][u16 port][payload]`, big-endian, as the gateway protocol's `datagram`. One UDP socket per launch; broadcast and multicast targets work when the capability says so. |
 | `POST /v1/mdns`, `{ "type", "timeout" }` | `mdns` | `{ "services": [{ name, type, domain, hostname, port, text, ttl, addripv4, addripv6 }] }`. `timeout` in ms, 500 to 10000. |
 | `GET /v1/gateway` | always | `{ gateway, lan, network, capabilities }`: the gateway's capability list (with parameters such as `datagram.broadcast`). |
@@ -485,6 +485,23 @@ answers 204 with CORS headers.
 | `PUT /v1/devices/<id>`, `{ "name"?, "room"?, "hints"? }` | always | `{ "device": record }`; only the members given are replaced. |
 | `DELETE /v1/devices/<id>` | always | `{}`; the values of `?device=<id>` of this mini program go with it. |
 | `GET /v1/random?n=<1..1024>` | always | `n` bytes (default 32) from the host's cryptographically secure generator, `application/octet-stream`. For containers without `wx.getRandomValues`. |
+
+**TLS on `CONNECT`.** With the header `OIH-TLS: verify` or `OIH-TLS: insecure`
+the host is a TLS client on the connection and the mini program reads and
+writes plaintext. `verify` checks the chain against the system's roots and the
+name; `insecure` accepts any certificate (devices with a self-signed one, such
+as Hue bridges, Cast devices and TVs) and the mini program may compare the
+certificate itself. Optional headers: `OIH-TLS-SNI` (the server name sent and
+checked; default the `CONNECT` host, no SNI for an IP address), `OIH-TLS-ALPN`
+(comma-separated protocols), and `OIH-TLS-Cert` with `OIH-TLS-Key` (a client
+certificate chain and its private key, each the base64 of a PEM file; the
+whole request head is at most 8 KiB). The `200` then carries
+`OIH-TLS-Peer-Certificate` (the base64 of the peer's leaf certificate, DER)
+and `OIH-TLS-ALPN` when one was chosen. A failed handshake answers `502` with
+`{ "error", "code" }`, `code` being `tls_certificate` (the chain or the name
+did not verify) or `tls_handshake` (anything else, including a timeout of 15
+seconds). The channel is `tcp`; a mini program that needs this declares
+`requires.host: ["link-tls"]`.
 
 `/v1/config` stores JSON values of this mini program with the user's account,
 so they follow the user to other phones; add `?device=<id>` for the values of

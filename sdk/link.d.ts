@@ -27,9 +27,28 @@ declare namespace OihLink {
     capabilities: Capability[];
   }
 
+  /** TLS made by the app on a `tcp()` connection. */
+  interface TlsOptions {
+    /** `verify` (default): system roots and the host name; `insecure`: any certificate. */
+    mode?: 'verify' | 'insecure';
+    /** SNI and the name the certificate is checked against; default the host (no SNI for an IP). */
+    serverName?: string;
+    alpn?: string[];
+    /** A client certificate chain and its private key, PEM; both or neither. */
+    cert?: Data;
+    key?: Data;
+  }
+
+  interface TlsResult {
+    /** The peer's leaf certificate, DER. */
+    peerCertificate: ArrayBuffer | null;
+    alpn: string | null;
+  }
+
   /** Shaped like the TCPSocket of wx.createTCPSocket(). */
   interface TcpSocket {
-    onConnect(listener: (result: {}) => void): void;
+    /** `tls` is present when the connection was opened with `{ tls }`. */
+    onConnect(listener: (result: { tls?: TlsResult }) => void): void;
     onMessage(listener: (result: { message: ArrayBuffer }) => void): void;
     onError(listener: (result: { errMsg: string; code?: string }) => void): void;
     onClose(listener: (result: {}) => void): void;
@@ -126,7 +145,8 @@ declare namespace OihLink {
     info(): Promise<Info>;
     /** n (1 to 1024) bytes from the app's secure random generator; needs no channel. */
     random(n: number): Promise<Uint8Array>;
-    tcp(host: string, port: number): TcpSocket;
+    /** Errors of a TLS handshake arrive in onError with the code `tls_certificate` or `tls_handshake`. */
+    tcp(host: string, port: number, options?: { tls?: boolean | 'verify' | 'insecure' | TlsOptions }): TcpSocket;
     datagram(): Promise<DatagramChannel>;
     /** `timeout` in milliseconds, 500 to 10000. */
     mdns(type: string, options?: { timeout?: number }): Promise<MdnsService[]>;
