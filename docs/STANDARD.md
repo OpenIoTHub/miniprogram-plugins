@@ -204,7 +204,7 @@ icon.png              the icon named by the declaration
 | `match.txt` | no | Way 2. Up to 32 TXT rules besides the built-in one. |
 | `match.openWith` | no | Way 3. `{ "ports"?: [..], "protocols"?: ["tcp"], "order"?: 100 }`. Present (even empty) means: list me under *Open with*. |
 | `match.zeroconf` | no | Discovery. Up to 32 `{ "type", "name"?, "txt"? }`: an mDNS type that is shared (`_http._tcp`), told apart by the instance name or TXT values (`*` is a wildcard). Does not own the type. |
-| `match.ssdp` | no | Discovery. Up to 32 rules on the SSDP answer and the UPnP description: `st`, `nt`, `manufacturer`, `deviceType`, `modelName`, `modelNumber`, `modelDescription`. |
+| `match.ssdp` | no | Discovery. Up to 32 rules on the SSDP answer and the UPnP description: `st`, `nt`, `manufacturer`, `manufacturerURL`, `deviceType`, `modelName`, `modelNumber`, `modelDescription`. |
 | `match.ble` | no | Discovery. Up to 32 rules on Bluetooth LE advertisements: `localName`, `serviceUuid`, `serviceDataUuid` (lower case), `manufacturerId`, `manufacturerData` (hex prefix), `connectable`. |
 | `match.serial` | no | Discovery. Up to 32 `{ "vid", "pid", "manufacturer"?, "description"? }` of USB serial adapters on the gateway; ids are four lower-case hex digits. |
 | `match.broadcast` | no | Discovery. Up to 8 `{ "port", "payload", "address"? }`: a UDP probe (hex) the host sends to `255.255.255.255` or a multicast group. |
@@ -363,7 +363,7 @@ its TXT record as it was.
 | `ha.host`, `ha.port` | all | The device's address (usually an IP address) and port in its own network. Behind a gateway this is `endpoint.remoteHost` and `endpoint.remotePort`. On the local network `endpoint.host` is a port of the app on `127.0.0.1` (4.2), so this is where the device's address is. The port is the SRV port, the port of `LOCATION`, or the port the broadcast answer came from. |
 | `ha.type`, `ha.name`, `ha.hostname` | zeroconf | Service type, instance name, and the host name of the SRV record without the trailing dot (`shelly1-ab12.local`). |
 | `ha.st`, `ha.usn`, `ha.location`, `ha.server` | ssdp | `ST`, `USN`, `LOCATION` (as sent) and `SERVER` of the answer that matched. |
-| `ha.devicetype`, `ha.friendlyname`, `ha.manufacturer`, `ha.modelname`, `ha.modelnumber`, `ha.modeldescription`, `ha.serialnumber`, `ha.udn`, `ha.presentationurl` | ssdp | The members of the root device in the UPnP description, when the host could read it (embedded devices are not looked at). `ha.udn` is a stable identifier of the device. |
+| `ha.devicetype`, `ha.friendlyname`, `ha.manufacturer`, `ha.manufacturerurl`, `ha.modelname`, `ha.modelnumber`, `ha.modeldescription`, `ha.serialnumber`, `ha.udn`, `ha.presentationurl` | ssdp | The members of the root device in the UPnP description, when the host could read it (embedded devices are not looked at). `ha.udn` is a stable identifier of the device. |
 | `ha.probe_address`, `ha.probe_port`, `ha.probe` | broadcast | The probe the device answered: address (`255.255.255.255` or a multicast group), port, and payload in lower-case hex. |
 | `ha.payload` | broadcast | The answer, in lower-case hex, at most 1500 bytes. |
 

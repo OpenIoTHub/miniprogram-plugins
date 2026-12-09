@@ -43,7 +43,7 @@ declaration from the manifest:
 | `name` | `name`, and the title of `app.json` |
 | `categories`, `integration_type` | `category`: `service` for weather, messaging, productivity, finance, news, local services and voice assistants, `tool` for helpers, otherwise `device` |
 | `zeroconf` | `match.zeroconf`: the type without `.local.`, `name`, `properties` as `txt` (keys in lower case; the old top-level `manufacturer`, `model` and `macaddress` too) |
-| `ssdp` | `match.ssdp` with the members the standard has (`st`, `nt`, `manufacturer`, `deviceType`, `modelName`, `modelNumber`, `modelDescription`) |
+| `ssdp` | `match.ssdp` with the members the standard has (`st`, `nt`, `manufacturer`, `manufacturerURL`, `deviceType`, `modelName`, `modelNumber`, `modelDescription`) |
 | `bluetooth` | `match.ble`: `localName`, `serviceUuid`, `serviceDataUuid`, `manufacturerId`, `manufacturerData` (from `manufacturer_data_start`), and `connectable: true` unless the matcher says `false` (Home Assistant's default) |
 | `usb` | `match.serial`: `vid`, `pid` in lower case, `manufacturer`, `description` |
 | zeroconf, ssdp, bluetooth, usb, `connectivity`, `iot_class`, `mqtt` | `permissions.network`: first values, such as `mdns` and `tcp` for a `_tcp` type, `datagram` for `_udp`, SSDP or a broadcast, `ble`, `serial` |

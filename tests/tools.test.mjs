@@ -379,8 +379,9 @@ const ACME_LAMP = {
   mqtt: ['acme/discovery/#'],
   requirements: ['acme-lamp==1.2.3', 'helper[fast]>=2', 'git+https://example.com/x.git'],
   ssdp: [
-    { manufacturer: 'Acme', deviceType: 'urn:schemas-upnp-org:device:Basic:1', manufacturerURL: 'http://acme.example' },
+    { manufacturer: 'Acme', deviceType: 'urn:schemas-upnp-org:device:Basic:1', serialNumber: 'AL1-*' },
     { manufacturerURL: 'http://acme.example' },
+    { serialNumber: 'AL1-*' },
   ],
   usb: [{ vid: '10C4', pid: 'EA60', description: '*acme*', known_devices: ['Acme stick'] }, { vid: '10BF' }],
   zeroconf: [
@@ -458,7 +459,10 @@ test('new --from-ha: discovery rules, channels and UPSTREAM.md from the manifest
       { type: '_hap._udp', txt: { manufacturer: 'acme' } },
       { type: '_acme_gw._tcp' },
     ],
-    ssdp: [{ manufacturer: 'Acme', deviceType: 'urn:schemas-upnp-org:device:Basic:1' }],
+    ssdp: [
+      { manufacturer: 'Acme', deviceType: 'urn:schemas-upnp-org:device:Basic:1' },
+      { manufacturerURL: 'http://acme.example' },
+    ],
     ble: [
       { localName: 'Acme*', connectable: true },
       { manufacturerId: 2985, manufacturerData: '06ff', connectable: true },
@@ -469,7 +473,7 @@ test('new --from-ha: discovery rules, channels and UPSTREAM.md from the manifest
 
   assert.equal(result.notes.changed.length, 2, result.notes.changed.join('\n'));
   assert.match(result.notes.changed[0], /acme-\[0-9a-f\]\[0-9a-f\]\*` became `acme-\*`/);
-  assert.match(result.notes.changed[1], /manufacturerURL=http:\/\/acme\.example` left out/);
+  assert.match(result.notes.changed[1], /serialNumber=AL1-\*` left out/);
   assert.equal(result.notes.skipped.length, 3, result.notes.skipped.join('\n'));
   assert.match(result.notes.skipped.join('\n'), /_bad\.type\._tcp\.local\./);
   assert.match(result.notes.skipped.join('\n'), /no member the standard has/);
