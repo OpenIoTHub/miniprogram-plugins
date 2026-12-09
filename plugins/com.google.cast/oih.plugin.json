@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.google.cast",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "name": { "en": "Google Cast", "zh": "Google Cast" },
   "description": {
     "en": "Controls a Chromecast, Google TV or Cast speaker on the local network or behind a gateway. Volume, mute, play, pause and stop go over Cast v2 on TLS port 8009. The device certificate is not checked. Written after the Home Assistant integration \"cast\".",

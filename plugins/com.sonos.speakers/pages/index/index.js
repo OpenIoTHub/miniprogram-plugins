@@ -2,8 +2,11 @@ const oih = require('../../utils/oih.js');
 const linkClient = require('../../utils/link.js');
 const net = require('../../utils/libs/net/index.js');
 const entities = require('../../utils/libs/entities/index.js');
+const records = require('../../utils/libs/records/records.js');
 const upnp = require('../../utils/libs/protocols/upnp/index.js');
 const sonos = require('../../utils/sonos.js');
+
+const KEYS = [['udn'], ['host']];
 
 const texts = {
   loading: { en: 'Reading the speakers…', zh: '正在读取音箱…' },
@@ -83,10 +86,22 @@ Page({
     this.findRecord().then((record) => this.setData({ canRemember: this.link.available, remembered: !!record }));
   },
 
+  /** The speaker's hints: its UDN (once the household is read) finds it again when its address changes. */
+  hints() {
+    const speaker = this.household ? this.household.visible().find((one) => one.host === this.found.host) : null;
+    const txt = (oih.endpoint && oih.endpoint.txt) || {};
+    const udn = speaker && speaker.uuid ? `uuid:${speaker.uuid}` : txt['ha.udn'] || '';
+    return { host: this.found.host, port: sonos.PORT, udn };
+  },
+
   findRecord() {
     if (!this.link.available) return Promise.resolve(null);
-    return this.link.devices.list().then(
-      (records) => records.find((record) => record.hints && record.hints.host === this.found.host) || null,
+    const hints = this.hints();
+    return records.find(this.link, hints, KEYS).then(
+      (record) => {
+        if (record) records.refresh(this.link, record, hints).catch(() => null);
+        return record;
+      },
       () => null,
     );
   },
@@ -98,8 +113,8 @@ Page({
   onRemember() {
     const speaker = this.household.visible().find((one) => one.host === this.found.host);
     const name = (speaker && speaker.name) || oih.endpoint.name || 'Sonos';
-    this.link.devices
-      .add({ name: name.slice(0, 64), hints: { host: this.found.host, port: sonos.PORT, udn: speaker ? `uuid:${speaker.uuid}` : '' } })
+    records
+      .remember(this.link, { name, hints: this.hints(), keys: KEYS })
       .then(() => {
         this.setData({ remembered: true });
         return oih.ui.toast(t('added'));
