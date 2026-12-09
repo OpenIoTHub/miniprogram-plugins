@@ -41,6 +41,10 @@ export const I18N_PATH = join(repoRoot, 'sdk', I18N_FILE);
 export const DEVICE_FILE = 'device.js';
 export const DEVICE_PATH = join(repoRoot, 'sdk', DEVICE_FILE);
 
+/** The link client. A mini program that ships it must copy this file. */
+export const LINK_FILE = 'link.js';
+export const LINK_PATH = join(repoRoot, 'sdk', LINK_FILE);
+
 /** Files that tools leave behind and that never belong in a mini program. */
 const JUNK = new Set(['.DS_Store', 'Thumbs.db']);
 
@@ -244,11 +248,13 @@ async function helperProblems(files) {
       problems.push(`${sibling} differs from sdk/${I18N_FILE}; copy the current one unchanged`);
     }
   }
-  const deviceCopy = files.get(`utils/${DEVICE_FILE}`);
-  if (deviceCopy) {
-    const device = await readFile(DEVICE_PATH);
-    if (!(await readFile(deviceCopy)).equals(device)) {
-      problems.push(`utils/${DEVICE_FILE} differs from sdk/${DEVICE_FILE}; copy the current one unchanged`);
+  for (const [name, original] of [
+    [DEVICE_FILE, DEVICE_PATH],
+    [LINK_FILE, LINK_PATH],
+  ]) {
+    const copy = files.get(`utils/${name}`);
+    if (copy && !(await readFile(copy)).equals(await readFile(original))) {
+      problems.push(`utils/${name} differs from sdk/${name}; copy the current one unchanged`);
     }
   }
   return problems;

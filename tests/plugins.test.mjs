@@ -153,6 +153,16 @@ test('every copy of oih.js is the helper of this repository, unchanged', async (
   ]);
 });
 
+test('utils/link.js and utils/device.js are the files of sdk/, unchanged', async (t) => {
+  const directory = await makePlugin(await tempDir(t), 'org.test.copies');
+  await writeFile(join(directory, 'utils', 'link.js'), '// an older link client\n');
+  await writeFile(join(directory, 'utils', 'device.js'), '');
+  assert.deepEqual((await readPlugin(directory)).problems, [
+    'utils/device.js differs from sdk/device.js; copy the current one unchanged',
+    'utils/link.js differs from sdk/link.js; copy the current one unchanged',
+  ]);
+});
+
 test('a declaration that does not conform is reported with the place and a hint', async (t) => {
   const directory = await makePlugin(await tempDir(t), 'org.test.baddeclaration', (declaration) => {
     declaration.version = '1.0';
