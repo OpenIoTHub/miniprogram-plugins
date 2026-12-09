@@ -43,6 +43,15 @@ page {
   margin-top: 12px;
 }
 
+.code {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--oih-surface, #fff);
+  color: var(--oih-on-surface);
+  font-size: 15px;
+}
+
 .footer {
   display: flex;
   flex-direction: column;

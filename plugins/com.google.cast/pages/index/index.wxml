@@ -2,6 +2,8 @@
   <view class="card">
     <text class="muted">{{status}}</text>
     <text wx:if="{{error}}" class="error">{{error}}</text>
+    <input class="code" value="{{url}}" bindinput="onUrl" placeholder="{{t.url}}" />
+    <button class="primary action" bindtap="onPlay">{{t.playUrl}}</button>
   </view>
   <entity-list groups="{{groups}}" locale="{{locale}}" bindcall="onEntityCall"></entity-list>
 </view>

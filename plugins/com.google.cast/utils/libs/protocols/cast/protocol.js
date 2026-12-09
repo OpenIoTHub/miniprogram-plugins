@@ -15,8 +15,8 @@ var MEDIA = 'urn:x-cast:com.google.cast.media';
 var BACKDROP = 'E8C28D3C';
 var DEFAULT_MEDIA = 'CC1AD845';
 var MAX_FRAME = 1048576;
-// PAUSE, VOLUME_SET, VOLUME_MUTE, TURN_ON, TURN_OFF, VOLUME_STEP, STOP, PLAY.
-var FEATURES = 1 + 4 + 8 + 128 + 256 + 1024 + 4096 + 16384;
+// PAUSE, VOLUME_SET, VOLUME_MUTE, TURN_ON, TURN_OFF, PLAY_MEDIA, VOLUME_STEP, STOP, PLAY.
+var FEATURES = 1 + 4 + 8 + 128 + 256 + 512 + 1024 + 4096 + 16384;
 var PLAYER = { PLAYING: 'playing', PAUSED: 'paused', BUFFERING: 'buffering', IDLE: 'idle' };
 
 function CastError(code, message) {
@@ -357,6 +357,70 @@ Session.prototype.setVolume = function (volume) {
   return this.request(RECEIVER, 'receiver-0', { type: 'SET_VOLUME', volume: volume });
 };
 
+var EXTENSIONS = {
+  mp3: 'audio/mpeg',
+  mp4: 'video/mp4',
+  m4a: 'audio/mp4',
+  m4v: 'video/mp4',
+  webm: 'video/webm',
+  ogg: 'audio/ogg',
+  ogv: 'video/ogg',
+  wav: 'audio/wav',
+  flac: 'audio/flac',
+  aac: 'audio/aac',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  gif: 'image/gif',
+  m3u8: 'application/x-mpegurl',
+  mpd: 'application/dash+xml',
+};
+
+/** `{ contentId, contentType, streamType }` for a LOAD, or throws. */
+function mediaOf(url, contentType) {
+  var text = String(url || '').trim();
+  if (text.indexOf('https://') !== 0 && text.indexOf('http://') !== 0) {
+    throw CastError('invalid', 'the address must be http or https');
+  }
+  var given = typeof contentType === 'string' && contentType.indexOf('/') > 0 ? contentType : '';
+  var path = text.split('?')[0].split('#')[0];
+  var dot = path.lastIndexOf('.');
+  var extension = dot >= 0 ? path.slice(dot + 1).toLowerCase() : '';
+  return {
+    contentId: text,
+    contentType: given || EXTENSIONS[extension] || 'video/mp4',
+    streamType: 'BUFFERED',
+  };
+}
+
+Session.prototype.ensureReceiver = function () {
+  if (this.mediaTransport && this.view.appId === DEFAULT_MEDIA) return Promise.resolve(this.mediaTransport);
+  var self = this;
+  return this.launch(DEFAULT_MEDIA).then(function () {
+    if (!self.mediaTransport) throw CastError('not_found', 'the receiver did not open');
+    return self.mediaTransport;
+  });
+};
+
+/** LOAD `url` on the default media receiver. `contentType` is optional. */
+Session.prototype.load = function (url, contentType) {
+  var media;
+  try {
+    media = mediaOf(url, contentType);
+  } catch (error) {
+    return Promise.reject(error);
+  }
+  var self = this;
+  return this.ensureReceiver().then(function (transport) {
+    return self.request(MEDIA, transport, {
+      type: 'LOAD',
+      autoplay: true,
+      currentTime: 0,
+      media: media,
+    });
+  });
+};
+
 Session.prototype.launch = function (appId) {
   return this.request(RECEIVER, 'receiver-0', { type: 'LAUNCH', appId: appId || DEFAULT_MEDIA });
 };
@@ -446,6 +510,8 @@ Hub.prototype.carryOut = function (call) {
       return session.media(session.view.playerState === 'PLAYING' ? 'PAUSE' : 'PLAY');
     case 'media_stop':
       return session.media('STOP');
+    case 'play_media':
+      return session.load(data.media_content_id, data.media_content_type);
     default:
       return Promise.reject(CastError('not_supported', call.service + ' is not supported'));
   }
@@ -474,6 +540,7 @@ module.exports = {
   entityOf: entityOf,
   blankView: blankView,
   Session: Session,
+  mediaOf: mediaOf,
   createHub: createHub,
   CastError: CastError,
 };

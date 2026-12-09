@@ -7,6 +7,8 @@ const texts = {
   needHost: { en: 'Open this from a discovered Cast device.', zh: '请从发现到的 Cast 设备打开。' },
   connecting: { en: 'Connecting…', zh: '正在连接…' },
   live: { en: 'Volume and playback', zh: '音量和播放' },
+  playUrl: { en: 'Play this address', zh: '播放这个地址' },
+  url: { en: 'https://…', zh: 'https://…' },
 };
 const tOf = () => Object.fromEntries(Object.entries(texts).map(([key, value]) => [key, oih.localize(value)]));
 
@@ -21,7 +23,7 @@ function target() {
 }
 
 Page({
-  data: { style: '', locale: 'en', t: {}, status: '', error: '', groups: [] },
+  data: { style: '', locale: 'en', t: {}, status: '', error: '', groups: [], url: '' },
   onLoad(query) {
     oih.ready(query).then(() => {
       this.setData({ style: oih.themeStyle(), locale: oih.locale || 'en', t: tOf() });
@@ -50,5 +52,12 @@ Page({
   },
   onEntityCall(event) {
     entities.handleCall(this.store, event).catch((error) => this.setData({ error: error.message }));
+  },
+  onUrl(event) {
+    this.setData({ url: event.detail.value });
+  },
+  onPlay() {
+    if (!this.hub) return;
+    this.hub.session.load(this.data.url).then(() => this.setData({ error: '' })).catch((error) => this.setData({ error: error.message }));
   },
 });
