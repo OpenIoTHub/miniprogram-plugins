@@ -1,0 +1,37 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "io.esphome.native-api",
+  "version": "0.1.0",
+  "name": "ESPHome",
+  "description": {
+    "en": "Finds ESPHome devices on the network and controls their entities over the native API (port 6053), with or without the API encryption key, written after the Home Assistant integration \"esphome\".",
+    "zh": "发现网络中的 ESPHome 设备，通过原生 API（端口 6053，可带 API 加密密钥）控制其实体，参照 Home Assistant 集成「esphome」编写。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "zeroconf": [
+      {
+        "type": "_esphomelib._tcp"
+      }
+    ]
+  },
+  "requires": {
+    "host": [
+      "link"
+    ]
+  },
+  "permissions": {
+    "network": [
+      "tcp",
+      "mdns"
+    ]
+  }
+}

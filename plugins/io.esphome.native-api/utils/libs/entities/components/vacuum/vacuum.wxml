@@ -1,0 +1,17 @@
+<view wx:if="{{v}}" class="entity {{v.available ? '' : 'unavailable'}}">
+  <view class="head">
+    <view class="title">
+      <text class="name">{{v.name}}</text>
+      <text class="state">{{v.stateText}}{{v.battery ? ' · ' + v.t.battery + ' ' + v.battery : ''}}</text>
+    </view>
+  </view>
+  <view wx:if="{{v.actions.length}}" class="chips">
+    <view wx:for="{{v.actions}}" wx:key="service" class="chip {{v.available ? '' : 'disabled'}}" data-service="{{item.service}}" bindtap="onService">{{item.label}}</view>
+  </view>
+  <view wx:if="{{v.fanSpeed.values.length}}" class="row">
+    <text class="label">{{v.t.fanSpeed}}</text>
+    <picker mode="selector" range="{{v.fanSpeed.labels}}" value="{{v.fanSpeed.index}}" disabled="{{!v.available}}" bindchange="onFanSpeed">
+      <text class="picker">{{v.fanSpeed.current || '—'}}</text>
+    </picker>
+  </view>
+</view>
