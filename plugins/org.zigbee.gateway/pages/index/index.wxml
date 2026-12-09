@@ -10,6 +10,11 @@
     <button wx:if="{{state === 2}}" class="primary" disabled="{{busy}}" bindtap="onPermit">{{t.permit}}</button>
     <button wx:if="{{state === 2}}" disabled="{{busy}}" bindtap="onCloseJoin">{{t.closeJoin}}</button>
   </view>
+  <view wx:for="{{devices}}" wx:key="eui" class="card">
+    <text class="title">{{item.eui}}</text>
+    <text class="muted">{{item.nwk}}</text>
+    <button class="primary" data-nwk="{{item.nwk}}" disabled="{{busy}}" bindtap="onToggle">{{t.toggle}}</button>
+  </view>
   <view wx:for="{{ports}}" wx:key="name" class="card">
     <text class="title">{{item.name}}</text>
     <text class="muted">{{item.detail}}</text>

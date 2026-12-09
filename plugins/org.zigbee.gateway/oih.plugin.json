@@ -5,8 +5,8 @@
   "version": "0.1.0",
   "name": { "en": "Zigbee gateway", "zh": "Zigbee 网关" },
   "description": {
-    "en": "Opens a Silicon Labs Zigbee coordinator on a gateway serial port. It resets the ASH link, reads the EZSP version, resumes or forms a network, and allows joining. Devices are not listed yet. Written after the Home Assistant integration \"zha\".",
-    "zh": "打开网关串口上的芯科 Zigbee 协调器。复位 ASH 链路，读 EZSP 版本，恢复或组建网络，并允许设备加入。还不能列出设备。参照 Home Assistant 集成「zha」编写。"
+    "en": "Opens a Silicon Labs Zigbee coordinator on a gateway serial port. It forms or resumes a network, remembers devices that announce themselves, and toggles an On/Off cluster on endpoint 1. Written after the Home Assistant integration \"zha\".",
+    "zh": "打开网关串口上的芯科 Zigbee 协调器。组建或恢复网络，记下发来公告的设备，并对端点 1 的开关簇做开关。参照 Home Assistant 集成「zha」编写。"
   },
   "author": { "name": "OpenIoTHub", "url": "https://github.com/OpenIoTHub" },
   "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",

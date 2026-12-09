@@ -1,6 +1,8 @@
 const oih = require('../../utils/oih.js');
 const linkClient = require('../../utils/link.js');
 const ezsp = require('../../utils/libs/protocols/ezsp/ezsp.js');
+const zcl = require('../../utils/libs/protocols/ezsp/zcl.js');
+const zdo = require('../../utils/libs/protocols/ezsp/zdo.js');
 
 const texts = {
   looking: { en: 'Looking for serial ports…', zh: '正在查找串口…' },
@@ -13,6 +15,7 @@ const texts = {
   form: { en: 'Form a network on channel 15', zh: '在 15 信道组网' },
   permit: { en: 'Allow joining for 3 minutes', zh: '允许加入 3 分钟' },
   closeJoin: { en: 'Stop joining', zh: '停止加入' },
+  toggle: { en: 'Toggle', zh: '开关' },
 };
 const networkText = {
   0: { en: 'No network', zh: '没有网络' },
@@ -31,11 +34,17 @@ function detail(port) {
 }
 
 Page({
-  data: { style: '', locale: 'en', t: {}, status: '', error: '', ports: [], manual: false, name: '', busy: false, state: null },
+  data: { style: '', locale: 'en', t: {}, status: '', error: '', ports: [], devices: [], manual: false, name: '', busy: false, state: null },
   onLoad(query) {
     oih.ready(query).then(() => {
       this.setData({ style: oih.themeStyle(), locale: oih.locale || 'en', t: tOf(), status: tOf().looking });
       this.link = linkClient.of(oih.context);
+      this.devices = [];
+      this.link.config.get('devices').then((saved) => {
+        if (!Array.isArray(saved)) return;
+        this.devices = saved;
+        this.setData({ devices: saved });
+      }).catch(() => {});
       return this.link.serial.list();
     }).then((ports) => {
       const list = (ports || []).map((port) => ({ name: port.name, detail: detail(port) }));
@@ -113,11 +122,36 @@ Page({
       this.setData({ busy: false, state: state, status: label ? oih.localize(label) : 'state ' + state });
       return;
     }
+    if (frame.frameId === ezsp.INCOMING_MESSAGE) {
+      this.onIncoming(frame.params);
+      return;
+    }
     if (frame.frameId === ezsp.FORM_NETWORK || frame.frameId === ezsp.PERMIT_JOINING) {
       const status = ezsp.statusOf(frame.params);
       if (status === 0) this.port.write(this.ncp.command(ezsp.NETWORK_STATE));
       else this.setData({ busy: false, error: '0x' + status.toString(16) });
     }
+  },
+  onIncoming(params) {
+    const message = ezsp.incomingMessage(params);
+    if (!message || message.profileId !== ezsp.ZDO_PROFILE || message.clusterId !== zdo.DEVICE_ANNOUNCE) return;
+    const device = zdo.deviceAnnounce(message.message);
+    if (!device) return;
+    const list = (this.devices || []).filter((item) => item.eui !== device.eui);
+    list.push({ eui: device.eui, nwk: device.nwk });
+    this.devices = list;
+    this.setData({ devices: list });
+    this.link.config.set('devices', list).catch(() => {});
+  },
+  onToggle(event) {
+    const nwk = Number(event.currentTarget.dataset.nwk);
+    if (!this.port || !this.ncp) return;
+    this.zclSeq = ((this.zclSeq || 0) + 1) & 0xff;
+    const payload = zcl.onOff(zcl.TOGGLE, this.zclSeq);
+    this.port.write(this.ncp.command(
+      ezsp.SEND_UNICAST,
+      ezsp.sendUnicast(nwk, ezsp.HA_PROFILE, zcl.ON_OFF, 1, 1, this.zclSeq, payload, this.zclSeq),
+    ));
   },
   onForm() {
     const stamp = Date.now() >>> 0;

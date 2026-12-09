@@ -14,6 +14,10 @@ var NETWORK_STATE = 0x0018;
 var STACK_STATUS = 0x0019;
 var FORM_NETWORK = 0x001e;
 var PERMIT_JOINING = 0x0022;
+var SEND_UNICAST = 0x0034;
+var INCOMING_MESSAGE = 0x0045;
+var HA_PROFILE = 0x0104;
+var ZDO_PROFILE = 0x0000;
 
 var NETWORK = ['no network', 'joining', 'joined', 'joined, no parent', 'leaving'];
 
@@ -83,6 +87,57 @@ function permitJoining(duration) {
   return new Uint8Array([value & 0xff]);
 }
 
+function u16(bytes, offset) {
+  return bytes[offset] | (bytes[offset + 1] << 8);
+}
+
+function put16(out, offset, value) {
+  out[offset] = value & 0xff;
+  out[offset + 1] = (value >> 8) & 0xff;
+}
+
+/**
+ * One `incomingMessageHandler` parameter block. The APS frame is 11 bytes
+ * and the packet info is 18, as in the EZSP reference. Returns null when
+ * the buffer is shorter than the length it declares.
+ */
+function incomingMessage(params) {
+  if (!params || params.length < 31) return null;
+  var length = params[30];
+  if (params.length < 31 + length) return null;
+  var rssi = params[25];
+  return {
+    type: params[0],
+    profileId: u16(params, 1),
+    clusterId: u16(params, 3),
+    sourceEndpoint: params[5],
+    destinationEndpoint: params[6],
+    sender: u16(params, 12),
+    lqi: params[24],
+    rssi: rssi > 127 ? rssi - 256 : rssi,
+    message: params.subarray(31, 31 + length),
+  };
+}
+
+/** Parameters of `sendUnicast` for one direct message. Options default to retry and route discovery. */
+function sendUnicast(destination, profileId, clusterId, sourceEndpoint, destinationEndpoint, sequence, payload, tag) {
+  var body = payload && payload.length ? payload : new Uint8Array(0);
+  var out = new Uint8Array(17 + body.length);
+  out[0] = 0;
+  put16(out, 1, destination);
+  put16(out, 3, profileId);
+  put16(out, 5, clusterId);
+  out[7] = sourceEndpoint & 0xff;
+  out[8] = destinationEndpoint & 0xff;
+  put16(out, 9, 0x0140);
+  put16(out, 11, 0);
+  out[13] = sequence & 0xff;
+  put16(out, 14, tag || 0);
+  out[16] = body.length;
+  if (body.length) out.set(body, 17);
+  return out;
+}
+
 function Controller() {
   this.host = ash.createHost();
   this.extended = false;
@@ -136,6 +191,10 @@ module.exports = {
   STACK_STATUS: STACK_STATUS,
   FORM_NETWORK: FORM_NETWORK,
   PERMIT_JOINING: PERMIT_JOINING,
+  SEND_UNICAST: SEND_UNICAST,
+  INCOMING_MESSAGE: INCOMING_MESSAGE,
+  HA_PROFILE: HA_PROFILE,
+  ZDO_PROFILE: ZDO_PROFILE,
   NETWORK: NETWORK,
   encodeExtended: encodeExtended,
   decodeExtended: decodeExtended,
@@ -143,5 +202,7 @@ module.exports = {
   networkParameters: networkParameters,
   networkInit: networkInit,
   permitJoining: permitJoining,
+  incomingMessage: incomingMessage,
+  sendUnicast: sendUnicast,
   createController: createController,
 };

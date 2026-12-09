@@ -1,6 +1,6 @@
 {
   "name": "ezsp",
   "version": "1.0.0",
-  "description": "Silicon Labs EZSP over ASH: UART framing (stuffing, the 0x42 LFSR, CRC), the legacy version command, and the extended frames used afterwards for network init, network state, form network and permit joining.",
+  "description": "Silicon Labs EZSP over ASH: UART framing, the version command, network init, form and permit joining, incoming APS messages, ZDO device announce and a ZCL On/Off command plus attribute reports.",
   "requires": []
 }
