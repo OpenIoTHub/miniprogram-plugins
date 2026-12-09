@@ -5,8 +5,8 @@
   "version": "0.1.0",
   "name": { "en": "Zigbee gateway", "zh": "Zigbee 网关" },
   "description": {
-    "en": "Opens a Zigbee coordinator on a gateway serial port or on a LAN adapter (TCP 6638). Silicon Labs answers EZSP. A Z-Stack coordinator that does not answer is asked with ZNP SYS_PING and SYS_VERSION; forming a Z-Stack network is not included. Written after the Home Assistant integration \"zha\".",
-    "zh": "打开网关串口上或局域网适配器（TCP 6638）上的 Zigbee 协调器。芯科协调器走 EZSP。没有应答的 Z-Stack 协调器用 ZNP 的 SYS_PING 和 SYS_VERSION 询问；Z-Stack 组网还没有。参照 Home Assistant 集成「zha」编写。"
+    "en": "Opens a Zigbee coordinator on a gateway serial port or on a LAN adapter (TCP 6638). Silicon Labs answers EZSP. If that is silent, Z-Stack is asked with ZNP, then a ConBee with deCONZ VERSION. Forming a Z-Stack or ConBee network is not included. Written after the Home Assistant integration \"zha\".",
+    "zh": "打开网关串口上或局域网适配器（TCP 6638）上的 Zigbee 协调器。芯科协调器走 EZSP。没有应答再问 ZNP，然后用 deCONZ 的 VERSION 问 ConBee。Z-Stack 和 ConBee 的组网还没有。参照 Home Assistant 集成「zha」编写。"
   },
   "author": { "name": "OpenIoTHub", "url": "https://github.com/OpenIoTHub" },
   "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
@@ -22,7 +22,9 @@
       { "vid": "10c4", "pid": "ea60", "description": "*sonoff*max*" },
       { "vid": "10c4", "pid": "ea60", "description": "*skyconnect*" },
       { "vid": "10c4", "pid": "ea60", "description": "*zbt-1*" },
-      { "vid": "1a86", "pid": "55d4", "description": "*sonoff*plus*" }
+      { "vid": "1a86", "pid": "55d4", "description": "*sonoff*plus*" },
+      { "vid": "1cf1", "pid": "0030", "description": "*conbee*" },
+      { "vid": "0403", "pid": "6015", "description": "*conbee*" }
     ],
     "zeroconf": [
       { "type": "_slzb-06._tcp", "name": "slzb-06*" },

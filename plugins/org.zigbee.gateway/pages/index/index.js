@@ -2,6 +2,7 @@ const oih = require('../../utils/oih.js');
 const linkClient = require('../../utils/link.js');
 const ezsp = require('../../utils/libs/protocols/ezsp/ezsp.js');
 const znp = require('../../utils/libs/protocols/znp/frame.js');
+const deconz = require('../../utils/libs/protocols/deconz/frame.js');
 const zcl = require('../../utils/libs/protocols/ezsp/zcl.js');
 const zdo = require('../../utils/libs/protocols/ezsp/zdo.js');
 const devices = require('../../utils/libs/protocols/ezsp/devices.js');
@@ -39,6 +40,13 @@ function networkTarget() {
   return { host, port: ezsp.socketPort(endpoint.remotePort) };
 }
 
+function baudOf(port) {
+  const vid = String(port.vid || '').toLowerCase();
+  const pid = String(port.pid || '').toLowerCase();
+  if (vid === '1cf1' && pid === '0030') return 38400;
+  return 115200;
+}
+
 function detail(port) {
   const parts = [];
   if (port.description) parts.push(port.description);
@@ -73,7 +81,7 @@ Page({
       const canSerial = typeof this.link.supports !== 'function' || this.link.supports('serial') === true;
       return canSerial ? this.link.serial.list() : [];
     }).then((ports) => {
-      const list = (ports || []).map((port) => ({ name: port.name, detail: detail(port) }));
+      const list = (ports || []).map((port) => ({ name: port.name, detail: detail(port), baud: baudOf(port) }));
       this.setData({
         ports: list,
         manual: list.length === 0,
@@ -92,7 +100,8 @@ Page({
     this.setData({ name: event.detail.value });
   },
   onPort(event) {
-    this.open(event.currentTarget.dataset.name);
+    const baud = Number(event.currentTarget.dataset.baud);
+    this.open(event.currentTarget.dataset.name, baud || 115200);
   },
   onOpen() {
     this.open(this.data.name);
@@ -109,19 +118,27 @@ Page({
     this.ncp = ezsp.createController();
     this.radio = 'ezsp';
     this.znpParser = null;
+    this.deconzParser = null;
     this.saw = false;
     this.keyAsked = false;
   },
   watch() {
     if (this.timer) clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.probe(), this.radio === 'znp' ? 1500 : 2000);
+    this.timer = setTimeout(() => this.probe(), this.radio === 'ezsp' ? 2000 : 1500);
   },
   probe() {
     if (this.saw || !this.port) return;
-    if (this.radio !== 'znp') {
+    if (this.radio === 'ezsp') {
       this.radio = 'znp';
       this.znpParser = znp.createParser();
       this.port.write(znp.ping());
+      this.watch();
+      return;
+    }
+    if (this.radio === 'znp') {
+      this.radio = 'deconz';
+      this.deconzParser = deconz.createParser();
+      this.port.write(deconz.versionRequest(1));
       this.watch();
       return;
     }
@@ -144,10 +161,10 @@ Page({
       this.watch();
     });
   },
-  open(name) {
+  open(name, baud) {
     if (!name) return;
     this.prepare();
-    this.link.serial.open(name, { baudRate: 115200 }).then((port) => {
+    this.link.serial.open(name, { baudRate: baud || 115200 }).then((port) => {
       this.port = port;
       port.onMessage((event) => this.onBytes(event.message));
       port.onClose(() => {
@@ -156,6 +173,19 @@ Page({
       port.write(this.ncp.rst());
       this.watch();
     }).catch((error) => this.setData({ busy: false, error: error.message }));
+  },
+  onDeconz(chunk) {
+    const frames = this.deconzParser.push(chunk);
+    for (let i = 0; i < frames.length; i++) {
+      const frame = frames[i];
+      if (frame.command !== deconz.VERSION || frame.status !== 0) continue;
+      const info = deconz.firmware(frame.payload);
+      if (!info) continue;
+      this.saw = true;
+      if (this.timer) clearTimeout(this.timer);
+      const word = ((info.major << 24) | (info.minor << 16) | (info.platform << 8)) >>> 0;
+      this.setData({ busy: false, status: 'deCONZ ' + word.toString(16) });
+    }
   },
   onZnp(chunk) {
     const frames = this.znpParser.push(chunk);
@@ -180,6 +210,10 @@ Page({
     const chunk = message instanceof Uint8Array ? message : new Uint8Array(message);
     if (this.radio === 'znp') {
       this.onZnp(chunk);
+      return;
+    }
+    if (this.radio === 'deconz') {
+      this.onDeconz(chunk);
       return;
     }
     const events = this.ncp.push(chunk);
