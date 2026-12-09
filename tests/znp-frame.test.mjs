@@ -52,6 +52,15 @@ test('the active network key is the 16 bytes after its sequence', () => {
   assert.equal(key.key.length, 32);
 });
 
+test('permit joining addresses this coordinator for a number of seconds', () => {
+  const request = znp.createParser().push(znp.permitJoin(180))[0];
+  assert.equal(request.subsystem, znp.ZDO);
+  assert.equal(request.command, znp.PERMIT);
+  assert.deepEqual(Array.from(request.data), [0x02, 0x00, 0x00, 180, 0x01]);
+  const closed = znp.createParser().push(znp.permitJoin(0))[0];
+  assert.equal(closed.data[3], 0);
+});
+
 test('an end-device announce and an incoming cluster payload', () => {
   const announced = znp.announce(Uint8Array.from([
     0, 0, 0xd2, 0x04, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0x11, 0x22, 0x33, 6,
