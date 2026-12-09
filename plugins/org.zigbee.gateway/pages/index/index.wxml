@@ -1,0 +1,13 @@
+<view class="page" style="{{style}}">
+  <view class="card">
+    <text class="muted">{{status}}</text>
+    <text wx:if="{{error}}" class="error">{{error}}</text>
+    <input wx:if="{{manual}}" class="code" value="{{name}}" bindinput="onName" placeholder="{{t.placeholder}}" />
+    <button wx:if="{{manual}}" class="primary" disabled="{{busy}}" bindtap="onOpen">{{t.open}}</button>
+  </view>
+  <view wx:for="{{ports}}" wx:key="name" class="card">
+    <text class="title">{{item.name}}</text>
+    <text class="muted">{{item.detail}}</text>
+    <button class="primary" data-name="{{item.name}}" disabled="{{busy}}" bindtap="onPort">{{t.open}}</button>
+  </view>
+</view>

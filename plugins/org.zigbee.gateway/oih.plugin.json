@@ -1,0 +1,30 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "org.zigbee.gateway",
+  "version": "0.1.0",
+  "name": { "en": "Zigbee gateway", "zh": "Zigbee 网关" },
+  "description": {
+    "en": "Opens a Silicon Labs Zigbee coordinator on a gateway serial port. It resets the ASH link and reads the EZSP version. Forming a network and joining devices come later. Written after the Home Assistant integration \"zha\".",
+    "zh": "打开网关串口上的芯科 Zigbee 协调器，复位 ASH 链路并读 EZSP 版本。组网和设备入网还没有。参照 Home Assistant 集成「zha」编写。"
+  },
+  "author": { "name": "OpenIoTHub", "url": "https://github.com/OpenIoTHub" },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "serial": [
+      { "vid": "10c4", "pid": "8a2a", "description": "*zigbee*" },
+      { "vid": "10c4", "pid": "8b34", "description": "*bv 2010/10*" },
+      { "vid": "10c4", "pid": "ea60", "description": "*slzb-07*" },
+      { "vid": "10c4", "pid": "ea60", "description": "*sonoff*lite*mg21*" },
+      { "vid": "10c4", "pid": "ea60", "description": "*sonoff*max*" },
+      { "vid": "10c4", "pid": "ea60", "description": "*skyconnect*" },
+      { "vid": "10c4", "pid": "ea60", "description": "*zbt-1*" },
+      { "vid": "1a86", "pid": "55d4", "description": "*sonoff*plus*" }
+    ]
+  },
+  "requires": { "host": ["link", "link-serial"] },
+  "permissions": { "network": ["serial"] }
+}
