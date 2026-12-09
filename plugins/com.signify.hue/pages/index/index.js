@@ -8,7 +8,7 @@ const texts = {
   pair: { en: 'I pressed the button', zh: '我已按下按钮' },
   press: { en: 'Press the button on the bridge, then tap below.', zh: '先按桥上的按钮，再点下面。' },
   pairing: { en: 'Asking the bridge for a key…', zh: '正在向桥申请密钥…' },
-  live: { en: 'Lights update every 5 seconds', zh: '灯每 5 秒更新一次' },
+  live: { en: 'Lights, rooms and scenes update every 5 seconds', zh: '灯、房间和场景每 5 秒更新一次' },
 };
 const tOf = () => Object.fromEntries(Object.entries(texts).map(([key, value]) => [key, oih.localize(value)]));
 
