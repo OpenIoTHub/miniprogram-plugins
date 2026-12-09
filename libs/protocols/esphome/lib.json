@@ -1,0 +1,6 @@
+{
+  "name": "esphome",
+  "version": "0.1.0",
+  "description": "ESPHome's native API on TCP port 6053 after aioesphomeapi 46.30.0: plaintext and Noise frames, the protobuf messages, hello, keepalive and reconnects, and the mapping of ESPHome entities to libs/entities. The Bluetooth proxy messages are decoded; the proxy itself is only an interface for now.",
+  "requires": ["bytes", "net", "crypto", "entities"]
+}
