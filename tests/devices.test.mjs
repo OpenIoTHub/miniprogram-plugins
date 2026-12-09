@@ -9,8 +9,11 @@ import { test } from 'node:test';
 
 import { WebSocket } from 'ws';
 
+import { openLibraries } from '../tools/lib/libs.mjs';
+
 import { broadlink, copyBytes, esphome, gree, lifx, miio, tplink } from './devices/codec.mjs';
 import { startBroadlink } from './devices/broadlink.mjs';
+import { startHomekit } from './devices/homekit.mjs';
 import { startDeconz } from './devices/deconz.mjs';
 import { startEsphome } from './devices/esphome.mjs';
 import { startGree } from './devices/gree.mjs';
@@ -291,6 +294,30 @@ test('Broadlink: hello, authenticate, then set the relay', async () => {
   }
 });
 
+test('HomeKit: pair, then turn the switch on', async () => {
+  const load = openLibraries({ crypto: globalThis.crypto });
+  const libCrypto = load('crypto/index.js');
+  const hap = load('protocols/hap/index.js');
+  await libCrypto.random.ready();
+  const identity = hap.pairing.createIdentity();
+  const accessory = await startHomekit();
+  try {
+    const post = async (path, body) => new Uint8Array(await httpRound(accessory.port, pairingRequest(path, body)));
+    const paired = await hap.pairing.pairSetup(post, { pin: accessory.pin, identity });
+    assert.equal(paired.AccessoryPairingID, accessory.id);
+    const keys = await hap.pairing.pairVerify(post, paired);
+    const listed = await secureRound(hap, accessory.port, keys, 'GET', '/accessories');
+    const database = JSON.parse(listed.body);
+    assert.equal(database.accessories[0].services[0].characteristics[0].value, false);
+    const put = JSON.stringify({ characteristics: [{ aid: 1, iid: 8, value: true }] });
+    const turned = await secureRound(hap, accessory.port, keys, 'PUT', '/characteristics', put);
+    assert.match(turned.head, /^HTTP\/1\.1 204/);
+    assert.equal(accessory.device.state.on, true);
+  } finally {
+    await accessory.close();
+  }
+});
+
 test('Z-Wave JS: handshake and node.set_value', async () => {
   const stick = await startZwave();
   const link = zwave(stick.port);
@@ -332,6 +359,60 @@ test('SSDP renderer: M-SEARCH points at a device description', async () => {
     await renderer.close();
   }
 });
+
+function pairingRequest(path, body) {
+  const payload = copyBytes(body);
+  return Buffer.concat([
+    Buffer.from(`POST ${path} HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/pairing+tlv8\r\nContent-Length: ${payload.length}\r\n\r\n`),
+    payload,
+  ]);
+}
+
+function httpRound(port, request) {
+  return new Promise((resolve, reject) => {
+    const socket = net.connect(port, '127.0.0.1');
+    const chunks = [];
+    socket.on('data', (chunk) => {
+      chunks.push(chunk);
+      const all = Buffer.concat(chunks);
+      const end = all.indexOf('\r\n\r\n');
+      if (end < 0) return;
+      const match = all.subarray(0, end).toString('utf8').match(/content-length:\s*(\d+)/i);
+      const length = match ? Number(match[1]) : 0;
+      if (all.length < end + 4 + length) return;
+      socket.end();
+      resolve(all.subarray(end + 4, end + 4 + length));
+    });
+    socket.on('error', reject);
+    socket.write(request);
+  });
+}
+
+function secureRound(hap, port, keys, method, path, json) {
+  const encryptor = new hap.session.Encryptor(keys.writeKey);
+  const decryptor = new hap.session.Decryptor(keys.readKey);
+  let text = `${method} ${path} HTTP/1.1\r\nHost: 127.0.0.1\r\n`;
+  if (json) text += `Content-Type: application/hap+json\r\nContent-Length: ${Buffer.byteLength(json)}\r\n\r\n${json}`;
+  else text += '\r\n';
+  return new Promise((resolve, reject) => {
+    const socket = net.connect(port, '127.0.0.1');
+    let plain = Buffer.alloc(0);
+    socket.on('data', (chunk) => {
+      const opened = decryptor.push(new Uint8Array(chunk));
+      if (opened && opened.length) plain = Buffer.concat([plain, Buffer.from(opened)]);
+      const end = plain.indexOf('\r\n\r\n');
+      if (end < 0) return;
+      const head = plain.subarray(0, end).toString('utf8');
+      const match = head.match(/content-length:\s*(\d+)/i);
+      const length = match ? Number(match[1]) : 0;
+      if (plain.length < end + 4 + length) return;
+      socket.end();
+      resolve({ head, body: plain.subarray(end + 4, end + 4 + length).toString('utf8') });
+    });
+    socket.on('error', reject);
+    socket.write(copyBytes(encryptor.seal(Buffer.from(text))));
+  });
+}
 
 function esphomeCall(port, name, fields) {
   const definition = esphome.messages.BY_NAME[name];
