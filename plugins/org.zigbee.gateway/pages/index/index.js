@@ -17,6 +17,7 @@ const texts = {
   form: { en: 'Form a network on channel 15', zh: '在 15 信道组网' },
   permit: { en: 'Allow joining for 3 minutes', zh: '允许加入 3 分钟' },
   closeJoin: { en: 'Stop joining', zh: '停止加入' },
+  saved: { en: ', key saved', zh: '，密钥已保存' },
 };
 const networkText = {
   0: { en: 'No network', zh: '没有网络' },
@@ -135,6 +136,20 @@ Page({
       const state = frame.params[0];
       const label = networkText[state];
       this.setData({ busy: false, state: state, status: label ? oih.localize(label) : 'state ' + state });
+      if (state === 2) this.fetchKey();
+      else this.keyAsked = false;
+      return;
+    }
+    if (frame.frameId === ezsp.EXPORT_KEY) {
+      this.noteNetwork(ezsp.keyOf(frame.params));
+      return;
+    }
+    if (frame.frameId === ezsp.GET_NETWORK_PARAMETERS) {
+      this.noteNetwork(ezsp.networkOf(frame.params));
+      return;
+    }
+    if (frame.frameId === ezsp.NETWORK_KEY_INFO) {
+      this.noteNetwork(ezsp.networkKeyInfo(frame.params));
       return;
     }
     if (frame.frameId === ezsp.INCOMING_MESSAGE) {
@@ -146,6 +161,32 @@ Page({
       if (status === 0) this.port.write(this.ncp.command(ezsp.NETWORK_STATE));
       else this.setData({ busy: false, error: '0x' + status.toString(16) });
     }
+  },
+  fetchKey() {
+    if (this.keyAsked || !this.port || !this.ncp) return;
+    this.keyAsked = true;
+    this.network = {};
+    this.port.write(this.ncp.command(ezsp.EXPORT_KEY, ezsp.exportNetworkKey()));
+    this.port.write(this.ncp.command(ezsp.GET_NETWORK_PARAMETERS));
+    this.port.write(this.ncp.command(ezsp.NETWORK_KEY_INFO));
+  },
+  noteNetwork(part) {
+    if (!part || part.status !== 0) return;
+    this.network = this.network || {};
+    Object.keys(part).forEach((key) => {
+      if (key !== 'status') this.network[key] = part[key];
+    });
+    if (!this.network.key || this.network.panId === undefined) return;
+    this.link.config.set('network', {
+      key: this.network.key,
+      sequence: this.network.sequence,
+      frameCounter: this.network.frameCounter,
+      panId: this.network.panId,
+      channel: this.network.channel,
+      extendedPanId: this.network.extendedPanId,
+    }).catch(() => {});
+    const label = networkText[2];
+    this.setData({ status: (label ? oih.localize(label) : '') + this.data.t.saved });
   },
   remember(eui, nwk, endpoint) {
     let model = this.models[eui];

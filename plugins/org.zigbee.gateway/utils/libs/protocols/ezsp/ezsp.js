@@ -14,6 +14,10 @@ var NETWORK_STATE = 0x0018;
 var STACK_STATUS = 0x0019;
 var FORM_NETWORK = 0x001e;
 var PERMIT_JOINING = 0x0022;
+var GET_NETWORK_PARAMETERS = 0x0028;
+var EXPORT_KEY = 0x0114;
+var NETWORK_KEY_INFO = 0x0116;
+var KEY_NETWORK = 1;
 var SEND_UNICAST = 0x0034;
 var INCOMING_MESSAGE = 0x0045;
 var HA_PROFILE = 0x0104;
@@ -80,6 +84,56 @@ function networkParameters(options) {
 
 function networkInit() {
   return new Uint8Array([0, 0]);
+}
+
+var HEX = '0123456789abcdef';
+
+function hexOf(bytes, start, length) {
+  var text = '';
+  for (var i = 0; i < length; i++) {
+    var value = bytes[start + i];
+    text += HEX.charAt((value >> 4) & 15) + HEX.charAt(value & 15);
+  }
+  return text;
+}
+
+/** The security-manager context that exports the current network key. */
+function exportNetworkKey() {
+  var out = new Uint8Array(18);
+  out[0] = KEY_NETWORK;
+  return out;
+}
+
+/**
+ * `{ status, key }` from `secManExportKey`. `key` is 32 hex digits. Status
+ * is the 32-bit value; 0 means the 16 bytes that follow are the key.
+ */
+function keyOf(params) {
+  if (!params || params.length < 20) return null;
+  return { status: statusOf(params), key: hexOf(params, 4, 16) };
+}
+
+/** `{ status, nodeType, extendedPanId, panId, channel }` from `getNetworkParameters`. */
+function networkOf(params) {
+  if (!params || params.length < 25) return null;
+  return {
+    status: statusOf(params),
+    nodeType: params[4],
+    extendedPanId: hexOf(params, 5, 8),
+    panId: params[13] | (params[14] << 8),
+    channel: params[16],
+  };
+}
+
+/** `{ status, set, sequence, frameCounter }` from `secManGetNetworkKeyInfo`. */
+function networkKeyInfo(params) {
+  if (!params || params.length < 12) return null;
+  return {
+    status: statusOf(params),
+    set: params[4] !== 0,
+    sequence: params[6],
+    frameCounter: (params[8] | (params[9] << 8) | (params[10] << 16) | (params[11] << 24)) >>> 0,
+  };
 }
 
 function permitJoining(duration) {
@@ -191,6 +245,10 @@ module.exports = {
   STACK_STATUS: STACK_STATUS,
   FORM_NETWORK: FORM_NETWORK,
   PERMIT_JOINING: PERMIT_JOINING,
+  GET_NETWORK_PARAMETERS: GET_NETWORK_PARAMETERS,
+  EXPORT_KEY: EXPORT_KEY,
+  NETWORK_KEY_INFO: NETWORK_KEY_INFO,
+  KEY_NETWORK: KEY_NETWORK,
   SEND_UNICAST: SEND_UNICAST,
   INCOMING_MESSAGE: INCOMING_MESSAGE,
   HA_PROFILE: HA_PROFILE,
@@ -202,6 +260,10 @@ module.exports = {
   networkParameters: networkParameters,
   networkInit: networkInit,
   permitJoining: permitJoining,
+  exportNetworkKey: exportNetworkKey,
+  keyOf: keyOf,
+  networkOf: networkOf,
+  networkKeyInfo: networkKeyInfo,
   incomingMessage: incomingMessage,
   sendUnicast: sendUnicast,
   createController: createController,
