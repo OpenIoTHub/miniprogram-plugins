@@ -56,7 +56,7 @@ up.
 | `Connection` | `start()`, `close()`, `on('state' \| 'ready' \| 'change' \| 'event', fn)`; `state`, `network`, `version`, `schemaVersion`; `command(name, args, { requireSchema, timeout, wait })`, `setValue(nodeId, valueId, value, options)`, `ping`, `refreshValues`, `refreshInfo`, `setName`, `setLocation`, `beginInclusion({ strategy, forceSecurity, dsk, provisioning })`, `stopInclusion`, `beginExclusion({ strategy })`, `stopExclusion`, `grantSecurityClasses`, `validateDskAndEnterPin`, `cancelSecureBootstrapS2`, `removeFailedNode` |
 | `Client` | one WebSocket connection: `connect()`, `command()`, `close()`, `on('event' \| 'close', fn)` |
 | `bind(connection, store, options)` | a `Bridge`: one store device per node (`zwave-node-<id>`: name, manufacturer, model, firmware, location as room), its entities, availability (node ready and not dead, server connected), calls; `info(entityId)`, `nodeIdOf(deviceId)`, `handle(call)`, `close()` |
-| `inclusion(connection)` | an `Inclusion`: `include(options)`, `exclude(options)`, `grant(classes)`, `enterPin(pin)`, `cancel()`, `onChange(fn)`, `state`, `dispose()` |
+| `inclusion(connection)` | an `Inclusion`: `include(options)`, `exclude(options)`, `grant(classes)`, `enterPin(pin)`, `cancel()`, `reset()`, `onChange(fn)`, `state`, `dispose()` |
 | `Network`, `Node` | the state and `apply(event)`; `node.find(cc, property, endpoint, key)`, `filter(test)`, `title()`, `status()`, `available()`, `deviceClass(endpoint)` |
 | `discover(node)`, `render(info, node)`, `call(info, node, call, setValue)` | the entities of a node, their state, their services |
 | `securityClassNames(ids)`, `valueIdOf`, `valueIdDict`, `entityIdOf` | helpers |

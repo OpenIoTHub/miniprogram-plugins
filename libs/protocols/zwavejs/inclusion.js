@@ -168,6 +168,18 @@ Inclusion.prototype.cancel = function () {
   });
 };
 
+/**
+ * Back to `idle` once a run ended (`done`, `removed`, `failed`, `stopped`),
+ * or while the added node is interviewed (it goes on on the server; a node
+ * that sleeps may take until it wakes up). False while a run needs answers.
+ */
+Inclusion.prototype.reset = function () {
+  if (this.active() && this.state.phase !== 'interviewing') return false;
+  this.nodeId = null;
+  this.set({ phase: 'idle' }, true);
+  return true;
+};
+
 Inclusion.prototype.receive = function (event) {
   var state = this.state;
   if (event.source === 'node') {
@@ -186,15 +198,18 @@ Inclusion.prototype.receive = function (event) {
       if (state.mode === 'include') this.set({ phase: 'including', strategy: event.strategy });
       break;
     case 'node found':
-      if (state.mode === 'include') this.set({ phase: 'found', node: nodeSummary(event.node) });
+      if (state.mode === 'include' && this.active()) this.set({ phase: 'found', node: nodeSummary(event.node) });
       break;
     case 'grant security classes':
-      this.set({ phase: 'grant', requested: event.requested || { securityClasses: [], clientSideAuth: false } });
+      if (state.mode === 'include' && this.active()) {
+        this.set({ phase: 'grant', requested: event.requested || { securityClasses: [], clientSideAuth: false } });
+      }
       break;
     case 'validate dsk and enter pin':
-      this.set({ phase: 'dsk', dsk: event.dsk });
+      if (state.mode === 'include' && this.active()) this.set({ phase: 'dsk', dsk: event.dsk });
       break;
     case 'node added': {
+      if (state.mode !== 'include' || !this.active()) break;
       var result = event.result || {};
       this.nodeId = event.node ? event.node.nodeId : null;
       var ready = event.node && event.node.ready;
@@ -223,7 +238,7 @@ Inclusion.prototype.receive = function (event) {
       if (state.mode === 'exclude') this.set({ phase: 'excluding' });
       break;
     case 'node removed':
-      if (state.mode === 'exclude') {
+      if (state.mode === 'exclude' && this.active()) {
         this.set({ phase: 'removed', node: nodeSummary(event.node), reason: event.reason });
       }
       break;
