@@ -1,0 +1,25 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.netatmo.cloud",
+  "version": "0.1.0",
+  "name": "Netatmo",
+  "description": {
+    "en": "Controls Netatmo thermostats and valves and reads Netatmo weather stations through the Netatmo cloud, with your own app at dev.netatmo.com: its client ID, client secret and redirect URI, then sign-in in the browser. Rooms appear as heating with setpoints and presets; stations and their modules as sensors. Add it from \"Other device\" and save rooms and stations to my devices. Written after Home Assistant's \"netatmo\".",
+    "zh": "用你在 dev.netatmo.com 上自己的应用（Client ID、Client secret 和回调地址），在浏览器里登录后，经 Netatmo 云控制 Netatmo 温控器和散热器阀门、读取 Netatmo 气象站。房间显示为带目标温度和预设模式的供暖，气象站及其模块显示为传感器。从「其他设备」添加，把房间和气象站保存到我的设备。参照 Home Assistant 的「netatmo」编写。"
+  },
+  "author": {
+    "name": "OpenIoTHub"
+  },
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "setup": ["cloud"],
+  "requires": {
+    "host": ["link", "link-cloud", "link-tls", "link-authorize"]
+  },
+  "permissions": {
+    "network": ["tcp"],
+    "internet": ["https://api.netatmo.com"]
+  }
+}

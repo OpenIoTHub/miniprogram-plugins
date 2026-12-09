@@ -1,0 +1,96 @@
+/* The app's colours arrive as --oih-* variables (oih.themeStyle() on the page). */
+page {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--oih-background, #f8f9ff);
+}
+
+.page {
+  min-height: 100vh;
+  padding: 16px;
+  box-sizing: border-box;
+  background: var(--oih-background);
+  color: var(--oih-on-surface);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 16px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--oih-surface-variant);
+}
+
+.title {
+  margin-bottom: 4px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--oih-on-surface-variant);
+  font-size: 14px;
+}
+
+.primary {
+  background: var(--oih-primary);
+  color: var(--oih-on-primary);
+  border-radius: 20px;
+  font-size: 15px;
+}
+
+.action {
+  margin-top: 12px;
+}
+
+.label {
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+.field {
+  margin-top: 4px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--oih-surface, #fff);
+}
+
+.status {
+  display: block;
+  margin: 0 4px 12px;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--oih-outline-variant, rgba(0, 0, 0, 0.08));
+}
+
+.item-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.item-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.address {
+  margin-top: 4px;
+  font-size: 13px;
+  word-break: break-all;
+}
