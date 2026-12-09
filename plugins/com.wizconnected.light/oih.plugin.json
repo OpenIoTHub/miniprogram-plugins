@@ -1,0 +1,35 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.wizconnected.light",
+  "version": "0.1.0",
+  "name": "WiZ",
+  "description": {
+    "en": "Controls WiZ lights and sockets on the local network or behind a gateway: on and off, brightness, colour, colour temperature and scenes, signal strength and socket power. Finds them with the WiZ registration broadcast. Written after the Home Assistant integration \"wiz\".",
+    "zh": "控制局域网里或网关后面的 WiZ 灯与插座：开关、亮度、颜色、色温与场景，信号强度与插座功率。用 WiZ 的注册广播发现设备。参照 Home Assistant 集成「wiz」编写。"
+  },
+  "author": {
+    "name": "OpenIoTHub"
+  },
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "broadcast": [
+      {
+        "port": 38899,
+        "payload": "7b226d6574686f64223a22726567697374726174696f6e222c22706172616d73223a7b2270686f6e654d6163223a22414141414141414141414141222c227265676973746572223a66616c73652c2270686f6e654970223a22312e322e332e34222c226964223a2231227d7d"
+      }
+    ],
+    "openWith": {
+      "ports": [38899],
+      "protocols": ["udp"]
+    }
+  },
+  "requires": {
+    "host": ["link"]
+  },
+  "permissions": {
+    "network": ["datagram"]
+  }
+}

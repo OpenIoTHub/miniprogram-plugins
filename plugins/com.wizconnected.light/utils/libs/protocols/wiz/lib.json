@@ -1,0 +1,6 @@
+{
+  "name": "wiz",
+  "version": "1.0.0",
+  "description": "WiZ lights and sockets on the local network: the JSON messages of UDP port 38899 (registration, getPilot, setPilot, getSystemConfig), the bulb types and scenes, discovery by broadcast, and a hub that keeps the devices as entities.",
+  "requires": ["bytes"]
+}

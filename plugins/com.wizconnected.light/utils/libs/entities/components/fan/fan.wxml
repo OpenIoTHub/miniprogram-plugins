@@ -1,0 +1,30 @@
+<view wx:if="{{v}}" class="entity {{v.available ? '' : 'unavailable'}}">
+  <view class="head">
+    <view class="title">
+      <text class="name">{{v.name}}</text>
+      <text class="state">{{v.stateText}}</text>
+    </view>
+    <switch wx:if="{{v.canPower}}" checked="{{v.on}}" disabled="{{!v.available}}" bindchange="onPower" />
+  </view>
+  <block wx:if="{{v.hasSpeed}}">
+    <view class="row">
+      <text class="label">{{v.t.speed}}</text>
+      <text class="label">{{v.percentageText}}</text>
+    </view>
+    <slider class="control" min="0" max="100" step="{{v.step}}" value="{{v.percentage}}" block-size="20" disabled="{{!v.available}}" bindchanging="onSpeedChanging" bindchange="onSpeed" />
+  </block>
+  <view wx:if="{{v.hasOscillate}}" class="row">
+    <text class="label">{{v.t.oscillate}}</text>
+    <switch checked="{{v.oscillating}}" disabled="{{!v.available}}" bindchange="onOscillate" />
+  </view>
+  <view wx:if="{{v.hasDirection}}" class="row">
+    <text class="label">{{v.t.direction}}</text>
+    <view class="chip {{v.available ? '' : 'disabled'}}" bindtap="onDirection">{{v.directionText}}</view>
+  </view>
+  <view wx:if="{{v.preset.values.length}}" class="row">
+    <text class="label">{{v.t.preset}}</text>
+    <picker mode="selector" range="{{v.preset.labels}}" value="{{v.preset.index}}" disabled="{{!v.available}}" bindchange="onPreset">
+      <text class="picker">{{v.preset.current || '—'}}</text>
+    </picker>
+  </view>
+</view>

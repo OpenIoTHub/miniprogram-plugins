@@ -1,0 +1,50 @@
+<view wx:if="{{v}}" class="entity {{v.available ? '' : 'unavailable'}}">
+  <view class="head">
+    <view class="title">
+      <text class="name">{{v.name}}</text>
+      <text class="state">{{v.stateText}}</text>
+    </view>
+    <switch wx:if="{{v.canPower}}" checked="{{v.on}}" disabled="{{!v.available}}" bindchange="onPower" />
+  </view>
+  <block wx:if="{{v.on}}">
+    <text wx:if="{{v.title}}" class="media-title">{{v.title}}</text>
+    <text wx:if="{{v.subtitle}}" class="state">{{v.subtitle}}</text>
+    <view wx:if="{{v.hasTransport}}" class="chips">
+      <view wx:if="{{v.canPrevious}}" class="chip" data-service="media_previous_track" bindtap="onService">⏮</view>
+      <view wx:if="{{v.canPlayPause}}" class="chip active" data-service="media_play_pause" bindtap="onService">{{v.playing ? '⏸' : '▶'}}</view>
+      <view wx:if="{{v.canStop}}" class="chip" data-service="media_stop" bindtap="onService">⏹</view>
+      <view wx:if="{{v.canNext}}" class="chip" data-service="media_next_track" bindtap="onService">⏭</view>
+    </view>
+    <block wx:if="{{v.hasVolume}}">
+      <view class="row">
+        <text class="label">{{v.t.volume}} {{v.volumeText}}</text>
+        <view wx:if="{{v.hasMute}}" class="chip {{v.muted ? 'active' : ''}}" bindtap="onMute">{{v.t.mute}}</view>
+      </view>
+      <slider class="control" min="0" max="100" step="1" value="{{v.volume}}" block-size="20" disabled="{{!v.available}}" bindchanging="onVolumeChanging" bindchange="onVolume" />
+    </block>
+    <view wx:elif="{{v.hasMute}}" class="row">
+      <text class="label">{{v.t.volume}}</text>
+      <view class="chip {{v.muted ? 'active' : ''}}" bindtap="onMute">{{v.t.mute}}</view>
+    </view>
+    <view wx:if="{{v.source.values.length}}" class="row">
+      <text class="label">{{v.t.source}}</text>
+      <picker mode="selector" range="{{v.source.labels}}" value="{{v.source.index}}" disabled="{{!v.available}}" bindchange="onSource">
+        <text class="picker">{{v.source.current || '—'}}</text>
+      </picker>
+    </view>
+    <view wx:if="{{v.soundMode.values.length}}" class="row">
+      <text class="label">{{v.t.soundMode}}</text>
+      <picker mode="selector" range="{{v.soundMode.labels}}" value="{{v.soundMode.index}}" disabled="{{!v.available}}" bindchange="onSoundMode">
+        <text class="picker">{{v.soundMode.current || '—'}}</text>
+      </picker>
+    </view>
+    <view wx:if="{{v.hasShuffle}}" class="row">
+      <text class="label">{{v.t.shuffle}}</text>
+      <switch checked="{{v.shuffle}}" disabled="{{!v.available}}" bindchange="onShuffle" />
+    </view>
+    <view wx:if="{{v.hasRepeat}}" class="row">
+      <text class="label">{{v.t.repeat}}</text>
+      <view class="chip" bindtap="onRepeat">{{v.repeatText}}</view>
+    </view>
+  </block>
+</view>
