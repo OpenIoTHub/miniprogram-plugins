@@ -10,6 +10,9 @@ var ESC = 0xdb;
 var ESC_END = 0xdc;
 var ESC_ESC = 0xdd;
 var VERSION = 0x0d;
+var DEVICE_STATE = 0x07;
+var CHANGE_NETWORK = 0x08;
+var NETWORK = ['offline', 'joining', 'connected', 'leaving'];
 
 function checksum(bytes) {
   var sum = 0;
@@ -40,6 +43,21 @@ function finish(body) {
 /** A VERSION request. The reserved word is required by current firmware. */
 function versionRequest(sequence) {
   return finish(new Uint8Array([VERSION, sequence & 0xff, 0, 9, 0, 0, 0, 0, 0]));
+}
+
+/** DEVICE_STATE. The three trailing bytes are reserved. */
+function deviceState(sequence) {
+  return finish(new Uint8Array([DEVICE_STATE, sequence & 0xff, 0, 8, 0, 0, 0, 0]));
+}
+
+/** CHANGE_NETWORK_STATE. `state` 2 connects or forms; 0 leaves. */
+function changeNetwork(sequence, state) {
+  return finish(new Uint8Array([CHANGE_NETWORK, sequence & 0xff, 0, 6, 0, state & 0xff]));
+}
+
+/** The network state in the low two bits of a device-state byte. */
+function networkState(value) {
+  return NETWORK[value & 3] || 'offline';
 }
 
 /**
@@ -114,7 +132,13 @@ function createParser() {
 
 module.exports = {
   VERSION: VERSION,
+  DEVICE_STATE: DEVICE_STATE,
+  CHANGE_NETWORK: CHANGE_NETWORK,
+  NETWORK: NETWORK,
   versionRequest: versionRequest,
+  deviceState: deviceState,
+  changeNetwork: changeNetwork,
+  networkState: networkState,
   firmware: firmware,
   checksum: checksum,
   createParser: createParser,

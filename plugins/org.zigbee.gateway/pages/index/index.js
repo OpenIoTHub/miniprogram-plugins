@@ -13,6 +13,8 @@ const texts = {
   none: { en: 'No port was listed. Type the name the gateway uses.', zh: '没有列出串口。请填写网关上的串口名。' },
   pick: { en: 'Choose the coordinator. The link is reset at 115200.', zh: '选择协调器。链路按 115200 复位。' },
   network: { en: 'Open the coordinator on the network', zh: '打开网络上的协调器' },
+  znpStart: { en: 'Start the Z-Stack network', zh: '启动 Z-Stack 网络' },
+  deconzJoin: { en: 'Form or join on the ConBee', zh: '在 ConBee 上组网或加入' },
   placeholder: { en: '/dev/ttyUSB0', zh: '/dev/ttyUSB0' },
   open: { en: 'Open', zh: '打开' },
   waiting: { en: 'Waiting for the coordinator…', zh: '正在等待协调器…' },
@@ -55,7 +57,7 @@ function detail(port) {
 }
 
 Page({
-  data: { style: '', locale: 'en', t: {}, status: '', error: '', ports: [], groups: [], manual: false, name: '', network: '', busy: false, state: null },
+  data: { style: '', locale: 'en', t: {}, status: '', error: '', ports: [], groups: [], manual: false, name: '', network: '', radio: '', busy: false, state: null, deconzState: '' },
   onLoad(query) {
     oih.ready(query).then(() => {
       this.setData({ style: oih.themeStyle(), locale: oih.locale || 'en', t: tOf(), status: tOf().looking });
@@ -144,6 +146,13 @@ Page({
     }
     this.setData({ busy: false, error: 'the coordinator did not answer' });
   },
+  onZnpStart() {
+    if (this.port) this.port.write(znp.startup(100));
+  },
+  onDeconzJoin() {
+    this.deconzSeq = ((this.deconzSeq || 1) + 1) & 0xff;
+    if (this.port) this.port.write(deconz.changeNetwork(this.deconzSeq, 2));
+  },
   onNetwork() {
     if (!this.target) return;
     this.prepare();
@@ -178,20 +187,31 @@ Page({
     const frames = this.deconzParser.push(chunk);
     for (let i = 0; i < frames.length; i++) {
       const frame = frames[i];
+      if (frame.command === deconz.DEVICE_STATE || frame.command === deconz.CHANGE_NETWORK) {
+        if (frame.status === 0) this.onDeconzState(frame);
+        continue;
+      }
       if (frame.command !== deconz.VERSION || frame.status !== 0) continue;
       const info = deconz.firmware(frame.payload);
       if (!info) continue;
       this.saw = true;
       if (this.timer) clearTimeout(this.timer);
       const word = ((info.major << 24) | (info.minor << 16) | (info.platform << 8)) >>> 0;
-      this.setData({ busy: false, status: 'deCONZ ' + word.toString(16) });
+      this.setData({ busy: false, radio: 'deconz', status: 'deCONZ ' + word.toString(16) });
+      this.deconzSeq = 2;
+      this.port.write(deconz.deviceState(this.deconzSeq));
     }
+  },
+  onDeconzState(frame) {
+    if (!frame.payload.length) return;
+    const name = deconz.networkState(frame.payload[0]);
+    this.setData({ deconzState: name, status: 'deCONZ ' + name });
   },
   onZnp(chunk) {
     const frames = this.znpParser.push(chunk);
     for (let i = 0; i < frames.length; i++) {
       const frame = frames[i];
-      if (frame.subsystem !== 1) continue;
+      if (frame.subsystem !== 1 && frame.subsystem !== znp.ZDO) continue;
       if (frame.command === znp.PING) {
         this.saw = true;
         this.port.write(znp.version());
@@ -202,7 +222,16 @@ Page({
         if (!info) continue;
         this.saw = true;
         if (this.timer) clearTimeout(this.timer);
-        this.setData({ busy: false, status: 'ZNP ' + info.major + '.' + info.minor + '.' + info.maint });
+        this.setData({ busy: false, radio: 'znp', status: 'ZNP ' + info.major + '.' + info.minor + '.' + info.maint });
+        this.port.write(znp.startup(100));
+      }
+      if (frame.subsystem === znp.ZDO && frame.command === znp.STARTUP && frame.data.length) {
+        const name = znp.STARTUP_STATUS[frame.data[0]] || String(frame.data[0]);
+        this.setData({ status: 'ZNP ' + name });
+      }
+      if (frame.subsystem === znp.ZDO && frame.command === znp.STATE && frame.data.length) {
+        const name = znp.DEVICE_STATE[frame.data[0]] || String(frame.data[0]);
+        this.setData({ status: 'ZNP ' + name });
       }
     }
   },

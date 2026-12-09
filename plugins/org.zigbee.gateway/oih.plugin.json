@@ -5,8 +5,8 @@
   "version": "0.1.0",
   "name": { "en": "Zigbee gateway", "zh": "Zigbee 网关" },
   "description": {
-    "en": "Opens a Zigbee coordinator on a gateway serial port or on a LAN adapter (TCP 6638). Silicon Labs answers EZSP. If that is silent, Z-Stack is asked with ZNP, then a ConBee with deCONZ VERSION. Forming a Z-Stack or ConBee network is not included. Written after the Home Assistant integration \"zha\".",
-    "zh": "打开网关串口上或局域网适配器（TCP 6638）上的 Zigbee 协调器。芯科协调器走 EZSP。没有应答再问 ZNP，然后用 deCONZ 的 VERSION 问 ConBee。Z-Stack 和 ConBee 的组网还没有。参照 Home Assistant 集成「zha」编写。"
+    "en": "Opens a Zigbee coordinator on a gateway serial port or on a LAN adapter (TCP 6638). Silicon Labs uses EZSP. A Z-Stack stick is started with ZDO_STARTUP_FROM_APP. A ConBee reports its network state and can be asked to form or join. Written after the Home Assistant integration \"zha\".",
+    "zh": "打开网关串口上或局域网适配器（TCP 6638）上的 Zigbee 协调器。芯科协调器走 EZSP。Z-Stack 用 ZDO_STARTUP_FROM_APP 启动。ConBee 会报告网络状态，并可以组网或加入。参照 Home Assistant 集成「zha」编写。"
   },
   "author": { "name": "OpenIoTHub", "url": "https://github.com/OpenIoTHub" },
   "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",

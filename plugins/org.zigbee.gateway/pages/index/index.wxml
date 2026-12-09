@@ -9,6 +9,10 @@
     <text class="muted">{{network}}</text>
     <button class="primary" disabled="{{busy}}" bindtap="onNetwork">{{t.network}}</button>
   </view>
+  <view wx:if="{{radio === 'znp' || radio === 'deconz'}}" class="card">
+    <button wx:if="{{radio === 'znp'}}" class="primary" disabled="{{busy}}" bindtap="onZnpStart">{{t.znpStart}}</button>
+    <button wx:if="{{radio === 'deconz' && deconzState !== 'connected'}}" class="primary" disabled="{{busy}}" bindtap="onDeconzJoin">{{t.deconzJoin}}</button>
+  </view>
   <view wx:if="{{state !== null}}" class="card">
     <button wx:if="{{state === 0}}" class="primary" disabled="{{busy}}" bindtap="onForm">{{t.form}}</button>
     <button wx:if="{{state === 2}}" class="primary" disabled="{{busy}}" bindtap="onPermit">{{t.permit}}</button>
