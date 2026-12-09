@@ -9,8 +9,11 @@ import { test } from 'node:test';
 
 import { WebSocket } from 'ws';
 
-import { copyBytes, lifx, miio, tplink } from './devices/codec.mjs';
+import { broadlink, copyBytes, esphome, gree, lifx, miio, tplink } from './devices/codec.mjs';
+import { startBroadlink } from './devices/broadlink.mjs';
 import { startDeconz } from './devices/deconz.mjs';
+import { startEsphome } from './devices/esphome.mjs';
+import { startGree } from './devices/gree.mjs';
 import { startLifx } from './devices/lifx.mjs';
 import { startMiio } from './devices/miio.mjs';
 import { startModbus } from './devices/modbus.mjs';
@@ -20,6 +23,7 @@ import { startKasa } from './devices/tplink.mjs';
 import { startWiz } from './devices/wiz.mjs';
 import { startWled } from './devices/wled.mjs';
 import { startYeelight } from './devices/yeelight.mjs';
+import { startZwave } from './devices/zwave.mjs';
 
 function udp(port, payload) {
   const socket = dgram.createSocket('udp4');
@@ -223,6 +227,100 @@ test('deCONZ: unlock, read the light and turn it on', async () => {
   }
 });
 
+test('ESPHome: hello and a switch command', async () => {
+  const node = await startEsphome();
+  try {
+    const hello = await esphomeCall(node.port, 'HelloRequest', { clientInfo: 'OpenIoTHub', apiVersionMajor: 1, apiVersionMinor: 19 });
+    assert.equal(hello.name, 'HelloResponse');
+    assert.equal(hello.message.name, 'kitchen');
+    const turned = await esphomeCall(node.port, 'SwitchCommandRequest', { key: 1, state: true });
+    assert.equal(turned.name, 'SwitchStateResponse');
+    assert.equal(turned.message.state, true);
+    assert.equal(node.device.on, true);
+  } finally {
+    await node.close();
+  }
+});
+
+test('Gree: scan, bind, then a power command', async () => {
+  const ac = await startGree();
+  try {
+    const found = gree.protocol.parseScanReply(await udpBytes(ac.port, '{"t":"scan"}'), '127.0.0.1', ac.port);
+    assert.equal(found.mac, ac.mac);
+    assert.equal(found.cipher, 1);
+    const bound = gree.protocol.decode(new Uint8Array(await udpBytes(ac.port, copyBytes(gree.protocol.bindRequest(ac.mac, 1)))), [{ cipher: 1, key: null }]);
+    assert.equal(bound.pack.key, ac.key);
+    const commanded = gree.protocol.decode(
+      new Uint8Array(await udpBytes(ac.port, copyBytes(gree.protocol.commandRequest(ac.mac, { Pow: 1 }, 1, ac.key)))),
+      [{ cipher: 1, key: ac.key }],
+    );
+    assert.equal(gree.protocol.parseProperties(commanded.pack).Pow, 1);
+    assert.equal(ac.state.Pow, 1);
+  } finally {
+    await ac.close();
+  }
+});
+
+test('Broadlink: hello, authenticate, then set the relay', async () => {
+  const plug = await startBroadlink();
+  try {
+    const hello = broadlink.parseHello(await udpBytes(plug.port, copyBytes(broadlink.hello())), '127.0.0.1', plug.port);
+    assert.equal(hello.mac, plug.mac);
+    assert.equal(hello.devtype, plug.devtype);
+    const session = new broadlink.packet.Session(hello.devtype, hello.mac);
+    const auth = session.frame(0x65, broadlink.packet.authPayload());
+    const authFrame = broadlink.packet.parseFrame(new Uint8Array(await udpBytes(plug.port, copyBytes(auth.packet))));
+    assert.equal(authFrame.count, auth.count);
+    assert.equal(authFrame.error, 0);
+    const authPlain = session.decrypt(new Uint8Array(Buffer.from(authFrame.encrypted)));
+    session.id = authPlain[0] | (authPlain[1] << 8) | (authPlain[2] << 16) | (authPlain[3] * 0x1000000);
+    session.key = new Uint8Array(authPlain.subarray(4, 20));
+    const off = new Uint8Array(16);
+    off[0] = 1;
+    const read = session.frame(0x6a, off);
+    const readPlain = session.decrypt(broadlinkPayload(await udpBytes(plug.port, copyBytes(read.packet))));
+    assert.equal(readPlain[4], 0);
+    const on = new Uint8Array(16);
+    on[0] = 2;
+    on[4] = 1;
+    const set = session.frame(0x6a, on);
+    await udpBytes(plug.port, copyBytes(set.packet));
+    assert.equal(plug.device.power, 1);
+  } finally {
+    await plug.close();
+  }
+});
+
+test('Z-Wave JS: handshake and node.set_value', async () => {
+  const stick = await startZwave();
+  const link = zwave(stick.port);
+  try {
+    const version = await link.next();
+    assert.equal(version.type, 'version');
+    assert.equal(version.maxSchemaVersion, 52);
+    link.send({ command: 'initialize', messageId: 'initialize', schemaVersion: 52 });
+    assert.equal((await link.next()).success, true);
+    link.send({ command: 'start_listening', messageId: 'start-listening' });
+    const listening = await link.next();
+    assert.equal(listening.result.state.nodes[0].nodeId, 2);
+    assert.equal(listening.result.state.nodes[0].values[0].value, false);
+    link.send({
+      command: 'node.set_value',
+      messageId: 'set-1',
+      nodeId: 2,
+      valueId: { commandClass: 37, endpoint: 0, property: 'targetValue' },
+      value: true,
+    });
+    assert.equal((await link.next()).result.status, 255);
+    const event = await link.next();
+    assert.equal(event.event.args.newValue, true);
+    assert.equal(stick.values.current, true);
+  } finally {
+    link.close();
+    await stick.close();
+  }
+});
+
 test('SSDP renderer: M-SEARCH points at a device description', async () => {
   const renderer = await startRenderer();
   try {
@@ -234,6 +332,50 @@ test('SSDP renderer: M-SEARCH points at a device description', async () => {
     await renderer.close();
   }
 });
+
+function esphomeCall(port, name, fields) {
+  const definition = esphome.messages.BY_NAME[name];
+  const payload = esphome.protobuf.encode(definition.fields, fields || {}, esphome.messages.TYPES);
+  const frame = copyBytes(new esphome.frames.PlainFramer().encode(definition.id, payload));
+  return new Promise((resolve, reject) => {
+    const socket = net.connect(port, '127.0.0.1');
+    const framer = new esphome.frames.PlainFramer();
+    socket.on('data', (chunk) => {
+      const incoming = framer.push(new Uint8Array(chunk));
+      if (!incoming.length) return;
+      const answer = esphome.messages.BY_ID[incoming[0].type];
+      socket.end();
+      resolve({
+        name: answer ? answer.name : '',
+        message: answer ? esphome.protobuf.decode(answer.fields, incoming[0].payload, esphome.messages.TYPES) : null,
+      });
+    });
+    socket.on('error', reject);
+    socket.write(frame);
+  });
+}
+
+function broadlinkPayload(message) {
+  const parsed = broadlink.packet.parseFrame(new Uint8Array(message));
+  return new Uint8Array(Buffer.from(parsed.encrypted));
+}
+
+function zwave(port) {
+  const socket = new WebSocket(`ws://127.0.0.1:${port}`);
+  const queue = [];
+  const waiters = [];
+  socket.on('message', (data) => {
+    const message = JSON.parse(String(data));
+    const waiter = waiters.shift();
+    if (waiter) waiter(message);
+    else queue.push(message);
+  });
+  return {
+    next: () => (queue.length ? Promise.resolve(queue.shift()) : new Promise((resolve) => waiters.push(resolve))),
+    send: (message) => socket.send(JSON.stringify(message)),
+    close: () => socket.close(),
+  };
+}
 
 function rpc(port, method, params) {
   return fetch(`http://127.0.0.1:${port}/rpc`, {

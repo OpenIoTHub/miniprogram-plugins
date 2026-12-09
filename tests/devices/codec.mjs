@@ -5,6 +5,14 @@ import { openLibraries } from '../../tools/lib/libs.mjs';
 
 const load = openLibraries();
 
+export const bytes = load('bytes/bytes.js');
+export const broadlink = load('protocols/broadlink/index.js');
+export const esphome = {
+  frames: load('protocols/esphome/frames.js'),
+  messages: load('protocols/esphome/messages.js'),
+  protobuf: load('protocols/esphome/protobuf.js'),
+};
+export const gree = load('protocols/gree/index.js');
 export const lifx = load('protocols/lifx/index.js');
 export const miio = load('protocols/miio/index.js');
 export const tplink = load('protocols/tplink/index.js');
