@@ -1,0 +1,14 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="card">
+    <text class="muted">{{error}}</text>
+  </view>
+  <block wx:else>
+    <view class="bar">
+      <button class="action" size="mini" disabled="{{busy}}" bindtap="onScan">{{labels.scan}}</button>
+      <button wx:if="{{canSave}}" class="action" size="mini" bindtap="onSave">{{labels.save}}</button>
+      <text wx:if="{{saved}}" class="muted">{{labels.saved}}</text>
+    </view>
+    <text wx:if="{{status}}" class="muted status">{{status}}</text>
+    <entity-list groups="{{groups}}" locale="{{locale}}" empty="{{empty}}" bindcall="onEntityCall"></entity-list>
+  </block>
+</view>

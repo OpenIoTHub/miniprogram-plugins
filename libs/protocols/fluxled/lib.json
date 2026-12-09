@@ -1,0 +1,6 @@
+{
+  "name": "fluxled",
+  "version": "1.0.0",
+  "description": "Magic Home (flux_led, LEDENET) LED controllers, bulbs and sockets: the HF-A11ASSISTHREAD discovery on UDP port 48899, the binary commands of TCP port 5577 with their checksum, the state answer, the models and their colour modes, and a hub that keeps the devices as entities.",
+  "requires": ["bytes", "net"]
+}

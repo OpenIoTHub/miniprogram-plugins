@@ -1,0 +1,35 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.zengge.magic-home",
+  "version": "0.1.0",
+  "name": "Magic Home",
+  "description": {
+    "en": "Controls Magic Home (Zengge, flux_led) LED strip controllers, bulbs and sockets on the local network or behind a gateway: on and off, brightness, colour, white and colour temperature, the built-in effects. Finds them with the HF-A11ASSISTHREAD broadcast. Written after the Home Assistant integration \"flux_led\".",
+    "zh": "控制局域网里或网关后面的 Magic Home（Zengge、flux_led）灯带控制器、灯泡与插座：开关、亮度、颜色、白光与色温、内置效果。用 HF-A11ASSISTHREAD 广播发现设备。参照 Home Assistant 集成「flux_led」编写。"
+  },
+  "author": {
+    "name": "OpenIoTHub"
+  },
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "broadcast": [
+      {
+        "port": 48899,
+        "payload": "48462d4131314153534953544852454144"
+      }
+    ],
+    "openWith": {
+      "ports": [5577],
+      "protocols": ["tcp"]
+    }
+  },
+  "requires": {
+    "host": ["link"]
+  },
+  "permissions": {
+    "network": ["tcp", "datagram"]
+  }
+}
