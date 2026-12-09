@@ -8,6 +8,8 @@
 //   CONNECT host:port                        tcp       a TCP connection from this computer;
 //                                                      with OIH-TLS, a TLS client on it
 //   GET /v1/datagram, Upgrade: oih-datagram  datagram  UDP sockets of this computer, broadcast on
+//   GET /v1/datagram?listen=<group>:<port>   datagram  this computer joins an IPv4 multicast group;
+//                                                      receive only, 101 with OIH-Datagram-Listen
 //   POST /v1/mdns {type, timeout}            mdns      an mDNS browse on this computer's networks
 //   GET /v1/gateway                          always    {gateway: "", lan: true, network, capabilities}
 //   GET|PUT|DELETE /v1/config[/<name>]       always    values of the mini program (dev-link-store.mjs)
@@ -50,7 +52,7 @@ export const DATAGRAM_QUEUE_LIMIT = 256 * 1024;
 export const DATAGRAM_MAX_PAYLOAD = 0xffff - 19;
 
 /** What this computer offers, written like a gateway's capability list (PROTOCOL.md 6.1). */
-export const LAN_CAPABILITIES = [{ id: 'mdns' }, { id: 'datagram', broadcast: true, multicast: true }];
+export const LAN_CAPABILITIES = [{ id: 'mdns' }, { id: 'datagram', broadcast: true, multicast: true }, { id: 'multicast' }];
 
 const CONNECT_TIMEOUT_MS = 10_000;
 const MDNS_TYPE = /^_[A-Za-z0-9_-]{1,63}\._(tcp|udp)$/;
@@ -274,6 +276,98 @@ export class UdpDatagramChannel {
   }
 }
 
+/**
+ * `group:port` of `/v1/datagram?listen=`: an IPv4 multicast group (224.0.0.0/4)
+ * and a port, or a LinkError 400.
+ */
+export function multicastTarget(text) {
+  const colon = typeof text === 'string' ? text.lastIndexOf(':') : -1;
+  const group = colon < 0 ? '' : text.slice(0, colon);
+  const port = colon < 0 ? NaN : INTEGER.test(text.slice(colon + 1)) ? Number(text.slice(colon + 1)) : NaN;
+  const first = isIPv4(group) ? Number(group.split('.')[0]) : 0;
+  if (first < 224 || first > 239 || !Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new LinkError(400, 'listen is <IPv4 multicast group>:<port>, such as 224.0.1.187:5683');
+  }
+  return { group, port };
+}
+
+/**
+ * Receives what is sent to an IPv4 multicast group on this computer: binds the
+ * port (shared with other listeners) and joins the group on every IPv4
+ * interface, as the app does on the phone. Receive only.
+ */
+export class MulticastListener {
+  /** Called with `{ ip, port, data }` for every datagram received. */
+  onPacket = null;
+  /** Called once when the listener closes. */
+  onClose = null;
+  #socket;
+  #closed = false;
+
+  constructor(socket) {
+    this.#socket = socket;
+    socket.on('message', (data, from) => {
+      if (this.#closed || data.length === 0 || data.length > DATAGRAM_MAX_PAYLOAD) return;
+      const ip = ipBytes(from.address);
+      if (ip) this.onPacket?.({ ip, port: from.port, data });
+    });
+    socket.on('close', () => this.close());
+  }
+
+  /** Rejects with a LinkError 502 that says why when the group cannot be joined. */
+  static open(group, port) {
+    return new Promise((resolve, reject) => {
+      const socket = createSocket({ type: 'udp4', reuseAddr: true });
+      const fail = (message) => {
+        try {
+          socket.close();
+        } catch {
+          // never bound
+        }
+        reject(new LinkError(502, message));
+      };
+      socket.once('error', (error) => fail(`this computer cannot bind UDP port ${port}: ${error.message}`));
+      socket.bind(port, () => {
+        socket.removeAllListeners('error');
+        socket.on('error', () => {});
+        let joined = 0;
+        let failure = null;
+        for (const addresses of Object.values(networkInterfaces())) {
+          for (const address of addresses ?? []) {
+            if (address.family !== 'IPv4' && address.family !== 4) continue;
+            try {
+              socket.addMembership(group, address.address);
+              joined += 1;
+            } catch (error) {
+              failure ??= error;
+            }
+          }
+        }
+        if (joined === 0) {
+          try {
+            socket.addMembership(group);
+          } catch (error) {
+            fail(`this computer cannot join ${group}: ${(failure ?? error).message}`);
+            return;
+          }
+        }
+        resolve(new MulticastListener(socket));
+      });
+    });
+  }
+
+  close() {
+    if (this.#closed) return;
+    this.#closed = true;
+    try {
+      this.#socket.close();
+    } catch {
+      // already closed
+    }
+    this.onClose?.();
+  }
+}
+
 /** A service found by bonjour-service, as the gateway's mDNSFind reports it (MDNSResult). */
 function mdnsResult(service, type) {
   const suffix = `.${type}.local`;
@@ -365,6 +459,11 @@ export class LanBackend {
 
   openDatagram() {
     return UdpDatagramChannel.open();
+  }
+
+  /** Resolves with a MulticastListener of `group` (IPv4 text) and `port`. */
+  listenMulticast(group, port) {
+    return MulticastListener.open(group, port);
   }
 
   browseMdns(type, timeoutMs) {
@@ -778,7 +877,7 @@ export class DevLink {
       }
       const path = url.pathname;
       if (path === '/v1/datagram') {
-        await this.#datagram(socket, incoming, request);
+        await this.#datagram(socket, incoming, request, url);
       } else if (path === '/v1/mdns') {
         this.#method(request, ['POST']);
         await this.#mdns(incoming, request, reply);
@@ -901,18 +1000,26 @@ export class DevLink {
     await join(socket, remote);
   }
 
-  async #datagram(socket, incoming, request) {
+  async #datagram(socket, incoming, request, url) {
     this.#method(request, ['GET']);
     this.#permit('datagram');
     if ((request.headers.upgrade ?? '').toLowerCase() !== 'oih-datagram') {
       throw new LinkError(426, 'use Upgrade: oih-datagram');
     }
-    const channel = await this.#backend.openDatagram();
+    const listen = url.searchParams.get('listen');
+    const target = listen === null ? null : multicastTarget(listen);
+    if (target && typeof this.#backend.listenMulticast !== 'function') throw new LinkUnavailableError('multicast');
+    const channel = target
+      ? await this.#backend.listenMulticast(target.group, target.port)
+      : await this.#backend.openDatagram();
     const forget = this.#track(channel);
     try {
       let buffer = incoming.release();
       this.#log(request, 101);
-      const head = 'HTTP/1.1 101 Switching Protocols\r\nUpgrade: oih-datagram\r\nConnection: Upgrade\r\n\r\n';
+      const head =
+        'HTTP/1.1 101 Switching Protocols\r\nUpgrade: oih-datagram\r\nConnection: Upgrade\r\n' +
+        (target ? `OIH-Datagram-Listen: ${target.group}:${target.port}\r\n` : '') +
+        '\r\n';
       await write(socket, Buffer.from(head, 'latin1'));
       channel.onPacket = ({ ip, port, data }) => {
         const frame = encodeDatagramFrame(ip, port, data);
@@ -922,9 +1029,10 @@ export class DevLink {
       channel.onClose = () => socket.destroy();
       await new Promise((resolve) => {
         const take = () => {
-          const { rest, error } = readDatagramFrames(buffer, (packet) =>
-            channel.send(packet.ip, packet.port, packet.data),
-          );
+          const { rest, error } = readDatagramFrames(buffer, (packet) => {
+            // a listener only receives: frames from the mini program are dropped
+            if (!target) channel.send(packet.ip, packet.port, packet.data);
+          });
           if (error) {
             socket.destroy();
             return;

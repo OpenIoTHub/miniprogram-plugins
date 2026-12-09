@@ -545,6 +545,23 @@ function upgradeTo(state, path, protocol, onData) {
   });
 }
 
+/** `group:port` of datagram({ listen }): an IPv4 multicast group (224.0.0.0/4) and a port. */
+function multicastTarget(value) {
+  var match = typeof value === 'string' ? /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3}):(\d{1,5})$/.exec(value) : null;
+  var port = match ? Number(match[5]) : 0;
+  var valid =
+    match !== null &&
+    Number(match[1]) >= 224 &&
+    Number(match[1]) <= 239 &&
+    Number(match[2]) <= 255 &&
+    Number(match[3]) <= 255 &&
+    Number(match[4]) <= 255 &&
+    port >= 1 &&
+    port <= 65535;
+  if (!valid) throw LinkError('bad_request', 'listen is an IPv4 multicast group and a port, such as 224.0.1.187:5683');
+  return [Number(match[1]), Number(match[2]), Number(match[3]), Number(match[4])].join('.') + ':' + port;
+}
+
 // ------------------------------------------------------------------- ble
 
 var MAX_BLE_FRAME = 65536;
@@ -765,9 +782,15 @@ function create(context) {
    * with { send(host, port, data), onMessage(listener({ host, port, family,
    * data })), onClose(listener), close() }. Broadcast and multicast targets
    * work when info() lists them in the capability "datagram".
+   *
+   * With `{ listen: 'group:port' }` (an IPv4 multicast group) the channel
+   * receives what is sent to that group instead and cannot send. Through a
+   * gateway the source is not known: `host` is '0.0.0.0' and `port` 0.
    */
-  function datagram() {
+  function datagram(options) {
     return attempt('datagram', function () {
+      var listen = options && options.listen !== undefined ? multicastTarget(options.listen) : null;
+      var path = listen === null ? '/v1/datagram' : '/v1/datagram?listen=' + encodeURIComponent(listen);
       return new Promise(function (resolve, reject) {
         var listeners = { message: [], close: [] };
         var buffer = new Uint8Array(0);
@@ -802,7 +825,7 @@ function create(context) {
         }
         var socket = openToLink(
           state,
-          'GET /v1/datagram HTTP/1.1\r\n' +
+          'GET ' + path + ' HTTP/1.1\r\n' +
             'Host: ' + state.authority + '\r\n' +
             'Authorization: Bearer ' + state.token + '\r\n' +
             'Upgrade: oih-datagram\r\nConnection: Upgrade\r\n\r\n',
@@ -814,8 +837,14 @@ function create(context) {
                 errorBody = rest;
                 return;
               }
-              upgraded = true;
               settled = true;
+              if (listen !== null && parsed.headers['oih-datagram-listen'] === undefined) {
+                // An app older than multicast listening opened an ordinary socket.
+                reject(LinkError('unsupported', 'this app cannot listen to multicast; update the OpenIoTHub app'));
+                socket.close();
+                return;
+              }
+              upgraded = true;
               resolve(channel);
               if (rest.length > 0) readFrames(rest);
             },
@@ -845,6 +874,7 @@ function create(context) {
         );
         var channel = {
           send: function (host, port, data) {
+            if (listen !== null) throw LinkError('bad_request', 'a channel that listens to a multicast group only receives');
             checkPort(port);
             var v4 = parseIPv4(host);
             var address = v4 || parseIPv6(host);

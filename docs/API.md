@@ -274,7 +274,7 @@ found by a broadcast or an mDNS browse — copy [`sdk/link.js`](../sdk/link.js)
 next to `oih.js`. It is the client of the host's link
 ([STANDARD.md 4.4](STANDARD.md#44-the-link)): TCP to any host of the
 gateway's network (with TLS made by the app), a UDP socket on the
-gateway, its Bluetooth LE and serial ports, mDNS browsing, values
+gateway and its multicast groups, its Bluetooth LE and serial ports, mDNS browsing, values
 stored with the user's account, and the devices the user added with your
 mini program. Declare the channels you use:
 
@@ -341,6 +341,7 @@ await link.devices.remove(lamp.id);                      // with config.device(l
 | `random(n)` | A `Uint8Array` of `n` (1–1024) bytes from the app's secure generator. Needs no channel. The Dimina containers have no `wx.getRandomValues` and their engines no Web Crypto, so `libs/crypto` seeds itself from here (`crypto.random.ready(link)`, see its README). |
 | `tcp(host, port, { tls })` | A socket like `wx.createTCPSocket()`, connected through `CONNECT`. `onConnect` fires when the device accepted; a refusal arrives as `onError` with a `code`. Writes before that are queued. With `tls` the app makes the TLS connection and you read and write plaintext (see below). |
 | `datagram()` | `{ send(host, port, data), onMessage, onClose, close() }`. `host` is an IPv4 or IPv6 address. |
+| `datagram({ listen })` | Receives what is sent to an IPv4 multicast group, `listen: '224.0.1.187:5683'`; no `send` (see below). `requires.host: ["link-multicast"]`. |
 | `ble()` | The gateway's Bluetooth LE, or the phone's own on its network (Android only): scan, GATT connections, reads, writes and notifications (see below). `requires.host: ["link-ble"]`. |
 | `serial.list()`, `serial.open(name, options)` | The gateway's serial ports, and a channel on one (see below). `requires.host: ["link-serial"]`. |
 | `mdns(type, { timeout })` | The services found, `timeout` in ms (500–10000, default 3000). |
@@ -369,6 +370,29 @@ link.tcp('example.com', 443, {
 `mode`, `serverName` (SNI and the name checked; default the host, none for an
 IP address), `alpn`, and `cert` with `key` for a client certificate (PEM text;
 both together, at most about 6 KiB).
+
+**Multicast.** Devices that announce their state to a group (Shelly's first
+generation with CoIoT on `224.0.1.187:5683`, Xiaomi gateways on
+`224.0.0.50:9898`) need not be polled:
+
+```js
+const { capabilities } = await link.info();
+if (capabilities.some((c) => c.id === 'multicast')) {
+  const coiot = await link.datagram({ listen: '224.0.1.187:5683' });
+  coiot.onMessage(({ host, port, data }) => {
+    // through a gateway host is '0.0.0.0' and port 0: find the device in the payload
+  });
+}
+```
+
+The gateway (or the phone on its own network) joins the group for as long
+as the channel is open; `send()` throws `bad_request`. It fails with
+`unsupported` when the gateway has no `multicast`, on an iPhone on its own
+network (iOS does not let the app receive multicast), and in an app older
+than this; with `gateway` when the group cannot be joined (the reason is in
+the message). Through the server, datagrams that arrive together may come
+as one message, back to back; a protocol whose payload has no length (CoAP)
+then loses those.
 
 **Bluetooth LE.** The gateway lends its controller; it does not know any
 device, does not pair and keeps nothing. Advertisements come as they were

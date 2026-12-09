@@ -260,7 +260,14 @@ declare namespace OihLink {
     random(n: number): Promise<Uint8Array>;
     /** Errors of a TLS handshake arrive in onError with the code `tls_certificate` or `tls_handshake`. */
     tcp(host: string, port: number, options?: { tls?: boolean | 'verify' | 'insecure' | TlsOptions }): TcpSocket;
-    datagram(): Promise<DatagramChannel>;
+    /**
+     * `listen`: 'group:port' of an IPv4 multicast group (224.0.0.0/4). The
+     * channel then only receives what is sent to that group (send() throws
+     * `bad_request`); through a gateway the source is '0.0.0.0' port 0.
+     * Needs `requires.host: ["link-multicast"]`; an older app fails with
+     * `unsupported`, a gateway without the capability `multicast` too.
+     */
+    datagram(options?: { listen?: string }): Promise<DatagramChannel>;
     /** The gateway's Bluetooth, or the phone's own on the local network (Android). */
     ble(): Promise<BleChannel>;
     serial: Serial;

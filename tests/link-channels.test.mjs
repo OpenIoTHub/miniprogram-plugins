@@ -7,12 +7,13 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
+import { createSocket } from 'node:dgram';
 import { createConnection, createServer } from 'node:net';
 import { test } from 'node:test';
 import { createServer as createTlsServer } from 'node:tls';
 import vm from 'node:vm';
 
-import { DevLink, tlsOptions } from '../tools/lib/dev-link.mjs';
+import { DevLink, multicastTarget, tlsOptions } from '../tools/lib/dev-link.mjs';
 
 const SOURCE = readFileSync(new URL('../sdk/link.js', import.meta.url), 'utf8');
 const TOKEN = 'secret-token';
@@ -115,7 +116,7 @@ function readBleFrames(socket, rest, onFrame) {
  * A link with a gateway that has Bluetooth (one device, A4:C1:38:00:11:22,
  * with a battery level at handle 3) and two serial ports that echo.
  */
-async function fakeLink(t, network) {
+async function fakeLink(t, network, { oldApp = false } = {}) {
   const seen = [];
   const commands = [];
   const server = createServer((socket) => {
@@ -181,6 +182,24 @@ async function fakeLink(t, network) {
             return fail('something_new');
         }
       });
+      return;
+    }
+    if (url.pathname === '/v1/datagram') {
+      if (!network.includes('datagram')) return reply(socket, 403, { error: 'datagram is not declared' });
+      const listen = url.searchParams.get('listen');
+      socket.write(
+        'HTTP/1.1 101 Switching Protocols\r\nUpgrade: oih-datagram\r\nConnection: Upgrade\r\n' +
+          (listen !== null && !oldApp ? `OIH-Datagram-Listen: ${listen}\r\n` : '') +
+          '\r\n',
+      );
+      // What a gateway's ListenMulticastUDP gives: no source.
+      const payload = Buffer.from('coiot');
+      const frame = Buffer.alloc(2 + 7 + payload.length);
+      frame.writeUInt16BE(7 + payload.length, 0);
+      frame[2] = 4;
+      payload.copy(frame, 9);
+      socket.write(frame);
+      socket.resume();
       return;
     }
     if (url.pathname === '/v1/serial') {
@@ -305,6 +324,33 @@ test('serial: list, open with options, bytes both ways, early bytes kept', async
   await assert.rejects(link.serial.open('/dev/ttyUSB0', { baudRate: '9600' }), { code: 'bad_request' });
 });
 
+// --------------------------------------------------------------- multicast
+
+test('datagram({ listen }): receive only, the source unknown through a gateway', async (t) => {
+  const { context, seen } = await fakeLink(t, ['datagram']);
+  const link = load().of(context);
+  const channel = await link.datagram({ listen: '224.0.1.187:5683' });
+  const message = await new Promise((resolve) => channel.onMessage(resolve));
+  assert.deepEqual(plain({ ...message, data: Buffer.from(message.data).toString() }), {
+    family: 4,
+    host: '0.0.0.0',
+    port: 0,
+    data: 'coiot',
+  });
+  assert.throws(() => channel.send('224.0.1.187', 5683, 'x'), { code: 'bad_request' });
+  channel.close();
+  assert.equal(seen[0], 'GET /v1/datagram?listen=224.0.1.187%3A5683');
+
+  for (const listen of ['192.168.1.2:5683', '224.0.1.187', '224.0.1.187:70000', 'ff02::fb:5353', 5683]) {
+    await assert.rejects(link.datagram({ listen }), { code: 'bad_request' }, String(listen));
+  }
+});
+
+test('datagram({ listen }): an app without it answers an ordinary channel, which is refused', async (t) => {
+  const { context } = await fakeLink(t, ['datagram'], { oldApp: true });
+  await assert.rejects(load().of(context).datagram({ listen: '224.0.1.187:5683' }), { code: 'unsupported' });
+});
+
 // -------------------------------------------------------- the development link
 
 /** Sends `text` on a new connection to the link; resolves with { status, headers, body, socket }. */
@@ -413,4 +459,53 @@ test('dev link: TLS on CONNECT, insecure accepts the self-signed device and veri
   assert.equal(refused.status, 502);
   assert.equal(JSON.parse(refused.body.toString()).code, 'tls_certificate');
   refused.socket.destroy();
+});
+
+test('dev link: the listen target', () => {
+  assert.deepEqual(multicastTarget('224.0.1.187:5683'), { group: '224.0.1.187', port: 5683 });
+  for (const text of ['10.0.0.1:5683', '240.0.0.1:1', '224.0.1.187:0', '224.0.1.187', 'ff02::fb:5353']) {
+    assert.throws(() => multicastTarget(text), { status: 400 }, text);
+  }
+});
+
+test('dev link: listen joins the group on this computer, 101 with OIH-Datagram-Listen, sends nothing', async (t) => {
+  // Needs a network interface that loops multicast back (any usual one does).
+  const link = await devLink(t, ['datagram']);
+  const group = '239.255.77.31';
+  const port = 40000 + Math.floor(Math.random() * 20000);
+  const opened = await exchange(
+    link,
+    `GET /v1/datagram?listen=${group}:${port} HTTP/1.1\r\n${auth(link)}Upgrade: oih-datagram\r\nConnection: Upgrade\r\n\r\n`,
+  );
+  assert.equal(opened.status, 101);
+  assert.equal(opened.headers['oih-datagram-listen'], `${group}:${port}`);
+
+  const sender = createSocket('udp4');
+  t.after(() => sender.close());
+  await new Promise((resolve) => sender.bind(0, resolve));
+  const received = new Promise((resolve) => {
+    let buffer = Buffer.from(opened.body);
+    const check = () => {
+      if (buffer.length >= 2 && buffer.length >= 2 + buffer.readUInt16BE(0)) resolve(buffer.subarray(2, 2 + buffer.readUInt16BE(0)));
+    };
+    opened.socket.on('data', (chunk) => {
+      buffer = Buffer.concat([buffer, chunk]);
+      check();
+    });
+    check();
+  });
+  const timer = setInterval(() => sender.send('status', port, group), 100);
+  t.after(() => clearInterval(timer));
+  const body = await received;
+  clearInterval(timer);
+  assert.equal(body[0], 4);
+  assert.equal(body.subarray(7).toString(), 'status');
+  opened.socket.destroy();
+
+  const wrong = await exchange(
+    link,
+    `GET /v1/datagram?listen=10.0.0.1:5683 HTTP/1.1\r\n${auth(link)}Upgrade: oih-datagram\r\nConnection: Upgrade\r\n\r\n`,
+  );
+  assert.equal(wrong.status, 400);
+  wrong.socket.destroy();
 });
