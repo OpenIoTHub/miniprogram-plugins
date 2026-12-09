@@ -1,0 +1,22 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{phase === 'loading'}}" class="card">
+    <text class="muted">{{t.loading}}</text>
+  </view>
+  <view wx:elif="{{phase === 'error'}}" class="card">
+    <text class="muted">{{error}}</text>
+    <button bindtap="onRetry">{{t.retry}}</button>
+  </view>
+  <view wx:elif="{{phase === 'pair'}}" class="card">
+    <text class="title">{{t.pairTitle}}</text>
+    <text class="muted">{{t.pairSteps}}</text>
+    <button class="primary" disabled="{{pairing}}" bindtap="onConnect">{{t.connect}}</button>
+    <text wx:if="{{pairStatus}}" class="muted">{{pairStatus}}</text>
+  </view>
+  <block wx:else>
+    <entity-list groups="{{groups}}" locale="{{locale}}" empty="{{t.loading}}" bindcall="onEntityCall"></entity-list>
+    <text class="muted">{{note}}</text>
+    <view class="card">
+      <button bindtap="onForget">{{t.forget}}</button>
+    </view>
+  </block>
+</view>

@@ -1,0 +1,39 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "de.dresden-elektronik.deconz",
+  "version": "0.1.0",
+  "name": {
+    "en": "deCONZ (ConBee, RaspBee)",
+    "zh": "deCONZ（ConBee、RaspBee）"
+  },
+  "description": {
+    "en": "Controls the Zigbee lights, groups, scenes, switches, covers, locks, fans, thermostats and sensors of a deCONZ gateway (ConBee, RaspBee, Phoscon) over its REST API, with changes pushed on its WebSocket. Pair it once in Phoscon. Found by SSDP; written after the Home Assistant integration deconz.",
+    "zh": "经 REST API 控制 deCONZ 网关（ConBee、RaspBee、Phoscon）的 Zigbee 灯、灯组、场景、开关、窗帘、门锁、风扇、温控器与传感器，变化经其 WebSocket 推送。在 Phoscon 中配对一次即可。经 SSDP 发现；参照 Home Assistant 集成 deconz 编写。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "ssdp": [
+      {
+        "manufacturer": "Royal Philips Electronics"
+      }
+    ]
+  },
+  "requires": {
+    "host": [
+      "link"
+    ]
+  },
+  "permissions": {
+    "network": [
+      "tcp"
+    ]
+  }
+}
