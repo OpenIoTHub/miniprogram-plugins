@@ -1,0 +1,52 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.sonos.speakers",
+  "version": "0.1.0",
+  "name": "Sonos",
+  "description": {
+    "en": "Plays, pauses, groups and sets the volume, bass, treble and loudness of every Sonos speaker in the household over UPnP on port 1400, with the Sonos favorites as sources. Found by SSDP or _sonos._tcp. Written after the Home Assistant integration sonos; the state is polled because Sonos events need a callback the app does not offer.",
+    "zh": "经 UPnP（端口 1400）控制家里的每台 Sonos 音箱：播放、暂停、编组、音量、低音、高音与响度，Sonos 收藏作为音源。经 SSDP 或 _sonos._tcp 发现。参照 Home Assistant 集成 sonos 编写；Sonos 的事件需要应用不提供的回调地址，所以状态靠轮询。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "zeroconf": [
+      {
+        "type": "_sonos._tcp"
+      }
+    ],
+    "ssdp": [
+      {
+        "st": "urn:schemas-upnp-org:device:ZonePlayer:1"
+      }
+    ],
+    "openWith": {
+      "ports": [
+        1400
+      ],
+      "protocols": [
+        "tcp"
+      ]
+    }
+  },
+  "requires": {
+    "host": [
+      "link"
+    ]
+  },
+  "permissions": {
+    "ports": [
+      1400
+    ],
+    "network": [
+      "tcp"
+    ]
+  }
+}

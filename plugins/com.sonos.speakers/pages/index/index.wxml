@@ -1,0 +1,13 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="card">
+    <text class="muted">{{error}}</text>
+  </view>
+  <block wx:else>
+    <entity-list groups="{{groups}}" locale="{{locale}}" empty="{{t.loading}}" bindcall="onEntityCall"></entity-list>
+    <view wx:if="{{canRemember}}" class="card">
+      <button wx:if="{{!remembered}}" class="primary" bindtap="onRemember">{{t.remember}}</button>
+      <text wx:else class="muted">{{t.remembered}}</text>
+    </view>
+    <text class="muted">{{note}}</text>
+  </block>
+</view>
