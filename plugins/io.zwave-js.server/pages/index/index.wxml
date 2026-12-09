@@ -1,0 +1,110 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="card">
+    <text class="title">{{texts.failed}}</text>
+    <text class="muted">{{error}}</text>
+    <button class="primary" bindtap="onRetry">{{texts.retry}}</button>
+  </view>
+  <block wx:else>
+    <view class="card">
+      <text class="title">{{title}}</text>
+      <text wx:if="{{subtitle}}" class="muted">{{subtitle}}</text>
+      <text class="muted">{{status}}</text>
+      <text class="link" bindtap="onEditServer">{{texts.editServer}}</text>
+    </view>
+
+    <view wx:if="{{editServer}}" class="card">
+      <text class="title">{{texts.serverTitle}}</text>
+      <text class="muted">{{texts.serverHint}}</text>
+      <input class="field" value="{{serverHost}}" placeholder="{{texts.host}}" bindinput="onServerHost" />
+      <input class="field" type="number" value="{{serverPort}}" placeholder="{{texts.port}}" bindinput="onServerPort" />
+      <button class="primary" bindtap="onSaveServer">{{texts.saveServer}}</button>
+    </view>
+
+    <view class="tabs">
+      <view class="tab {{tab === 'entities' ? 'tab-on' : ''}}" data-tab="entities" bindtap="onTab">{{texts.tabEntities}}</view>
+      <view class="tab {{tab === 'nodes' ? 'tab-on' : ''}}" data-tab="nodes" bindtap="onTab">{{texts.tabNodes}}</view>
+      <view class="tab {{tab === 'add' ? 'tab-on' : ''}}" data-tab="add" bindtap="onTab">{{texts.tabAdd}}</view>
+    </view>
+
+    <entity-list wx:if="{{tab === 'entities'}}" groups="{{groups}}" locale="{{locale}}" empty="{{texts.empty}}" bindcall="onEntityCall"></entity-list>
+
+    <block wx:if="{{tab === 'nodes'}}">
+      <view wx:if="{{nodes.length === 0}}" class="card">
+        <text class="muted">{{texts.noNodes}}</text>
+      </view>
+      <view wx:for="{{nodes}}" wx:key="id" class="card">
+        <view class="row">
+          <text class="node-name">{{item.id}} · {{item.name}}</text>
+          <text class="badge badge-{{item.tone}}">{{item.controller ? texts.controller : item.status}}</text>
+        </view>
+        <text wx:if="{{item.product}}" class="muted">{{item.product}}</text>
+        <text wx:if="{{item.location}}" class="muted">{{item.location}}</text>
+        <view wx:if="{{!item.controller}}" class="row actions-row">
+          <text class="link" data-id="{{item.id}}" bindtap="onPing">{{texts.ping}}</text>
+          <text class="link" data-id="{{item.id}}" bindtap="onRefresh">{{texts.refresh}}</text>
+          <text wx:if="{{item.dead}}" class="link link-bad" data-id="{{item.id}}" bindtap="onRemoveFailed">{{texts.removeFailed}}</text>
+        </view>
+      </view>
+    </block>
+
+    <block wx:if="{{tab === 'add'}}">
+      <block wx:if="{{flow.phase === 'idle'}}">
+        <view class="card">
+          <text class="title">{{texts.addTitle}}</text>
+          <text class="muted">{{texts.addHint}}</text>
+          <view wx:for="{{strategies}}" wx:key="id" class="choice" data-id="{{item.id}}" bindtap="onStrategy">
+            <text class="mark">{{strategy === item.id ? '●' : '○'}}</text>
+            <text>{{item.name}}</text>
+          </view>
+          <button class="primary" disabled="{{!connected}}" bindtap="onInclude">{{texts.include}}</button>
+        </view>
+        <view class="card">
+          <text class="title">{{texts.removeTitle}}</text>
+          <text class="muted">{{texts.removeHint}}</text>
+          <button class="secondary" disabled="{{!connected}}" bindtap="onExclude">{{texts.exclude}}</button>
+        </view>
+      </block>
+
+      <view wx:elif="{{flow.phase === 'grant'}}" class="card">
+        <text class="title">{{texts.grantTitle}}</text>
+        <text class="muted">{{texts.grantHint}}</text>
+        <view wx:for="{{classes}}" wx:key="id" class="choice" data-id="{{item.id}}" bindtap="onToggleClass">
+          <text class="mark">{{item.checked ? '☑' : '☐'}}</text>
+          <text>{{item.name}}</text>
+        </view>
+        <button class="primary" bindtap="onGrant">{{texts.grant}}</button>
+        <button class="secondary" bindtap="onCancelFlow">{{texts.cancel}}</button>
+      </view>
+
+      <view wx:elif="{{flow.phase === 'dsk'}}" class="card">
+        <text class="title">{{texts.dskTitle}}</text>
+        <text class="muted">{{texts.dskHint}}</text>
+        <text class="dsk">{{dsk}}</text>
+        <input class="field" type="number" maxlength="5" value="{{pin}}" placeholder="{{texts.pin}}" bindinput="onPin" />
+        <button class="primary" bindtap="onEnterPin">{{texts.confirm}}</button>
+        <button class="secondary" bindtap="onCancelFlow">{{texts.cancel}}</button>
+      </view>
+
+      <view wx:else class="card">
+        <text class="title">{{flow.mode === 'exclude' ? texts.removeTitle : texts.addTitle}}</text>
+        <text>{{flowText}}</text>
+        <text wx:if="{{flowWarning}}" class="warning">{{flowWarning}}</text>
+        <button
+          wx:if="{{flow.phase === 'starting' || flow.phase === 'including' || flow.phase === 'found' || flow.phase === 'excluding'}}"
+          class="secondary"
+          bindtap="onCancelFlow"
+        >{{texts.cancel}}</button>
+        <button
+          wx:if="{{flow.phase === 'interviewing' || flow.phase === 'done' || flow.phase === 'removed' || flow.phase === 'failed' || flow.phase === 'stopped'}}"
+          class="primary"
+          bindtap="onCloseFlow"
+        >{{texts.close}}</button>
+      </view>
+    </block>
+
+    <view wx:if="{{canRecord}}" class="actions">
+      <button wx:if="{{!recordId}}" class="secondary" bindtap="onAddRecord">{{texts.add}}</button>
+      <button wx:if="{{recordId}}" class="secondary" bindtap="onRemoveRecord">{{texts.remove}}</button>
+    </view>
+  </block>
+</view>

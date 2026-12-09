@@ -1,0 +1,41 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "io.zwave-js.server",
+  "version": "0.1.0",
+  "name": "Z-Wave JS",
+  "description": {
+    "en": "Controls the Z-Wave devices of a Z-Wave JS Server you already run (Z-Wave JS UI, the Home Assistant add-on, zwave-js-server): switches, dimmers, colour lights, covers, fans, thermostats, locks, sensors and meters, with live updates, and adds and removes devices with S2 security. Written after the Home Assistant integration \"zwave_js\".",
+    "zh": "控制你已运行的 Z-Wave JS Server（Z-Wave JS UI、Home Assistant 加载项、zwave-js-server）上的 Z-Wave 设备：开关、调光器、彩灯、窗帘、风扇、温控器、门锁、传感器和电表，实时更新；并可用 S2 安全模式添加和移除设备。参照 Home Assistant 集成「zwave_js」编写。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "zeroconf": [
+      {
+        "type": "_zwave-js-server._tcp"
+      }
+    ],
+    "openWith": {
+      "ports": [3000],
+      "protocols": ["tcp"]
+    }
+  },
+  "requires": {
+    "host": [
+      "link"
+    ]
+  },
+  "permissions": {
+    "network": [
+      "tcp",
+      "mdns"
+    ]
+  }
+}

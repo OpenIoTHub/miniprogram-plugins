@@ -1,0 +1,5 @@
+@import "../common.wxss";
+
+.value.on {
+  color: var(--oih-primary, #3b5ba9);
+}

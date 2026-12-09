@@ -1,0 +1,164 @@
+/* The app's colours arrive as --oih-* variables (oih.themeStyle() on the page). */
+page {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--oih-background, #f8f9ff);
+}
+
+.page {
+  min-height: 100vh;
+  padding: 16px;
+  box-sizing: border-box;
+  background: var(--oih-background);
+  color: var(--oih-on-surface);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 16px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--oih-surface-variant);
+}
+
+.title {
+  margin-bottom: 4px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--oih-on-surface-variant);
+  font-size: 14px;
+}
+
+.primary {
+  margin-top: 12px;
+  background: var(--oih-primary);
+  color: var(--oih-on-primary);
+  border-radius: 20px;
+  font-size: 15px;
+}
+
+.secondary {
+  margin-top: 8px;
+  background: var(--oih-secondary-container);
+  color: var(--oih-on-secondary-container);
+  border-radius: 20px;
+  font-size: 15px;
+}
+
+.field {
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--oih-surface);
+  color: var(--oih-on-surface);
+  font-size: 15px;
+}
+
+.link {
+  margin-top: 8px;
+  margin-right: 16px;
+  color: var(--oih-primary);
+  font-size: 14px;
+}
+
+.link-bad {
+  color: var(--oih-error);
+}
+
+.tabs {
+  display: flex;
+  flex-direction: row;
+  margin-bottom: 16px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--oih-surface-variant);
+}
+
+.tab {
+  flex: 1;
+  padding: 10px 0;
+  text-align: center;
+  font-size: 15px;
+  color: var(--oih-on-surface-variant);
+}
+
+.tab-on {
+  background: var(--oih-secondary-container);
+  color: var(--oih-on-secondary-container);
+  font-weight: 600;
+}
+
+.row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.actions-row {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.node-name {
+  flex: 1;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.badge {
+  margin-left: 8px;
+  padding: 2px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.badge-good {
+  background: var(--oih-secondary-container);
+  color: var(--oih-on-secondary-container);
+}
+
+.badge-busy {
+  background: var(--oih-surface);
+  color: var(--oih-on-surface-variant);
+}
+
+.badge-bad {
+  background: var(--oih-error);
+  color: var(--oih-on-error);
+}
+
+.choice {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-top: 12px;
+  font-size: 15px;
+}
+
+.mark {
+  width: 28px;
+  font-size: 18px;
+}
+
+.dsk {
+  margin-top: 12px;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 15px;
+  word-break: break-all;
+}
+
+.warning {
+  margin-top: 8px;
+  color: var(--oih-error);
+  font-size: 14px;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  margin-top: 16px;
+}
