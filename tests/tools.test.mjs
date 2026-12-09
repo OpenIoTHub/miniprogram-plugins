@@ -387,7 +387,8 @@ const ACME_LAMP = {
     '_acme._tcp.local.',
     { type: '_http._tcp.local.', name: 'acme-[0-9a-f][0-9a-f]*', properties: { Vendor: 'acme', model: 'al*' } },
     { type: '_hap._udp.local.', manufacturer: 'Acme' },
-    { type: '_bad_type._tcp.local.' },
+    { type: '_bad.type._tcp.local.' },
+    '_acme_gw._tcp.local.',
   ],
 };
 
@@ -455,6 +456,7 @@ test('new --from-ha: discovery rules, channels and UPSTREAM.md from the manifest
       { type: '_acme._tcp' },
       { type: '_http._tcp', name: 'acme-*', txt: { vendor: 'acme', model: 'al*' } },
       { type: '_hap._udp', txt: { manufacturer: 'acme' } },
+      { type: '_acme_gw._tcp' },
     ],
     ssdp: [{ manufacturer: 'Acme', deviceType: 'urn:schemas-upnp-org:device:Basic:1' }],
     ble: [
@@ -469,7 +471,7 @@ test('new --from-ha: discovery rules, channels and UPSTREAM.md from the manifest
   assert.match(result.notes.changed[0], /acme-\[0-9a-f\]\[0-9a-f\]\*` became `acme-\*`/);
   assert.match(result.notes.changed[1], /manufacturerURL=http:\/\/acme\.example` left out/);
   assert.equal(result.notes.skipped.length, 3, result.notes.skipped.join('\n'));
-  assert.match(result.notes.skipped.join('\n'), /_bad_type\._tcp\.local\./);
+  assert.match(result.notes.skipped.join('\n'), /_bad\.type\._tcp\.local\./);
   assert.match(result.notes.skipped.join('\n'), /no member the standard has/);
   assert.match(result.notes.skipped.join('\n'), /needs both vid and pid/);
   assert.equal(result.broadcast.length, 1);

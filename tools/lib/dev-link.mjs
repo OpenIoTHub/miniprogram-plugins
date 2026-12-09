@@ -46,7 +46,7 @@ export const DATAGRAM_MAX_PAYLOAD = 0xffff - 19;
 export const LAN_CAPABILITIES = [{ id: 'mdns' }, { id: 'datagram', broadcast: true, multicast: true }];
 
 const CONNECT_TIMEOUT_MS = 10_000;
-const MDNS_TYPE = /^_[A-Za-z0-9-]{1,63}\._(tcp|udp)$/;
+const MDNS_TYPE = /^_[A-Za-z0-9_-]{1,63}\._(tcp|udp)$/;
 const INTEGER = /^[+-]?\d+$/;
 
 const REASONS = {

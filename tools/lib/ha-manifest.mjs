@@ -208,7 +208,7 @@ function zeroconfRules(entries, notes) {
     const item = typeof entry === 'string' ? { type: entry } : (entry ?? {});
     const type = String(item.type ?? '').replace(/\.local\.?$/, '');
     if (!MDNS_TYPE.test(type)) {
-      notes.skipped.push(`zeroconf ${code(item.type)}: an mDNS type of the standard has letters, digits and "-" only`);
+      notes.skipped.push(`zeroconf ${code(item.type)}: not an mDNS type the standard can hold`);
       continue;
     }
     const rule = { type };
