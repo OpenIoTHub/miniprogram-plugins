@@ -10,7 +10,8 @@ self-contained and only holds the libraries it uses.
 | --- | --- | --- |
 | [`bytes`](#3-bytes) | 1.0.0 | UTF-8, hex, base64, big- and little-endian numbers, varints, a reader and a writer |
 | [`net`](#4-net) | 1.0.0 | HTTP/1.1 and WebSocket clients over the link or the container's TCP socket; stream framing. Requires `bytes` |
-| `crypto` | | Hashes, ciphers, X25519/Ed25519, SRP, Noise; documented in `libs/crypto/README.md` |
+| [`entities`](#5-entities) | 1.0.0 | Entities after Home Assistant's platforms, a store, one WXML component per platform and an entity list |
+| `crypto` | | Hashes, ciphers, X25519/Ed25519, SRP, Noise; documented in `libs/crypto/` |
 | `protocols/<name>` | | One protocol family each (`esphome`, `hap`, `miio`, `mqtt`, …) |
 
 ## 1. Using a library
@@ -78,7 +79,7 @@ Code:
   follows every one it finds.
 - No file named `oih.js` or `i18n.js` (the validator compares those with
   `sdk/`). File names follow the package rules (STANDARD.md 3.1).
-- Tests go to `tests/libs-<name>-*.test.mjs` (protocol families:
+- Tests go to `tests/libs-<name>*.test.mjs` (protocol families:
   `tests/<name>-*.test.mjs`). `requireLibrary('net/index.js', { wx })` of
   `tools/lib/libs.mjs` loads a module the way a mini program does, with a
   fake `wx`.
@@ -299,3 +300,228 @@ Every failure is an `Error` named `OihError` with a `code`:
 | `too_large` | Beyond `maxBytes` or a reader's `maxLength`. |
 | `http_<status>` | From `json()`, and a refused WebSocket handshake. |
 | `unsupported`, `forbidden`, `gateway`, … | From the link: no link, `tcp` not declared, the gateway failed. |
+
+## 5. `entities`
+
+`libs/entities/index.js`. The device model of Home Assistant, so a protocol
+written after an HA integration maps one to one: **entities** of the HA
+platforms with HA's state values, attribute names and `supported_features`
+bits, grouped by **device**, changed through HA's **services**. A protocol
+library produces entities and carries out calls; it never touches the page.
+The components show and control the entities.
+
+```
+protocol library ──add / update──▶ store ──attach──▶ page.data.groups ──▶ <entity-list>
+       ▲                             │                                       │
+       └──────── handler(call) ◀── store.call ◀── handleCall ◀── bindcall ───┘
+```
+
+The field names, states and bits follow
+`homeassistant/components/<platform>/` of HA (`const.py` and `entity.py`,
+commit `64337aea`); `libs/entities/domains.js` lists them with the services.
+
+### The entity
+
+What a protocol library passes to `store.add()`:
+
+| Member | |
+| --- | --- |
+| `entityId` | Unique in the mini program, 1 to 255 characters without spaces. Write `<domain>.<object>` as HA does (`light.kitchen`, `sensor.kitchen_temperature`); `entities.slug(text)` makes an object part. |
+| `domain` | The platform: `switch`, `light`, `sensor`, `binary_sensor`, `climate`, `cover`, `lock`, `fan`, `vacuum`, `valve`, `button`, `select`, `number`, `media_player`. May be left out when `entityId` starts with it. |
+| `name` | A string or `{ en, zh, … }`. Without it the components show the object part of the id. |
+| `deviceId` | The device it belongs to (`store.setDevice`); entities without one are listed last. |
+| `state` | HA's state (below); `null` for unknown. `true` and `false` become `on` and `off` for switch, light, fan and binary_sensor; a numeric string becomes a number for number. |
+| `attributes` | HA's attribute names (below), including `supported_features`, `device_class`, `unit_of_measurement`. |
+| `available` | `false` when the device cannot be reached (HA's `unavailable`). Default `true`. |
+
+The store adds `updatedAt` (ms). An entity is replaced, never changed in
+place: keep ids, push changes with `store.update`.
+
+| Platform | `state` | Attributes the components read | `supported_features` |
+| --- | --- | --- | --- |
+| `switch` | `on`, `off` | `device_class` | — |
+| `light` | `on`, `off` | `supported_color_modes` (`onoff`, `brightness`, `color_temp`, `hs`, `xy`, `rgb`, `rgbw`, `rgbww`, `white`), `color_mode`, `brightness` (0–255), `color_temp_kelvin`, `min_color_temp_kelvin`, `max_color_temp_kelvin`, `hs_color` ([0–360, 0–100]), `rgb_color`, `xy_color`, `effect_list`, `effect` | `EFFECT` 4, `FLASH` 8, `TRANSITION` 32 |
+| `sensor` | a number or a text | `device_class`, `state_class`, `unit_of_measurement`, `suggested_display_precision`, `options` (for `enum`); `timestamp` states are ISO texts | — |
+| `binary_sensor` | `on`, `off` | `device_class` (`door`, `motion`, `moisture`, `connectivity`, … decide the words) | — |
+| `climate` | the HVAC mode: `off`, `heat`, `cool`, `heat_cool`, `auto`, `dry`, `fan_only` | `hvac_modes`, `hvac_action`, `current_temperature`, `temperature`, `target_temp_low`, `target_temp_high`, `target_temp_step`, `min_temp`, `max_temp`, `temperature_unit` (`°C` default, or `°F`; HA keeps this in the system settings), `current_humidity`, `humidity`, `min_humidity`, `max_humidity`, `fan_modes`/`fan_mode`, `preset_modes`/`preset_mode`, `swing_modes`/`swing_mode`, `swing_horizontal_modes`/`swing_horizontal_mode` | `TARGET_TEMPERATURE` 1, `TARGET_TEMPERATURE_RANGE` 2, `TARGET_HUMIDITY` 4, `FAN_MODE` 8, `PRESET_MODE` 16, `SWING_MODE` 32, `TURN_OFF` 128, `TURN_ON` 256, `SWING_HORIZONTAL_MODE` 512 |
+| `cover` | `open`, `closed`, `opening`, `closing` | `current_position`, `current_tilt_position` (0–100), `device_class` | `OPEN` 1, `CLOSE` 2, `SET_POSITION` 4, `STOP` 8, `OPEN_TILT` 16, `CLOSE_TILT` 32, `STOP_TILT` 64, `SET_TILT_POSITION` 128 |
+| `lock` | `locked`, `unlocked`, `locking`, `unlocking`, `jammed`, `open`, `opening` | `code_format` (asks for a code), `changed_by` | `OPEN` 1 |
+| `fan` | `on`, `off` | `percentage`, `percentage_step`, `oscillating`, `direction` (`forward`, `reverse`), `preset_modes`, `preset_mode` | `SET_SPEED` 1, `OSCILLATE` 2, `DIRECTION` 4, `PRESET_MODE` 8, `TURN_OFF` 16, `TURN_ON` 32 |
+| `vacuum` | `cleaning`, `docked`, `idle`, `paused`, `returning`, `error` | `fan_speed_list`, `fan_speed`, `battery_level` | `PAUSE` 4, `STOP` 8, `RETURN_HOME` 16, `FAN_SPEED` 32, `SEND_COMMAND` 256, `LOCATE` 512, `CLEAN_SPOT` 1024, `START` 8192 |
+| `valve` | `open`, `closed`, `opening`, `closing` | `current_position`, `device_class` | `OPEN` 1, `CLOSE` 2, `SET_POSITION` 4, `STOP` 8 |
+| `button` | the time of the last press (ISO text) or `null` | `device_class` | — |
+| `select` | the current option | `options` | — |
+| `number` | a number | `min` (0), `max` (100), `step` (1), `mode` (`auto`, `box`, `slider`), `unit_of_measurement` | — |
+| `media_player` | `off`, `on`, `idle`, `playing`, `paused`, `buffering` | `volume_level` (0–1), `is_volume_muted`, `media_title`, `media_artist`, `media_album_name`, `app_name`, `source_list`/`source`, `sound_mode_list`/`sound_mode`, `shuffle`, `repeat` (`off`, `all`, `one`) | `PAUSE` 1, `SEEK` 2, `VOLUME_SET` 4, `VOLUME_MUTE` 8, `PREVIOUS_TRACK` 16, `NEXT_TRACK` 32, `TURN_ON` 128, `TURN_OFF` 256, `PLAY_MEDIA` 512, `VOLUME_STEP` 1024, `SELECT_SOURCE` 2048, `STOP` 4096, `CLEAR_PLAYLIST` 8192, `PLAY` 16384, `SHUFFLE_SET` 32768, `SELECT_SOUND_MODE` 65536, `REPEAT_SET` 262144 |
+
+`entities.FEATURES.<platform>.<NAME>` has the bits:
+`supported_features: FEATURES.cover.OPEN | FEATURES.cover.CLOSE | FEATURES.cover.SET_POSITION`.
+The components only offer what the bits (and, for lights, the colour modes)
+say; a call the bits do not allow is refused before it reaches you.
+
+### Devices
+
+`store.setDevice({ deviceId, name, manufacturer?, model?, swVersion?, room? })`.
+`name` and `room` are strings or `{ en, zh, … }`. The entity list shows one
+card per device in the order they were set, with `room · manufacturer model`
+under the name.
+
+### The store
+
+```js
+var entities = require('../../utils/libs/entities/index.js');
+var store = entities.createStore({ optimistic: true });
+
+store.setDevice({ deviceId: 'abc', name: 'Kitchen', manufacturer: 'Acme', model: 'K1' });
+store.add({ entityId: 'light.kitchen', deviceId: 'abc', name: { en: 'Ceiling', zh: '吸顶灯' },
+  state: 'on', attributes: { supported_color_modes: ['color_temp'], color_mode: 'color_temp',
+  brightness: 200, color_temp_kelvin: 3000 } });
+
+// The protocol library pushes what the device reports:
+store.update({ entityId: 'light.kitchen', state: 'off' });
+store.update({ entityId: 'light.kitchen', attributes: { brightness: 80 } });
+store.setAvailable(false, 'abc');                 // the device stopped answering
+
+// … and carries out what the user does:
+store.handle(function (call) {
+  // call: { entityId, domain, service, data, entity }; return a value or a Promise
+  if (call.service === 'turn_on') return device.send({ on: true, level: call.data.brightness });
+});
+```
+
+| Member | |
+| --- | --- |
+| `createStore({ optimistic })` | `optimistic: true` shows the expected outcome of a call at once (a switch turns on before the device confirms) and takes it back if the call fails, unless the device pushed something newer. Recommended with the components: a refused call then puts the control back. |
+| `setDevice(device)`, `removeDevice(deviceId)`, `device(id)`, `listDevices()` | Devices; removing one removes its entities. |
+| `add(entity)` | Adds or replaces; returns the entity as kept. |
+| `update({ entityId, state?, attributes?, available?, name? })` | Merges: `state` replaces when the member is present, attributes merge member by member and `undefined` removes one. An unknown `entityId` with a domain is added. Returns whether anything changed; only real changes are announced. |
+| `setAvailable(available, deviceId?)` | All entities of a device (or all). |
+| `remove(entityId)`, `get(entityId)`, `list({ domain?, deviceId? })`, `groups()` | `groups()` is `[{ device, entities }]`. |
+| `subscribe(listener)` | `listener({ type, entityId?, entity?, deviceId? })` with `type` `add`, `replace`, `update`, `remove`, `device`, `device_removed`. Returns the unsubscribe function. |
+| `handle(handler)` | The one function that carries out calls. A mini program with several protocols dispatches on `call.domain` or `call.entity.deviceId`. |
+| `call(entityId, service, data, { optimistic? })` | What the components do. Rejects with `not_found`, `unavailable`, `unsupported` (no such service, or `supported_features` lacks it), `bad_request` (a field that is not the service's, a wrong value, a missing required field), or the handler's error. |
+
+### Services
+
+The services and their fields are HA's; `data` reaches the handler checked.
+A field naming an option (`effect`, `fan_mode`, `option`, `source`, …) must
+be one of the list the entity has in its attributes, when it has one.
+
+| Platform | Services (`fields`; needed bits) |
+| --- | --- |
+| `switch` | `turn_on`, `turn_off`, `toggle` |
+| `light` | `turn_on` / `toggle` (`brightness` 0–255, `brightness_pct`, `color_temp_kelvin`, `hs_color`, `rgb_color`, `rgbw_color`, `rgbww_color`, `xy_color`, `white`, `effect`, `transition` s, `flash` `short`/`long`), `turn_off` (`transition`, `flash`) |
+| `climate` | `set_hvac_mode` (`hvac_mode`), `set_temperature` (`temperature`, or `target_temp_low` with `target_temp_high`, optional `hvac_mode`; 1 or 2), `set_humidity` (`humidity`; 4), `set_fan_mode` (8), `set_preset_mode` (16), `set_swing_mode` (32), `set_swing_horizontal_mode` (512), `turn_on` (256), `turn_off` (128), `toggle` |
+| `cover` | `open_cover` (1), `close_cover` (2), `stop_cover` (8), `toggle`, `set_cover_position` (`position`; 4), `open_cover_tilt` (16), `close_cover_tilt` (32), `stop_cover_tilt` (64), `toggle_cover_tilt`, `set_cover_tilt_position` (`tilt_position`; 128) |
+| `lock` | `lock`, `unlock`, `open` (1); all take `code` |
+| `fan` | `turn_on` (`percentage`, `preset_mode`; 32), `turn_off` (16), `toggle`, `set_percentage` (1), `increase_speed` / `decrease_speed` (`percentage_step`; 1), `oscillate` (`oscillating`; 2), `set_direction` (`direction`; 4), `set_preset_mode` (8) |
+| `vacuum` | `start` (8192), `pause` (4), `stop` (8), `return_to_base` (16), `clean_spot` (1024), `locate` (512), `set_fan_speed` (`fan_speed`; 32), `send_command` (`command`, `params`; 256) |
+| `valve` | `open_valve` (1), `close_valve` (2), `stop_valve` (8), `toggle`, `set_valve_position` (`position`; 4) |
+| `button` | `press` |
+| `select` | `select_option` (`option`), `select_first`, `select_last`, `select_next` / `select_previous` (`cycle`) |
+| `number` | `set_value` (`value`) |
+| `media_player` | `turn_on` (128), `turn_off` (256), `toggle`, `volume_up` / `volume_down`, `volume_set` (`volume_level` 0–1; 4), `volume_mute` (`is_volume_muted`; 8), `media_play` (16384), `media_pause` (1), `media_play_pause`, `media_stop` (4096), `media_next_track` (32), `media_previous_track` (16), `media_seek` (`seek_position`; 2), `select_source` (`source`; 2048), `select_sound_mode` (`sound_mode`; 65536), `shuffle_set` (`shuffle`; 32768), `repeat_set` (`repeat`; 262144), `play_media` (`media_content_id`, `media_content_type`; 512), `clear_playlist` (8192) |
+
+### The page
+
+```json
+// pages/index/index.json
+{ "usingComponents": { "entity-list": "../../utils/libs/entities/components/entity-list/entity-list" } }
+```
+
+```html
+<view class="page" style="{{style}}">
+  <entity-list groups="{{groups}}" locale="{{locale}}" bindcall="onEntityCall"></entity-list>
+</view>
+```
+
+```js
+onLoad() {
+  this.store = entities.createStore({ optimistic: true });
+  this.view = entities.attach(this, this.store, { locale: oih.locale });
+  this.setData({ style: oih.themeStyle(), locale: oih.locale });
+  // … start the protocol library with this.store
+},
+onUnload() { this.view.detach(); },
+onEntityCall(event) {
+  entities.handleCall(this.store, event).catch(function (error) { oih.ui.toast(error.message, { error: true }); });
+},
+```
+
+`attach(page, store, { field, locale, delay })` keeps `page.data[field]`
+(`groups` by default) equal to `[{ key, title, subtitle, entities }]`; it
+gathers changes for `delay` ms (16) and sends one `setData`, with only the
+changed entities when the layout is the same. It returns `{ detach(),
+refresh(), setLocale(locale) }`. Without devices the list has one group
+without a title.
+
+### Components
+
+All under `libs/entities/components/`; use the list, or single components
+in your own layout:
+
+| Component | Path (from the library) | For |
+| --- | --- | --- |
+| `entity-list` | `components/entity-list/entity-list` | `groups`, `locale`, `empty` (text when there are no entities) |
+| one per platform | `components/<name>/<name>` with `<name>` one of `switch`, `light`, `sensor`, `binary-sensor`, `climate`, `cover`, `lock`, `fan`, `vacuum`, `valve`, `button`, `select`, `number`, `media-player` | `entity`, `locale` |
+
+Every platform component has two properties: `entity` (an entity as the store
+keeps it) and `locale` (`oih.locale`). It triggers one event, `call`, with
+`detail: { entityId, service, data }`; entity-list passes it on. What each
+shows:
+
+| Component | Shows and offers |
+| --- | --- |
+| `switch` | name, state, a switch |
+| `light` | a switch; brightness when a colour mode is not `onoff`; colour temperature for `color_temp`; hue and saturation for `hs`, `xy`, `rgb`, `rgbw`, `rgbww`; the effect list; a swatch |
+| `sensor` | the value (with `suggested_display_precision`, a time for `timestamp`) and the unit |
+| `binary-sensor` | the state in the words of its `device_class` |
+| `climate` | the HVAC mode and action, the current temperature and humidity, the target (or the low and high targets) with − and +, the HVAC modes, fan, preset and swing pickers, the target humidity, a power switch |
+| `cover` | open, stop, close; position and tilt sliders and tilt buttons as the bits allow |
+| `lock` | lock or unlock, open, a code field when `code_format` is set |
+| `fan` | a switch, speed, oscillation, direction, presets |
+| `vacuum` | the activity and battery, start, pause, stop, return home, clean spot, locate, the suction picker |
+| `valve` | open, stop, close, position |
+| `button` | press, the last press |
+| `select` | a picker of `options` |
+| `number` | a slider, or a field and Set for `mode: box` (and `auto` with more than 256 steps) |
+| `media-player` | power, title and artist, previous, play/pause, stop, next, volume and mute, source and sound mode, shuffle and repeat |
+
+The components use the `--oih-*` colours of `oih.themeStyle()` (put it on the
+page's outer view) with fallbacks, and the texts of `libs/entities/texts.js`
+in English and Chinese.
+
+### Other members
+
+`entities.viewOf(entity, locale)` is the object a component renders (for
+tests and your own components), `entities.checkCall(entity, service, data)`
+and `entities.predict(...)` are what `store.call` uses, `entities.localize(texts,
+locale)`, `entities.slug(text)`, `entities.colors` (`hsToRgb`, `rgbToHs`,
+`kelvinToRgb`), `entities.register(domain, platform)` (below),
+`entities.DOMAINS`, `entities.EntityError`.
+
+### Adding to the library
+
+Anyone may add a file under `libs/entities/` — a component for a platform
+that is not here, a helper — without changing the existing ones; raise the
+minor version in `lib.json`. A new platform registers itself from its own
+file with `entities.register(domain, { features, states, services, view })`
+(the shape of `domains.js`; a field check is `function (value, name, entity)`
+returning a problem or `null`), so the store accepts and checks its entities.
+Its component follows the others:
+`Component(require('../../component.js').define({ … }))` after requiring
+that file, the properties `entity` and `locale`, the `call` event. The entity
+list does not know it; show it on its own or in a list of your own. A change
+to an existing file goes through the maintainers of `libs/`.
+
+## 6. The example
+
+[`examples/com.example.demo-entities`](../examples/com.example.demo-entities)
+controls the simulated device of this repository (`npm run demo-device`, or
+`npm run dev -- examples/com.example.demo-entities --demo`) with `net` and
+`entities`. `utils/demo.js` is written the way a protocol library is: it
+declares a device and its entities (a light with brightness, an uptime
+sensor, a connectivity binary sensor, a refresh button), reads the status
+over HTTP, follows the device's WebSocket, maps both to `store.update`, and
+carries out `turn_on`, `turn_off`, `toggle` and `press` in its handler. The
+page is the entity list.
