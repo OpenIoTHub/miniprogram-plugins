@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.iotserv.devices.serial-315-433",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "name": {
     "en": "315/433 remote",
     "zh": "315/433 遥控",

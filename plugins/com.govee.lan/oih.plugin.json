@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.govee.lan",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "name": "Govee LAN",
   "description": {
     "en": "Controls Govee lights with LAN control switched on, on the local network or behind a gateway: on and off, brightness, colour and colour temperature. Lights answer on UDP port 4002. When the app can bind that port, scans and status reads work; otherwise lights are added by address and show the state last set. Written after the Home Assistant integration \"govee_light_local\".",

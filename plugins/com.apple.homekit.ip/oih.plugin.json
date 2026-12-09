@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.apple.homekit.ip",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "name": {
     "en": "HomeKit accessories",
     "zh": "HomeKit 配件"

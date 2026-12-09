@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.midea.appliances",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "name": "Midea",
   "description": {
     "en": "Controls Midea air conditioners and dehumidifiers on the local network or behind a gateway: modes, target temperature or humidity, fan speed, swing, presets, child lock and the room sensors. Finds them with the Midea discovery broadcast on UDP 6445 and 20086. Older appliances (protocol 2) work as they are; newer ones (protocol 3) need the token and key of the appliance, which you enter once (there is no Midea cloud login). Written after the Home Assistant integration \"midea\".",

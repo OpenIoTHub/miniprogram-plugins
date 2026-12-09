@@ -1,6 +1,7 @@
 // A WebSocket client (RFC 6455) over libs/net connections, with the
 // interface of a wx SocketTask: onOpen, onMessage, onError, onClose, send,
-// close and readyState. No extensions (no permessage-deflate) and no TLS.
+// close and readyState. No extensions (no permessage-deflate). TLS (wss) is
+// made by the app on the link: the `tls` option.
 
 'use strict';
 
@@ -19,9 +20,16 @@ var DEFAULT_MAX_MESSAGE = 16 * 1024 * 1024;
 var DEFAULT_TIMEOUT = 10000;
 var CLOSE_TIMEOUT = 3000;
 
-function hostHeader(host, port) {
+function hostHeader(host, port, secure) {
   var name = host.indexOf(':') >= 0 && host.charAt(0) !== '[' ? '[' + host + ']' : host;
-  return port === 80 ? name : name + ':' + port;
+  return port === (secure ? 443 : 80) ? name : name + ':' + port;
+}
+
+/** The name TLS sends and checks (SNI), which the Host header must carry too. */
+function serverNameOf(host, tls) {
+  return tls && typeof tls === 'object' && typeof tls.serverName === 'string' && tls.serverName !== ''
+    ? tls.serverName
+    : host;
 }
 
 /** A close code an endpoint may send (RFC 6455 7.4). */
@@ -70,13 +78,19 @@ function settle(options, errMsg) {
 }
 
 /**
- * Opens a WebSocket to `ws://host:port/path`. `link` is the object of
- * sdk/link.js or null. `options`: `host`, `port` (default 80), `path`
+ * Opens a WebSocket to `ws://host:port/path`, or `wss://` with `tls`.
+ * `link` is the object of sdk/link.js or null. `options`: `host`, `port`
+ * (default 80, 443 with `tls`), `path`
  * (default /), `protocols` (string or array), `headers` (object, for
  * example Authorization), `timeout` (ms for the connection and the
  * handshake, default 10000), `maxMessage` (bytes, default 16 MiB),
  * `fragmentSize` (split sent messages into frames of at most this many
- * bytes; 0, the default, sends one frame), `route`.
+ * bytes; 0, the default, sends one frame), `route`, `tls` (true,
+ * 'verify', 'insecure' or { mode, serverName, alpn, cert, key }, as
+ * link.tcp takes it: the app makes the TLS connection on the link; the Host
+ * header carries the name TLS checks, `serverName` or else `host`). Without
+ * a link that supports('tls') a `tls` socket fails with `unsupported` and
+ * sends nothing. onOpen then also has `tls: { peerCertificate, alpn }`.
  *
  * Returns a task like wx.connectSocket's: `onOpen(listener({ header,
  * protocol }))`, `onMessage(listener({ data }))` (a string for text, an
@@ -87,7 +101,8 @@ function settle(options, errMsg) {
 function connect(link, options) {
   var settings = options || {};
   var host = settings.host;
-  var port = settings.port === undefined ? 80 : settings.port;
+  var secure = transport.hasTlsOption(settings.tls);
+  var port = settings.port === undefined ? (secure ? 443 : 80) : settings.port;
   var path = settings.path === undefined ? '/' : String(settings.path);
   if (path.charAt(0) !== '/') path = '/' + path;
   var timeout = settings.timeout > 0 ? settings.timeout : DEFAULT_TIMEOUT;
@@ -121,7 +136,9 @@ function connect(link, options) {
     }
   }
 
-  var connection = transport.connect(link, host, port, { route: settings.route, timeout: timeout });
+  var connectOptions = { route: settings.route, timeout: timeout };
+  if (secure) connectOptions.tls = settings.tls;
+  var connection = transport.connect(link, host, port, connectOptions);
 
   function write(data) {
     if (connection.state === 'closed') return false;
@@ -165,7 +182,7 @@ function connect(link, options) {
   function handshake() {
     var lines = [
       'GET ' + path + ' HTTP/1.1',
-      'Host: ' + hostHeader(host, port),
+      'Host: ' + hostHeader(secure ? serverNameOf(host, settings.tls) : host, port, secure),
       'Upgrade: websocket',
       'Connection: Upgrade',
       'Sec-WebSocket-Key: ' + key,
@@ -231,7 +248,9 @@ function connect(link, options) {
     task.protocol = chosen;
     if (timer !== null) clearTimeout(timer);
     timer = null;
-    emit('open', { header: head.headers, protocol: chosen });
+    var opened = { header: head.headers, protocol: chosen };
+    if (secure) opened.tls = connection.tls;
+    emit('open', opened);
     return true;
   }
 

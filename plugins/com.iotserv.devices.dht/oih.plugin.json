@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.iotserv.devices.dht",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "name": {
     "en": "Temperature and humidity",
     "zh": "温湿度",

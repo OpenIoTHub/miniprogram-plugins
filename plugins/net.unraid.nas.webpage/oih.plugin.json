@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "net.unraid.nas.webpage",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "name": {
     "en": "Unraid",
     "zh": "Unraid",

@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.lg.webos",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "name": { "en": "LG webOS", "zh": "LG webOS" },
   "description": {
     "en": "Controls an LG webOS TV on the local network or behind a gateway. Accept the prompt on the TV once; the client key is saved with the account. Volume, mute, playback, inputs and apps use SSAP. Newer TVs use wss on port 3001, older ones ws on port 3000. Written after the Home Assistant integration \"webostv\".",

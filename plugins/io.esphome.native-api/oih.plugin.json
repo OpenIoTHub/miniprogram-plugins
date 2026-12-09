@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "io.esphome.native-api",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "name": "ESPHome",
   "description": {
     "en": "Finds ESPHome devices on the network and controls their entities over the native API (port 6053), with or without the API encryption key, written after the Home Assistant integration \"esphome\".",

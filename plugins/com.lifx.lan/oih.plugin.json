@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.lifx.lan",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "name": "LIFX",
   "description": {
     "en": "Controls LIFX lights on the local network or behind a gateway with the LIFX LAN protocol: on and off with transitions, brightness, colour and colour temperature, signal strength. Finds them by mDNS (_lifx._udp) or a GetService broadcast. Written after the Home Assistant integration \"lifx\".",

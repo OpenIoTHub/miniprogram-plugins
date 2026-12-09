@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.sonos.speakers",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "name": "Sonos",
   "description": {
     "en": "Plays, pauses, groups and sets the volume, bass, treble and loudness of every Sonos speaker in the household over UPnP on port 1400, with the Sonos favorites as sources. Found by SSDP or _sonos._tcp. Written after the Home Assistant integration sonos; the state is polled because Sonos events need a callback the app does not offer.",

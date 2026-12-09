@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "org.knx.tunnel",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "name": { "en": "KNX", "zh": "KNX" },
   "description": {
     "en": "Controls a KNX installation through a KNXnet/IP tunnel (UDP 3671). The group-address table is lines of address, name and data point type (1.001, 5.001, 9.001), saved with the account. Routing mode is not included. Written after the Home Assistant integration \"knx\".",

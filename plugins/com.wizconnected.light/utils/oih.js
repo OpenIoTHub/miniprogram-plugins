@@ -683,12 +683,48 @@ function tcpWebSocket(target, path, settings) {
  * wx.createTCPSocket to the device; returns the TCPSocket. It connects after
  * the current task, so that listeners registered right away (onConnect,
  * onMessage, onError, onClose) are in place before the container answers.
+ *
+ * Android, iOS and HarmonyOS count timeout in seconds and default to about 2,
+ * which drops a slow LAN connection or a tunnel that is still opening. The
+ * desktop runtime counts milliseconds, so 15 there aborts every connection.
+ * Unknown platforms omit the field and keep the container default.
  */
+function tcpTimeout() {
+  var platform = '';
+  try {
+    var info = wxApi().getSystemInfoSync();
+    platform = String((info && info.platform) || '').toLowerCase();
+  } catch (error) {
+    platform = '';
+  }
+  if (
+    platform === 'android' ||
+    platform === 'ios' ||
+    platform === 'ohos' ||
+    platform === 'harmony' ||
+    platform === 'harmonyos'
+  ) {
+    return 15;
+  }
+  if (
+    platform === 'mac' ||
+    platform === 'windows' ||
+    platform === 'linux' ||
+    platform === 'devtools'
+  ) {
+    return 15000;
+  }
+  return null;
+}
+
 function tcp(options) {
   var target = address(options);
   var socket = wxApi().createTCPSocket();
   setTimeout(function () {
-    socket.connect({ address: target.host, port: target.port });
+    var connect = { address: target.host, port: target.port };
+    var timeout = tcpTimeout();
+    if (timeout != null) connect.timeout = timeout;
+    socket.connect(connect);
   }, 0);
   return socket;
 }

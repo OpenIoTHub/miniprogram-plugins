@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.example.demo-switch",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "name": {
     "en": "Demo switch",
     "zh": "演示开关"

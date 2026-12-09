@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.iotserv.devices.one-key-switch",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "name": {
     "en": "One-key switch",
     "zh": "一键开关",

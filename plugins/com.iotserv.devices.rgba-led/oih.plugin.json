@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.iotserv.devices.rgba-led",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "name": {
     "en": "Color LED",
     "zh": "彩色灯",
