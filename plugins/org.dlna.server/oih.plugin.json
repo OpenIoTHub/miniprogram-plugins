@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "org.dlna.server",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "name": {
     "en": "DLNA media server",
     "zh": "DLNA 媒体服务器"

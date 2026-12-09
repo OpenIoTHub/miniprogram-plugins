@@ -4,8 +4,9 @@
 // program needs more than the endpoint it was opened for: other hosts of the
 // local network (TCP, with TLS made by the app), UDP datagrams with broadcast
 // and multicast, the gateway's Bluetooth LE and serial ports, mDNS browsing,
-// secure random bytes, configuration stored with the user's account, and the devices the
-// user added with this mini program (device records). The app runs
+// secure random bytes, configuration stored with the user's account, the devices the
+// user added with this mini program (device records), a vendor login in the
+// system browser and, on the cloud route, TCP to the internet. The app runs
 // the link service for each launch on 127.0.0.1 and passes its address in the
 // launch context (`link`); this file speaks its protocol over
 // wx.createTCPSocket. Documentation: docs/API.md, protocol: docs/STANDARD.md 4.4.
@@ -226,6 +227,8 @@ function linkOf(context) {
     token: value.token,
     gateway: typeof value.gateway === 'string' ? value.gateway : '',
     lan: value.lan === true,
+    // An app older than the cloud route has no `via`: it is always local.
+    via: value.via === 'cloud' ? 'cloud' : 'local',
     device: typeof value.device === 'string' ? value.device : '',
     network: Array.isArray(value.network)
       ? value.network.filter(function (name) {
@@ -1239,7 +1242,81 @@ function create(context) {
     });
   }
 
-  /** { gateway, lan, network, capabilities } of this launch. */
+  /**
+   * Signs the user in to a vendor account in the system browser. `options`:
+   * `url` the https address of the vendor's login page; `redirect` (optional)
+   * the address the vendor sends the browser back to,
+   * http://127.0.0.1:<port>/<path> or http://localhost:<port>/<path> with a
+   * port from 1024 to 65535; `timeout` (optional) in milliseconds, at most
+   * 900000, default 300000. The app listens on that port, then opens the
+   * browser. Resolves with { id, listening, wait(), cancel() }: wait()
+   * resolves with the full address the browser came back to (with its
+   * ?code=… query), or null when the login expired, was cancelled or
+   * replaced, or the app could not listen (`listening` false). Always offer
+   * to paste the address as well: the app may never see it (iOS suspends it,
+   * the port may be taken). Needs supports('authorize').
+   */
+  function authorize(options) {
+    return attempt(null, function () {
+      if (state.features.indexOf('link-authorize') < 0) {
+        throw LinkError('unsupported', 'this app cannot open a login in the browser; update the OpenIoTHub app');
+      }
+      if (!options || typeof options !== 'object' || typeof options.url !== 'string') {
+        throw LinkError('bad_request', 'authorize({ url, redirect, timeout })');
+      }
+      var body = { url: options.url };
+      if (options.redirect !== undefined && options.redirect !== null) {
+        if (typeof options.redirect !== 'string') throw LinkError('bad_request', 'redirect is a string');
+        body.redirect = options.redirect;
+      }
+      if (options.timeout !== undefined && options.timeout !== null) {
+        if (typeof options.timeout !== 'number') throw LinkError('bad_request', 'timeout is a number of milliseconds');
+        body.timeout = options.timeout;
+      }
+      return request(state, 'POST', '/v1/authorize', body).then(function (started) {
+        var path = '/v1/authorize/' + encodeURIComponent(String(started && started.id));
+        var cancelled = false;
+        var result = null;
+        function wait() {
+          if (result) return result;
+          result = new Promise(function (resolve, reject) {
+            function poll() {
+              if (cancelled) return resolve(null);
+              request(state, 'GET', path).then(
+                function (answer) {
+                  if (cancelled) return resolve(null);
+                  if (answer && answer.state === 'waiting') return poll();
+                  resolve(answer && answer.state === 'done' && typeof answer.url === 'string' ? answer.url : null);
+                },
+                function (error) {
+                  if (cancelled || error.code === 'not_found') return resolve(null);
+                  reject(error);
+                },
+              );
+            }
+            poll();
+          });
+          return result;
+        }
+        return {
+          id: started.id,
+          listening: started.listening === true,
+          wait: wait,
+          /** Stops waiting; wait() then resolves with null. */
+          cancel: function () {
+            if (cancelled) return Promise.resolve();
+            cancelled = true;
+            return request(state, 'DELETE', path).then(
+              function () {},
+              function () {},
+            );
+          },
+        };
+      });
+    });
+  }
+
+  /** { gateway, lan, via, network, capabilities } of this launch. */
   function gateway() {
     return attempt(null, function () {
       return request(state, 'GET', '/v1/gateway');
@@ -1301,7 +1378,9 @@ function create(context) {
   /**
    * The device records of this mini program: devices the user added with it,
    * listed by the app with the user's devices on every phone of the account.
-   * A record is { v, updated, id, plugin, name, gateway, room, hints }.
+   * A record is { v, updated, id, plugin, name, gateway, room, hints }, with
+   * via: 'cloud' when the device is reached through the internet; a newer app
+   * may add other members.
    */
   function devices() {
     function path(id) {
@@ -1379,6 +1458,12 @@ function create(context) {
     available: state !== null,
     gateway: state ? state.gateway : '',
     lan: state ? state.lan : false,
+    /**
+     * 'cloud' when the launch is on the cloud route (tcp reaches the
+     * internet, not a local network; records added are cloud records),
+     * 'local' otherwise.
+     */
+    via: state ? state.via : 'local',
     network: state ? state.network.slice() : [],
     /** The id of the device record this launch was opened from, or ''. */
     device: state ? state.device : '',
@@ -1387,7 +1472,8 @@ function create(context) {
     },
     /**
      * Whether the app knows a feature of the link: 'tls', 'ble', 'serial',
-     * 'multicast', 'random' (or their requires.host names, 'link-tls' …).
+     * 'multicast', 'random', 'cloud', 'authorize' (or their requires.host
+     * names, 'link-tls' …).
      * False for everything in an app older than this list. Whether the
      * gateway of this launch has the hardware shows in info().capabilities.
      */
@@ -1399,6 +1485,7 @@ function create(context) {
     features: state ? state.features.slice() : [],
     info: gateway,
     random: random,
+    authorize: authorize,
     tcp: tcp,
     datagram: datagram,
     ble: ble,

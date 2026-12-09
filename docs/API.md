@@ -275,8 +275,9 @@ next to `oih.js`. It is the client of the host's link
 ([STANDARD.md 4.4](STANDARD.md#44-the-link)): TCP to any host of the
 gateway's network (with TLS made by the app), a UDP socket on the
 gateway and its multicast groups, its Bluetooth LE and serial ports, mDNS browsing, values
-stored with the user's account, and the devices the user added with your
-mini program. Declare the channels you use:
+stored with the user's account, the devices the user added with your
+mini program, a vendor login in the system browser and, on the cloud route,
+TCP to the internet. Declare the channels you use:
 
 ```json
 {
@@ -336,10 +337,12 @@ await link.devices.remove(lamp.id);                      // with config.device(l
 | --- | --- |
 | `available` | `false` when the context has no `link`; every call then fails with `unsupported`. |
 | `gateway`, `lan`, `network` | From the context: the gateway of the launch, whether the device is on the phone's own network, the channels allowed. |
+| `via` | `'cloud'` on the cloud route (see below), `'local'` otherwise (also in an app older than the cloud route). |
 | `has(channel)` | Whether `network` lists the channel. Using one it does not list fails with `forbidden`. |
-| `supports(feature)`, `features` | Whether the app knows a feature of the link: `'tls'`, `'ble'`, `'serial'`, `'multicast'`, `'random'`, `'datagram-port'` (or `'link-tls'` …, the `requires.host` names). Answered at once from the launch context; `false` for everything in an app older than the feature list. `features` is the list itself. |
-| `info()` | `{ gateway, lan, network, capabilities }` from the link. |
+| `supports(feature)`, `features` | Whether the app knows a feature of the link: `'tls'`, `'ble'`, `'serial'`, `'multicast'`, `'random'`, `'datagram-port'`, `'cloud'`, `'authorize'` (or `'link-tls'` …, the `requires.host` names). Answered at once from the launch context; `false` for everything in an app older than the feature list. `features` is the list itself. |
+| `info()` | `{ gateway, lan, via, network, features, capabilities }` from the link. |
 | `random(n)` | A `Uint8Array` of `n` (1–1024) bytes from the app's secure generator. Needs no channel. The Dimina containers have no `wx.getRandomValues` and their engines no Web Crypto, so `libs/crypto` seeds itself from here (`crypto.random.ready(link)`, see its README). |
+| `authorize({ url, redirect, timeout })` | A vendor login in the system browser (see below). Resolves with `{ id, listening, wait(), cancel() }`. Needs `supports('authorize')`. |
 | `tcp(host, port, { tls })` | A socket like `wx.createTCPSocket()`, connected through `CONNECT`. `onConnect` fires when the device accepted; a refusal arrives as `onError` with a `code`. Writes before that are queued. With `tls` the app makes the TLS connection and you read and write plaintext (see below). |
 | `datagram()` | `{ send(host, port, data), onMessage, onClose, close() }`. `host` is an IPv4 or IPv6 address. |
 | `datagram({ listen })` | Receives what is sent to an IPv4 multicast group, `listen: '224.0.1.187:5683'`; no `send` (see below). `requires.host: ["link-multicast"]`. |
@@ -349,7 +352,54 @@ await link.devices.remove(lamp.id);                      // with config.device(l
 | `mdns(type, { timeout })` | The services found, `timeout` in ms (500–10000, default 3000). |
 | `config` | `get(name)`, `all()`, `set(name, value)`, `remove(name)`, and `device(id)` with the same four. |
 | `device` | The `id` of the device record this launch was opened from, or `''`. |
-| `devices` | `list()`, `add({ name, room, hints })`, `get(id)` (`null` when there is no such record), `update(id, { name, room, hints })` (only the members given), `remove(id)` (also the values of `config.device(id)`). A record is `{ v, updated, id, plugin, name, gateway, room, hints }`; the host picks `id`, `plugin` and `gateway`. |
+| `devices` | `list()`, `add({ name, room, hints })`, `get(id)` (`null` when there is no such record), `update(id, { name, room, hints })` (only the members given), `remove(id)` (also the values of `config.device(id)`). A record is `{ v, updated, id, plugin, name, gateway, room, hints }`, with `via: 'cloud'` when it was added on the cloud route; the host picks `id`, `plugin`, `gateway` and `via`. Ignore members you do not know: a newer app may add some. |
+
+**Adding a device without discovery.** Declare `setup` (`["local"]`,
+`["cloud"]` or both) and the app lists the mini program under *Other device*.
+It is then opened with `oih.context.match === 'setup'`, an endpoint without an
+address and `link.device === ''`. Ask for the address (local) or the account
+(cloud), find the device through the link, and save it with
+`link.devices.add`; from then on the user opens it from the record:
+
+```js
+if (oih.context.match === 'setup') {
+  // show the form: address, or account and sign-in
+} else if (link.device) {
+  const record = await link.devices.get(link.device);
+  // reach record.hints …
+}
+```
+
+**The cloud route.** When `link.via === 'cloud'` (a `setup` launch on the
+cloud route, or a record added there) `tcp` reaches the internet, not a local
+network, and records you add get `via: 'cloud'`. Talk to the vendor's API
+with `tls: 'verify'`; addresses of the phone itself are refused with
+`forbidden`, and `datagram` and `mdns` fail with `unsupported`. A mini
+program that only works this way declares
+`requires.host: ["link-cloud", "link-tls"]` and its services in
+`permissions.internet`. Keep the account's credentials in
+`link.config.set('account', …)` and the vendor's device id in the record's
+`hints`.
+
+**Vendor login.** For an OAuth 2.0 login, register a client with the vendor
+(the user brings their own client id and secret; never ship one) with the
+redirect address `http://127.0.0.1:<port>/<path>`, and use PKCE:
+
+```js
+const login = await link.authorize({
+  url: 'https://auth.example.com/authorize?response_type=code&client_id=…&redirect_uri=…&state=…&code_challenge=…',
+  redirect: 'http://127.0.0.1:47823/callback',
+});
+// Always show a field for the address the browser ended on as well.
+const back = await login.wait();          // null: expired, cancelled, or the app could not listen
+const code = back && /[?&]code=([^&]+)/.exec(back);
+// … or, when the user pasted the address: login.cancel(), then take code from it
+```
+
+`wait()` resolves with the full address the browser came back to, query
+included. On iOS the app is suspended while the browser is in front and may
+never see it, and `listening` is `false` when the port is taken, so the paste
+field is not optional. A new `authorize` ends the previous one.
 
 **Declare, or check at run time.** A feature in `requires.host` keeps an
 older app from opening the mini program at all (it asks the user to update).

@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.zengge.magic-home",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "name": "Magic Home",
   "description": {
     "en": "Controls Magic Home (Zengge, flux_led) LED strip controllers, bulbs and sockets on the local network or behind a gateway: on and off, brightness, colour, white and colour temperature, the built-in effects. Finds them with the HF-A11ASSISTHREAD broadcast. Written after the Home Assistant integration \"flux_led\".",

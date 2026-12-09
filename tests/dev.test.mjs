@@ -11,10 +11,19 @@ import { createConnection, createServer } from 'node:net';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { compileInto, endpointFromOptions, portsFromOptions, startLink } from '../tools/dev.mjs';
+import {
+  cloudEndpoint,
+  compileInto,
+  endpointFromOptions,
+  portsFromOptions,
+  setupEndpoint,
+  startLink,
+} from '../tools/dev.mjs';
 import { buildContext, decodeContext, encodeContext, launchPath, THEMES } from '../tools/lib/context.mjs';
 import {
+  DevLink,
   encodeDatagramFrame,
+  InternetBackend,
   ipBytes,
   ipText,
   LAN_CAPABILITIES,
@@ -97,6 +106,31 @@ test('the launch context and its encoding in the entry path', () => {
   assert.match(value, /^[A-Za-z0-9_-]+$/, 'base64url without padding needs no escaping');
   assert.deepEqual(decodeContext(value), context);
   assert.equal(decodeContext(encodeContext({ name: '台灯 💡' })).name, '台灯 💡');
+});
+
+test('a launch without a device (setup) and of a cloud record has an endpoint without an address', () => {
+  const named = { ...declaration, name: { en: 'Lamp', zh: '台灯' } };
+  const local = setupEndpoint(named, 'local', 'zh-CN');
+  assert.deepEqual(local, {
+    id: 'setup:org.test.lamp',
+    name: '台灯',
+    model: null,
+    mdnsType: null,
+    origin: 'lan',
+    protocol: 'tcp',
+    host: '',
+    port: 0,
+    remoteHost: null,
+    remotePort: null,
+    txt: {},
+  });
+  assert.equal(setupEndpoint(named, 'cloud').origin, 'cloud');
+  assert.equal(setupEndpoint(named, 'cloud').name, 'Lamp');
+  assert.deepEqual(cloudEndpoint('abc', 'Plug'), { ...local, id: 'abc', name: 'Plug', origin: 'cloud' });
+
+  const context = buildContext({ declaration, endpoint: local, match: 'setup', ports: {} });
+  assert.equal(context.match, 'setup');
+  assert.deepEqual(context.ports, {});
 });
 
 test('compileInto writes <packages>/<appId>/main and keeps the last good build', async (t) => {
@@ -299,6 +333,7 @@ test('link: the launch context names the link and the declared channels in the a
     token: link.token,
     gateway: '',
     lan: true,
+    via: 'local',
     network: ['tcp', 'mdns'],
     device: '',
     features: LINK_FEATURES,
@@ -338,6 +373,7 @@ test('link: the gateway is this computer, with mdns and datagram (broadcast, mul
   assert.deepEqual(answer.json, {
     gateway: '',
     lan: true,
+    via: 'local',
     network: ['datagram', 'mdns'],
     capabilities: LAN_CAPABILITIES,
     features: LINK_FEATURES,
@@ -607,6 +643,201 @@ test('link: the device records of a mini program take at most 256 KiB, apart fro
   assert.equal(answer.status, 507);
   assert.equal(answer.json.error, 'device records of org.test.lamp would exceed 262144 bytes');
   assert.ok(added >= 60 && added <= 63, `${added} records of about 4.2 KB fit`);
+});
+
+test('link: device records keep the members a newer app wrote', async (t) => {
+  const storeFile = join(await tempDir(t), 'account.json');
+  const id = 'a'.repeat(32);
+  const written = { v: 1, updated: 5, id, plugin: 'org.test.lamp', name: 'Lamp', gateway: 'gw-1', room: '', hints: {}, via: 'relay', future: { a: 1 } };
+  await writeFile(storeFile, JSON.stringify({ v: 1, entries: { [`oih.device.${id}`]: written } }));
+  const { link } = await devLink(t, [], { storeFile });
+
+  assert.deepEqual((await call(link, 'GET', `/v1/devices/${id}`)).json.device, written);
+  const moved = (await call(link, 'PUT', `/v1/devices/${id}`, { body: { room: 'Hall' } })).json.device;
+  assert.equal(moved.room, 'Hall');
+  assert.equal(moved.via, 'relay');
+  assert.deepEqual(moved.future, { a: 1 });
+  const stored = JSON.parse(await readFile(storeFile, 'utf8')).entries[`oih.device.${id}`];
+  assert.equal(stored.via, 'relay');
+  assert.deepEqual(stored.future, { a: 1 });
+
+  const added = (await call(link, 'POST', '/v1/devices', { body: { name: 'Fan', via: 'cloud', future: 1 } })).json.device;
+  assert.equal('via' in added, false, 'a record of the local network has no via');
+  assert.equal('future' in added, false, 'members of a body other than name, room and hints are ignored');
+});
+
+test('link: the cloud route reaches the internet, never this computer, and adds cloud records', async (t) => {
+  const echo = createServer((socket) => socket.pipe(socket));
+  await new Promise((resolve) => echo.listen(0, '127.0.0.1', resolve));
+  t.after(() => echo.close());
+  const dialed = [];
+  const answers = { 'api.example.com': ['127.0.0.1', '93.184.216.34'], 'loop.example': ['::1', '0.0.0.0'] };
+  const backend = new InternetBackend({
+    lookup: async (host) => {
+      if (!answers[host]) throw new Error(`getaddrinfo ENOTFOUND ${host}`);
+      return answers[host].map((address) => ({ address }));
+    },
+    connect: (host, port) => {
+      dialed.push(`${host}:${port}`);
+      return new LanBackend().connectTcp('127.0.0.1', echo.address().port);
+    },
+  });
+  const { link } = await devLink(t, ['tcp', 'datagram', 'mdns'], { backend });
+  assert.equal(link.via, 'cloud');
+  assert.equal(link.launchContext().via, 'cloud');
+  assert.equal(link.launchContext().lan, false);
+  assert.deepEqual((await call(link, 'GET', '/v1/gateway')).json, {
+    gateway: '',
+    lan: false,
+    via: 'cloud',
+    network: ['tcp', 'datagram', 'mdns'],
+    features: LINK_FEATURES,
+    capabilities: [],
+  });
+
+  const socket = createConnection(link.port, '127.0.0.1');
+  socket.on('error', () => {});
+  t.after(() => socket.destroy());
+  await once(socket, 'connect');
+  socket.write(`CONNECT api.example.com:443 HTTP/1.1\r\nHost: api.example.com:443\r\nProxy-Authorization: Bearer ${link.token}\r\n\r\nhello`);
+  const first = await receiveUntil(socket, (bytes) => bytes.toString('latin1').endsWith('hello'));
+  assert.equal(first.toString('latin1'), 'HTTP/1.1 200 Connection Established\r\n\r\nhello');
+  assert.deepEqual(dialed, ['93.184.216.34:443'], 'the loopback answer is skipped');
+  socket.destroy();
+
+  const own = ['localhost:80', 'printer.localhost:80', '127.0.0.1:80', '127.1.2.3:80', '[::1]:80', '0.0.0.0:80', '[::]:80', '[::ffff:127.0.0.1]:80', 'loop.example:80'];
+  for (const target of own) {
+    const answer = await call(link, 'CONNECT', target);
+    assert.equal(answer.status, 403, target);
+    assert.match(answer.json.error, /does not reach this computer itself/, target);
+  }
+  assert.equal((await call(link, 'CONNECT', 'nowhere.example:80')).status, 502);
+  assert.deepEqual(dialed, ['93.184.216.34:443']);
+
+  const token = `Authorization: Bearer ${link.token}\r\n`;
+  const datagram = await exchange(link.port, `GET /v1/datagram HTTP/1.1\r\n${token}Upgrade: oih-datagram\r\nConnection: Upgrade\r\n\r\n`);
+  assert.equal(datagram.toString().split('\r\n')[0], 'HTTP/1.1 501 Not Implemented');
+  assert.equal((await call(link, 'POST', '/v1/mdns', { body: { type: '_http._tcp' } })).status, 501);
+
+  const added = (await call(link, 'POST', '/v1/devices', { body: { name: '云端插座', hints: { deviceId: 'abc' } } })).json.device;
+  assert.equal(added.gateway, '');
+  assert.equal(added.via, 'cloud');
+  const moved = (await call(link, 'PUT', `/v1/devices/${added.id}`, { body: { room: '客厅' } })).json.device;
+  assert.equal(moved.via, 'cloud');
+  assert.deepEqual((await call(link, 'GET', '/v1/devices')).json.devices, [moved]);
+});
+
+/** A port of 127.0.0.1 that nothing listens on right now. */
+async function freePort() {
+  const server = createServer();
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  await new Promise((resolve) => server.close(resolve));
+  return port;
+}
+
+async function canListen(port) {
+  const server = createServer();
+  const listening = await new Promise((resolve) => {
+    server.once('error', () => resolve(false));
+    server.listen(port, '127.0.0.1', () => resolve(true));
+  });
+  if (listening) await new Promise((resolve) => server.close(resolve));
+  return listening;
+}
+
+async function authorizeLink(t, openBrowser, authorizePollWaitMs = 200) {
+  const link = await DevLink.start({ pluginId: 'org.test.lamp', openBrowser, authorizePollWaitMs });
+  t.after(() => link.close());
+  return link;
+}
+
+test('link: authorize opens the browser and catches the redirect on a loopback port', async (t) => {
+  const opened = [];
+  const link = await authorizeLink(t, async (url) => {
+    opened.push(String(url));
+    return true;
+  });
+  const port = await freePort();
+  const url = 'https://auth.example.com/authorize?client_id=x&state=s1';
+  const started = await call(link, 'POST', '/v1/authorize', { body: { url, redirect: `http://127.0.0.1:${port}/callback` } });
+  assert.equal(started.status, 200);
+  assert.match(started.json.id, /^[0-9a-f]{32}$/);
+  assert.equal(started.json.listening, true);
+  assert.deepEqual(opened, [url]);
+  const path = `/v1/authorize/${started.json.id}`;
+  assert.deepEqual((await call(link, 'GET', path)).json, { state: 'waiting' });
+
+  assert.equal((await fetch(`http://127.0.0.1:${port}/other`)).status, 404);
+  const page = await fetch(`http://127.0.0.1:${port}/callback?code=abc&state=s1`);
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /Authorization finished/);
+  assert.deepEqual((await call(link, 'GET', path)).json, {
+    state: 'done',
+    url: `http://127.0.0.1:${port}/callback?code=abc&state=s1`,
+  });
+  assert.equal((await call(link, 'GET', path)).status, 404, 'a result is read once');
+  assert.ok(await canListen(port), 'the port is given back');
+});
+
+test('link: authorize checks the request; without a redirect port, or when replaced, cancelled or late, it expires', async (t) => {
+  const link = await authorizeLink(t, async () => true, 100);
+  const url = 'https://auth.example.com/authorize';
+  const post = (body) => call(link, 'POST', '/v1/authorize', { body });
+  const bad = [
+    null,
+    {},
+    { url: 'http://auth.example.com/' },
+    { url: 'https://auth.example.com/#top' },
+    { url: `https://auth.example.com/${'x'.repeat(4096)}` },
+    { url, redirect: 'https://127.0.0.1:8080/cb' },
+    { url, redirect: 'http://192.168.1.2:8080/cb' },
+    { url, redirect: 'http://127.0.0.1/cb' },
+    { url, redirect: 'http://127.0.0.1:80/cb' },
+    { url, redirect: 'http://127.0.0.1:8080/cb?x=1' },
+    { url, redirect: 'http://localhost:8080/cb#f' },
+    { url, timeout: 0 },
+    { url, timeout: 900_001 },
+    { url, timeout: 1.5 },
+  ];
+  for (const body of bad) assert.equal((await post(body)).status, 400, JSON.stringify(body));
+  assert.equal((await call(link, 'GET', '/v1/authorize')).status, 405);
+  assert.equal((await call(link, 'GET', '/v1/authorize/unknown')).status, 404);
+  assert.equal((await call(link, 'DELETE', '/v1/authorize/unknown')).status, 404);
+
+  const plain = (await post({ url })).json;
+  assert.equal(plain.listening, false);
+  assert.deepEqual((await call(link, 'GET', `/v1/authorize/${plain.id}`)).json, { state: 'expired' });
+
+  const busy = createServer();
+  await new Promise((resolve) => busy.listen(0, '127.0.0.1', resolve));
+  t.after(() => busy.close());
+  const taken = (await post({ url, redirect: `http://127.0.0.1:${busy.address().port}/cb` })).json;
+  assert.equal(taken.listening, false);
+  assert.deepEqual((await call(link, 'GET', `/v1/authorize/${taken.id}`)).json, { state: 'expired' });
+
+  const firstPort = await freePort();
+  const first = (await post({ url, redirect: `http://127.0.0.1:${firstPort}/cb` })).json;
+  const second = (await post({ url, redirect: `http://localhost:${await freePort()}/cb` })).json;
+  assert.equal(second.listening, true);
+  assert.deepEqual((await call(link, 'GET', `/v1/authorize/${first.id}`)).json, { state: 'expired' });
+  assert.ok(await canListen(firstPort), 'the replaced one gave its port back');
+  assert.deepEqual((await call(link, 'DELETE', `/v1/authorize/${second.id}`)).json, {});
+  assert.equal((await call(link, 'GET', `/v1/authorize/${second.id}`)).status, 404);
+
+  const late = (await post({ url, redirect: `http://127.0.0.1:${await freePort()}/cb`, timeout: 30 })).json;
+  assert.deepEqual((await call(link, 'GET', `/v1/authorize/${late.id}`)).json, { state: 'expired' });
+
+  const closingPort = await freePort();
+  const closing = await authorizeLink(t, async () => true);
+  assert.equal((await call(closing, 'POST', '/v1/authorize', { body: { url, redirect: `http://127.0.0.1:${closingPort}/cb` } })).json.listening, true);
+  await closing.close();
+  assert.ok(await canListen(closingPort), 'closing the link gives the port back');
+
+  const noBrowser = await authorizeLink(t, async () => false);
+  const refused = await call(noBrowser, 'POST', '/v1/authorize', { body: { url, redirect: `http://127.0.0.1:${closingPort}/cb` } });
+  assert.equal(refused.status, 501);
+  assert.ok(await canListen(closingPort), 'a refused one does not keep the port');
 });
 
 test('link helpers: addresses, CONNECT targets and datagram frames', () => {

@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.example.demo-entities",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "name": {
     "en": "Demo entities",
     "zh": "演示实体"

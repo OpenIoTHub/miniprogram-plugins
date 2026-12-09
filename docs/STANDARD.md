@@ -208,8 +208,9 @@ icon.png              the icon named by the declaration
 | `match.ble` | no | Discovery. Up to 32 rules on Bluetooth LE advertisements: `localName`, `serviceUuid`, `serviceDataUuid` (lower case), `manufacturerId`, `manufacturerData` (hex prefix), `connectable`. |
 | `match.serial` | no | Discovery. Up to 32 `{ "vid", "pid", "manufacturer"?, "description"? }` of USB serial adapters on the gateway; ids are four lower-case hex digits. |
 | `match.broadcast` | no | Discovery. Up to 8 `{ "port", "payload", "address"?, "replyPort"? }`: a UDP probe (hex) the host sends to `255.255.255.255` or a multicast group. `replyPort` binds the socket to that local port, for a device that answers a fixed port (Govee answers 4002). The host skips the rule when it cannot bind it. |
+| `setup` | no | The mini program can be opened without a device, to add one (4.1, match `setup`): `["local"]` when it asks for the address of a device on a local network, `["cloud"]` when it signs in to the vendor's cloud, or both. A mini program that can only be opened this way declares `requires.host: ["link-cloud"]`. |
 | `requires.txt` | no | TXT keys the endpoint must have. |
-| `requires.host` | no | Features the host must have: `link`, `link-tls`, `link-ble`, `link-serial`, `link-multicast`, `link-datagram-port` (4.4). A host that lacks one asks the user to update the app instead of opening the mini program. |
+| `requires.host` | no | Features the host must have: `link`, `link-tls`, `link-ble`, `link-serial`, `link-multicast`, `link-datagram-port`, `link-cloud`, `link-authorize` (4.4). A host that lacks one asks the user to update the app instead of opening the mini program. |
 | `permissions.ports` | no | Up to 16 other TCP ports of the same device: `[8081, 23]`. |
 | `permissions.internet` | no | Up to 16 origins on the internet: `https://api.example.com`, `wss://*.example.com`. |
 | `permissions.network` | no | Channels of the link (4.4): any of `tcp`, `datagram`, `ble`, `serial`, `mdns`. |
@@ -331,23 +332,40 @@ pages/index/index?oih=eyJhcGlMZXZlbCI6Miwi…
 | --- | --- |
 | `apiLevel` | Level of the standard the host implements. |
 | `plugin` | `{ id, version }` of the running mini program. |
-| `match` | How the endpoint was mapped to this mini program: `mdnsType`, `txt` or `manual` (the three ways of section 2), or `zeroconf`, `ssdp` or `broadcast` when one of its discovery rules (3.2) found it. |
+| `match` | How the endpoint was mapped to this mini program: `mdnsType`, `txt` or `manual` (the three ways of section 2), `zeroconf`, `ssdp` or `broadcast` when one of its discovery rules (3.2) found it, or `setup` when the user opened it without a device to add one (below). |
 | `endpoint.id` | Stable identifier of the device or service. |
 | `endpoint.name` | Display name, including a name the user gave it. |
 | `endpoint.model` | `model` of the TXT record, or `null`. |
 | `endpoint.mdnsType` | mDNS service type, or `null`. |
-| `endpoint.origin` | `lan` (found on the local network), `tunnel` (behind a gateway), `cloud` (a device of the account, reached through the cloud MQTT server). |
+| `endpoint.origin` | `lan` (found on the local network), `tunnel` (behind a gateway), `cloud` (a device of the account reached through the cloud MQTT server, a cloud device record, or a `setup` launch on the cloud route). |
 | `endpoint.protocol` | `tcp` or `udp`: the transport protocol of the port. |
 | `endpoint.host`, `endpoint.port` | The address the mini program connects to. For `tunnel` this is a port of the app on `127.0.0.1` that leads to the device. |
 | `endpoint.remoteHost`, `endpoint.remotePort` | For `tunnel`: the address of the device in the gateway's network. Otherwise `null`. |
 | `endpoint.txt` | The TXT record. For an mDNS service it also holds the instance name as `instance`, unless the TXT record has a key of that name. For an endpoint found by a discovery rule it holds the `ha.*` members below. For `cloud` it holds what the app itself uses to reach the device through the MQTT server, including the device's credentials there. |
 | `ports` | For every port of `permissions.ports` the host could make reachable: `{ "<device port>": { host, port } }`, the address to connect to. |
 | `permissions` | `{ ports, internet }` as declared. |
-| `link` | Present when the host runs a link for this launch (4.4): `{ url, token, gateway, lan, network, device }`. `network` is the channels allowed; `device` is the `id` of the device record the launch was opened from, or `""`. |
+| `link` | Present when the host runs a link for this launch (4.4): `{ url, token, gateway, lan, via, network, device, features }`. `via` is `local` or `cloud` (the cloud route of 4.4; absent in an older host, which is always local); `network` is the channels allowed; `device` is the `id` of the device record the launch was opened from, or `""`; `features` the host features of the link. |
 | `app` | `{ name, version, platform, locale }`. `platform` is `android`, `ios`, `macos`, `windows`, `linux`, or `dev` in the development tools. |
 | `theme` | `dark` and the colours of the app as `#rrggbb`: `primary`, `onPrimary`, `primaryContainer`, `onPrimaryContainer`, `secondaryContainer`, `onSecondaryContainer`, `background`, `surface`, `surfaceVariant`, `onSurface`, `onSurfaceVariant`, `outline`, `error`, `onError`. |
 
 A host may add members; a mini program must ignore members it does not know.
+
+**Launches without a device.** A mini program that declares `setup` (3.2) is
+listed under *Other device* of the host's device list. The user picks it and
+a route among those it declares: `local` on the phone's network or through
+one of the account's gateways, or `cloud`. The launch then has:
+
+- `match`: `setup`;
+- `endpoint`: `id` `setup:<mini program id>`, `name` the mini program's name,
+  `host` `""`, `port` 0, `txt` `{}`, `model` and `mdnsType` `null`, and
+  `origin` `lan` (the phone's network), `tunnel` (`runId` the chosen gateway,
+  `remoteHost` and `remotePort` `null`) or `cloud`;
+- `ports`: `{}`;
+- `link` as usual, with `device` `""` and `via` the route.
+
+The mini program asks for an address or signs in, finds the device through
+the link, and saves it as a device record (4.4); from then on the user opens
+it from the record. A host older than `setup` has no such entry.
 
 **Discovered endpoints.** An endpoint that a discovery rule found carries what
 the device answered in `endpoint.txt`, under keys that start with `ha.` and are
@@ -479,15 +497,18 @@ answers 204 with CORS headers.
 | `GET /v1/datagram?listen=<group>:<port>` with `Upgrade: oih-datagram` | `datagram` | `101` with `OIH-Datagram-Listen: <group>:<port>`, then the same frames from the host to the mini program only: what is sent to that IPv4 multicast group (224.0.0.0/4) and port (for example Shelly CoIoT on `224.0.1.187:5683`). Frames from the mini program are read and dropped. Through a gateway (its `ListenMulticastUDP`) the source is not known and is `0.0.0.0` port `0`; on the phone's own network it is the sender. |
 | `GET /v1/datagram?port=<1..65535>` with `Upgrade: oih-datagram` | `datagram` | `101` with `OIH-Datagram-Port: <port>`, then frames both ways on a socket bound to that local port (PROTOCOL `datagram` `bind`). `409` when the port is taken. `listen` and `port` together are `400`. An older app ignores `port` and omits the header; the SDK then fails with `unsupported` and closes. |
 | `POST /v1/mdns`, `{ "type", "timeout" }` | `mdns` | `{ "services": [{ name, type, domain, hostname, port, text, ttl, addripv4, addripv6 }] }`. `timeout` in ms, 500 to 10000. |
-| `GET /v1/gateway` | always | `{ gateway, lan, network, capabilities }`: the gateway's capability list (with parameters such as `datagram.broadcast`). |
+| `GET /v1/gateway` | always | `{ gateway, lan, via, network, features, capabilities }`: the gateway's capability list (with parameters such as `datagram.broadcast`). |
 | `GET /v1/config` | always | `{ "values": { name: value } }` |
 | `GET`, `PUT`, `DELETE /v1/config/<name>` | always | `{ "value" }`; `PUT` takes `{ "value" }` and answers 204. |
 | `GET /v1/devices` | always | `{ "devices": [record…] }`: the device records of this mini program. |
-| `POST /v1/devices`, `{ "name", "room"?, "hints"? }` | always | `{ "device": record }`. The host picks the `id` (128 random bits in hex), sets `plugin` to this mini program and `gateway` to the gateway of this launch (`""` on the phone's own network). |
+| `POST /v1/devices`, `{ "name", "room"?, "hints"? }` | always | `{ "device": record }`. The host picks the `id` (128 random bits in hex), sets `plugin` to this mini program and `gateway` to the gateway of this launch (`""` on the phone's own network); on the cloud route `gateway` is `""` and `via` is `cloud`. Other members of the body are ignored. |
 | `GET /v1/devices/<id>` | always | `{ "device": record }`; 404 when there is none or it belongs to another mini program. |
 | `PUT /v1/devices/<id>`, `{ "name"?, "room"?, "hints"? }` | always | `{ "device": record }`; only the members given are replaced. |
 | `DELETE /v1/devices/<id>` | always | `{}`; the values of `?device=<id>` of this mini program go with it. |
 | `GET /v1/random?n=<1..1024>` | always | `n` bytes (default 32) from the host's cryptographically secure generator, `application/octet-stream`. For containers without `wx.getRandomValues`. |
+| `POST /v1/authorize`, `{ "url", "redirect"?, "timeout"? }` | always | `{ "id", "listening" }`: a vendor login in the system browser (below). |
+| `GET /v1/authorize/<id>` | always | Waits up to 20 seconds: `{ "state": "waiting" }`, `{ "state": "done", "url" }` or `{ "state": "expired" }`. |
+| `DELETE /v1/authorize/<id>` | always | `{}`; stops waiting. |
 | `GET /v1/ble` with `Upgrade: oih-ble` | `ble` | `101`, then the frames of the gateway protocol's `ble` service both ways, passed through unchanged: `[u32 N][N bytes of a UTF-8 JSON object]`, big-endian, `N` from 1 to 65536 (scan, GATT connections, reads, writes, notifications). On the phone's own network the host serves the same frames from the phone's Bluetooth, only where it can give real addresses (Android). |
 | `GET /v1/serial` | `serial` | `{ "ports": [{ name, description, manufacturer, serialNumber, vid, pid }] }`: the gateway's serial ports; `501` when the gateway cannot list them. |
 | `GET /v1/serial?name=<port>&…` with `Upgrade: oih-serial` | `serial` | `101`, then the bytes of the opened port both ways. Parameters: `name`; `baudRate` (115200), `dataBits` (8, 5 to 8), `stopBits` (1 or 2), `parity` (`none`, `odd`, `even`), `rtscts`, `interCharacterTimeout` (ms, 0 to 25500), `minimumReadSize` (1, 0 to 255), and for RS-485 `rs485`, `rs485RtsHighDuringSend`, `rs485RtsHighAfterSend`, `rs485RxDuringTx`, `rs485DelayRtsBeforeSend`, `rs485DelayRtsAfterSend` (ms, 0 to 10000); flags are `true`, `false`, `1` or `0`. `502` when the gateway could not open the port. |
@@ -521,7 +542,8 @@ A value is at most 32 KiB, all values of a mini program at most 256 KiB.
 A **device record** is a device the user added with this mini program. The
 app lists the records with the user's other devices, on every phone of the
 account, and opening one opens this mini program with `link.device` set to
-its `id`, through the record's `gateway`:
+its `id`, through the record's `gateway`, or on the cloud route when its
+`via` is `cloud`:
 
 ```json
 {
@@ -535,6 +557,11 @@ its `id`, through the record's `gateway`:
 - `name` is 1 to 64 characters; spaces around it are dropped. `room` is free
   text, `""` for none. The user may rename a record or move it to another
   room in the app.
+- `via` is `cloud` for a device reached through the internet (added on the
+  cloud route); such a record has `gateway` `""` and is never matched with
+  discovered devices. Other records have no `via`. A host keeps the members
+  of a record it does not know (written by a newer host) when it changes the
+  record, and a mini program ignores them.
 - `hints` only find the device again, at most 4 KiB as JSON. The app shows a
   record as found when its hints match a device discovered right now:
   `mdnsType` and `instance`, or `host` and `port` (an address in the network
@@ -545,11 +572,60 @@ its `id`, through the record's `gateway`:
 - Credentials do not belong in a record. Keep them with
   `/v1/config/<name>?device=<id>`, which only this mini program reads; they
   are removed with the record, also when the user removes it in the app.
+  Credentials of a cloud account shared by several records (an API key, a
+  user name and password, OAuth client and tokens) go in
+  `/v1/config/account` (`account.<label>` for more than one account); the
+  records' `hints` then name the account and the vendor's device id, never a
+  secret.
 - The records of a mini program take at most 256 KiB, counted apart from its
   values.
 
+**The cloud route.** A launch whose `via` is `cloud` (a `setup` launch on
+that route, or a record with `via` `cloud`) reaches the internet instead of
+a local network: `CONNECT` goes from the phone to the address on the
+internet, with the same TLS headers (cloud services are always
+`OIH-TLS: verify`). The host refuses with 403 an address of the phone itself:
+`localhost` and names under `.localhost`, loopback (`127.0.0.0/8`, `::1`,
+also IPv4-mapped) and unspecified addresses, and a name that resolves only
+to those. `datagram`, `mdns`, `ble` and `serial` answer 501. `gateway` is
+`""` and `lan` is `false`. Which channels a mini program may use is still
+`permissions.network`; it declares the services it talks to in
+`permissions.internet`. A cloud mini program declares
+`requires.host: ["link-cloud", "link-tls"]`.
+
+**Vendor login (`/v1/authorize`).** For an OAuth 2.0 login the mini program
+needs a browser and an address the vendor sends the browser back to. It
+follows RFC 8252 (OAuth for native apps): the host opens `url` in the system
+browser and, when `redirect` is given, listens on that loopback address for
+the browser to come back.
+
+- `url` is https, at most 4096 characters, without a fragment. `redirect` is
+  `http://127.0.0.1:<port>/<path>` or `http://localhost:<port>/<path>` with
+  a port from 1024 to 65535 and no query or fragment. `timeout` is in
+  milliseconds, 1 to 900000, default 300000. Anything else is 400.
+- The host listens first and then opens the browser. `listening` is `false`
+  when there is no `redirect` or the port is taken; the login then ends as
+  `expired`. 501 when the host cannot open a browser.
+- When the browser comes to the redirect path, the host answers with a fixed
+  page ("authorization finished, return to the app") and the result is
+  `done` with `url`, the full address the browser came to, query included.
+  Other paths (such as `/favicon.ico`) are 404.
+- One login per launch at a time: a new `POST` makes the earlier one
+  `expired`. A `done` or `expired` result is given once; then the `id` is 404.
+- **Always offer to paste.** iOS suspends the app soon after the browser
+  comes to the front, so the host may never see the redirect, and some
+  vendors only accept a redirect address of their own. While it waits, the
+  mini program shows a field where the user pastes the address the browser
+  ended on; it takes the `code` from that itself and sends `DELETE`.
+- The user brings the OAuth client (client id and secret registered with
+  the vendor), as with Home Assistant's application credentials; mini
+  programs and this repository contain no vendor secrets. Use PKCE (S256).
+- The host does not ask the user first: it only opens the browser, whose
+  address bar shows the vendor's page.
+
 Errors are `{ "error": "…" }` with the status: 400 bad request, 401 wrong
-token, 403 channel not declared in `permissions.network`, 404 no such
+token, 403 channel not declared in `permissions.network` (or an address of
+the phone itself on the cloud route), 404 no such
 resource, 413 too large (a value over 32 KiB, a device name over 64
 characters, hints over 4 KiB), 426 upgrade missing, 501 not available for
 this launch (no gateway, a gateway without the capability, `serial` on
@@ -571,10 +647,11 @@ arrive together may reach the mini program as one.
 **Host features.** Features for `requires.host`: `link` (this link),
 `link-tls` (TLS on `CONNECT`), `link-ble` and `link-serial` (the `ble` and
 `serial` channels), `link-multicast` (`listen`), `link-datagram-port` (`/v1/datagram?port=`), `link-random`
-(`/v1/random`). The host lists the ones it has, without `link`, in
+(`/v1/random`), `link-cloud` (`via`, `setup` launches and the cloud route),
+`link-authorize` (`/v1/authorize`). The host lists the ones it has, without `link`, in
 `features` of the context's `link` and of the `/v1/gateway` answer:
-`"features": ["link-ble", "link-datagram-port", "link-multicast", "link-random", "link-serial",
-"link-tls"]`. A feature says that the app knows the request; whether the
+`"features": ["link-authorize", "link-ble", "link-cloud", "link-datagram-port", "link-multicast",
+"link-random", "link-serial", "link-tls"]`. A feature says that the app knows the request; whether the
 gateway of this launch has the hardware shows in `capabilities` (and in a
 `501`). An older app that has the link has no `features`; it answers `ble`
 and `serial` with 501, ignores `OIH-TLS`, so the connection would carry the
@@ -677,7 +754,13 @@ What a mini program gets from the app:
   because hubs and protocols with discovery need it. The user sees this
   before installing;
 - its own values in the account's configuration (4.4) and the device records
-  it added, and no one else's.
+  it added, and no one else's;
+- on the cloud route, TCP to addresses on the internet, never to the phone
+  itself (4.4);
+- with `/v1/authorize`, the system browser opened at an https address, and
+  the address the browser comes back to on the loopback port it named. The
+  browser keeps its cookies and passwords; the mini program sees only that
+  address.
 
 What it never gets from the app: the account, the tokens, the other devices
 of the account, other mini programs or their storage (Dimina keeps storage

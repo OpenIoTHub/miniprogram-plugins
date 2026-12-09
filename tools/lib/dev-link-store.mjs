@@ -86,20 +86,26 @@ export function newDeviceId() {
 }
 
 /** The record stored under `key` as the link answers it, or null when it is not one (the app skips those). */
+/**
+ * The record stored under `key`, or null. Members this version does not know
+ * (written by a newer app) are kept; `via` is there only when not empty.
+ */
 function recordOf(key, value) {
   if (!isObject(value)) return null;
-  const { id, plugin, name } = value;
+  const { v, updated, id, plugin, name, gateway, room, hints, via, ...extra } = value;
   if (typeof id !== 'string' || typeof plugin !== 'string' || typeof name !== 'string') return null;
   if (!isDeviceId(id) || key !== `${DEVICE_PREFIX}${id}`) return null;
   return {
+    ...extra,
     v: 1,
-    updated: Number.isInteger(value.updated) ? value.updated : 0,
+    updated: Number.isInteger(updated) ? updated : 0,
     id,
     plugin,
     name,
-    gateway: typeof value.gateway === 'string' ? value.gateway : '',
-    room: typeof value.room === 'string' ? value.room : '',
-    hints: isObject(value.hints) ? value.hints : {},
+    gateway: typeof gateway === 'string' ? gateway : '',
+    room: typeof room === 'string' ? room : '',
+    hints: isObject(hints) ? hints : {},
+    ...(typeof via === 'string' && via !== '' ? { via } : {}),
   };
 }
 
@@ -285,8 +291,9 @@ export class DevAccountStore {
    */
   #put(entries, record) {
     const key = `${DEVICE_PREFIX}${record.id}`;
-    const { updated, id, plugin, name, gateway, room, hints } = record;
-    let total = bytesOf(key) + bytesOf(JSON.stringify({ v: 1, updated, id, plugin, name, gateway, room, hints }));
+    const { v, updated, ...members } = record;
+    const { plugin } = members;
+    let total = bytesOf(key) + bytesOf(JSON.stringify({ v: 1, updated, ...members }));
     for (const [other, value] of Object.entries(entries)) {
       if (other === key || !other.startsWith(DEVICE_PREFIX) || !isObject(value) || value.plugin !== plugin) continue;
       total += bytesOf(other) + bytesOf(JSON.stringify(value));
@@ -294,7 +301,7 @@ export class DevAccountStore {
     if (total > MAX_PLUGIN_BYTES) {
       throw new LinkError(507, `device records of ${plugin} would exceed ${MAX_PLUGIN_BYTES} bytes`);
     }
-    const stored = this.#stamp(entries, key, { id, plugin, name, gateway, room, hints });
+    const stored = this.#stamp(entries, key, members);
     if (bytesOf(JSON.stringify(stored)) > MAX_VALUE_BYTES) {
       throw new LinkError(413, `config value is larger than ${MAX_VALUE_BYTES} bytes`);
     }
@@ -310,8 +317,11 @@ export class DevAccountStore {
     });
   }
 
-  /** Adds a record for `pluginId` reached through `gateway` ('' on the local network). */
-  devicesAdd(pluginId, gateway, body) {
+  /**
+   * Adds a record for `pluginId` reached through `gateway` ('' on the local
+   * network), or through the internet when `cloud` (gateway '', via "cloud").
+   */
+  devicesAdd(pluginId, gateway, body, { cloud = false } = {}) {
     const fields = deviceFields(body, true);
     pluginRoot(pluginId);
     return this.#serial((entries) => {
@@ -322,9 +332,10 @@ export class DevAccountStore {
         id,
         plugin: pluginId,
         name: deviceName(fields.name),
-        gateway,
+        gateway: cloud ? '' : gateway,
         room: (fields.room ?? '').trim(),
         hints: deviceHints(fields.hints ?? {}),
+        ...(cloud ? { via: 'cloud' } : {}),
       };
       return { write: true, value: this.#put(entries, record) };
     });

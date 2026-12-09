@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "org.bluetooth.sensors",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "name": { "en": "Bluetooth sensors", "zh": "蓝牙传感器" },
   "description": {
     "en": "Shows BTHome, Xiaomi MiBeacon, SwitchBot Meter and Curtain, Govee and Inkbird sensors heard by the gateway or the phone. An encrypted BTHome or Xiaomi sensor needs its 16-byte key. A SwitchBot Bot can be pressed. A 4-character password is sent as 0x57 0x11 and the CRC-32. Flower Care is read over GATT after writing the realtime mode. Written after the Home Assistant integrations bthome, xiaomi_ble, switchbot, govee_ble and inkbird.",

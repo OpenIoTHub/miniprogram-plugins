@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.tp-link.kasa-tapo",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "name": "TP-Link Kasa and Tapo",
   "description": {
     "en": "Controls TP-Link Kasa and Tapo plugs, power strips, wall switches, dimmers, bulbs and light strips on the local network or behind a gateway: on and off, brightness, colour and colour temperature, power and energy readings, signal strength. Speaks the legacy Kasa protocol and the KLAP and AES transports of newer firmware; devices that need it ask for the TP-Link account once. Written after the Home Assistant integration \"tplink\".",

@@ -6,9 +6,15 @@
 //
 //   npm run dev -- <directory> --device <host:port> [options]
 //   npm run dev -- <directory> --demo [options]
+//   npm run dev -- <directory> --setup local|cloud [options]
+//   npm run dev -- <directory> --cloud --link-device <id> [options]
 //
 //   --device <host:port>   the device to open the mini program for
 //   --demo                 start the simulated device of this repository and use it
+//   --setup local|cloud    open it without a device, as "Other device" of the app
+//                          does (STANDARD.md 4.1, match "setup"); cloud is the
+//                          cloud route: the link reaches the internet only
+//   --cloud                open the cloud device record of --link-device
 //   --name <text>          display name of the endpoint
 //   --model <text>         `model` of its TXT record
 //   --mdns-type <type>     its mDNS service type, such as _http._tcp
@@ -42,7 +48,7 @@ import { parseArgs } from 'node:util';
 import { runDmcc } from './lib/compile.mjs';
 import { buildContext, launchPath } from './lib/context.mjs';
 import { DEMO_CONSOLE_PORT, DemoDevice } from './lib/demo-device.mjs';
-import { DevLink } from './lib/dev-link.mjs';
+import { DevLink, InternetBackend } from './lib/dev-link.mjs';
 import { DevAccountStore, isDeviceId } from './lib/dev-link-store.mjs';
 import { DiminaDesktop, RUNTIME_VARIABLE } from './lib/dimina-desktop.mjs';
 import { readPlugin } from './lib/plugins.mjs';
@@ -93,6 +99,35 @@ export function endpointFromOptions({ device, name, model, mdnsType, txt = [], p
       remotePort: null,
       txt: record,
     },
+  };
+}
+
+/**
+ * `endpoint` of a launch without a device (match "setup"): no address, origin
+ * `lan` for the route "local" and `cloud` for "cloud".
+ */
+export function setupEndpoint(declaration, route, locale = 'en') {
+  return addressless(`setup:${declaration.id}`, localize(declaration.name, locale), route === 'cloud' ? 'cloud' : 'lan');
+}
+
+/** `endpoint` of a cloud device record, as the app opens it from the list of devices. */
+export function cloudEndpoint(id, name = id) {
+  return addressless(id, name, 'cloud');
+}
+
+function addressless(id, name, origin) {
+  return {
+    id,
+    name,
+    model: null,
+    mdnsType: null,
+    origin,
+    protocol: 'tcp',
+    host: '',
+    port: 0,
+    remoteHost: null,
+    remotePort: null,
+    txt: {},
   };
 }
 
@@ -168,6 +203,8 @@ async function main() {
     options: {
       device: { type: 'string' },
       demo: { type: 'boolean', default: false },
+      setup: { type: 'string' },
+      cloud: { type: 'boolean', default: false },
       name: { type: 'string' },
       model: { type: 'string' },
       'mdns-type': { type: 'string' },
@@ -186,17 +223,28 @@ async function main() {
     },
     allowPositionals: true,
   });
-  if (positionals.length !== 1 || (!values.device && !values.demo)) {
+  const ways = [values.device !== undefined, values.demo, values.setup !== undefined, values.cloud];
+  if (positionals.length !== 1 || ways.filter(Boolean).length !== 1) {
     console.error('usage: npm run dev -- <directory> --device <host:port> [options]');
     console.error('       npm run dev -- <directory> --demo [options]');
+    console.error('       npm run dev -- <directory> --setup local|cloud [options]');
+    console.error('       npm run dev -- <directory> --cloud --link-device <id> [options]');
     process.exit(2);
   }
   if (values.match && !['mdnsType', 'txt', 'manual'].includes(values.match)) {
     fail(['--match must be mdnsType, txt or manual'], 2);
   }
+  if (values.setup !== undefined && !['local', 'cloud'].includes(values.setup)) {
+    fail(['--setup must be local or cloud'], 2);
+  }
   if (values['link-device'] !== undefined && !isDeviceId(values['link-device'])) {
     fail(['--link-device must be 1 to 64 letters, digits, "_" or "-"'], 2);
   }
+  if (values.cloud && values['link-device'] === undefined) fail(['--cloud needs --link-device <id>'], 2);
+  if ((values.setup !== undefined || values.cloud) && values['no-link']) {
+    fail(['--setup and --cloud need the link'], 2);
+  }
+  const cloudRoute = values.setup === 'cloud' || values.cloud;
   const runtimePath = values['no-runtime'] ? null : (values.runtime ?? process.env[RUNTIME_VARIABLE]);
   if (!values['no-runtime'] && !runtimePath) {
     fail([`name the Dimina Desktop executable with --runtime or ${RUNTIME_VARIABLE}, or use --no-runtime`], 2);
@@ -231,23 +279,34 @@ async function main() {
     }
     console.log(`Simulated device: HTTP ${demo.port}, TCP and UDP ${demo.consolePort}`);
   }
-  const { endpoint, problems } = endpointFromOptions(options);
-  if (problems) fail(problems, 2);
-  const mapped = portsFromOptions(declaration, endpoint, portOptions);
-  if (mapped.problems) fail(mapped.problems, 2);
+  let endpoint;
+  let ports = {};
+  if (values.setup !== undefined) {
+    endpoint = setupEndpoint(declaration, values.setup, values.locale);
+  } else if (values.cloud) {
+    endpoint = cloudEndpoint(values['link-device'], values.name);
+  } else {
+    const built = endpointFromOptions(options);
+    if (built.problems) fail(built.problems, 2);
+    endpoint = built.endpoint;
+    const mapped = portsFromOptions(declaration, endpoint, portOptions);
+    if (mapped.problems) fail(mapped.problems, 2);
+    ports = mapped.ports;
+  }
 
   let link = null;
   if (!values['no-link']) {
     link = await startLink(declaration, {
       storeFile: values['link-store'] ? resolve(values['link-store']) : LINK_STORE,
+      backend: cloudRoute ? new InternetBackend() : undefined,
       onRequest: values['link-log'] ? (line) => console.error(`link: ${line}`) : undefined,
     });
   }
   const context = buildContext({
     declaration,
     endpoint,
-    match: values.match ?? matchOf(declaration, endpoint),
-    ports: mapped.ports,
+    match: values.setup !== undefined ? 'setup' : (values.match ?? matchOf(declaration, endpoint)),
+    ports,
     link: link?.launchContext({ device: values['link-device'] ?? '' }),
     locale: values.locale,
     dark: values.dark,
@@ -277,10 +336,15 @@ async function main() {
     return true;
   };
 
-  console.log(`${declaration.id} ${declaration.version} (${appId}) for ${endpoint.host}:${endpoint.port}`);
+  const opened = values.setup !== undefined
+    ? `without a device (setup, ${values.setup})`
+    : values.cloud
+      ? `the cloud device ${endpoint.id}`
+      : `${endpoint.host}:${endpoint.port}`;
+  console.log(`${declaration.id} ${declaration.version} (${appId}) for ${opened}`);
   if (link) {
     const channels = link.network.length > 0 ? link.network.join(', ') : 'none declared';
-    console.log(`Link: ${link.url} (token ${link.token}), channels: ${channels}`);
+    console.log(`Link: ${link.url} (token ${link.token}, via ${link.via}), channels: ${channels}`);
     console.log(`  config values and device records in ${values['link-store'] ?? LINK_STORE}`);
   }
   if (!(await rebuild()) && !runtimePath) process.exit(1);

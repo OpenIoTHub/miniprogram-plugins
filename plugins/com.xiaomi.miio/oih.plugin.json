@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.xiaomi.miio",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "name": {
     "en": "Xiaomi Home (miIO)",
     "zh": "米家（miIO）"

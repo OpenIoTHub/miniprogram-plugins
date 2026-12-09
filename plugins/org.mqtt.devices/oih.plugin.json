@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "org.mqtt.devices",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "name": "MQTT devices",
   "description": {
     "en": "Connects to your MQTT broker (Mosquitto, EMQX, the Home Assistant add-on…) over TCP, TLS or WebSocket and controls the devices that announce themselves there: Home Assistant MQTT discovery (Zigbee2MQTT, ESPHome, Tasmota, Shelly, OpenMQTTGateway and others) and Tasmota's own discovery. Switches, lights, sensors, covers, fans, thermostats, locks, buttons, selects, numbers and valves, with live updates. Written after the Home Assistant integrations \"mqtt\" and \"tasmota\".",

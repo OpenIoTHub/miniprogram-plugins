@@ -16,20 +16,27 @@
 //   GET|POST /v1/devices, GET|PUT|DELETE /v1/devices/<id>
 //                                            always    device records of the mini program
 //   GET /v1/random?n=<1..1024>               always    n bytes from crypto.randomBytes
+//   POST /v1/authorize, GET|DELETE /v1/authorize/<id>
+//                                            always    a login in this computer's browser
+//                                                      (dev-link-authorize.mjs)
 //   GET /v1/ble, GET /v1/serial              ble, serial  501: this computer's Bluetooth and
 //                                                      serial ports are not handed out
 //
+// With an InternetBackend the launch is on the cloud route (`via` is
+// "cloud"): TCP to the internet only, records of /v1/devices are cloud ones.
 // A connection carries one request; after CONNECT and the datagram upgrade it
 // is the channel.
 
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { createSocket } from 'node:dgram';
-import { connect, createServer, isIPv4, isIPv6 } from 'node:net';
+import { lookup } from 'node:dns/promises';
+import { connect, createServer, isIP, isIPv4, isIPv6 } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { connect as tlsConnect } from 'node:tls';
 
 import { Bonjour } from 'bonjour-service';
 
+import { DevAuthorizations, MAX_POLL_WAIT_MS, openSystemBrowser, parseAuthorize } from './dev-link-authorize.mjs';
 import { isDeviceId, LinkError } from './dev-link-store.mjs';
 
 export { LinkError };
@@ -40,7 +47,9 @@ export { LinkError };
  * The same as the app's: ble and serial are known here but answer 501.
  */
 export const LINK_FEATURES = [
+  'link-authorize',
   'link-ble',
+  'link-cloud',
   'link-datagram-port',
   'link-multicast',
   'link-random',
@@ -459,6 +468,63 @@ export function browseMdns(type, timeoutMs) {
 }
 
 /** The primitives of this computer's network (the app's LanLinkBackend). */
+/**
+ * The cloud route (STANDARD.md 4.4): TCP from this computer to addresses on
+ * the internet, never to this computer itself; no datagrams and no mDNS.
+ */
+export class InternetBackend {
+  gateway = '';
+  lan = false;
+  cloud = true;
+  #lookup;
+  #connect;
+
+  /** `lookup(host)` → [{ address }] and `connect(host, port)` replace the real ones, for tests. */
+  constructor({ lookup: resolve = (host) => lookup(host, { all: true }), connect: dial } = {}) {
+    this.#lookup = resolve;
+    this.#connect = dial ?? ((host, port) => new LanBackend().connectTcp(host, port));
+  }
+
+  async capabilities() {
+    return [];
+  }
+
+  /** Connects to the first resolved address that is not loopback or unspecified; 403 otherwise. */
+  async connectTcp(host, port) {
+    const name = String(host).toLowerCase();
+    if (name === 'localhost' || name.endsWith('.localhost')) {
+      throw new LinkError(403, 'the cloud route does not reach this computer itself');
+    }
+    const addresses = isIP(host) ? [host] : (await this.#lookup(host)).map((entry) => entry.address);
+    for (const address of addresses) {
+      const bytes = ipBytes(address);
+      if (!bytes || isOwnAddress(bytes)) continue;
+      return this.#connect(address, port);
+    }
+    throw new LinkError(
+      403,
+      addresses.length === 0
+        ? `cannot resolve ${host}`
+        : `the cloud route does not reach this computer itself (${host})`,
+    );
+  }
+
+  openDatagram() {
+    throw new LinkUnavailableError('datagram');
+  }
+
+  browseMdns() {
+    throw new LinkUnavailableError('mdns');
+  }
+}
+
+/** Loopback (127/8, ::1) or unspecified (0.0.0.0, ::). */
+function isOwnAddress(bytes) {
+  if (bytes.length === 4) return bytes[0] === 127 || bytes.every((byte) => byte === 0);
+  const zeros = bytes.subarray(0, 15).every((byte) => byte === 0);
+  return zeros && (bytes[15] === 1 || bytes[15] === 0);
+}
+
 export class LanBackend {
   gateway = '';
   lan = true;
@@ -771,6 +837,7 @@ export class DevLink {
   #backend;
   #store;
   #onRequest;
+  #authorizations;
   #open = new Set();
   #closed = false;
 
@@ -781,7 +848,7 @@ export class DevLink {
   /** The channels it declared in permissions.network, in the order of [LINK_CHANNELS]. */
   network;
 
-  constructor({ server, token, pluginId, network, backend, store, onRequest }) {
+  constructor({ server, token, pluginId, network, backend, store, onRequest, authorizations }) {
     this.#server = server;
     this.token = token;
     this.pluginId = pluginId;
@@ -789,15 +856,27 @@ export class DevLink {
     this.#backend = backend;
     this.#store = store;
     this.#onRequest = onRequest;
+    this.#authorizations = authorizations;
   }
 
   /**
    * Starts the link on 127.0.0.1 for the mini program `pluginId`. `network`
    * is its permissions.network; `store` a DevAccountStore; `backend` the
-   * primitives (this computer's network by default). `onRequest(line)`
-   * receives one line per request and its status.
+   * primitives (this computer's network by default, an InternetBackend for
+   * the cloud route). `onRequest(line)` receives one line per request and its
+   * status. `openBrowser(url)` opens /v1/authorize logins (this computer's
+   * browser by default) and `authorizePollWaitMs` is how long a GET of one
+   * waits for its result.
    */
-  static async start({ pluginId, network = [], store, backend = new LanBackend(), onRequest } = {}) {
+  static async start({
+    pluginId,
+    network = [],
+    store,
+    backend = new LanBackend(),
+    onRequest,
+    openBrowser = openSystemBrowser,
+    authorizePollWaitMs = MAX_POLL_WAIT_MS,
+  } = {}) {
     const server = createServer();
     const link = new DevLink({
       server,
@@ -807,6 +886,7 @@ export class DevLink {
       backend,
       store,
       onRequest,
+      authorizations: new DevAuthorizations(openBrowser, { pollWaitMs: authorizePollWaitMs }),
     });
     server.on('connection', (socket) => link.#accept(socket));
     await new Promise((resolve, reject) => {
@@ -827,6 +907,11 @@ export class DevLink {
     return `http://127.0.0.1:${this.port}`;
   }
 
+  /** "cloud" on the cloud route (an InternetBackend), "local" otherwise. */
+  get via() {
+    return this.#backend.cloud === true ? 'cloud' : 'local';
+  }
+
   /** `link` of the launch context. `device` is the record the mini program was opened from, or ''. */
   launchContext({ device = '' } = {}) {
     return {
@@ -834,6 +919,7 @@ export class DevLink {
       token: this.token,
       gateway: this.#backend.gateway,
       lan: this.#backend.lan,
+      via: this.via,
       network: [...this.network],
       device,
       features: [...LINK_FEATURES],
@@ -844,6 +930,7 @@ export class DevLink {
   async close() {
     if (this.#closed) return;
     this.#closed = true;
+    this.#authorizations.close();
     const stopped = new Promise((resolve) => this.#server.close(() => resolve()));
     for (const item of this.#open) {
       if (typeof item.destroy === 'function') item.destroy();
@@ -924,6 +1011,7 @@ export class DevLink {
         await reply(200, {
           gateway: this.#backend.gateway,
           lan: this.#backend.lan,
+          via: this.via,
           network: [...this.network],
           features: [...LINK_FEATURES],
           capabilities: await this.#backend.capabilities(),
@@ -932,6 +1020,8 @@ export class DevLink {
         await this.#config(incoming, request, url, segments, reply);
       } else if (path === '/v1/devices' || path.startsWith('/v1/devices/')) {
         await this.#devices(incoming, request, segments, reply);
+      } else if (path === '/v1/authorize' || path.startsWith('/v1/authorize/')) {
+        await this.#authorize(incoming, request, segments, reply);
       } else if (path === '/v1/random') {
         this.#method(request, ['GET']);
         const text = url.searchParams.get('n');
@@ -1005,7 +1095,7 @@ export class DevLink {
     try {
       remote = await this.#backend.connectTcp(target.host, target.port);
     } catch (error) {
-      if (error instanceof LinkUnavailableError) throw error;
+      if (error instanceof LinkUnavailableError || error instanceof LinkError) throw error;
       throw new LinkError(502, `cannot reach ${request.target}: ${error?.message ?? error}`);
     }
     remote.on('error', () => {});
@@ -1158,7 +1248,10 @@ export class DevLink {
         await reply(200, { devices: await store.devicesList(this.pluginId) });
       } else {
         const body = await this.#jsonBody(incoming, request);
-        await reply(200, { device: await store.devicesAdd(this.pluginId, this.#backend.gateway, body) });
+        const device = await store.devicesAdd(this.pluginId, this.#backend.gateway, body, {
+          cloud: this.via === 'cloud',
+        });
+        await reply(200, { device });
       }
       return;
     }
@@ -1175,6 +1268,31 @@ export class DevLink {
       }
       case 'DELETE':
         await store.devicesRemove(this.pluginId, id);
+        await reply(200, {});
+        return;
+      default:
+        throw new LinkError(405, 'method not allowed');
+    }
+  }
+
+  async #authorize(incoming, request, segments, reply) {
+    if (segments.length === 2) {
+      this.#method(request, ['POST']);
+      const started = await this.#authorizations.start(parseAuthorize(await this.#jsonBody(incoming, request)));
+      await reply(200, started);
+      return;
+    }
+    if (segments.length !== 3 || segments[2] === '') throw new LinkError(404, 'no such link resource');
+    const id = segments[2];
+    switch (request.method) {
+      case 'GET': {
+        const state = await this.#authorizations.poll(id);
+        if (!state) throw new LinkError(404, 'no such authorization');
+        await reply(200, state);
+        return;
+      }
+      case 'DELETE':
+        if (!this.#authorizations.cancel(id)) throw new LinkError(404, 'no such authorization');
         await reply(200, {});
         return;
       default:

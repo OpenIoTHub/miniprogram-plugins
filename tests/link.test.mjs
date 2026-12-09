@@ -11,13 +11,14 @@ import { once } from 'node:events';
 import { createSocket } from 'node:dgram';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
+import { createServer as createHttpServer } from 'node:http';
 import { createConnection, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import vm from 'node:vm';
 
-import { DevLink, LanBackend } from '../tools/lib/dev-link.mjs';
+import { DevLink, InternetBackend, LanBackend } from '../tools/lib/dev-link.mjs';
 import { DevAccountStore } from '../tools/lib/dev-link-store.mjs';
 
 const SOURCE = readFileSync(new URL('../sdk/link.js', import.meta.url), 'utf8');
@@ -71,12 +72,19 @@ function reply(socket, status, body) {
   );
 }
 
-/** A link service following the standard, with the channels of `network`. */
-async function fakeLink(t, network) {
+/**
+ * A link service following the standard, with the channels of `network`;
+ * through gateway gw-1, or on the cloud route when `cloud`.
+ */
+async function fakeLink(t, network, { cloud = false } = {}) {
   const config = new Map();
   const devices = new Map();
+  const authorizations = new Map();
   const seen = [];
   const bodies = [];
+  const opened = [];
+  const gateway = cloud ? '' : 'gw-1';
+  const via = cloud ? 'cloud' : 'local';
   const server = createServer((socket) => {
     let buffer = Buffer.alloc(0);
     const onData = (data) => {
@@ -153,9 +161,10 @@ async function fakeLink(t, network) {
         id: randomBytes(16).toString('hex'),
         plugin: 'com.example.lamp',
         name: name.trim(),
-        gateway: 'gw-1',
+        gateway,
         room,
         hints,
+        ...(cloud ? { via: 'cloud' } : {}),
       };
       devices.set(record.id, record);
       return reply(socket, 200, { device: record });
@@ -180,7 +189,63 @@ async function fakeLink(t, network) {
       }
     }
     if (url.pathname === '/v1/gateway') {
-      return reply(socket, 200, { gateway: 'gw-1', lan: false, network, capabilities: [{ id: 'datagram', broadcast: true }] });
+      return reply(socket, 200, { gateway, lan: false, via, network, capabilities: [{ id: 'datagram', broadcast: true }] });
+    }
+    if (url.pathname === '/v1/authorize' && method === 'POST') {
+      const { url: page, redirect } = body() ?? {};
+      if (typeof page !== 'string' || !page.startsWith('https://')) return reply(socket, 400, { error: '"url" must be https' });
+      for (const earlier of authorizations.values()) earlier.finish(null);
+      const id = randomBytes(16).toString('hex');
+      const item = { result: undefined, waiting: [], server: null };
+      item.finish = (result) => {
+        if (item.result !== undefined) return;
+        item.result = result;
+        item.server?.close();
+        item.waiting.splice(0).forEach((wake) => wake());
+      };
+      authorizations.set(id, item);
+      opened.push(page);
+      if (!redirect) {
+        item.finish(null);
+        return reply(socket, 200, { id, listening: false });
+      }
+      const back = new URL(redirect);
+      const server = createHttpServer((request, response) => {
+        const at = new URL(request.url, redirect);
+        if (at.pathname !== back.pathname) return response.writeHead(404).end();
+        response.end('done', () => item.finish(`${back.origin}${at.pathname}${at.search}`));
+      });
+      server.once('error', () => {
+        item.finish(null);
+        reply(socket, 200, { id, listening: false });
+      });
+      server.listen(Number(back.port), back.hostname, () => {
+        item.server = server;
+        reply(socket, 200, { id, listening: true });
+      });
+      return;
+    }
+    if (url.pathname.startsWith('/v1/authorize/')) {
+      const id = url.pathname.slice('/v1/authorize/'.length);
+      const item = authorizations.get(id);
+      if (!item) return reply(socket, 404, { error: 'no such authorization' });
+      if (method === 'DELETE') {
+        authorizations.delete(id);
+        item.finish(null);
+        return reply(socket, 200, {});
+      }
+      const answer = () => {
+        if (item.result === undefined) return reply(socket, 200, { state: 'waiting' });
+        authorizations.delete(id);
+        reply(socket, 200, item.result === null ? { state: 'expired' } : { state: 'done', url: item.result });
+      };
+      if (item.result !== undefined) return answer();
+      const timer = setTimeout(answer, 200);
+      item.waiting.push(() => {
+        clearTimeout(timer);
+        answer();
+      });
+      return;
     }
     if (url.pathname === '/v1/mdns') {
       if (!network.includes('mdns')) return reply(socket, 403, { error: 'mdns is not declared' });
@@ -215,40 +280,64 @@ async function fakeLink(t, network) {
 
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  t.after(() => server.close());
-  const link = { url: `http://127.0.0.1:${server.address().port}`, token: TOKEN, gateway: 'gw-1', lan: false, network };
+  t.after(() => {
+    server.close();
+    for (const item of authorizations.values()) item.finish(null);
+  });
+  const link = {
+    url: `http://127.0.0.1:${server.address().port}`,
+    token: TOKEN,
+    gateway,
+    lan: false,
+    via,
+    network,
+    features: ['link-authorize', 'link-cloud'],
+  };
   return {
     context: (device) => ({ link: device === undefined ? link : { ...link, device } }),
     seen,
-    gateway: 'gw-1',
-    info: { gateway: 'gw-1', lan: false, network, capabilities: [{ id: 'datagram', broadcast: true }] },
+    gateway,
+    info: { gateway, lan: false, via, network, capabilities: [{ id: 'datagram', broadcast: true }] },
     bodies,
+    opened,
   };
 }
 
-/** The development link with an account file of its own and a fixed mDNS answer. */
-async function devLink(t, network) {
+/**
+ * The development link with an account file of its own, a fixed mDNS answer
+ * and a browser that only notes what it opened; on the cloud route when `cloud`.
+ */
+async function devLink(t, network, { cloud = false } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'oih-link-'));
   const seen = [];
-  const backend = new LanBackend({ mdns: async (type, timeout) => [{ name: 'lamp', type, port: 6053, timeout }] });
+  const opened = [];
+  const backend = cloud
+    ? new InternetBackend()
+    : new LanBackend({ mdns: async (type, timeout) => [{ name: 'lamp', type, port: 6053, timeout }] });
   const link = await DevLink.start({
     pluginId: 'com.example.lamp',
     network,
     store: new DevAccountStore(join(dir, 'account.json')),
     backend,
     onRequest: (line) => seen.push(line.slice(0, line.lastIndexOf(' '))),
+    openBrowser: async (url) => {
+      opened.push(String(url));
+      return true;
+    },
+    authorizePollWaitMs: 200,
   });
   t.after(async () => {
     await link.close();
     await rm(dir, { recursive: true, force: true });
   });
-  const { gateway, lan, features } = link.launchContext();
+  const { gateway, lan, via, features } = link.launchContext();
   return {
     context: (device) => ({ link: device === undefined ? link.launchContext() : link.launchContext({ device }) }),
     seen,
     gateway: '',
-    info: { gateway, lan, network, features, capabilities: await backend.capabilities() },
+    info: { gateway, lan, via, network, features, capabilities: await backend.capabilities() },
     bodies: null,
+    opened,
   };
 }
 
@@ -263,6 +352,16 @@ async function echoServer(t) {
   await once(server, 'listening');
   t.after(() => server.close());
   return server.address().port;
+}
+
+/** A port of 127.0.0.1 that nothing listens on right now. */
+async function freePort() {
+  const server = createServer();
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { port } = server.address();
+  await new Promise((resolve) => server.close(resolve));
+  return port;
 }
 
 test('without a link member, or with a malformed one, nothing is available', async () => {
@@ -398,6 +497,54 @@ for (const [name, start] of LINKS) {
     await assert.rejects(link.devices.update(added.id, null), { code: 'bad_request' });
     await assert.rejects(link.devices.get('a b'), { code: 'bad_request' });
     await assert.rejects(link.devices.remove(''), { code: 'bad_request' });
+  });
+
+  test(`${name}: via: records of the local route have none, those of the cloud route are cloud ones`, async (t) => {
+    const local = load().of((await start(t, [])).context());
+    assert.equal(local.via, 'local');
+    assert.equal((await local.info()).via, 'local');
+    assert.equal('via' in plain(await local.devices.add({ name: 'Lamp' })), false);
+
+    const cloud = load().of((await start(t, ['tcp'], { cloud: true })).context());
+    assert.equal(cloud.via, 'cloud');
+    assert.equal(cloud.gateway, '');
+    assert.ok(cloud.supports('cloud'));
+    assert.ok(cloud.supports('link-authorize'));
+    assert.equal((await cloud.info()).via, 'cloud');
+    const added = plain(await cloud.devices.add({ name: '云端插座', hints: { deviceId: 'plug-1' } }));
+    assert.equal(added.via, 'cloud');
+    assert.equal(added.gateway, '');
+    assert.equal(plain(await cloud.devices.update(added.id, { room: '客厅' })).via, 'cloud');
+  });
+
+  test(`${name}: authorize: the browser comes back to the loopback redirect, or the login ends empty`, async (t) => {
+    const { context, opened } = await start(t, []);
+    const link = load().of(context());
+    const port = await freePort();
+    const url = 'https://auth.example.com/authorize?state=s1';
+    const login = await link.authorize({ url, redirect: `http://127.0.0.1:${port}/cb` });
+    assert.match(login.id, /^[0-9a-f]{32}$/);
+    assert.equal(login.listening, true);
+    assert.deepEqual(opened, [url]);
+    const result = login.wait();
+    assert.equal(login.wait(), result, 'wait() always gives the same promise');
+    assert.equal((await fetch(`http://127.0.0.1:${port}/cb?code=abc&state=s1`)).status, 200);
+    assert.equal(await result, `http://127.0.0.1:${port}/cb?code=abc&state=s1`);
+
+    const pasteOnly = await link.authorize({ url: 'https://auth.example.com/authorize' });
+    assert.equal(pasteOnly.listening, false);
+    assert.equal(await pasteOnly.wait(), null);
+
+    const cancelled = await link.authorize({ url, redirect: `http://127.0.0.1:${await freePort()}/cb` });
+    const waiting = cancelled.wait();
+    await cancelled.cancel();
+    assert.equal(await waiting, null);
+
+    await assert.rejects(link.authorize({}), { code: 'bad_request' });
+    await assert.rejects(link.authorize({ url, timeout: '1' }), { code: 'bad_request' });
+    await assert.rejects(link.authorize({ url: 'http://auth.example.com/' }), { code: 'bad_request' });
+    const older = load().of({ link: { ...context().link, features: [] } });
+    await assert.rejects(older.authorize({ url }), { code: 'unsupported' });
   });
 }
 

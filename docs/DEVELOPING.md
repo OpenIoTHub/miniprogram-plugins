@@ -119,6 +119,18 @@ npm run demo-device -- --advertise                          # _iotdevice._tcp, m
 npm run demo-device -- --advertise --type _oih-demo._tcp    # a type of its own, no model
 ```
 
+A mini program that adds devices by address or through a cloud account
+(`setup` in its declaration) is opened without a device, as from *Other
+device* in the app; the device records it saves land in `.dev/link/`:
+
+```bash
+npm run dev -- plugins/io.github.yourname.devices.lamp --setup local   # the address is asked for
+npm run dev -- plugins/io.github.yourname.cloud --setup cloud          # the cloud route: TCP to the internet only
+npm run dev -- plugins/io.github.yourname.cloud --cloud --link-device <id>   # open a cloud record
+```
+
+`link.authorize()` opens this computer's browser (and prints the address).
+
 What the desktop runtime does not have: the extension module of the app
 (`oih.device.rename`, `oih.ui.showDeviceInfo`, `oih.ui.openExternal` reject
 with `unsupported`), and the native parts of the mobile containers. Test in

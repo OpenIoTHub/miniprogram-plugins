@@ -240,6 +240,13 @@
         }
       }
     },
+    "setup": {
+      "description": "The mini program can be opened without a device, from \"Other device\" of the host, to add one: \"local\" asks for a device on a local network (of the phone or of a gateway), \"cloud\" signs in to a vendor's cloud account (the link's cloud route, host feature link-cloud).",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "enum": ["local", "cloud"] }
+    },
     "requires": {
       "type": "object",
       "properties": {

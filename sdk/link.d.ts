@@ -2,7 +2,8 @@
 
 declare namespace OihLink {
   type Channel = 'tcp' | 'datagram' | 'ble' | 'serial' | 'mdns';
-  type Feature = 'tls' | 'ble' | 'serial' | 'multicast' | 'random' | 'datagram-port';
+  type Feature = 'tls' | 'ble' | 'serial' | 'multicast' | 'random' | 'datagram-port' | 'cloud' | 'authorize';
+  type Via = 'local' | 'cloud';
   type Data = string | ArrayBuffer | ArrayBufferView | number[];
 
   /** `link` of the launch context. */
@@ -11,6 +12,8 @@ declare namespace OihLink {
     token: string;
     gateway: string;
     lan: boolean;
+    /** Absent in an app older than the cloud route, which is always local. */
+    via?: Via;
     network: Channel[];
     /** The device record the launch was opened from, or `''`. */
     device?: string;
@@ -26,6 +29,7 @@ declare namespace OihLink {
   interface Info {
     gateway: string;
     lan: boolean;
+    via?: Via;
     network: Channel[];
     /** The same list as Link.features; absent in an older app. */
     features?: string[];
@@ -230,10 +234,24 @@ declare namespace OihLink {
     plugin: string;
     /** 1 to 64 characters. */
     name: string;
-    /** The gateway it was added through; `''` on the phone's own network. */
+    /** The gateway it was added through; `''` on the phone's own network and for cloud devices. */
     gateway: string;
     room: string;
     hints: DeviceHints;
+    /** 'cloud' for a device reached through the internet; absent otherwise. */
+    via?: 'cloud';
+    /** A newer app may add members; they are kept. */
+    [member: string]: unknown;
+  }
+
+  /** A login in the system browser, started by `authorize()`. */
+  interface Authorization {
+    id: string;
+    /** false when the app could not listen on the redirect's port (or there was none). */
+    listening: boolean;
+    /** The address the browser came back to, or null (expired, cancelled, replaced, not listening). */
+    wait(): Promise<string | null>;
+    cancel(): Promise<void>;
   }
 
   interface DeviceFields {
@@ -258,13 +276,15 @@ declare namespace OihLink {
     readonly available: boolean;
     readonly gateway: string;
     readonly lan: boolean;
+    /** 'cloud' on the cloud route: tcp reaches the internet and new records are cloud ones. */
+    readonly via: Via;
     readonly network: Channel[];
     /** The id of the device record this launch was opened from, or `''`. */
     readonly device: string;
     has(channel: Channel): boolean;
     /**
      * Whether the app knows a feature of the link, at once from the launch
-     * context: 'tls', 'ble', 'serial', 'multicast', 'random', or the
+     * context: 'tls', 'ble', 'serial', 'multicast', 'random', 'cloud', 'authorize', or the
      * requires.host names ('link-tls' …). False for everything in an app
      * older than the feature list. The hardware of the gateway shows in
      * info().capabilities.
@@ -275,6 +295,13 @@ declare namespace OihLink {
     info(): Promise<Info>;
     /** n (1 to 1024) bytes from the app's secure random generator; needs no channel. */
     random(n: number): Promise<Uint8Array>;
+    /**
+     * A vendor login in the system browser. `url`: https; `redirect`:
+     * http://127.0.0.1:<port>/<path> or http://localhost:<port>/<path>, port
+     * 1024–65535; `timeout`: milliseconds, at most 900000 (default 300000).
+     * Always offer to paste the address too. Needs `supports('authorize')`.
+     */
+    authorize(options: { url: string; redirect?: string; timeout?: number }): Promise<Authorization>;
     /**
      * Errors of a TLS handshake arrive in onError with the code `tls_certificate` or `tls_handshake`;
      * an app without TLS (`supports('tls')` false) gives `unsupported` before anything is sent.

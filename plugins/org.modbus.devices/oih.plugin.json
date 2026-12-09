@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "org.modbus.devices",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "name": { "en": "Modbus", "zh": "Modbus" },
   "description": {
     "en": "Reads and writes a Modbus TCP slave, or Modbus RTU on a gateway serial port. The register table is lines of name, address, type, data type, scale and unit, saved with the account. Written after the Home Assistant integration \"modbus\".",

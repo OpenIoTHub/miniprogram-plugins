@@ -1,7 +1,8 @@
 // Types of sdk/oih.js, apiLevel 2. Copy next to oih.js for editor completion.
 
 declare namespace Oih {
-  type Match = 'mdnsType' | 'txt' | 'manual';
+  /** `setup`: opened without a device, to add one (declaration `setup`). */
+  type Match = 'mdnsType' | 'txt' | 'manual' | 'zeroconf' | 'ssdp' | 'broadcast' | 'setup';
   type Origin = 'lan' | 'tunnel' | 'cloud';
 
   interface Address {
@@ -16,7 +17,10 @@ declare namespace Oih {
     mdnsType: string | null;
     origin: Origin;
     protocol: 'tcp' | 'udp';
-    /** Address the mini program connects to; for a tunnel a port of the app on 127.0.0.1. */
+    /**
+     * Address the mini program connects to; for a tunnel a port of the app on
+     * 127.0.0.1. `''` (port 0) for a `setup` launch and a cloud device record.
+     */
     host: string;
     port: number;
     remoteHost: string | null;
