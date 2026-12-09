@@ -1,0 +1,40 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.apple.homekit.ip",
+  "version": "0.1.0",
+  "name": {
+    "en": "HomeKit accessories",
+    "zh": "HomeKit 配件"
+  },
+  "description": {
+    "en": "Pairs with HomeKit accessories on the network (_hap._tcp) using their setup code and controls their lights, switches, outlets, sensors, thermostats, covers, locks, fans and air purifiers over encrypted sessions; the pairing follows the account to other phones. Written after the Home Assistant integration \"homekit_controller\".",
+    "zh": "用设置码与网络中的 HomeKit 配件（_hap._tcp）配对，通过加密会话控制灯、开关、插座、传感器、恒温器、窗帘、锁、风扇和空气净化器；配对随账号同步到其他手机。参照 Home Assistant 集成「homekit_controller」编写。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "zeroconf": [
+      {
+        "type": "_hap._tcp"
+      }
+    ]
+  },
+  "requires": {
+    "host": [
+      "link"
+    ]
+  },
+  "permissions": {
+    "network": [
+      "tcp",
+      "mdns"
+    ]
+  }
+}

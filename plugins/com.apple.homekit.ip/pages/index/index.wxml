@@ -1,0 +1,65 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="card">
+    <text class="muted">{{error}}</text>
+  </view>
+
+  <view wx:elif="{{view === 'loading'}}" class="card">
+    <text class="muted">{{status}}</text>
+  </view>
+
+  <block wx:elif="{{view === 'list'}}">
+    <view wx:if="{{saved.length}}" class="card">
+      <text class="title">{{labels.saved}}</text>
+      <view wx:for="{{saved}}" wx:key="id" class="row" data-id="{{item.id}}" bindtap="onPickSaved">
+        <text>{{item.name}}</text>
+        <text wx:if="{{item.subtitle}}" class="muted">{{item.subtitle}}</text>
+      </view>
+    </view>
+    <view class="card">
+      <text class="title">{{labels.found}}</text>
+      <text wx:if="{{searching}}" class="muted">{{labels.searching}}</text>
+      <text wx:elif="{{!found.length}}" class="muted">{{labels.none}}</text>
+      <view wx:for="{{found}}" wx:key="index" class="row" data-index="{{item.index}}" bindtap="onPickFound">
+        <text>{{item.title}}</text>
+        <text class="muted">{{item.subtitle}}</text>
+        <view class="tags">
+          <text class="tag">{{item.tag}}</text>
+        </view>
+      </view>
+      <button class="secondary" disabled="{{searching}}" bindtap="onSearch">{{labels.search}}</button>
+    </view>
+  </block>
+
+  <view wx:elif="{{view === 'pair'}}" class="card">
+    <text class="title">{{pairTitle}}</text>
+    <text class="muted">{{labels.codeHint}}</text>
+    <input class="code" type="text" value="{{code}}" placeholder="123-45-678" maxlength="10" disabled="{{busy}}" bindinput="onCodeInput" />
+    <label wx:if="{{insecure}}" class="check" bindtap="onToggleInsecure">
+      <checkbox checked="{{allowInsecure}}" disabled="{{busy}}" />
+      <text>{{labels.allowInsecure}}</text>
+    </label>
+    <text wx:if="{{pairError}}" class="error">{{pairError}}</text>
+    <text wx:if="{{busy}}" class="muted">{{status}}</text>
+    <view class="actions">
+      <button class="secondary" disabled="{{busy}}" bindtap="onPairCancel">{{labels.cancel}}</button>
+      <button class="secondary" disabled="{{busy}}" bindtap="onIdentifyUnpaired">{{labels.identify}}</button>
+      <button class="primary" disabled="{{busy}}" bindtap="onPairConfirm">{{labels.pair}}</button>
+    </view>
+  </view>
+
+  <block wx:else>
+    <view class="card">
+      <text class="title">{{name}}</text>
+      <text class="muted">{{status}}</text>
+    </view>
+    <entity-list groups="{{groups}}" locale="{{locale}}" bindcall="onEntityCall"></entity-list>
+    <view class="actions">
+      <button class="secondary" bindtap="onBack">{{labels.back}}</button>
+      <button class="secondary" bindtap="onIdentify">{{labels.identify}}</button>
+      <button class="secondary" bindtap="onRefresh">{{labels.refresh}}</button>
+    </view>
+    <view class="actions">
+      <button class="danger" bindtap="onUnpair">{{labels.unpair}}</button>
+    </view>
+  </block>
+</view>

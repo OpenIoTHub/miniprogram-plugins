@@ -1,0 +1,6 @@
+{
+  "name": "hap",
+  "version": "0.1.0",
+  "description": "HomeKit Accessory Protocol over IP after aiohomekit 4.0.1: TLV8, Pair Setup and Pair Verify with SRP, Ed25519, X25519 and ChaCha20-Poly1305, the encrypted HTTP session with EVENT messages, _hap._tcp discovery, and the mapping of HomeKit services to libs/entities.",
+  "requires": ["bytes", "crypto", "net", "entities"]
+}
