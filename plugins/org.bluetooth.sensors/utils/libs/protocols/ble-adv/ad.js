@@ -54,6 +54,21 @@ function manufacturerData(data) {
   return out;
 }
 
+/** The complete local name, or the shortened one when that is all there is. */
+function localName(data) {
+  var list = structures(data);
+  var shortened = '';
+  for (var i = 0; i < list.length; i++) {
+    var item = list[i];
+    if (item.type !== 0x08 && item.type !== 0x09) continue;
+    var text = '';
+    for (var c = 0; c < item.value.length; c++) text += String.fromCharCode(item.value[c]);
+    if (item.type === 0x09) return text;
+    shortened = text;
+  }
+  return shortened;
+}
+
 function hexToBytes(text) {
   var clean = String(text).replace(/\s+/g, '');
   var out = new Uint8Array(clean.length / 2);
@@ -66,5 +81,6 @@ module.exports = {
   serviceData16: serviceData16,
   serviceData128: serviceData128,
   manufacturerData: manufacturerData,
+  localName: localName,
   hexToBytes: hexToBytes,
 };

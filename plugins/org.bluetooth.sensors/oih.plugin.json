@@ -5,8 +5,8 @@
   "version": "0.1.0",
   "name": { "en": "Bluetooth sensors", "zh": "蓝牙传感器" },
   "description": {
-    "en": "Shows BTHome, Xiaomi MiBeacon, SwitchBot Meter and Govee temperature sensors heard by the gateway or the phone. An encrypted BTHome sensor needs its 16-byte key. A SwitchBot Bot can be pressed. Written after the Home Assistant integrations bthome, xiaomi_ble, switchbot and govee_ble.",
-    "zh": "显示网关或手机听到的 BTHome、小米蓝牙、SwitchBot 温湿度计和 Govee 温度计。加密的 BTHome 要填 16 字节密钥。SwitchBot 机器人可以按下。参照 Home Assistant 集成 bthome、xiaomi_ble、switchbot、govee_ble 编写。"
+    "en": "Shows BTHome, Xiaomi MiBeacon, SwitchBot Meter and Curtain, Govee and Inkbird sensors heard by the gateway or the phone. An encrypted BTHome or Xiaomi sensor needs its 16-byte key. A SwitchBot Bot can be pressed. Written after the Home Assistant integrations bthome, xiaomi_ble, switchbot, govee_ble and inkbird.",
+    "zh": "显示网关或手机听到的 BTHome、小米蓝牙、SwitchBot 温湿度计和窗帘、Govee 与 Inkbird。加密的 BTHome 或小米传感器要填 16 字节密钥。SwitchBot 机器人可以按下。参照 Home Assistant 集成 bthome、xiaomi_ble、switchbot、govee_ble、inkbird 编写。"
   },
   "author": { "name": "OpenIoTHub", "url": "https://github.com/OpenIoTHub" },
   "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",

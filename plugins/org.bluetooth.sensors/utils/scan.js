@@ -7,6 +7,7 @@ var bthome = require('./libs/protocols/bthome/parse.js');
 var mibeacon = require('./libs/protocols/mibeacon/parse.js');
 var switchbot = require('./libs/protocols/switchbot/parse.js');
 var govee = require('./libs/protocols/govee-ble/parse.js');
+var inkbird = require('./libs/protocols/inkbird/parse.js');
 
 function macBytes(address) {
   var parts = String(address).split(':');
@@ -73,14 +74,16 @@ Hub.prototype.onAdvertisement = function (advertisement) {
   var deviceId = idOf(address);
   var data = new Uint8Array(advertisement.data || []);
   var mac = macBytes(address);
-  var home = bthome.parse(data, mac, hexKey(this.keys[address.toLowerCase()]));
-  var beacon = home ? null : mibeacon.parse(data);
+  var key = hexKey(this.keys[address.toLowerCase()]);
+  var home = bthome.parse(data, mac, key);
+  var beacon = home ? null : mibeacon.parse(data, mac, key);
   var meter = home || beacon ? null : switchbot.parse(data);
   var climate = home || beacon || meter ? null : govee.parse(data);
-  if (!home && !beacon && !meter && !climate) return;
+  var probe = home || beacon || meter || climate ? null : inkbird.parse(data);
+  if (!home && !beacon && !meter && !climate && !probe) return;
   if (!this.seen[deviceId]) {
     this.seen[deviceId] = true;
-    var title = home ? 'BTHome' : beacon ? 'Xiaomi' : meter ? 'SwitchBot' : 'Govee';
+    var title = home ? 'BTHome' : beacon ? 'Xiaomi' : meter ? 'SwitchBot' : climate ? 'Govee' : 'Inkbird';
     this.store.setDevice({ deviceId: deviceId, name: title + ' ' + address.slice(-8), manufacturer: title });
   }
   if (home) this.measurements(deviceId, home.measurements);
@@ -97,9 +100,19 @@ Hub.prototype.onAdvertisement = function (advertisement) {
     }
     this.seen[deviceId + ':address'] = address;
   }
+  if (meter && meter.kind === 'curtain') {
+    addSensor(this.store, deviceId, { en: 'Position', zh: '位置' }, 'position', meter.position, '%', '');
+    addSensor(this.store, deviceId, { en: 'Battery', zh: '电量' }, 'battery', meter.battery, '%', 'battery');
+  }
   if (climate) {
     addSensor(this.store, deviceId, { en: 'Temperature', zh: '温度' }, 'temperature', climate.temperature, '°C', 'temperature');
     addSensor(this.store, deviceId, { en: 'Humidity', zh: '湿度' }, 'humidity', climate.humidity, '%', 'humidity');
+  }
+  if (probe) {
+    addSensor(this.store, deviceId, { en: 'Temperature', zh: '温度' }, 'temperature', probe.temperature, '°C', 'temperature');
+    if (probe.humidity !== null) {
+      addSensor(this.store, deviceId, { en: 'Humidity', zh: '湿度' }, 'humidity', probe.humidity, '%', 'humidity');
+    }
   }
 };
 
