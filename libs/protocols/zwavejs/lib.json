@@ -1,0 +1,6 @@
+{
+  "name": "zwavejs",
+  "version": "1.0.0",
+  "description": "Client of Z-Wave JS Server (its WebSocket API, schema 52, after zwave-js-server-python 0.75.0): the network state with nodes and values, commands, inclusion and exclusion with the S2 grant and DSK steps, and the mapping of command classes to entities.",
+  "requires": ["net", "entities"]
+}
