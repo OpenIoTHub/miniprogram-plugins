@@ -1,0 +1,45 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.shelly.devices",
+  "version": "0.1.0",
+  "name": "Shelly",
+  "description": {
+    "en": "Controls Shelly relays, plugs, dimmers, lights, roller shutters, energy meters and sensors on the local network or behind a gateway: the first generation over HTTP and CoIoT, the second and later generations over RPC with live updates. Written after the Home Assistant integration \"shelly\".",
+    "zh": "控制局域网里或网关后面的 Shelly 继电器、插座、调光器、灯、窗帘电机、电量计和传感器：一代经 HTTP 与 CoIoT，二代及以后经 RPC 并实时更新。参照 Home Assistant 集成「shelly」编写。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "zeroconf": [
+      {
+        "type": "_http._tcp",
+        "name": "shelly*"
+      },
+      {
+        "type": "_shelly._tcp"
+      }
+    ],
+    "openWith": {
+      "protocols": ["tcp"]
+    }
+  },
+  "requires": {
+    "host": [
+      "link"
+    ]
+  },
+  "permissions": {
+    "network": [
+      "tcp",
+      "datagram",
+      "mdns"
+    ]
+  }
+}

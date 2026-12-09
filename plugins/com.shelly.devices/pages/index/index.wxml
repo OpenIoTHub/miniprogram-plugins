@@ -1,0 +1,30 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="card">
+    <text class="title">{{texts.failed}}</text>
+    <text class="muted">{{error}}</text>
+    <button class="primary" bindtap="onRetry">{{texts.retry}}</button>
+  </view>
+  <block wx:else>
+    <view class="card">
+      <text class="title">{{title}}</text>
+      <text wx:if="{{subtitle}}" class="muted">{{subtitle}}</text>
+      <text class="muted">{{status}}</text>
+    </view>
+
+    <view wx:if="{{askAuth}}" class="card">
+      <text class="title">{{texts.authTitle}}</text>
+      <text class="muted">{{texts.authHint}}</text>
+      <input wx:if="{{gen === 1}}" class="field" value="{{username}}" placeholder="{{texts.username}}" bindinput="onUsername" />
+      <input class="field" password="{{true}}" value="{{password}}" placeholder="{{texts.password}}" bindinput="onPassword" />
+      <button class="primary" bindtap="onSaveAuth">{{texts.save}}</button>
+    </view>
+
+    <entity-list groups="{{groups}}" locale="{{locale}}" empty="{{texts.empty}}" bindcall="onEntityCall"></entity-list>
+
+    <view wx:if="{{canRecord}}" class="actions">
+      <button wx:if="{{!recordId}}" class="secondary" bindtap="onAddRecord">{{texts.add}}</button>
+      <button wx:if="{{recordId}}" class="secondary" bindtap="onForgetAuth">{{texts.forget}}</button>
+      <button wx:if="{{recordId}}" class="secondary" bindtap="onRemoveRecord">{{texts.remove}}</button>
+    </view>
+  </block>
+</view>
