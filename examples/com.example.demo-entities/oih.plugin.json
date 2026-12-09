@@ -1,0 +1,30 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.example.demo-entities",
+  "version": "1.0.0",
+  "name": {
+    "en": "Demo entities",
+    "zh": "演示实体"
+  },
+  "description": {
+    "en": "Controls the simulated switch of the miniprogram-plugins repository (npm run demo-device) with the shared libraries: libs/net for HTTP and WebSocket over the link or the container's TCP socket, libs/entities for the entity list. A model for protocol mini programs.",
+    "zh": "用共享库控制 miniprogram-plugins 仓库里的模拟开关（npm run demo-device）：libs/net 经 link 或容器的 TCP 套接字发 HTTP 与 WebSocket，libs/entities 显示实体列表。协议类小程序的参照。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "openWith": {
+      "ports": [8266]
+    }
+  },
+  "permissions": {
+    "network": ["tcp"]
+  }
+}

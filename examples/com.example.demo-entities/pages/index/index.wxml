@@ -1,0 +1,9 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="card">
+    <text class="muted">{{error}}</text>
+  </view>
+  <block wx:else>
+    <entity-list groups="{{groups}}" locale="{{locale}}" bindcall="onEntityCall"></entity-list>
+    <text wx:if="{{route}}" class="muted">{{route}}</text>
+  </block>
+</view>
