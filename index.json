@@ -1,13 +1,13 @@
 {
   "indexVersion": 2,
-  "generatedAt": "2026-12-08T08:57:12.029Z",
+  "generatedAt": "2026-12-09T12:04:03.767Z",
   "plugins": [
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "cloud.iothub.tools.endpoint-inspector",
-        "version": "2.0.2",
+        "version": "2.0.3",
         "name": {
           "en": "Port inspector",
           "zh": "端口调试器",
@@ -103,23 +103,366 @@
         }
       },
       "appId": "cloud_iothub_tools_endpoint-inspector",
-      "versionCode": 2000002,
+      "versionCode": 2000003,
       "package": {
-        "path": "packages/cloud.iothub.tools.endpoint-inspector-2.0.2.zip",
-        "sha256": "551049546242f581f3ce73fde3c0bfb0d1c3364b5166e6808ecd732461f981b2",
-        "size": 120779
+        "path": "packages/cloud.iothub.tools.endpoint-inspector-2.0.3.zip",
+        "sha256": "546711818efdbc2feaf66ad8f02f000f7c826c1a88f535c326b04eadbe9e2c54",
+        "size": 120923
       },
       "source": {
-        "sha256": "41a549883ac10e0fd30a2ed0ca39eebaaae88231bb2b6eb5edb055b7cde979fb"
+        "sha256": "bbecd1e1f99b59d7c3bfc40379b85e9373aba67f9283db3038481e37b268bc54"
       },
-      "icon": "icons/cloud.iothub.tools.endpoint-inspector-2.0.2.png"
+      "icon": "icons/cloud.iothub.tools.endpoint-inspector-2.0.3.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.apple.homekit.ip",
+        "version": "0.1.3",
+        "name": {
+          "en": "HomeKit accessories",
+          "zh": "HomeKit 配件"
+        },
+        "description": {
+          "en": "Pairs with HomeKit accessories on the network (_hap._tcp) using their setup code and controls their lights, switches, outlets, sensors, thermostats, covers, locks, fans and air purifiers over encrypted sessions; the pairing follows the account to other phones. Written after the Home Assistant integration \"homekit_controller\".",
+          "zh": "用设置码与网络中的 HomeKit 配件（_hap._tcp）配对，通过加密会话控制灯、开关、插座、传感器、恒温器、窗帘、锁、风扇和空气净化器；配对随账号同步到其他手机。参照 Home Assistant 集成「homekit_controller」编写。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "zeroconf": [
+            {
+              "type": "_hap._tcp",
+              "txt": {
+                "sf": "&1=1"
+              }
+            }
+          ]
+        },
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp",
+            "mdns"
+          ]
+        }
+      },
+      "appId": "com_apple_homekit_ip",
+      "versionCode": 1003,
+      "package": {
+        "path": "packages/com.apple.homekit.ip-0.1.3.zip",
+        "sha256": "0c1108b347443ae12f285609c135e4c98742767494a73762d63fc858903e58c7",
+        "size": 207000
+      },
+      "source": {
+        "sha256": "79e4989570d9016bf6719236f787cca295c5936ef4c0881f6a4169a21867fb84"
+      },
+      "icon": "icons/com.apple.homekit.ip-0.1.3.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.google.androidtv",
+        "version": "0.2.0",
+        "name": {
+          "en": "Android TV",
+          "zh": "Android TV"
+        },
+        "description": {
+          "en": "Remote for an Android TV or Google TV on the local network or behind a gateway. The first time, enter the 6-digit hex code the TV shows. The client certificate is saved with the account. Keys go over TLS port 6466. Written after the Home Assistant integration \"androidtv_remote\".",
+          "zh": "控制局域网里或网关后面的 Android TV 或 Google TV。第一次要输入电视上显示的 6 位十六进制配对码。客户端证书随账号保存。按键走 TLS 6466。参照 Home Assistant 集成「androidtv_remote」编写。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "zeroconf": [
+            {
+              "type": "_androidtvremote2._tcp"
+            }
+          ]
+        },
+        "requires": {
+          "host": [
+            "link",
+            "link-tls"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp",
+            "mdns"
+          ]
+        }
+      },
+      "appId": "com_google_androidtv",
+      "versionCode": 2000,
+      "package": {
+        "path": "packages/com.google.androidtv-0.2.0.zip",
+        "sha256": "e9370768c5ef8eb55fcc60169d576e52baf7898ed457f3d015c2c119c69c6e8a",
+        "size": 165324
+      },
+      "source": {
+        "sha256": "0acefa4839ecfea843fd67cb3405c434348d8cac4fd75042660f19f0091034e6"
+      },
+      "icon": "icons/com.google.androidtv-0.2.0.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.google.cast",
+        "version": "0.2.0",
+        "name": {
+          "en": "Google Cast",
+          "zh": "Google Cast"
+        },
+        "description": {
+          "en": "Controls a Chromecast, Google TV or Cast speaker on the local network or behind a gateway. Volume, mute, play, pause and stop go over Cast v2 on TLS port 8009. The device certificate is not checked. Written after the Home Assistant integration \"cast\".",
+          "zh": "控制局域网里或网关后面的 Chromecast、Google TV 或 Cast 音箱。音量、静音、播放、暂停和停止走 TLS 8009 上的 Cast v2。不校验设备证书。参照 Home Assistant 集成「cast」编写。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "zeroconf": [
+            {
+              "type": "_googlecast._tcp"
+            }
+          ]
+        },
+        "requires": {
+          "host": [
+            "link",
+            "link-tls"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp",
+            "mdns"
+          ]
+        }
+      },
+      "appId": "com_google_cast",
+      "versionCode": 2000,
+      "package": {
+        "path": "packages/com.google.cast-0.2.0.zip",
+        "sha256": "dd2b2c74c873181bf98295b1835bffb3ec6915cab23a91b9b3a731029af99a95",
+        "size": 168152
+      },
+      "source": {
+        "sha256": "63442c7392a2e3919c19e644927d4c626ae4c02d569f75f4783e7329f4e01119"
+      },
+      "icon": "icons/com.google.cast-0.2.0.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.govee.lan",
+        "version": "0.1.4",
+        "name": "Govee LAN",
+        "description": {
+          "en": "Controls Govee lights with LAN control switched on, on the local network or behind a gateway: on and off, brightness, colour and colour temperature. Lights answer on UDP port 4002. When the app can bind that port, scans and status reads work; otherwise lights are added by address and show the state last set. Written after the Home Assistant integration \"govee_light_local\".",
+          "zh": "控制打开了局域网控制的 Govee 灯（局域网里或网关后面）：开关、亮度、颜色与色温。灯在 UDP 4002 端口应答。应用能绑定这个端口时，扫描和状态读取可用；否则按地址添加，显示的是最后设置的状态。参照 Home Assistant 集成「govee_light_local」编写。"
+        },
+        "author": {
+          "name": "OpenIoTHub"
+        },
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "broadcast": [
+            {
+              "address": "239.255.255.250",
+              "port": 4001,
+              "replyPort": 4002,
+              "payload": "7b226d7367223a7b22636d64223a227363616e222c2264617461223a7b226163636f756e745f746f706963223a2272657365727665227d7d7d"
+            }
+          ],
+          "openWith": {
+            "ports": [
+              4003
+            ],
+            "protocols": [
+              "udp"
+            ]
+          }
+        },
+        "setup": [
+          "local"
+        ],
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "datagram"
+          ]
+        }
+      },
+      "appId": "com_govee_lan",
+      "versionCode": 1004,
+      "package": {
+        "path": "packages/com.govee.lan-0.1.4.zip",
+        "sha256": "9acf2e02add115e0af538acdf5cf77b795274dc2af13844d2d956baeb1fa2aed",
+        "size": 154995
+      },
+      "source": {
+        "sha256": "86cb4ceaef59ba03692d1bbc8a2f7079604f5773be04ccd46db85143e4e27e56"
+      },
+      "icon": "icons/com.govee.lan-0.1.4.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.gree.climate",
+        "version": "0.1.4",
+        "name": "Gree",
+        "description": {
+          "en": "Controls Gree air conditioners (and brands with the same Wi-Fi module) on the local network or behind a gateway: modes, target temperature, fan speed, presets, vertical and horizontal swing, panel light, quiet, fresh air, XFan and health mode. Finds them with the Gree scan broadcast on UDP 7000 and binds them with AES-ECB or, on newer firmware, AES-GCM. Written after the Home Assistant integration \"gree\".",
+          "zh": "控制局域网里或网关后面的格力空调（及用同款 Wi-Fi 模块的品牌）：模式、目标温度、风速、预设、上下与左右摆风、面板灯、静音、换气、干燥与健康。用 UDP 7000 的格力扫描广播发现设备，用 AES-ECB（新固件为 AES-GCM）绑定。参照 Home Assistant 集成「gree」编写。"
+        },
+        "author": {
+          "name": "OpenIoTHub"
+        },
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "broadcast": [
+            {
+              "port": 7000,
+              "payload": "7b2274223a227363616e227d"
+            }
+          ],
+          "openWith": {
+            "ports": [
+              7000
+            ],
+            "protocols": [
+              "udp"
+            ]
+          }
+        },
+        "setup": [
+          "local"
+        ],
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "datagram"
+          ]
+        }
+      },
+      "appId": "com_gree_climate",
+      "versionCode": 1004,
+      "package": {
+        "path": "packages/com.gree.climate-0.1.4.zip",
+        "sha256": "f3690b6682cfff0da62ed32b1aca7393594d6fc16ff6237406dadc319c8b723e",
+        "size": 162294
+      },
+      "source": {
+        "sha256": "795e6db767a1d1548c59e8c0610bd9894aa35e2085eb0e682200b533fd9c5906"
+      },
+      "icon": "icons/com.gree.climate-0.1.4.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.ibroadlink.devices",
+        "version": "0.1.4",
+        "name": "Broadlink",
+        "description": {
+          "en": "Controls Broadlink devices on the local network or behind a gateway: learns and sends infrared codes with RM remotes (and radio codes with RM pro models), keeps the learned codes with your account, switches SP plugs and reads their power, and shows the RM4 and A1 sensors. Finds them with the Broadlink hello broadcast on UDP 80. Written after the Home Assistant integration \"broadlink\".",
+          "zh": "控制局域网里或网关后面的 Broadlink（博联）设备：用 RM 遥控器学习和发送红外码（RM pro 型号还有射频码），学到的码随账号保存；开关 SP 插座并读取功率；显示 RM4 与 A1 的传感器。用 UDP 80 的 Broadlink hello 广播发现设备。参照 Home Assistant 集成「broadlink」编写。"
+        },
+        "author": {
+          "name": "OpenIoTHub"
+        },
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "broadcast": [
+            {
+              "port": 80,
+              "payload": "000000000000000000000000ea0700001a040101000000000000000000000000c6bf0000000006000000000000000000"
+            }
+          ],
+          "openWith": {
+            "ports": [
+              80
+            ],
+            "protocols": [
+              "udp"
+            ]
+          }
+        },
+        "setup": [
+          "local"
+        ],
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "datagram"
+          ]
+        }
+      },
+      "appId": "com_ibroadlink_devices",
+      "versionCode": 1004,
+      "package": {
+        "path": "packages/com.ibroadlink.devices-0.1.4.zip",
+        "sha256": "85cbe0d1c9b41bd734f1fc2bfa9f3c706396c80b11fe81c01528bebdae7c7646",
+        "size": 165735
+      },
+      "source": {
+        "sha256": "aa151045a25ea13260c7a574e1d5c03c51004995bb7198a58e0c9ff957338e3f"
+      },
+      "icon": "icons/com.ibroadlink.devices-0.1.4.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.dht",
-        "version": "1.0.3",
+        "version": "1.0.4",
         "name": {
           "en": "Temperature and humidity",
           "zh": "温湿度",
@@ -218,23 +561,23 @@
         }
       },
       "appId": "com_iotserv_devices_dht",
-      "versionCode": 1000003,
+      "versionCode": 1000004,
       "package": {
-        "path": "packages/com.iotserv.devices.dht-1.0.3.zip",
-        "sha256": "ea689b320b60abbaa6bd6481f7fa1e742e539edb9f351f1ab5c8e400559b968a",
-        "size": 120078
+        "path": "packages/com.iotserv.devices.dht-1.0.4.zip",
+        "sha256": "554917970aaf44673ab4e465dcd604fa399df2b839e322d4395f6df1aabd2063",
+        "size": 120229
       },
       "source": {
-        "sha256": "95e56164092e9af4369a767ce8530761d76cb9d8f2873a1efe7096e356436600"
+        "sha256": "c87828cdd1584d9905c15a9337ace9078ebac28ab8385e098d6b92d86952aa64"
       },
-      "icon": "icons/com.iotserv.devices.dht-1.0.3.png"
+      "icon": "icons/com.iotserv.devices.dht-1.0.4.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.light-level",
-        "version": "1.0.4",
+        "version": "1.0.5",
         "name": {
           "en": "Light level",
           "zh": "光照",
@@ -340,23 +683,23 @@
         }
       },
       "appId": "com_iotserv_devices_light-level",
-      "versionCode": 1000004,
+      "versionCode": 1000005,
       "package": {
-        "path": "packages/com.iotserv.devices.light-level-1.0.4.zip",
-        "sha256": "35028e44fecfc5c68305533c19d8e37643b2c24453887cb1b26ce743b78d0d2d",
-        "size": 121467
+        "path": "packages/com.iotserv.devices.light-level-1.0.5.zip",
+        "sha256": "e3c9b55db1be76bd597d71b480ae9d5c2eddb975214645d7b6bcf7c54fcf7409",
+        "size": 121615
       },
       "source": {
-        "sha256": "e67ecc80b7a1df8631f22b8bdb86d5ab155d8376c6388d28f276a3bc629de449"
+        "sha256": "9b04afb059a7c9549f22222de9ee848be67f3435062440a1a274b4bf483a8e72"
       },
-      "icon": "icons/com.iotserv.devices.light-level-1.0.4.png"
+      "icon": "icons/com.iotserv.devices.light-level-1.0.5.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.one-key-switch",
-        "version": "1.0.4",
+        "version": "1.0.5",
         "name": {
           "en": "One-key switch",
           "zh": "一键开关",
@@ -466,23 +809,23 @@
         }
       },
       "appId": "com_iotserv_devices_one-key-switch",
-      "versionCode": 1000004,
+      "versionCode": 1000005,
       "package": {
-        "path": "packages/com.iotserv.devices.one-key-switch-1.0.4.zip",
-        "sha256": "85d43b56350702484877034e34b471d26fcc6581d019199172657106634d89a1",
-        "size": 126450
+        "path": "packages/com.iotserv.devices.one-key-switch-1.0.5.zip",
+        "sha256": "05ca111575810824d774cc700e4645b2726ca97c516ffdf5dc350619c1353754",
+        "size": 126600
       },
       "source": {
-        "sha256": "8c3c098cc31be26004e2304b898fac3596b2f4b642d7b77645f83cc2daa035a7"
+        "sha256": "5216c7d7a00e871b9284b3969e87733794ab845933b53e6b7e1e0118b6479fa0"
       },
-      "icon": "icons/com.iotserv.devices.one-key-switch-1.0.4.png"
+      "icon": "icons/com.iotserv.devices.one-key-switch-1.0.5.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.phicomm-r1-controler",
-        "version": "1.0.4",
+        "version": "1.0.5",
         "name": {
           "en": "Phicomm R1",
           "zh": "斐讯 R1",
@@ -610,23 +953,23 @@
         }
       },
       "appId": "com_iotserv_devices_phicomm-r1-controler",
-      "versionCode": 1000004,
+      "versionCode": 1000005,
       "package": {
-        "path": "packages/com.iotserv.devices.phicomm-r1-controler-1.0.4.zip",
-        "sha256": "aabeb643cba0cd2b58d576f0d695e44c520e3f7809bc057db44563366694657e",
-        "size": 127835
+        "path": "packages/com.iotserv.devices.phicomm-r1-controler-1.0.5.zip",
+        "sha256": "8cf5df499626658f34d30bc0bd9f1dbf084b3deb7a059926db62545fcafcd767",
+        "size": 127980
       },
       "source": {
-        "sha256": "c35e696e46117f859a8a185f651620fdad0146d703601d2cb23375213608b952"
+        "sha256": "830e2c5360b3aa4a4f654039f794d9d5eacd45a9a69fd0e2952fa26971dc10d4"
       },
-      "icon": "icons/com.iotserv.devices.phicomm-r1-controler-1.0.4.png"
+      "icon": "icons/com.iotserv.devices.phicomm-r1-controler-1.0.5.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.phicomm_dc1",
-        "version": "1.0.4",
+        "version": "1.0.5",
         "name": {
           "en": "Phicomm DC1",
           "zh": "斐讯 DC1",
@@ -749,23 +1092,23 @@
         }
       },
       "appId": "com_iotserv_devices_phicomm_dc1",
-      "versionCode": 1000004,
+      "versionCode": 1000005,
       "package": {
-        "path": "packages/com.iotserv.devices.phicomm_dc1-1.0.4.zip",
-        "sha256": "b4232d895733ffc170ced73eec96eae57428cdc539671bff78b1e14616ae3ead",
-        "size": 128807
+        "path": "packages/com.iotserv.devices.phicomm_dc1-1.0.5.zip",
+        "sha256": "2fa74a5a9c82a48191a2740184ef5c0246eddb6d1ae529850458c0eac5815639",
+        "size": 128951
       },
       "source": {
-        "sha256": "415491fe638ad7e5d8931e68cd1a792f095b1876cb519cfb2dfa9e508b92627e"
+        "sha256": "445d253f45bc4eb81d603a668a12913b83e53752ad32e35b0af6fe996d6f5c01"
       },
-      "icon": "icons/com.iotserv.devices.phicomm_dc1-1.0.4.png"
+      "icon": "icons/com.iotserv.devices.phicomm_dc1-1.0.5.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.phicomm_tc1_a1",
-        "version": "1.0.4",
+        "version": "1.0.5",
         "name": {
           "en": "Phicomm TC1",
           "zh": "斐讯 TC1",
@@ -889,23 +1232,23 @@
         }
       },
       "appId": "com_iotserv_devices_phicomm_tc1_a1",
-      "versionCode": 1000004,
+      "versionCode": 1000005,
       "package": {
-        "path": "packages/com.iotserv.devices.phicomm_tc1_a1-1.0.4.zip",
-        "sha256": "63ea589f55e019cf68b20b2c0f2536ed63151931fd644fdd911192a43368717b",
-        "size": 128244
+        "path": "packages/com.iotserv.devices.phicomm_tc1_a1-1.0.5.zip",
+        "sha256": "03c1467ce246a94dda14fdc1b126c1b861001549617d9708d51334ac4a4f7908",
+        "size": 128383
       },
       "source": {
-        "sha256": "8441ed859713e76cdcd69f7133f9ef75e1bfcedcc35ec7e48e033ecabdf1775c"
+        "sha256": "4ede6b11e8aa29f5f14201dd78960ac1b08ceeb3d07194128bd9b82a728c98fc"
       },
-      "icon": "icons/com.iotserv.devices.phicomm_tc1_a1-1.0.4.png"
+      "icon": "icons/com.iotserv.devices.phicomm_tc1_a1-1.0.5.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.rgba-led",
-        "version": "1.0.4",
+        "version": "1.0.5",
         "name": {
           "en": "Color LED",
           "zh": "彩色灯",
@@ -1140,23 +1483,23 @@
         }
       },
       "appId": "com_iotserv_devices_rgba-led",
-      "versionCode": 1000004,
+      "versionCode": 1000005,
       "package": {
-        "path": "packages/com.iotserv.devices.rgba-led-1.0.4.zip",
-        "sha256": "e4f0c34e8b668e47c97f1935820a58b2d569f5c36c0e243c5bf7b8924f9fdb08",
-        "size": 131372
+        "path": "packages/com.iotserv.devices.rgba-led-1.0.5.zip",
+        "sha256": "731d43d27e2db7c06bbcf1f1ac81302620ae6a1d877df956387a118c280bc863",
+        "size": 131516
       },
       "source": {
-        "sha256": "40650545737d00e7c681c2bc8950bf56b101e240dadeb27cb55094191d2e7e3c"
+        "sha256": "c5e4be07e9cecaecaae9425e16b9f51463f3c91e512a9915878608cc8f6aa246"
       },
-      "icon": "icons/com.iotserv.devices.rgba-led-1.0.4.png"
+      "icon": "icons/com.iotserv.devices.rgba-led-1.0.5.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.serial-315-433",
-        "version": "1.0.4",
+        "version": "1.0.5",
         "name": {
           "en": "315/433 remote",
           "zh": "315/433 遥控",
@@ -1265,23 +1608,23 @@
         }
       },
       "appId": "com_iotserv_devices_serial-315-433",
-      "versionCode": 1000004,
+      "versionCode": 1000005,
       "package": {
-        "path": "packages/com.iotserv.devices.serial-315-433-1.0.4.zip",
-        "sha256": "322807510a8e989a8a18c829e4f8c93349cc3e3613682943657c43487ce10d49",
-        "size": 127568
+        "path": "packages/com.iotserv.devices.serial-315-433-1.0.5.zip",
+        "sha256": "7df104b2f20f2beba94e4d9b522aa9b00170cfa851996e3299a94d32bc5c10f6",
+        "size": 127713
       },
       "source": {
-        "sha256": "b57900c1287424930c0e0cefa7e15d2176aede15e9ad13faa2c304cde4449308"
+        "sha256": "8bfa62bed8923f4d45bc66e07900120d7f72c52bd0691208a5f69e55106fc2c2"
       },
-      "icon": "icons/com.iotserv.devices.serial-315-433-1.0.4.png"
+      "icon": "icons/com.iotserv.devices.serial-315-433-1.0.5.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.uart2tcp",
-        "version": "1.0.3",
+        "version": "1.0.4",
         "name": {
           "en": "UART to TCP",
           "zh": "串口转 TCP",
@@ -1375,23 +1718,23 @@
         }
       },
       "appId": "com_iotserv_devices_uart2tcp",
-      "versionCode": 1000003,
+      "versionCode": 1000004,
       "package": {
-        "path": "packages/com.iotserv.devices.uart2tcp-1.0.3.zip",
-        "sha256": "30d4e0e7fdddc87420ae6b4937f4407a7fbac2a3874b21c3f42ae650ff00f286",
-        "size": 120795
+        "path": "packages/com.iotserv.devices.uart2tcp-1.0.4.zip",
+        "sha256": "e3f6199a8137bda83a0fac71d671d705703cc8f08de78036bea8604a999c2607",
+        "size": 120937
       },
       "source": {
-        "sha256": "b20d6ce1167ed37b65381537d6f60d7bfb7ca22ec80ee42ad6bb271353abb997"
+        "sha256": "909b2c96d0f91a85a9271e810b488ede0b5f5697e586c7090baa04cd638a7f31"
       },
-      "icon": "icons/com.iotserv.devices.uart2tcp-1.0.3.png"
+      "icon": "icons/com.iotserv.devices.uart2tcp-1.0.4.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.services.aria2c",
-        "version": "1.0.4",
+        "version": "1.0.5",
         "name": {
           "en": "Aria2",
           "zh": "Aria2",
@@ -1527,23 +1870,23 @@
         }
       },
       "appId": "com_iotserv_services_aria2c",
-      "versionCode": 1000004,
+      "versionCode": 1000005,
       "package": {
-        "path": "packages/com.iotserv.services.aria2c-1.0.4.zip",
-        "sha256": "3787b31241f143a6315a8d421b6fca90b8ba84d0dabb21ea7fcf7b1bb68f29f4",
-        "size": 121988
+        "path": "packages/com.iotserv.services.aria2c-1.0.5.zip",
+        "sha256": "8d14444ffff6f07555ce6c07595024ff1f96179632a9b0ed6d199c676ecc734c",
+        "size": 122132
       },
       "source": {
-        "sha256": "ed07e294b51ceed31ffab2a3c754fcbd916108a1398a63286efff5a6c5692cb4"
+        "sha256": "9ebaa777ea3c8db2068d7f08bebbd849f12eb091f77e48a3b53e5d12d59e18e1"
       },
-      "icon": "icons/com.iotserv.services.aria2c-1.0.4.png"
+      "icon": "icons/com.iotserv.services.aria2c-1.0.5.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.services.ssh.server",
-        "version": "1.0.7",
+        "version": "1.0.8",
         "name": {
           "en": "SSH",
           "zh": "SSH",
@@ -1642,23 +1985,23 @@
         }
       },
       "appId": "com_iotserv_services_ssh_server",
-      "versionCode": 1000007,
+      "versionCode": 1000008,
       "package": {
-        "path": "packages/com.iotserv.services.ssh.server-1.0.7.zip",
-        "sha256": "1673d55dee901671ec6d0cfb29f1c75b08d49f4839bb7b480fbe9bab6df554f0",
-        "size": 151123
+        "path": "packages/com.iotserv.services.ssh.server-1.0.8.zip",
+        "sha256": "6c3432752679d76df0fb03116a9625abcda196a4666bd635aa0d1f9e4164d21f",
+        "size": 151265
       },
       "source": {
-        "sha256": "a189119f1d1810ee1425d21707cb344510b20dcfcc58e984e07d55e0f0662cf5"
+        "sha256": "7b7f5b875c64441c29aed80f1c2fb0163bc075167cb3595f264cb20772dc7ef2"
       },
-      "icon": "icons/com.iotserv.services.ssh.server-1.0.7.png"
+      "icon": "icons/com.iotserv.services.ssh.server-1.0.8.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.services.vnc",
-        "version": "1.0.8",
+        "version": "1.0.9",
         "name": {
           "en": "VNC",
           "zh": "VNC",
@@ -1758,23 +2101,832 @@
         }
       },
       "appId": "com_iotserv_services_vnc",
-      "versionCode": 1000008,
+      "versionCode": 1000009,
       "package": {
-        "path": "packages/com.iotserv.services.vnc-1.0.8.zip",
-        "sha256": "481f65034004715de0b2055877250e6bf2ffc1f384e3bd8024939f0a8c7c91bb",
-        "size": 135199
+        "path": "packages/com.iotserv.services.vnc-1.0.9.zip",
+        "sha256": "f6c62c6e45cd1b4bb3540230d56670478c14286657a2e2a42b8998d768040ef7",
+        "size": 135359
       },
       "source": {
-        "sha256": "99b85ef12ebcfe2aa5e8dceea8eea0d41a9c8313c2e5ed50bc51099782c6e808"
+        "sha256": "8ec3b5a57552d417fe1bfe1cf9f881e45429f14a248e83cc7251ce0e1379730d"
       },
-      "icon": "icons/com.iotserv.services.vnc-1.0.8.png"
+      "icon": "icons/com.iotserv.services.vnc-1.0.9.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.lg.webos",
+        "version": "0.2.0",
+        "name": {
+          "en": "LG webOS",
+          "zh": "LG webOS"
+        },
+        "description": {
+          "en": "Controls an LG webOS TV on the local network or behind a gateway. Accept the prompt on the TV once; the client key is saved with the account. Volume, mute, playback, inputs and apps use SSAP. Newer TVs use wss on port 3001, older ones ws on port 3000. Written after the Home Assistant integration \"webostv\".",
+          "zh": "控制局域网里或网关后面的 LG webOS 电视。在电视上接受一次提示，客户端密钥随账号保存。音量、静音、播放、输入和应用走 SSAP。新电视用 3001 的 wss，旧电视用 3000 的 ws。参照 Home Assistant 集成「webostv」编写。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "ssdp": [
+            {
+              "st": "urn:lge-com:service:webos-second-screen:1"
+            }
+          ]
+        },
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp",
+            "datagram"
+          ]
+        }
+      },
+      "appId": "com_lg_webos",
+      "versionCode": 2000,
+      "package": {
+        "path": "packages/com.lg.webos-0.2.0.zip",
+        "sha256": "4a9d92be97aa346c665d0eb3dd40cfc909305dceda68a915135f829e6b35ec8e",
+        "size": 168811
+      },
+      "source": {
+        "sha256": "3121d4a2bc5b8bb361db5ab71dbdf28f3c0967d8091985d9ebbbdf105738e16c"
+      },
+      "icon": "icons/com.lg.webos-0.2.0.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.lifx.lan",
+        "version": "0.1.3",
+        "name": "LIFX",
+        "description": {
+          "en": "Controls LIFX lights on the local network or behind a gateway with the LIFX LAN protocol: on and off with transitions, brightness, colour and colour temperature, signal strength. Finds them by mDNS (_lifx._udp) or a GetService broadcast. Written after the Home Assistant integration \"lifx\".",
+          "zh": "用 LIFX 局域网协议控制局域网里或网关后面的 LIFX 灯：带渐变的开关、亮度、颜色与色温、信号强度。经 mDNS（_lifx._udp）或 GetService 广播发现。参照 Home Assistant 集成「lifx」编写。"
+        },
+        "author": {
+          "name": "OpenIoTHub"
+        },
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "zeroconf": [
+            {
+              "type": "_lifx._udp"
+            }
+          ],
+          "broadcast": [
+            {
+              "port": 56700,
+              "payload": "240000344f49483100000000000000000000000000000000000000000000000002000000"
+            }
+          ],
+          "openWith": {
+            "ports": [
+              56700
+            ],
+            "protocols": [
+              "udp"
+            ]
+          }
+        },
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "datagram"
+          ]
+        }
+      },
+      "appId": "com_lifx_lan",
+      "versionCode": 1003,
+      "package": {
+        "path": "packages/com.lifx.lan-0.1.3.zip",
+        "sha256": "f6348641e553ef5e38df53ce0bc9a0746230a9347b07b002d7b4c5f33511e52b",
+        "size": 155269
+      },
+      "source": {
+        "sha256": "626c88b26ece913a1aea8c73d584c1dc9a77b1414c99eae797a2cd7cfc0461c1"
+      },
+      "icon": "icons/com.lifx.lan-0.1.3.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.midea.appliances",
+        "version": "0.1.4",
+        "name": "Midea",
+        "description": {
+          "en": "Controls Midea air conditioners and dehumidifiers on the local network or behind a gateway: modes, target temperature or humidity, fan speed, swing, presets, child lock and the room sensors. Finds them with the Midea discovery broadcast on UDP 6445 and 20086. Older appliances (protocol 2) work as they are; newer ones (protocol 3) need the token and key of the appliance, which you enter once (there is no Midea cloud login). Written after the Home Assistant integration \"midea\".",
+          "zh": "控制局域网里或网关后面的美的空调与除湿机：模式、目标温度或湿度、风速、摆风、预设、童锁与室内传感器。用 UDP 6445 与 20086 的美的发现广播找到设备。旧家电（协议 2）直接可用；新家电（协议 3）需要家电的 token 与 key，填写一次即可（不登录美的云）。参照 Home Assistant 集成「midea」编写。"
+        },
+        "author": {
+          "name": "OpenIoTHub"
+        },
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "broadcast": [
+            {
+              "port": 6445,
+              "payload": "5a5a0111480092000000000000000000000000000000000000000000000000000000000000000000007f75bd6b3e4f8b762e849c6e578d6590036e9d4342a50f1f569eb8ec918e92e5"
+            },
+            {
+              "port": 20086,
+              "payload": "5a5a0111480092000000000000000000000000000000000000000000000000000000000000000000007f75bd6b3e4f8b762e849c6e578d6590036e9d4342a50f1f569eb8ec918e92e5"
+            }
+          ],
+          "openWith": {
+            "ports": [
+              6444
+            ],
+            "protocols": [
+              "tcp"
+            ]
+          }
+        },
+        "setup": [
+          "local"
+        ],
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp",
+            "datagram"
+          ]
+        }
+      },
+      "appId": "com_midea_appliances",
+      "versionCode": 1004,
+      "package": {
+        "path": "packages/com.midea.appliances-0.1.4.zip",
+        "sha256": "6907a2a9944c45e56de9f6cda6fc140a7cba6c7a29e186e2fcd54b77f0ac3ee1",
+        "size": 185259
+      },
+      "source": {
+        "sha256": "0012e3b1d8b2e95a8374d288cacb1470adab536a9f9e4a1ad491125b89315d3f"
+      },
+      "icon": "icons/com.midea.appliances-0.1.4.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.netatmo.cloud",
+        "version": "0.1.0",
+        "name": "Netatmo",
+        "description": {
+          "en": "Controls Netatmo thermostats and valves and reads Netatmo weather stations through the Netatmo cloud, with your own app at dev.netatmo.com: its client ID, client secret and redirect URI, then sign-in in the browser. Rooms appear as heating with setpoints and presets; stations and their modules as sensors. Add it from \"Other device\" and save rooms and stations to my devices. Written after Home Assistant's \"netatmo\".",
+          "zh": "用你在 dev.netatmo.com 上自己的应用（Client ID、Client secret 和回调地址），在浏览器里登录后，经 Netatmo 云控制 Netatmo 温控器和散热器阀门、读取 Netatmo 气象站。房间显示为带目标温度和预设模式的供暖，气象站及其模块显示为传感器。从「其他设备」添加，把房间和气象站保存到我的设备。参照 Home Assistant 的「netatmo」编写。"
+        },
+        "author": {
+          "name": "OpenIoTHub"
+        },
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "setup": [
+          "cloud"
+        ],
+        "requires": {
+          "host": [
+            "link",
+            "link-cloud",
+            "link-tls",
+            "link-authorize"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp"
+          ],
+          "internet": [
+            "https://api.netatmo.com"
+          ]
+        }
+      },
+      "appId": "com_netatmo_cloud",
+      "versionCode": 1000,
+      "package": {
+        "path": "packages/com.netatmo.cloud-0.1.0.zip",
+        "sha256": "87b08e63f0582e4cc4a249c69c66db9674203b7c0dc215f6817b2e00d485107a",
+        "size": 184506
+      },
+      "source": {
+        "sha256": "070cc0419be0eb8fa0f15b4f79a109214a55ab62150aad9d66edf3e9d4161db0"
+      },
+      "icon": "icons/com.netatmo.cloud-0.1.0.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.shelly.devices",
+        "version": "0.2.3",
+        "name": "Shelly",
+        "description": {
+          "en": "Controls Shelly relays, plugs, dimmers, lights, roller shutters, energy meters and sensors on the local network or behind a gateway: the first generation over HTTP and CoIoT, the second and later generations over RPC with live updates. Written after the Home Assistant integration \"shelly\".",
+          "zh": "控制局域网里或网关后面的 Shelly 继电器、插座、调光器、灯、窗帘电机、电量计和传感器：一代经 HTTP 与 CoIoT，二代及以后经 RPC 并实时更新。参照 Home Assistant 集成「shelly」编写。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "zeroconf": [
+            {
+              "type": "_http._tcp",
+              "name": "shelly*"
+            },
+            {
+              "type": "_shelly._tcp"
+            }
+          ],
+          "openWith": {
+            "protocols": [
+              "tcp"
+            ]
+          }
+        },
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp",
+            "datagram",
+            "mdns"
+          ]
+        }
+      },
+      "appId": "com_shelly_devices",
+      "versionCode": 2003,
+      "package": {
+        "path": "packages/com.shelly.devices-0.2.3.zip",
+        "sha256": "bacf43c53da989b88b73bb1d49987c3641a188d5a8fe72481f775dea30f98e8a",
+        "size": 180608
+      },
+      "source": {
+        "sha256": "54e2fbcc65158543a96dbcc48d765343e1f9a74b2731227b801a903ebf5bbb59"
+      },
+      "icon": "icons/com.shelly.devices-0.2.3.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.signify.hue",
+        "version": "0.2.0",
+        "name": {
+          "en": "Philips Hue",
+          "zh": "飞利浦 Hue"
+        },
+        "description": {
+          "en": "Controls a Philips Hue bridge on the local network or behind a gateway. Press the button on the bridge to create an application key, which is saved with the account. Lights update every few seconds over CLIP v2. Written after the Home Assistant integration \"hue\".",
+          "zh": "控制局域网里或网关后面的飞利浦 Hue 桥。按下桥上的按钮来创建应用密钥，密钥随账号保存。灯经 CLIP v2 每隔几秒更新。参照 Home Assistant 集成「hue」编写。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "zeroconf": [
+            {
+              "type": "_hue._tcp"
+            }
+          ]
+        },
+        "requires": {
+          "host": [
+            "link",
+            "link-tls"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp",
+            "mdns"
+          ]
+        }
+      },
+      "appId": "com_signify_hue",
+      "versionCode": 2000,
+      "package": {
+        "path": "packages/com.signify.hue-0.2.0.zip",
+        "sha256": "14b600423ea94df48180c7c21007f624442ccdaa9b4c74e32aa8b4f4aa8706d0",
+        "size": 167933
+      },
+      "source": {
+        "sha256": "6ffaa7e1e9df302bda6263e973ab6c4a015aed970e8296580d49929be4c21838"
+      },
+      "icon": "icons/com.signify.hue-0.2.0.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.sonos.speakers",
+        "version": "0.1.4",
+        "name": "Sonos",
+        "description": {
+          "en": "Plays, pauses, groups and sets the volume, bass, treble and loudness of every Sonos speaker in the household over UPnP on port 1400, with the Sonos favorites as sources. Found by SSDP or _sonos._tcp. Written after the Home Assistant integration sonos; the state is polled because Sonos events need a callback the app does not offer.",
+          "zh": "经 UPnP（端口 1400）控制家里的每台 Sonos 音箱：播放、暂停、编组、音量、低音、高音与响度，Sonos 收藏作为音源。经 SSDP 或 _sonos._tcp 发现。参照 Home Assistant 集成 sonos 编写；Sonos 的事件需要应用不提供的回调地址，所以状态靠轮询。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "zeroconf": [
+            {
+              "type": "_sonos._tcp"
+            }
+          ],
+          "ssdp": [
+            {
+              "st": "urn:schemas-upnp-org:device:ZonePlayer:1"
+            }
+          ],
+          "openWith": {
+            "ports": [
+              1400
+            ],
+            "protocols": [
+              "tcp"
+            ]
+          }
+        },
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "ports": [
+            1400
+          ],
+          "network": [
+            "tcp"
+          ]
+        }
+      },
+      "appId": "com_sonos_speakers",
+      "versionCode": 1004,
+      "package": {
+        "path": "packages/com.sonos.speakers-0.1.4.zip",
+        "sha256": "0c9c8af826343abd25ccdfc210461d91d8c1ae6c3f31d1b32814225b4ae58e89",
+        "size": 180764
+      },
+      "source": {
+        "sha256": "753eb50f7aec7386dfffec75efc48648bfe56cf722e3e26bb22f222aa32c3cd0"
+      },
+      "icon": "icons/com.sonos.speakers-0.1.4.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.switchbot.cloud",
+        "version": "0.1.0",
+        "name": "SwitchBot Cloud",
+        "description": {
+          "en": "Controls a SwitchBot account's devices through the SwitchBot cloud with the token and secret from the SwitchBot app's Developer Options: plugs, relays and Bots, curtains and roller shades, bulbs and lights, locks, humidifiers, meters and sensors, and infrared remote buttons. Add it from \"Other device\" and save devices to my devices. Bluetooth devices need a hub with cloud service on. Status is read at most once a minute. Written after Home Assistant's \"switchbot_cloud\".",
+          "zh": "用 SwitchBot 应用开发者选项里的令牌和密钥，经 SwitchBot 云控制账号里的设备：插座、继电器和 Bot、窗帘与卷帘、灯泡和灯、门锁、加湿器、温湿度计与传感器，以及红外遥控按钮。从「其他设备」添加，把设备保存到我的设备。蓝牙设备需要开了云服务的网关。状态最多每分钟读一次。参照 Home Assistant 的「switchbot_cloud」编写。"
+        },
+        "author": {
+          "name": "OpenIoTHub"
+        },
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "setup": [
+          "cloud"
+        ],
+        "requires": {
+          "host": [
+            "link",
+            "link-cloud",
+            "link-tls"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp"
+          ],
+          "internet": [
+            "https://api.switch-bot.com"
+          ]
+        }
+      },
+      "appId": "com_switchbot_cloud",
+      "versionCode": 1000,
+      "package": {
+        "path": "packages/com.switchbot.cloud-0.1.0.zip",
+        "sha256": "5fec77fdde3a9c6344c1fad5d7111158806df4d3ee2a1b653677fe63970e83c0",
+        "size": 184482
+      },
+      "source": {
+        "sha256": "5921f1067edda11e8648c576bcbed119d3659da392de94d895fa3ffd7b82a939"
+      },
+      "icon": "icons/com.switchbot.cloud-0.1.0.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.tp-link.kasa-tapo",
+        "version": "0.1.3",
+        "name": "TP-Link Kasa and Tapo",
+        "description": {
+          "en": "Controls TP-Link Kasa and Tapo plugs, power strips, wall switches, dimmers, bulbs and light strips on the local network or behind a gateway: on and off, brightness, colour and colour temperature, power and energy readings, signal strength. Speaks the legacy Kasa protocol and the KLAP and AES transports of newer firmware; devices that need it ask for the TP-Link account once. Written after the Home Assistant integration \"tplink\".",
+          "zh": "控制局域网里或网关后面的 TP-Link Kasa 与 Tapo 插座、排插、墙壁开关、调光开关、灯泡与灯带：开关、亮度、颜色与色温、功率与用电量、信号强度。支持旧版 Kasa 协议以及新固件的 KLAP 与 AES 传输；需要时只问一次 TP-Link 账号。参照 Home Assistant 集成「tplink」编写。"
+        },
+        "author": {
+          "name": "OpenIoTHub"
+        },
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "broadcast": [
+            {
+              "port": 9999,
+              "payload": "d0f281f88bff9af7d5ef94b6d1b4c09fec95e68fe187e8caf08bf68bf6"
+            },
+            {
+              "port": 20002,
+              "payload": "020000010000000000000000463cb5d3"
+            }
+          ],
+          "openWith": {
+            "ports": [
+              9999,
+              80
+            ],
+            "protocols": [
+              "tcp"
+            ]
+          }
+        },
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp",
+            "datagram"
+          ]
+        }
+      },
+      "appId": "com_tp-link_kasa-tapo",
+      "versionCode": 1003,
+      "package": {
+        "path": "packages/com.tp-link.kasa-tapo-0.1.3.zip",
+        "sha256": "65c2a47373b3a8cae92fc62fc4fa36d6a978ff33fd2f655124c7be920976cf79",
+        "size": 190191
+      },
+      "source": {
+        "sha256": "915865ad8ef4ab1cea24dda18249a659c1dd785765763f9cc7a027f60a869ed8"
+      },
+      "icon": "icons/com.tp-link.kasa-tapo-0.1.3.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.tuya.cloud",
+        "version": "0.1.0",
+        "name": "Tuya Cloud",
+        "description": {
+          "en": "Controls the devices of Smart Life and Tuya Smart accounts through the Tuya cloud, with your own cloud project on the Tuya Developer Platform: its Access ID, Access Secret and data centre, and the app accounts linked to it. Lights, plugs, switches, curtains, sensors and other devices appear by their data points. Add it from \"Other device\" and save devices to my devices. Written after Home Assistant's \"tuya\".",
+          "zh": "用你在涂鸦开发者平台上自己的云项目（Access ID、Access Secret、数据中心，以及关联到项目的 App 账号），经涂鸦云控制「智能生活」和「涂鸦智能」账号里的设备。灯、插座、开关、窗帘、传感器等设备按功能点显示。从「其他设备」添加，把设备保存到我的设备。参照 Home Assistant 的「tuya」编写。"
+        },
+        "author": {
+          "name": "OpenIoTHub"
+        },
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "setup": [
+          "cloud"
+        ],
+        "requires": {
+          "host": [
+            "link",
+            "link-cloud",
+            "link-tls"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp"
+          ],
+          "internet": [
+            "https://openapi.tuyacn.com",
+            "https://openapi.tuyaus.com",
+            "https://openapi-ueaz.tuyaus.com",
+            "https://openapi.tuyaeu.com",
+            "https://openapi-weaz.tuyaeu.com",
+            "https://openapi.tuyain.com",
+            "https://openapi-sg.iotbing.com"
+          ]
+        }
+      },
+      "appId": "com_tuya_cloud",
+      "versionCode": 1000,
+      "package": {
+        "path": "packages/com.tuya.cloud-0.1.0.zip",
+        "sha256": "003def1dc69ad1a20b4dc2a93cbc9bc923b84a43d1acdcef04344c3fbf6d17ea",
+        "size": 187042
+      },
+      "source": {
+        "sha256": "69827ddf3e58f22baacb2b552c3ed33c2bd8b5573209346a60d14313d4555c2d"
+      },
+      "icon": "icons/com.tuya.cloud-0.1.0.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.wizconnected.light",
+        "version": "0.1.3",
+        "name": "WiZ",
+        "description": {
+          "en": "Controls WiZ lights and sockets on the local network or behind a gateway: on and off, brightness, colour, colour temperature and scenes, signal strength and socket power. Finds them with the WiZ registration broadcast. Written after the Home Assistant integration \"wiz\".",
+          "zh": "控制局域网里或网关后面的 WiZ 灯与插座：开关、亮度、颜色、色温与场景，信号强度与插座功率。用 WiZ 的注册广播发现设备。参照 Home Assistant 集成「wiz」编写。"
+        },
+        "author": {
+          "name": "OpenIoTHub"
+        },
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "broadcast": [
+            {
+              "port": 38899,
+              "payload": "7b226d6574686f64223a22726567697374726174696f6e222c22706172616d73223a7b2270686f6e654d6163223a22414141414141414141414141222c227265676973746572223a66616c73652c2270686f6e654970223a22312e322e332e34222c226964223a2231227d7d"
+            }
+          ],
+          "openWith": {
+            "ports": [
+              38899
+            ],
+            "protocols": [
+              "udp"
+            ]
+          }
+        },
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "datagram"
+          ]
+        }
+      },
+      "appId": "com_wizconnected_light",
+      "versionCode": 1003,
+      "package": {
+        "path": "packages/com.wizconnected.light-0.1.3.zip",
+        "sha256": "87536cb86a5bfaadc5f4e88e4a7e9914962af1bb9f03ac169f70b126cf84e024",
+        "size": 155842
+      },
+      "source": {
+        "sha256": "ede49aa4eaade9c722eab5b9ce242802642be4e15cf4d4b51679f35a7c730e26"
+      },
+      "icon": "icons/com.wizconnected.light-0.1.3.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.xiaomi.miio",
+        "version": "0.1.4",
+        "name": {
+          "en": "Xiaomi Home (miIO)",
+          "zh": "米家（miIO）"
+        },
+        "description": {
+          "en": "Controls Xiaomi Home devices on the local network with the miIO protocol (UDP 54321) and the token you enter: plugs, Philips lights, air purifiers and Roborock vacuums as entities, any other model with miIO and MIoT commands. Written after the Home Assistant integration \"xiaomi_miio\".",
+          "zh": "用 miIO 协议（UDP 54321）和你填写的令牌在局域网里控制米家设备：插座、飞利浦灯、空气净化器、石头扫地机显示为实体，其他型号可以直接发 miIO 与 MIoT 命令。参照 Home Assistant 集成「xiaomi_miio」编写。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "zeroconf": [
+            {
+              "type": "_miio._udp"
+            }
+          ],
+          "broadcast": [
+            {
+              "port": 54321,
+              "payload": "21310020ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+            }
+          ]
+        },
+        "setup": [
+          "local"
+        ],
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "datagram",
+            "mdns"
+          ]
+        }
+      },
+      "appId": "com_xiaomi_miio",
+      "versionCode": 1004,
+      "package": {
+        "path": "packages/com.xiaomi.miio-0.1.4.zip",
+        "sha256": "53aca19a6808f931c5de17fb650a0b719ee94223219c84084953c15cc2baeb07",
+        "size": 173206
+      },
+      "source": {
+        "sha256": "16ff02ebcbf6171b6f5f5af2e550e1f1ccc32c33061d120586edd339608e6f17"
+      },
+      "icon": "icons/com.xiaomi.miio-0.1.4.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.yeelight.light",
+        "version": "0.1.4",
+        "name": {
+          "en": "Yeelight",
+          "zh": "Yeelight 易来"
+        },
+        "description": {
+          "en": "Controls Yeelight lamps on the local network with their LAN control (TCP 55443): on and off, brightness, colour temperature, colour, transitions, colour flows, the background light and the night light of ceiling lamps, updated as the lamp reports. Written after the Home Assistant integration \"yeelight\".",
+          "zh": "用 Yeelight 的局域网控制（TCP 55443）在局域网里控制灯：开关、亮度、色温、颜色、渐变、流光效果，吸顶灯的背景灯和夜灯，状态随灯的推送更新。参照 Home Assistant 集成「yeelight」编写。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "zeroconf": [
+            {
+              "type": "_miio._udp",
+              "name": "yeelink-*"
+            }
+          ],
+          "broadcast": [
+            {
+              "address": "239.255.255.250",
+              "port": 1982,
+              "payload": "4d2d534541524348202a20485454502f312e310d0a484f53543a203233392e3235352e3235352e3235303a313938320d0a4d414e3a2022737364703a646973636f766572220d0a53543a20776966695f62756c620d0a"
+            }
+          ]
+        },
+        "setup": [
+          "local"
+        ],
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp",
+            "datagram"
+          ]
+        }
+      },
+      "appId": "com_yeelight_light",
+      "versionCode": 1004,
+      "package": {
+        "path": "packages/com.yeelight.light-0.1.4.zip",
+        "sha256": "bf8ebdb206ccb7c6284b4e3d6855aecb9d3d0bea8d83dcdbeffbfcf8452eff0e",
+        "size": 171186
+      },
+      "source": {
+        "sha256": "354240642a4a6f7fe8f4365becd6585e1d7875bbc467c7309b3d15fee691f908"
+      },
+      "icon": "icons/com.yeelight.light-0.1.4.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.zengge.magic-home",
+        "version": "0.1.3",
+        "name": "Magic Home",
+        "description": {
+          "en": "Controls Magic Home (Zengge, flux_led) LED strip controllers, bulbs and sockets on the local network or behind a gateway: on and off, brightness, colour, white and colour temperature, the built-in effects. Finds them with the HF-A11ASSISTHREAD broadcast. Written after the Home Assistant integration \"flux_led\".",
+          "zh": "控制局域网里或网关后面的 Magic Home（Zengge、flux_led）灯带控制器、灯泡与插座：开关、亮度、颜色、白光与色温、内置效果。用 HF-A11ASSISTHREAD 广播发现设备。参照 Home Assistant 集成「flux_led」编写。"
+        },
+        "author": {
+          "name": "OpenIoTHub"
+        },
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "broadcast": [
+            {
+              "port": 48899,
+              "payload": "48462d4131314153534953544852454144"
+            }
+          ],
+          "openWith": {
+            "ports": [
+              5577
+            ],
+            "protocols": [
+              "tcp"
+            ]
+          }
+        },
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp",
+            "datagram"
+          ]
+        }
+      },
+      "appId": "com_zengge_magic-home",
+      "versionCode": 1003,
+      "package": {
+        "path": "packages/com.zengge.magic-home-0.1.3.zip",
+        "sha256": "24ef7835d8190b6d8b41cf0107a22552be33395dcddd4de8ed8a84f5823173bb",
+        "size": 168910
+      },
+      "source": {
+        "sha256": "64952775f481db615547712c9c4423bd3d89a964d68398bacbf6d8ccf9f6f6a4"
+      },
+      "icon": "icons/com.zengge.magic-home-0.1.3.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.zimaspace.casaos.webpage.v1",
-        "version": "1.0.3",
+        "version": "1.0.4",
         "name": {
           "en": "CasaOS",
           "zh": "CasaOS",
@@ -1869,23 +3021,23 @@
         }
       },
       "appId": "com_zimaspace_casaos_webpage_v1",
-      "versionCode": 1000003,
+      "versionCode": 1000004,
       "package": {
-        "path": "packages/com.zimaspace.casaos.webpage.v1-1.0.3.zip",
-        "sha256": "038e703da48276383455a5da0d6c77d38189d7ef55c96e027f512b436dc6ccf0",
-        "size": 122337
+        "path": "packages/com.zimaspace.casaos.webpage.v1-1.0.4.zip",
+        "sha256": "1a79252b5d1179179ee042bf0a476db288d293792c170502d3231213fcbc85a9",
+        "size": 122478
       },
       "source": {
-        "sha256": "aece1a8a92fc2d0a1cf664236b902c7ada9788a4de1c69922da493888d03842f"
+        "sha256": "03592f59bd8596b2c108284fb9e4f61bb81f681dfb69f9e4604746593fdaf99c"
       },
-      "icon": "icons/com.zimaspace.casaos.webpage.v1-1.0.3.png"
+      "icon": "icons/com.zimaspace.casaos.webpage.v1-1.0.4.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.zimaspace.zimaos.webpage.v1",
-        "version": "1.0.2",
+        "version": "1.0.3",
         "name": {
           "en": "ZimaOS",
           "zh": "ZimaOS",
@@ -1980,23 +3132,236 @@
         }
       },
       "appId": "com_zimaspace_zimaos_webpage_v1",
-      "versionCode": 1000002,
+      "versionCode": 1000003,
       "package": {
-        "path": "packages/com.zimaspace.zimaos.webpage.v1-1.0.2.zip",
-        "sha256": "7b12f80592cd8ba4e7e345368b939e87ad0dfc5e3ede752e867844bcd584836b",
-        "size": 122800
+        "path": "packages/com.zimaspace.zimaos.webpage.v1-1.0.3.zip",
+        "sha256": "d9ceda3463a223e8de8bbdaaac18d7414eddd4c7a56032e1e46b0d02c9d37875",
+        "size": 122941
       },
       "source": {
-        "sha256": "dc13b912b0cf16cd42cbff4230195eac23eeca4f2ac11268ec6495d1449ba838"
+        "sha256": "517a574caf0039833226584470c937c206f6464c36bb0ab1c22eb53a729dfbb9"
       },
-      "icon": "icons/com.zimaspace.zimaos.webpage.v1-1.0.2.png"
+      "icon": "icons/com.zimaspace.zimaos.webpage.v1-1.0.3.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "de.dresden-elektronik.deconz",
+        "version": "0.1.3",
+        "name": {
+          "en": "deCONZ (ConBee, RaspBee)",
+          "zh": "deCONZ（ConBee、RaspBee）"
+        },
+        "description": {
+          "en": "Controls the Zigbee lights, groups, scenes, switches, covers, locks, fans, thermostats and sensors of a deCONZ gateway (ConBee, RaspBee, Phoscon) over its REST API, with changes pushed on its WebSocket. Pair it once in Phoscon. Found by SSDP; written after the Home Assistant integration deconz.",
+          "zh": "经 REST API 控制 deCONZ 网关（ConBee、RaspBee、Phoscon）的 Zigbee 灯、灯组、场景、开关、窗帘、门锁、风扇、温控器与传感器，变化经其 WebSocket 推送。在 Phoscon 中配对一次即可。经 SSDP 发现；参照 Home Assistant 集成 deconz 编写。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "ssdp": [
+            {
+              "manufacturer": "Royal Philips Electronics"
+            }
+          ]
+        },
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp"
+          ]
+        }
+      },
+      "appId": "de_dresden-elektronik_deconz",
+      "versionCode": 1003,
+      "package": {
+        "path": "packages/de.dresden-elektronik.deconz-0.1.3.zip",
+        "sha256": "80c3e524912537b4fefe9848e76f49d6f74dba87f77545cbfa67bebc241c7b07",
+        "size": 170077
+      },
+      "source": {
+        "sha256": "ee017537faa676da4dc6b3c290f303599ca38ca4a701e81060d32e6d68626fcf"
+      },
+      "icon": "icons/de.dresden-elektronik.deconz-0.1.3.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "io.esphome.native-api",
+        "version": "0.1.3",
+        "name": "ESPHome",
+        "description": {
+          "en": "Finds ESPHome devices on the network and controls their entities over the native API (port 6053), with or without the API encryption key, written after the Home Assistant integration \"esphome\".",
+          "zh": "发现网络中的 ESPHome 设备，通过原生 API（端口 6053，可带 API 加密密钥）控制其实体，参照 Home Assistant 集成「esphome」编写。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "zeroconf": [
+            {
+              "type": "_esphomelib._tcp"
+            }
+          ]
+        },
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp",
+            "mdns"
+          ]
+        }
+      },
+      "appId": "io_esphome_native-api",
+      "versionCode": 1003,
+      "package": {
+        "path": "packages/io.esphome.native-api-0.1.3.zip",
+        "sha256": "a93e1bd47a893996b4d7d8bb6fced269c1fca115778f75dfdfb1ae7a58962029",
+        "size": 202886
+      },
+      "source": {
+        "sha256": "9eea51dd1dfd472ecaacbee95dc48f1d1786d5f01842dd31802e50002d9245a8"
+      },
+      "icon": "icons/io.esphome.native-api-0.1.3.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "io.zwave-js.server",
+        "version": "0.2.0",
+        "name": "Z-Wave JS",
+        "description": {
+          "en": "Controls the Z-Wave devices of a Z-Wave JS Server you already run (Z-Wave JS UI, the Home Assistant add-on, zwave-js-server): switches, dimmers, colour lights, covers, fans, thermostats, locks, sensors and meters, with live updates, and adds and removes devices with S2 security. Written after the Home Assistant integration \"zwave_js\".",
+          "zh": "控制你已运行的 Z-Wave JS Server（Z-Wave JS UI、Home Assistant 加载项、zwave-js-server）上的 Z-Wave 设备：开关、调光器、彩灯、窗帘、风扇、温控器、门锁、传感器和电表，实时更新；并可用 S2 安全模式添加和移除设备。参照 Home Assistant 集成「zwave_js」编写。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "zeroconf": [
+            {
+              "type": "_zwave-js-server._tcp"
+            }
+          ],
+          "openWith": {
+            "ports": [
+              3000
+            ],
+            "protocols": [
+              "tcp"
+            ]
+          }
+        },
+        "setup": [
+          "local"
+        ],
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp",
+            "mdns"
+          ]
+        }
+      },
+      "appId": "io_zwave-js_server",
+      "versionCode": 2000,
+      "package": {
+        "path": "packages/io.zwave-js.server-0.2.0.zip",
+        "sha256": "08776d1b2e899867839299ad164b76e1ec329a866abd1524c228674d844cd106",
+        "size": 186700
+      },
+      "source": {
+        "sha256": "243e61a9bad8228841508008c7f4cfb3ad774f248b37ffd95c951257a9e4db06"
+      },
+      "icon": "icons/io.zwave-js.server-0.2.0.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "me.wled.light",
+        "version": "0.1.3",
+        "name": "WLED",
+        "description": {
+          "en": "Controls WLED LED controllers on the local network or behind a gateway: the light and its segments with colour, colour temperature and effects, palettes, presets and playlists, effect speed and intensity, nightlight, sync and restart. Follows the device over its WebSocket. Written after the Home Assistant integration \"wled\".",
+          "zh": "控制局域网里或网关后面的 WLED 灯带控制器：主灯与各分段的颜色、色温和效果，调色板、预设和播放列表，效果速度与强度，夜灯、同步与重启。经设备的 WebSocket 实时更新。参照 Home Assistant 集成「wled」编写。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "zeroconf": [
+            {
+              "type": "_wled._tcp"
+            }
+          ]
+        },
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp",
+            "mdns"
+          ]
+        }
+      },
+      "appId": "me_wled_light",
+      "versionCode": 1003,
+      "package": {
+        "path": "packages/me.wled.light-0.1.3.zip",
+        "sha256": "51ec575f7240f5846699bcf0952578ad1e28f49a84d1ecbfd36bf46e2e9f12a6",
+        "size": 170271
+      },
+      "source": {
+        "sha256": "ed43cc15236bdb521c9652701985e67d425e7363fbd843b928f374cc8ec1e980"
+      },
+      "icon": "icons/me.wled.light-0.1.3.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "net.unraid.nas.webpage",
-        "version": "1.0.2",
+        "version": "1.0.3",
         "name": {
           "en": "Unraid",
           "zh": "Unraid",
@@ -2088,16 +3453,509 @@
         }
       },
       "appId": "net_unraid_nas_webpage",
-      "versionCode": 1000002,
+      "versionCode": 1000003,
       "package": {
-        "path": "packages/net.unraid.nas.webpage-1.0.2.zip",
-        "sha256": "99ec3c85b213c8d87eb62f6eacb6a703aec4f114ea284e381469136c3c511670",
-        "size": 118746
+        "path": "packages/net.unraid.nas.webpage-1.0.3.zip",
+        "sha256": "6485cddd435f04a5e327061824ff7b1238dc0fb1fe159662a45e182fdccee415",
+        "size": 118890
       },
       "source": {
-        "sha256": "a579b2c69589aebf487d6634ca15e078b08bea4657734017903b3de22faf2ea7"
+        "sha256": "ba14825c027580d6873cda2028d8651eaf219433632a1eaaaf34e0ab40fb6e27"
       },
-      "icon": "icons/net.unraid.nas.webpage-1.0.2.png"
+      "icon": "icons/net.unraid.nas.webpage-1.0.3.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "org.bluetooth.sensors",
+        "version": "0.2.0",
+        "name": {
+          "en": "Bluetooth sensors",
+          "zh": "蓝牙传感器"
+        },
+        "description": {
+          "en": "Shows BTHome, Xiaomi MiBeacon, SwitchBot Meter and Curtain, Govee and Inkbird sensors heard by the gateway or the phone. An encrypted BTHome or Xiaomi sensor needs its 16-byte key. A SwitchBot Bot can be pressed. A 4-character password is sent as 0x57 0x11 and the CRC-32. Flower Care is read over GATT after writing the realtime mode. Written after the Home Assistant integrations bthome, xiaomi_ble, switchbot, govee_ble and inkbird.",
+          "zh": "显示网关或手机听到的 BTHome、小米蓝牙、SwitchBot 温湿度计和窗帘、Govee 与 Inkbird。加密的 BTHome 或小米传感器要填 16 字节密钥。SwitchBot 机器人可以按下；4 位口令会发成 0x57 0x11 加 CRC-32。米家花盆先写实时模式，再读 GATT。参照 Home Assistant 集成 bthome、xiaomi_ble、switchbot、govee_ble、inkbird 编写。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "setup": [
+          "local"
+        ],
+        "requires": {
+          "host": [
+            "link",
+            "link-ble"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "ble"
+          ]
+        }
+      },
+      "appId": "org_bluetooth_sensors",
+      "versionCode": 2000,
+      "package": {
+        "path": "packages/org.bluetooth.sensors-0.2.0.zip",
+        "sha256": "4edbfd5a65a405a8cf0f6e28d70b2f4c9e45e5425cd37085f009ec1595081e27",
+        "size": 157760
+      },
+      "source": {
+        "sha256": "3dd3478b81fe2aada676f9fac237f5f8e2cba4f8ee374b0e8576ff7164bbebac"
+      },
+      "icon": "icons/org.bluetooth.sensors-0.2.0.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "org.dlna.renderer",
+        "version": "0.1.3",
+        "name": {
+          "en": "DLNA media renderer",
+          "zh": "DLNA 媒体渲染器"
+        },
+        "description": {
+          "en": "Plays, pauses, seeks and sets the volume of DLNA / UPnP media renderers (TVs, speakers, receivers) found by SSDP, and plays a URL on them. Written after the Home Assistant integration dlna_dmr; the state is polled because UPnP events need a callback the app does not offer.",
+          "zh": "控制经 SSDP 发现的 DLNA / UPnP 媒体渲染器（电视、音箱、功放）：播放、暂停、跳转、音量，以及播放一个网址。参照 Home Assistant 集成 dlna_dmr 编写；UPnP 事件需要应用不提供的回调地址，所以状态靠轮询。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "ssdp": [
+            {
+              "deviceType": "urn:schemas-upnp-org:device:MediaRenderer:1",
+              "st": "urn:schemas-upnp-org:device:MediaRenderer:1"
+            },
+            {
+              "deviceType": "urn:schemas-upnp-org:device:MediaRenderer:2",
+              "st": "urn:schemas-upnp-org:device:MediaRenderer:2"
+            },
+            {
+              "deviceType": "urn:schemas-upnp-org:device:MediaRenderer:3",
+              "st": "urn:schemas-upnp-org:device:MediaRenderer:3"
+            }
+          ],
+          "openWith": {
+            "protocols": [
+              "tcp"
+            ]
+          }
+        },
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp",
+            "datagram"
+          ]
+        }
+      },
+      "appId": "org_dlna_renderer",
+      "versionCode": 1003,
+      "package": {
+        "path": "packages/org.dlna.renderer-0.1.3.zip",
+        "sha256": "d0b09dd1a260d96ee2773bdccf14014c395c796dc2e22569a88ed705923e97c0",
+        "size": 176979
+      },
+      "source": {
+        "sha256": "fc5e467698905ffc4eaf7a16fe3ef2febbf9c0991cefc7ed3db69ab14ef3098c"
+      },
+      "icon": "icons/org.dlna.renderer-0.1.3.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "org.dlna.server",
+        "version": "0.1.3",
+        "name": {
+          "en": "DLNA media server",
+          "zh": "DLNA 媒体服务器"
+        },
+        "description": {
+          "en": "Browses and searches the library of DLNA / UPnP media servers (NAS, media servers) found by SSDP, copies the link of a file and plays it on a DLNA renderer of the same network. Written after the Home Assistant integration dlna_dms.",
+          "zh": "浏览和搜索经 SSDP 发现的 DLNA / UPnP 媒体服务器（NAS、媒体服务器）的媒体库，复制文件链接，或在同一网络的 DLNA 渲染器上播放。参照 Home Assistant 集成 dlna_dms 编写。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "service",
+        "icon": "icon.png",
+        "match": {
+          "ssdp": [
+            {
+              "deviceType": "urn:schemas-upnp-org:device:MediaServer:1",
+              "st": "urn:schemas-upnp-org:device:MediaServer:1"
+            },
+            {
+              "deviceType": "urn:schemas-upnp-org:device:MediaServer:2",
+              "st": "urn:schemas-upnp-org:device:MediaServer:2"
+            },
+            {
+              "deviceType": "urn:schemas-upnp-org:device:MediaServer:3",
+              "st": "urn:schemas-upnp-org:device:MediaServer:3"
+            },
+            {
+              "deviceType": "urn:schemas-upnp-org:device:MediaServer:4",
+              "st": "urn:schemas-upnp-org:device:MediaServer:4"
+            }
+          ],
+          "openWith": {
+            "protocols": [
+              "tcp"
+            ]
+          }
+        },
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp",
+            "datagram"
+          ]
+        }
+      },
+      "appId": "org_dlna_server",
+      "versionCode": 1003,
+      "package": {
+        "path": "packages/org.dlna.server-0.1.3.zip",
+        "sha256": "5b10b19af9b9fcd7b23f9ba943b39db501907adfac30e41304211f6515707f06",
+        "size": 153756
+      },
+      "source": {
+        "sha256": "1067b63f8bcba707ddb6ea05acd97866c8d8ed13e0a14621ef7cc5841c0ace1d"
+      },
+      "icon": "icons/org.dlna.server-0.1.3.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "org.knx.tunnel",
+        "version": "0.2.0",
+        "name": {
+          "en": "KNX",
+          "zh": "KNX"
+        },
+        "description": {
+          "en": "Controls a KNX installation through a KNXnet/IP tunnel (UDP 3671). The group-address table is lines of address, name and data point type (1.001, 5.001, 9.001), saved with the interface in my devices. Routing mode is not included. Written after the Home Assistant integration \"knx\".",
+          "zh": "经 KNXnet/IP 隧道（UDP 3671）控制一套 KNX。组地址表是一行一个的地址、名称和数据点类型（1.001、5.001、9.001），随「我的设备」里的这个接口保存。不含路由模式。参照 Home Assistant 集成「knx」编写。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "openWith": {
+            "ports": [
+              3671
+            ],
+            "protocols": [
+              "udp"
+            ]
+          }
+        },
+        "setup": [
+          "local"
+        ],
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "datagram"
+          ]
+        }
+      },
+      "appId": "org_knx_tunnel",
+      "versionCode": 2000,
+      "package": {
+        "path": "packages/org.knx.tunnel-0.2.0.zip",
+        "sha256": "0c442bc71ba22ddca1f76b39e9b9d40d03e07e5866aedb27568703afcfdc1792",
+        "size": 150912
+      },
+      "source": {
+        "sha256": "64a7611cb49c57c9a7679f672c05d8653cc4f75e2a5e28e5f8ba7c6f5cc5594c"
+      },
+      "icon": "icons/org.knx.tunnel-0.2.0.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "org.modbus.devices",
+        "version": "0.2.0",
+        "name": {
+          "en": "Modbus",
+          "zh": "Modbus"
+        },
+        "description": {
+          "en": "Reads and writes a Modbus TCP slave, or Modbus RTU on a gateway serial port. The register table is lines of name, address, type, data type, scale and unit, saved with the device in my devices. Written after the Home Assistant integration \"modbus\".",
+          "zh": "读写一台 Modbus TCP 从站，或网关串口上的 Modbus RTU。寄存器表是一行一个的名称、地址、类型、数据类型、比例和单位，随「我的设备」里的这台设备保存。参照 Home Assistant 集成「modbus」编写。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "openWith": {
+            "ports": [
+              502
+            ],
+            "protocols": [
+              "tcp"
+            ]
+          }
+        },
+        "setup": [
+          "local"
+        ],
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp",
+            "serial"
+          ]
+        }
+      },
+      "appId": "org_modbus_devices",
+      "versionCode": 2000,
+      "package": {
+        "path": "packages/org.modbus.devices-0.2.0.zip",
+        "sha256": "84539dc09aac28e162221a8477637a2a2d65e045785b196a3a7b5353c4a0b7fa",
+        "size": 167764
+      },
+      "source": {
+        "sha256": "4667f6d0a131249f02dec4d424dadc765a40a0091bac0b48a3a57d763e7489df"
+      },
+      "icon": "icons/org.modbus.devices-0.2.0.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "org.mqtt.devices",
+        "version": "0.1.4",
+        "name": "MQTT devices",
+        "description": {
+          "en": "Connects to your MQTT broker (Mosquitto, EMQX, the Home Assistant add-on…) over TCP, TLS or WebSocket and controls the devices that announce themselves there: Home Assistant MQTT discovery (Zigbee2MQTT, ESPHome, Tasmota, Shelly, OpenMQTTGateway and others) and Tasmota's own discovery. Switches, lights, sensors, covers, fans, thermostats, locks, buttons, selects, numbers and valves, with live updates. Written after the Home Assistant integrations \"mqtt\" and \"tasmota\".",
+          "zh": "通过 TCP、TLS 或 WebSocket 连接你的 MQTT 服务器（Mosquitto、EMQX、Home Assistant 加载项等），控制在其上自动发现的设备：Home Assistant MQTT 发现（Zigbee2MQTT、ESPHome、Tasmota、Shelly、OpenMQTTGateway 等）和 Tasmota 自带的发现。支持开关、灯、传感器、窗帘、风扇、温控器、门锁、按钮、选择器、数值和阀门，实时更新。参照 Home Assistant 集成「mqtt」和「tasmota」编写。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "zeroconf": [
+            {
+              "type": "_mqtt._tcp"
+            }
+          ],
+          "openWith": {
+            "ports": [
+              1883,
+              8883,
+              8083,
+              8084
+            ],
+            "protocols": [
+              "tcp"
+            ]
+          }
+        },
+        "setup": [
+          "local"
+        ],
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp"
+          ]
+        }
+      },
+      "appId": "org_mqtt_devices",
+      "versionCode": 1004,
+      "package": {
+        "path": "packages/org.mqtt.devices-0.1.4.zip",
+        "sha256": "9d29a31ec70ad3e729d031617795cb6b5479851579acadcccdb720115be7f5f3",
+        "size": 207984
+      },
+      "source": {
+        "sha256": "46c3424cc61771ef8211f439458d9093937205030bea6f61c26ab122e8b9c89e"
+      },
+      "icon": "icons/org.mqtt.devices-0.1.4.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "org.zigbee.gateway",
+        "version": "0.2.0",
+        "name": {
+          "en": "Zigbee gateway",
+          "zh": "Zigbee 网关"
+        },
+        "description": {
+          "en": "Opens a Zigbee coordinator on a gateway serial port or on a LAN adapter (TCP 6638). Silicon Labs uses EZSP. A Z-Stack stick is started with ZDO_STARTUP_FROM_APP. A ConBee reports its network state and can be asked to form or join. Written after the Home Assistant integration \"zha\".",
+          "zh": "打开网关串口上或局域网适配器（TCP 6638）上的 Zigbee 协调器。芯科协调器走 EZSP。Z-Stack 用 ZDO_STARTUP_FROM_APP 启动。ConBee 会报告网络状态，并可以组网或加入。参照 Home Assistant 集成「zha」编写。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "serial": [
+            {
+              "vid": "10c4",
+              "pid": "8a2a",
+              "description": "*zigbee*"
+            },
+            {
+              "vid": "10c4",
+              "pid": "8b34",
+              "description": "*bv 2010/10*"
+            },
+            {
+              "vid": "10c4",
+              "pid": "ea60",
+              "description": "*slzb-07*"
+            },
+            {
+              "vid": "10c4",
+              "pid": "ea60",
+              "description": "*sonoff*lite*mg21*"
+            },
+            {
+              "vid": "10c4",
+              "pid": "ea60",
+              "description": "*sonoff*max*"
+            },
+            {
+              "vid": "10c4",
+              "pid": "ea60",
+              "description": "*skyconnect*"
+            },
+            {
+              "vid": "10c4",
+              "pid": "ea60",
+              "description": "*zbt-1*"
+            },
+            {
+              "vid": "1a86",
+              "pid": "55d4",
+              "description": "*sonoff*plus*"
+            },
+            {
+              "vid": "1cf1",
+              "pid": "0030",
+              "description": "*conbee*"
+            },
+            {
+              "vid": "0403",
+              "pid": "6015",
+              "description": "*conbee*"
+            }
+          ],
+          "zeroconf": [
+            {
+              "type": "_slzb-06._tcp",
+              "name": "slzb-06*"
+            },
+            {
+              "type": "_zigstar_gw._tcp",
+              "name": "*zigstar*"
+            },
+            {
+              "type": "_uzg-01._tcp"
+            },
+            {
+              "type": "_xzg._tcp"
+            },
+            {
+              "type": "_czc._tcp"
+            },
+            {
+              "type": "_zigbee-coordinator._tcp"
+            }
+          ]
+        },
+        "setup": [
+          "local"
+        ],
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "serial",
+            "tcp",
+            "mdns"
+          ]
+        }
+      },
+      "appId": "org_zigbee_gateway",
+      "versionCode": 2000,
+      "package": {
+        "path": "packages/org.zigbee.gateway-0.2.0.zip",
+        "sha256": "dc548e20497e5b06b821a85e2df15caa4421e8658071b5275281935a3d27c9ae",
+        "size": 159810
+      },
+      "source": {
+        "sha256": "de9a17c41a538a8e45532fe868315ef91b0edcc2e6cb5cd53e1a2e3c98ef1d15"
+      },
+      "icon": "icons/org.zigbee.gateway-0.2.0.png"
     }
   ]
 }
