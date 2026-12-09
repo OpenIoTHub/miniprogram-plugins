@@ -1,0 +1,30 @@
+<view class="page" style="{{style}}">
+  <view class="card">
+    <text class="muted">{{status}}</text>
+    <text wx:if="{{error}}" class="error">{{error}}</text>
+    <block wx:if="{{!ready}}">
+      <button class="primary" disabled="{{busy}}" bindtap="onPair">{{t.pair}}</button>
+      <input wx:if="{{prompted}}" class="code" value="{{code}}" maxlength="6" bindinput="onCode" placeholder="{{t.placeholder}}" />
+      <button wx:if="{{prompted}}" class="primary" disabled="{{busy}}" bindtap="onFinish">{{t.finish}}</button>
+    </block>
+  </view>
+  <view wx:if="{{ready}}" class="pad">
+    <button data-key="power" bindtap="onKey">{{t.power}}</button>
+    <button data-key="up" bindtap="onKey">{{t.up}}</button>
+    <view class="row">
+      <button data-key="left" bindtap="onKey">{{t.left}}</button>
+      <button data-key="ok" bindtap="onKey">{{t.ok}}</button>
+      <button data-key="right" bindtap="onKey">{{t.right}}</button>
+    </view>
+    <button data-key="down" bindtap="onKey">{{t.down}}</button>
+    <view class="row">
+      <button data-key="back" bindtap="onKey">{{t.back}}</button>
+      <button data-key="home" bindtap="onKey">{{t.home}}</button>
+      <button data-key="play" bindtap="onKey">{{t.play}}</button>
+    </view>
+    <view class="row">
+      <button data-key="volume_down" bindtap="onKey">{{t.downVol}}</button>
+      <button data-key="volume_up" bindtap="onKey">{{t.upVol}}</button>
+    </view>
+  </view>
+</view>

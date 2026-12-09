@@ -1,0 +1,6 @@
+{
+  "name": "androidtv",
+  "version": "1.0.0",
+  "description": "Android TV Remote v2. Generates a self-signed client certificate, pairs on TLS port 6467 with the 6-digit hex code the TV shows, then sends keys on TLS port 6466. The TV certificate is not checked. The client certificate and key are PEM text for the link's tls.cert and tls.key.",
+  "requires": ["crypto", "net"]
+}
