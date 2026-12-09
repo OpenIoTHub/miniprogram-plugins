@@ -1,0 +1,35 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.ibroadlink.devices",
+  "version": "0.1.0",
+  "name": "Broadlink",
+  "description": {
+    "en": "Controls Broadlink devices on the local network or behind a gateway: learns and sends infrared codes with RM remotes (and radio codes with RM pro models), keeps the learned codes with your account, switches SP plugs and reads their power, and shows the RM4 and A1 sensors. Finds them with the Broadlink hello broadcast on UDP 80. Written after the Home Assistant integration \"broadlink\".",
+    "zh": "控制局域网里或网关后面的 Broadlink（博联）设备：用 RM 遥控器学习和发送红外码（RM pro 型号还有射频码），学到的码随账号保存；开关 SP 插座并读取功率；显示 RM4 与 A1 的传感器。用 UDP 80 的 Broadlink hello 广播发现设备。参照 Home Assistant 集成「broadlink」编写。"
+  },
+  "author": {
+    "name": "OpenIoTHub"
+  },
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "broadcast": [
+      {
+        "port": 80,
+        "payload": "000000000000000000000000ea0700001a040101000000000000000000000000c6bf0000000006000000000000000000"
+      }
+    ],
+    "openWith": {
+      "ports": [80],
+      "protocols": ["udp"]
+    }
+  },
+  "requires": {
+    "host": ["link"]
+  },
+  "permissions": {
+    "network": ["datagram"]
+  }
+}

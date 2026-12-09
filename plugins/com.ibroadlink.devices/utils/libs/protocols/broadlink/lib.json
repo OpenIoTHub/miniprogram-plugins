@@ -1,0 +1,6 @@
+{
+  "name": "broadlink",
+  "version": "1.0.0",
+  "description": "Broadlink devices on the local network: the UDP 80 hello broadcast, AES-128-CBC authentication and frames, learning and sending IR and RF codes on RM remotes, SP plugs with energy readings, the A1 sensor, and their Home Assistant entities with a code library in the format of the broadlink integration.",
+  "requires": ["bytes", "crypto"]
+}
