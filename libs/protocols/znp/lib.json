@@ -1,0 +1,6 @@
+{
+  "name": "znp",
+  "version": "1.0.0",
+  "description": "Texas Instruments Z-Stack ZNP frames from the Monitor and Test API: SOF 0xFE, length, command, XOR checksum. SYS_PING and SYS_VERSION identify a coordinator. Forming a network is not included.",
+  "requires": []
+}
