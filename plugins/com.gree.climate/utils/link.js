@@ -1,0 +1,838 @@
+// OpenIoTHub link client for mini programs, apiLevel 2.
+//
+// Copy this file next to oih.js (for example utils/link.js) when the mini
+// program needs more than the endpoint it was opened for: other hosts of the
+// local network (TCP), UDP datagrams with broadcast and multicast, mDNS
+// browsing, configuration stored with the user's account, and the devices the
+// user added with this mini program (device records). The app runs
+// the link service for each launch on 127.0.0.1 and passes its address in the
+// launch context (`link`); this file speaks its protocol over
+// wx.createTCPSocket. Documentation: docs/API.md, protocol: docs/STANDARD.md 4.4.
+//
+//   var oih = require('./oih.js');
+//   var link = require('./link.js').of(oih.context);
+//   if (!link.available) ...           // an older app: ask the user to update
+
+'use strict';
+
+var CHANNELS = ['tcp', 'datagram', 'ble', 'serial', 'mdns'];
+var DEVICE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+var MAX_HEAD = 8192;
+var MAX_BODY = 1024 * 1024;
+var MAX_FRAME = 65535;
+var MAX_RANDOM = 1024;
+// libs/crypto looks for the random source of the link under this global name.
+var RANDOM_HOOK = '__oihLinkRandom';
+
+function LinkError(code, message) {
+  var error = new Error(message || code);
+  error.name = 'OihError';
+  error.code = code;
+  return error;
+}
+
+function globalObject() {
+  if (typeof globalThis !== 'undefined') return globalThis;
+  if (typeof self !== 'undefined') return self;
+  if (typeof global !== 'undefined') return global;
+  return null;
+}
+
+function wxApi() {
+  if (typeof wx === 'undefined' || wx === null) {
+    throw LinkError('unsupported', 'link.js runs inside a mini program container');
+  }
+  return wx;
+}
+
+// ------------------------------------------------------------------ bytes
+
+function encodeUtf8(text) {
+  var bytes = [];
+  var value = String(text);
+  for (var i = 0; i < value.length; i++) {
+    var code = value.codePointAt(i);
+    if (code > 0xffff) i++;
+    if (code < 0x80) {
+      bytes.push(code);
+    } else if (code < 0x800) {
+      bytes.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
+    } else if (code < 0x10000) {
+      bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
+    } else {
+      bytes.push(
+        0xf0 | (code >> 18),
+        0x80 | ((code >> 12) & 0x3f),
+        0x80 | ((code >> 6) & 0x3f),
+        0x80 | (code & 0x3f),
+      );
+    }
+  }
+  return new Uint8Array(bytes);
+}
+
+function decodeUtf8(bytes) {
+  var out = '';
+  var i = 0;
+  while (i < bytes.length) {
+    var byte = bytes[i++];
+    var code;
+    if (byte < 0x80) {
+      code = byte;
+    } else if (byte >= 0xc0 && byte < 0xe0) {
+      code = ((byte & 0x1f) << 6) | (bytes[i++] & 0x3f);
+    } else if (byte >= 0xe0 && byte < 0xf0) {
+      code = ((byte & 0x0f) << 12) | ((bytes[i++] & 0x3f) << 6) | (bytes[i++] & 0x3f);
+    } else {
+      code =
+        ((byte & 0x07) << 18) |
+        ((bytes[i++] & 0x3f) << 12) |
+        ((bytes[i++] & 0x3f) << 6) |
+        (bytes[i++] & 0x3f);
+    }
+    out += String.fromCodePoint(code);
+  }
+  return out;
+}
+
+/** A string (UTF-8), an ArrayBuffer, a typed array or an array of bytes. */
+function bytesOf(data) {
+  if (data === undefined || data === null) return new Uint8Array(0);
+  if (typeof data === 'string') return encodeUtf8(data);
+  if (data instanceof Uint8Array) return data;
+  if (ArrayBuffer.isView(data)) return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+  if (data instanceof ArrayBuffer || Object.prototype.toString.call(data) === '[object ArrayBuffer]') {
+    return new Uint8Array(data);
+  }
+  if (Array.isArray(data)) return new Uint8Array(data);
+  throw LinkError('bad_request', 'data must be a string, an ArrayBuffer or bytes');
+}
+
+function concatBytes(a, b) {
+  if (a.length === 0) return b;
+  if (b.length === 0) return a;
+  var out = new Uint8Array(a.length + b.length);
+  out.set(a, 0);
+  out.set(b, a.length);
+  return out;
+}
+
+function toArrayBuffer(bytes) {
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length);
+}
+
+function indexOfHeadEnd(bytes) {
+  for (var i = 3; i < bytes.length; i++) {
+    if (bytes[i - 3] === 13 && bytes[i - 2] === 10 && bytes[i - 1] === 13 && bytes[i] === 10) return i + 1;
+  }
+  return -1;
+}
+
+// ---------------------------------------------------------------- addresses
+
+function parseIPv4(text) {
+  var parts = String(text).split('.');
+  if (parts.length !== 4) return null;
+  var out = [];
+  for (var i = 0; i < 4; i++) {
+    if (!/^(0|[1-9][0-9]{0,2})$/.test(parts[i])) return null;
+    var value = Number(parts[i]);
+    if (value > 255) return null;
+    out.push(value);
+  }
+  return out;
+}
+
+function parseIPv6(text) {
+  var value = String(text).replace(/^\[|\]$/g, '').toLowerCase();
+  if (value.indexOf('%') >= 0) value = value.slice(0, value.indexOf('%'));
+  var halves = value.split('::');
+  if (halves.length > 2) return null;
+  function groups(part) {
+    if (part === '') return [];
+    var out = [];
+    var items = part.split(':');
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i];
+      if (i === items.length - 1 && item.indexOf('.') >= 0) {
+        var v4 = parseIPv4(item);
+        if (!v4) return null;
+        out.push((v4[0] << 8) | v4[1], (v4[2] << 8) | v4[3]);
+      } else {
+        if (!/^[0-9a-f]{1,4}$/.test(item)) return null;
+        out.push(parseInt(item, 16));
+      }
+    }
+    return out;
+  }
+  var head = groups(halves[0]);
+  var tail = halves.length === 2 ? groups(halves[1]) : [];
+  if (!head || !tail) return null;
+  var missing = 8 - head.length - tail.length;
+  if (halves.length === 1 ? missing !== 0 : missing < 1) return null;
+  var all = head.concat(new Array(halves.length === 2 ? missing : 0).fill(0), tail);
+  var bytes = [];
+  for (var j = 0; j < 8; j++) bytes.push(all[j] >> 8, all[j] & 0xff);
+  return bytes;
+}
+
+function formatIPv6(bytes) {
+  var groups = [];
+  for (var i = 0; i < 16; i += 2) groups.push((bytes[i] << 8) | bytes[i + 1]);
+  var bestStart = -1;
+  var bestLength = 0;
+  for (var start = 0; start < 8; start++) {
+    var length = 0;
+    while (start + length < 8 && groups[start + length] === 0) length++;
+    if (length > bestLength && length > 1) {
+      bestStart = start;
+      bestLength = length;
+    }
+  }
+  function hex(list) {
+    return list
+      .map(function (group) {
+        return group.toString(16);
+      })
+      .join(':');
+  }
+  if (bestStart < 0) return hex(groups);
+  return hex(groups.slice(0, bestStart)) + '::' + hex(groups.slice(bestStart + bestLength));
+}
+
+function checkPort(port) {
+  if (typeof port !== 'number' || port % 1 !== 0 || port < 1 || port > 65535) {
+    throw LinkError('bad_request', 'a port is an integer from 1 to 65535');
+  }
+}
+
+function hostPort(host, port) {
+  var name = String(host);
+  return (name.indexOf(':') >= 0 ? '[' + name + ']' : name) + ':' + port;
+}
+
+// ------------------------------------------------------------------ the link
+
+function linkOf(context) {
+  var value = context && typeof context === 'object' ? context.link : null;
+  if (!value || typeof value !== 'object') return null;
+  var match = /^http:\/\/(127\.0\.0\.1|\[::1\]|localhost):([0-9]{1,5})\/?$/.exec(String(value.url || ''));
+  if (!match || typeof value.token !== 'string' || value.token === '') return null;
+  return {
+    host: match[1] === '[::1]' ? '::1' : match[1],
+    port: Number(match[2]),
+    authority: match[1] + ':' + match[2],
+    token: value.token,
+    gateway: typeof value.gateway === 'string' ? value.gateway : '',
+    lan: value.lan === true,
+    device: typeof value.device === 'string' ? value.device : '',
+    network: Array.isArray(value.network)
+      ? value.network.filter(function (name) {
+          return CHANNELS.indexOf(name) >= 0;
+        })
+      : [],
+  };
+}
+
+var STATUS_CODES = {
+  400: 'bad_request',
+  401: 'unauthorized',
+  403: 'forbidden',
+  404: 'not_found',
+  413: 'too_large',
+  501: 'unsupported',
+  502: 'gateway',
+  507: 'quota',
+};
+
+function statusError(status, body) {
+  var message = body && typeof body.error === 'string' ? body.error : 'the link answered ' + status;
+  return LinkError(STATUS_CODES[status] || 'failed', message);
+}
+
+/** The status line and the body of an HTTP/1.1 response. */
+function parseHead(bytes) {
+  var text = decodeUtf8(bytes);
+  var lines = text.split('\r\n');
+  var match = /^HTTP\/1\.[01] ([0-9]{3})/.exec(lines[0]);
+  if (!match) throw LinkError('failed', 'the link did not answer HTTP');
+  var headers = {};
+  for (var i = 1; i < lines.length; i++) {
+    var colon = lines[i].indexOf(':');
+    if (colon > 0) headers[lines[i].slice(0, colon).trim().toLowerCase()] = lines[i].slice(colon + 1).trim();
+  }
+  return { status: Number(match[1]), headers: headers };
+}
+
+function parseJson(bytes) {
+  if (bytes.length === 0) return null;
+  try {
+    return JSON.parse(decodeUtf8(bytes));
+  } catch (error) {
+    return null;
+  }
+}
+
+/**
+ * Opens a TCP connection to the link, writes `head` (and `body`) when it is
+ * connected and hands the response head to `onHead(head, rest)`. Returns the
+ * container socket; the caller sees the rest of the stream.
+ */
+function openToLink(state, head, body, handlers) {
+  var socket = wxApi().createTCPSocket();
+  var buffer = new Uint8Array(0);
+  var answered = false;
+  socket.onConnect(function () {
+    var bytes = encodeUtf8(head);
+    if (body) bytes = concatBytes(bytes, body);
+    socket.write(toArrayBuffer(bytes));
+  });
+  socket.onMessage(function (result) {
+    var data = bytesOf(result && result.message);
+    if (answered) {
+      handlers.data(data);
+      return;
+    }
+    buffer = concatBytes(buffer, data);
+    var end = indexOfHeadEnd(buffer);
+    if (end < 0) {
+      if (buffer.length > MAX_HEAD) {
+        answered = true;
+        handlers.error(LinkError('failed', 'the link answered a head larger than 8 KiB'));
+        socket.close();
+      }
+      return;
+    }
+    answered = true;
+    var parsed;
+    try {
+      parsed = parseHead(buffer.subarray(0, end - 4));
+    } catch (error) {
+      handlers.error(error);
+      socket.close();
+      return;
+    }
+    var rest = buffer.subarray(end);
+    buffer = new Uint8Array(0);
+    handlers.head(parsed, rest);
+  });
+  socket.onError(function (result) {
+    handlers.error(LinkError('failed', (result && result.errMsg) || 'the link connection failed'));
+  });
+  socket.onClose(function () {
+    handlers.close();
+  });
+  setTimeout(function () {
+    socket.connect({ address: state.host, port: state.port });
+  }, 0);
+  return socket;
+}
+
+/**
+ * One request, one connection: resolves with the JSON body of a 2xx answer,
+ * or with its bytes (a Uint8Array) when `binary` is true.
+ */
+function request(state, method, path, value, binary) {
+  return new Promise(function (resolve, reject) {
+    var body = value === undefined ? null : encodeUtf8(JSON.stringify(value));
+    var head =
+      method + ' ' + path + ' HTTP/1.1\r\n' +
+      'Host: ' + state.authority + '\r\n' +
+      'Authorization: Bearer ' + state.token + '\r\n' +
+      'Connection: close\r\n' +
+      (body ? 'Content-Type: application/json\r\nContent-Length: ' + body.length + '\r\n' : '') +
+      '\r\n';
+    var response = null;
+    var received = new Uint8Array(0);
+    var done = false;
+    var socket;
+    function finish() {
+      if (done) return;
+      if (!response) {
+        done = true;
+        reject(LinkError('failed', 'the link closed the connection without an answer'));
+        return;
+      }
+      var length = Number(response.headers['content-length']);
+      if (!isNaN(length) && received.length < length) {
+        done = true;
+        reject(LinkError('failed', 'the link closed the connection in the middle of the answer'));
+        return;
+      }
+      done = true;
+      var body = isNaN(length) ? received : received.subarray(0, length);
+      var ok = response.status >= 200 && response.status < 300;
+      if (ok && binary) resolve(new Uint8Array(body));
+      else if (ok) resolve(parseJson(body));
+      else reject(statusError(response.status, parseJson(body)));
+      socket.close();
+    }
+    function take(data) {
+      received = concatBytes(received, data);
+      if (received.length > MAX_BODY) {
+        done = true;
+        reject(LinkError('failed', 'the link answered more than 1 MiB'));
+        socket.close();
+        return;
+      }
+      var length = Number(response.headers['content-length']);
+      if (!isNaN(length) && received.length >= length) finish();
+    }
+    socket = openToLink(state, head, body, {
+      head: function (parsed, rest) {
+        response = parsed;
+        if (response.status === 204 || response.headers['content-length'] === '0') {
+          finish();
+          return;
+        }
+        take(rest);
+      },
+      data: take,
+      error: function (error) {
+        if (done) return;
+        done = true;
+        reject(error);
+      },
+      close: finish,
+    });
+  });
+}
+
+function unavailable() {
+  return LinkError('unsupported', 'this app has no link; update the OpenIoTHub app');
+}
+
+function create(context) {
+  var state = linkOf(context);
+
+  function permit(channel) {
+    if (!state) throw unavailable();
+    if (channel && state.network.indexOf(channel) < 0) {
+      throw LinkError('forbidden', 'declare "' + channel + '" in permissions.network');
+    }
+  }
+
+  function attempt(channel, run) {
+    try {
+      permit(channel);
+      return run();
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  }
+
+  /**
+   * A TCP connection to host:port of the gateway's network (or of the local
+   * network), shaped like wx.createTCPSocket(): onConnect, onMessage({ message:
+   * ArrayBuffer }), onError({ errMsg }), onClose, write(data), close(). It
+   * connects after the current task, so listeners registered right away are
+   * in place; onConnect fires when the device accepted the connection.
+   */
+  function tcp(host, port) {
+    permit('tcp');
+    checkPort(port);
+    if (typeof host !== 'string' || host === '' || /[\s/]/.test(host)) {
+      throw LinkError('bad_request', 'host is a name or an address');
+    }
+    var listeners = { connect: [], message: [], error: [], close: [] };
+    var open = false;
+    var closed = false;
+    var pending = [];
+    function emit(name, value) {
+      listeners[name].slice().forEach(function (listener) {
+        listener(value);
+      });
+    }
+    var target = hostPort(host, port);
+    var errorBody = new Uint8Array(0);
+    var refused = null;
+    var socket = openToLink(
+      state,
+      'CONNECT ' + target + ' HTTP/1.1\r\n' +
+        'Host: ' + target + '\r\n' +
+        'Proxy-Authorization: Bearer ' + state.token + '\r\n\r\n',
+      null,
+      {
+        head: function (parsed, rest) {
+          if (parsed.status !== 200) {
+            refused = parsed.status;
+            errorBody = rest;
+            return;
+          }
+          open = true;
+          pending.forEach(function (data) {
+            socket.write(data);
+          });
+          pending = [];
+          emit('connect', {});
+          if (rest.length > 0) emit('message', { message: toArrayBuffer(rest) });
+        },
+        data: function (data) {
+          if (refused !== null) {
+            errorBody = concatBytes(errorBody, data);
+            return;
+          }
+          emit('message', { message: toArrayBuffer(data) });
+        },
+        error: function (error) {
+          emit('error', { errMsg: error.message, code: error.code });
+        },
+        close: function () {
+          if (closed) return;
+          closed = true;
+          if (refused !== null) {
+            var error = statusError(refused, parseJson(errorBody));
+            emit('error', { errMsg: error.message, code: error.code });
+          }
+          emit('close', {});
+        },
+      },
+    );
+    function subscribe(name) {
+      return function (listener) {
+        if (typeof listener === 'function') listeners[name].push(listener);
+      };
+    }
+    return {
+      onConnect: subscribe('connect'),
+      onMessage: subscribe('message'),
+      onError: subscribe('error'),
+      onClose: subscribe('close'),
+      write: function (data) {
+        var bytes = toArrayBuffer(bytesOf(data));
+        if (open) socket.write(bytes);
+        else pending.push(bytes);
+      },
+      close: function () {
+        socket.close();
+      },
+    };
+  }
+
+  /**
+   * A UDP socket on the gateway (or in the app on the local network). Resolves
+   * with { send(host, port, data), onMessage(listener({ host, port, family,
+   * data })), onClose(listener), close() }. Broadcast and multicast targets
+   * work when info() lists them in the capability "datagram".
+   */
+  function datagram() {
+    return attempt('datagram', function () {
+      return new Promise(function (resolve, reject) {
+        var listeners = { message: [], close: [] };
+        var buffer = new Uint8Array(0);
+        var upgraded = false;
+        var settled = false;
+        var errorStatus = null;
+        var errorBody = new Uint8Array(0);
+        var closed = false;
+        function emit(name, value) {
+          listeners[name].slice().forEach(function (listener) {
+            listener(value);
+          });
+        }
+        function readFrames(data) {
+          buffer = concatBytes(buffer, data);
+          while (buffer.length >= 2) {
+            var length = (buffer[0] << 8) | buffer[1];
+            if (buffer.length < 2 + length) return;
+            var body = buffer.subarray(2, 2 + length);
+            buffer = buffer.subarray(2 + length);
+            var family = body[0];
+            var size = family === 4 ? 4 : family === 6 ? 16 : -1;
+            if (size < 0 || body.length < 3 + size) continue;
+            var address = body.subarray(1, 1 + size);
+            emit('message', {
+              family: family,
+              host: family === 4 ? Array.prototype.join.call(address, '.') : formatIPv6(address),
+              port: (body[1 + size] << 8) | body[2 + size],
+              data: toArrayBuffer(body.subarray(3 + size)),
+            });
+          }
+        }
+        var socket = openToLink(
+          state,
+          'GET /v1/datagram HTTP/1.1\r\n' +
+            'Host: ' + state.authority + '\r\n' +
+            'Authorization: Bearer ' + state.token + '\r\n' +
+            'Upgrade: oih-datagram\r\nConnection: Upgrade\r\n\r\n',
+          null,
+          {
+            head: function (parsed, rest) {
+              if (parsed.status !== 101) {
+                errorStatus = parsed.status;
+                errorBody = rest;
+                return;
+              }
+              upgraded = true;
+              settled = true;
+              resolve(channel);
+              if (rest.length > 0) readFrames(rest);
+            },
+            data: function (data) {
+              if (errorStatus !== null) errorBody = concatBytes(errorBody, data);
+              else readFrames(data);
+            },
+            error: function (error) {
+              if (settled) return;
+              settled = true;
+              reject(error);
+            },
+            close: function () {
+              if (closed) return;
+              closed = true;
+              if (!settled) {
+                settled = true;
+                reject(
+                  errorStatus !== null
+                    ? statusError(errorStatus, parseJson(errorBody))
+                    : LinkError('failed', 'the link closed the connection without an answer'),
+                );
+              }
+              if (upgraded) emit('close', {});
+            },
+          },
+        );
+        var channel = {
+          send: function (host, port, data) {
+            checkPort(port);
+            var v4 = parseIPv4(host);
+            var address = v4 || parseIPv6(host);
+            if (!address) throw LinkError('bad_request', 'host is an IPv4 or IPv6 address');
+            var payload = bytesOf(data);
+            var length = 1 + address.length + 2 + payload.length;
+            if (length > MAX_FRAME) throw LinkError('too_large', 'a datagram is at most 65 KiB');
+            var frame = new Uint8Array(2 + length);
+            frame[0] = length >> 8;
+            frame[1] = length & 0xff;
+            frame[2] = v4 ? 4 : 6;
+            frame.set(address, 3);
+            frame[3 + address.length] = port >> 8;
+            frame[4 + address.length] = port & 0xff;
+            frame.set(payload, 5 + address.length);
+            socket.write(toArrayBuffer(frame));
+          },
+          onMessage: function (listener) {
+            if (typeof listener === 'function') listeners.message.push(listener);
+          },
+          onClose: function (listener) {
+            if (typeof listener === 'function') listeners.close.push(listener);
+          },
+          close: function () {
+            socket.close();
+          },
+        };
+      });
+    });
+  }
+
+  /**
+   * Browses an mDNS service type on the gateway's network (or the local one).
+   * `options.timeout` in milliseconds, 500 to 10000, default 3000. Resolves
+   * with [{ name, type, domain, hostname, port, text, ttl, addripv4, addripv6 }].
+   */
+  function mdns(type, options) {
+    return attempt('mdns', function () {
+      var timeout = options && typeof options.timeout === 'number' ? options.timeout : 3000;
+      return request(state, 'POST', '/v1/mdns', { type: String(type), timeout: timeout }).then(
+        function (result) {
+          return (result && result.services) || [];
+        },
+      );
+    });
+  }
+
+  /**
+   * n (1 to 1024) bytes from the app's secure random generator, as a
+   * Uint8Array. Needs no channel. libs/crypto takes its seed from here when
+   * the container has no wx.getRandomValues.
+   */
+  function random(n) {
+    return attempt(null, function () {
+      if (typeof n !== 'number' || n % 1 !== 0 || n < 1 || n > MAX_RANDOM) {
+        throw LinkError('bad_request', 'n is an integer from 1 to ' + MAX_RANDOM);
+      }
+      return request(state, 'GET', '/v1/random?n=' + n, undefined, true).then(function (bytes) {
+        if (bytes.length !== n) throw LinkError('failed', 'the link answered ' + bytes.length + ' random bytes');
+        return bytes;
+      });
+    });
+  }
+
+  /** { gateway, lan, network, capabilities } of this launch. */
+  function gateway() {
+    return attempt(null, function () {
+      return request(state, 'GET', '/v1/gateway');
+    });
+  }
+
+  function config(deviceId) {
+    var query = deviceId === undefined ? '' : '?device=' + encodeURIComponent(String(deviceId));
+    function path(name) {
+      if (typeof name !== 'string' || name === '') throw LinkError('bad_request', 'a config name is a string');
+      return '/v1/config/' + encodeURIComponent(name) + query;
+    }
+    var api = {
+      /** The value stored under `name`, or null. */
+      get: function (name) {
+        return attempt(null, function () {
+          return request(state, 'GET', path(name)).then(
+            function (result) {
+              return result ? result.value : null;
+            },
+            function (error) {
+              if (error.code === 'not_found') return null;
+              throw error;
+            },
+          );
+        });
+      },
+      /** Every value of this scope: { name: value }. */
+      all: function () {
+        return attempt(null, function () {
+          return request(state, 'GET', '/v1/config' + query).then(function (result) {
+            return (result && result.values) || {};
+          });
+        });
+      },
+      /** Stores any JSON value; synced to the user's other phones. */
+      set: function (name, value) {
+        return attempt(null, function () {
+          return request(state, 'PUT', path(name), { value: value === undefined ? null : value }).then(
+            function () {},
+          );
+        });
+      },
+      remove: function (name) {
+        return attempt(null, function () {
+          return request(state, 'DELETE', path(name)).then(function () {});
+        });
+      },
+    };
+    if (deviceId === undefined) {
+      /** The values this mini program keeps for one device of the account. */
+      api.device = function (id) {
+        return config(checkDeviceId(id));
+      };
+    }
+    return api;
+  }
+
+  /**
+   * The device records of this mini program: devices the user added with it,
+   * listed by the app with the user's devices on every phone of the account.
+   * A record is { v, updated, id, plugin, name, gateway, room, hints }.
+   */
+  function devices() {
+    function path(id) {
+      return '/v1/devices/' + checkDeviceId(id);
+    }
+    function fields(source, create) {
+      if (!source || typeof source !== 'object' || Array.isArray(source)) {
+        throw LinkError('bad_request', create ? 'add({ name, room, hints })' : 'update(id, { name, room, hints })');
+      }
+      var body = {};
+      if (create || source.name !== undefined) {
+        if (typeof source.name !== 'string') throw LinkError('bad_request', 'name is a string');
+        body.name = source.name;
+      }
+      if (source.room !== undefined) {
+        if (typeof source.room !== 'string') throw LinkError('bad_request', 'room is a string');
+        body.room = source.room;
+      }
+      if (source.hints !== undefined) {
+        if (!source.hints || typeof source.hints !== 'object' || Array.isArray(source.hints)) {
+          throw LinkError('bad_request', 'hints is an object');
+        }
+        body.hints = source.hints;
+      }
+      return body;
+    }
+    function record(result) {
+      return result ? result.device : null;
+    }
+    return {
+      /** Every record of this mini program. */
+      list: function () {
+        return attempt(null, function () {
+          return request(state, 'GET', '/v1/devices').then(function (result) {
+            return (result && result.devices) || [];
+          });
+        });
+      },
+      /** A new record; the host picks its id and sets plugin and gateway. */
+      add: function (device) {
+        return attempt(null, function () {
+          return request(state, 'POST', '/v1/devices', fields(device, true)).then(record);
+        });
+      },
+      /** The record with this id, or null. */
+      get: function (id) {
+        return attempt(null, function () {
+          return request(state, 'GET', path(id)).then(record, function (error) {
+            if (error.code === 'not_found') return null;
+            throw error;
+          });
+        });
+      },
+      /** Replaces the members given (name, room, hints); resolves with the record. */
+      update: function (id, patch) {
+        return attempt(null, function () {
+          return request(state, 'PUT', path(id), fields(patch, false)).then(record);
+        });
+      },
+      /** Removes the record and the values of config.device(id). */
+      remove: function (id) {
+        return attempt(null, function () {
+          return request(state, 'DELETE', path(id)).then(function () {});
+        });
+      },
+    };
+  }
+
+  if (state) {
+    var root = globalObject();
+    if (root) root[RANDOM_HOOK] = random;
+  }
+
+  return {
+    available: state !== null,
+    gateway: state ? state.gateway : '',
+    lan: state ? state.lan : false,
+    network: state ? state.network.slice() : [],
+    /** The id of the device record this launch was opened from, or ''. */
+    device: state ? state.device : '',
+    has: function (channel) {
+      return state !== null && state.network.indexOf(channel) >= 0;
+    },
+    info: gateway,
+    random: random,
+    tcp: tcp,
+    datagram: datagram,
+    mdns: mdns,
+    config: config(),
+    devices: devices(),
+  };
+}
+
+function checkDeviceId(id) {
+  if (typeof id !== 'string' || !DEVICE_ID.test(id)) {
+    throw LinkError('bad_request', 'a device id has 1 to 64 letters, digits, "_" or "-"');
+  }
+  return id;
+}
+
+/**
+ * The link of a launch context (`oih.context`). Always returns an object;
+ * `available` is false when the app is older than the link or could not
+ * start it, and every call then fails with the code `unsupported`.
+ */
+function of(context) {
+  return create(context);
+}
+
+module.exports = {
+  of: of,
+  channels: CHANNELS.slice(),
+  parseIPv6: parseIPv6,
+  formatIPv6: formatIPv6,
+};

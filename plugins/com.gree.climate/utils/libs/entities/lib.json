@@ -1,0 +1,5 @@
+{
+  "name": "entities",
+  "version": "1.0.0",
+  "description": "Entities after the platforms of Home Assistant (switch, light, sensor, climate, cover, lock, fan, vacuum, valve, button, select, number, media player): the model, a store that protocol libraries feed, and one WXML component per platform with an entity list grouped by device."
+}

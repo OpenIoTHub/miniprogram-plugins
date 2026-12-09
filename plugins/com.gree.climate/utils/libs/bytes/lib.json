@@ -1,0 +1,5 @@
+{
+  "name": "bytes",
+  "version": "1.0.0",
+  "description": "Bytes for mini programs and protocol libraries: UTF-8, hex, base64, big- and little-endian numbers, varints, a reader and a writer. Uint8Array in and out, no Buffer."
+}

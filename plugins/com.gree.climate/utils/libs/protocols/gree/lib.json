@@ -1,0 +1,6 @@
+{
+  "name": "gree",
+  "version": "1.0.0",
+  "description": "Gree air conditioners on the local network: the UDP 7000 broadcast scan, binding, AES-ECB and AES-GCM packs, status and commands, the air-conditioner model of greeclimate and its Home Assistant climate and switch entities.",
+  "requires": ["bytes", "crypto"]
+}

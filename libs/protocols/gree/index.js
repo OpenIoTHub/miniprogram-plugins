@@ -7,9 +7,12 @@ var datagram = require('./datagram.js');
 var protocol = require('./protocol.js');
 var device = require('./device.js');
 var climate = require('./climate.js');
+var hub = require('./hub.js');
 
 module.exports = {
   PORT: protocol.PORT,
+  createHub: hub.createHub,
+  Hub: hub.Hub,
   wrap: datagram.wrap,
   protocol: protocol,
   scan: device.scan,

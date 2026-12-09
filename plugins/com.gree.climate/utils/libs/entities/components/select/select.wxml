@@ -1,0 +1,10 @@
+<view wx:if="{{v}}" class="entity {{v.available ? '' : 'unavailable'}}">
+  <view class="head">
+    <view class="title">
+      <text class="name">{{v.name}}</text>
+    </view>
+    <picker mode="selector" range="{{v.options.labels}}" value="{{v.options.index}}" disabled="{{!v.available}}" bindchange="onSelect">
+      <text class="picker">{{v.stateText}}</text>
+    </picker>
+  </view>
+</view>

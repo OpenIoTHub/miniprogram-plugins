@@ -1,0 +1,35 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.gree.climate",
+  "version": "0.1.0",
+  "name": "Gree",
+  "description": {
+    "en": "Controls Gree air conditioners (and brands with the same Wi-Fi module) on the local network or behind a gateway: modes, target temperature, fan speed, presets, vertical and horizontal swing, panel light, quiet, fresh air, XFan and health mode. Finds them with the Gree scan broadcast on UDP 7000 and binds them with AES-ECB or, on newer firmware, AES-GCM. Written after the Home Assistant integration \"gree\".",
+    "zh": "控制局域网里或网关后面的格力空调（及用同款 Wi-Fi 模块的品牌）：模式、目标温度、风速、预设、上下与左右摆风、面板灯、静音、换气、干燥与健康。用 UDP 7000 的格力扫描广播发现设备，用 AES-ECB（新固件为 AES-GCM）绑定。参照 Home Assistant 集成「gree」编写。"
+  },
+  "author": {
+    "name": "OpenIoTHub"
+  },
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "broadcast": [
+      {
+        "port": 7000,
+        "payload": "7b2274223a227363616e227d"
+      }
+    ],
+    "openWith": {
+      "ports": [7000],
+      "protocols": ["udp"]
+    }
+  },
+  "requires": {
+    "host": ["link"]
+  },
+  "permissions": {
+    "network": ["datagram"]
+  }
+}

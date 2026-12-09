@@ -24,8 +24,22 @@ store.handle(view.handle);
 await view.refresh();
 ```
 
+插件页面一般直接用 `createHub`（多台设备、绑定、密钥保存、轮询、实体调用都在里面）：
+
+```js
+var hub = gree.createHub({
+  link: link, store: store, interval: 60000,
+  keys: { load: function (mac) { /* config.device(id).get('gree') */ }, save: function (mac, value) { /* … */ } },
+  onError: function (error, entry) {}
+});
+var found = await hub.discover();
+await hub.add(found[0]);          // 或 { host }：先单播扫描问出 MAC
+hub.keyOf(mac);                   // 本次绑定得到的 { key, cipher }，新建记录后存进 config.device(id)
+```
+
 | 名称 | 说明 |
 | --- | --- |
+| `createHub(options)` | `link` 或 `udp`、`store`、`keys`、`interval`、`onError`；接管 `store.handle`。方法 `discover`、`add`、`keyOf`、`list`、`close`。已存密钥读状态超时时重新绑定一次。 |
 | `wrap(channel)` | 把 `link.datagram()` 的通道包成 `{ send, subscribe, close }`；同一通道只包一次。 |
 | `scan(udp, { address, timeout, interval, onDevice })` | 广播（默认 255.255.255.255）`{"t":"scan"}`，按 MAC 去重收集回答。 |
 | `parseScanReply(data, host, port)` | 一个扫描回答（`match.broadcast` 启动时 `ha.payload` 也能用它解）。 |
