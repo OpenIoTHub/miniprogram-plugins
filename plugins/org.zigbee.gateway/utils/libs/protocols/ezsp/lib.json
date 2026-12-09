@@ -1,6 +1,6 @@
 {
   "name": "ezsp",
   "version": "1.0.0",
-  "description": "Silicon Labs EZSP over ASH, the UART framing from the UART Gateway Protocol Reference: byte stuffing, the 0x42 LFSR, CRC-16/CCITT-FALSE, DATA/ACK/NAK/RST/RSTACK/ERROR, and the legacy version command. Forming a network and ZCL come later.",
+  "description": "Silicon Labs EZSP over ASH: UART framing (stuffing, the 0x42 LFSR, CRC), the legacy version command, and the extended frames used afterwards for network init, network state, form network and permit joining.",
   "requires": []
 }
