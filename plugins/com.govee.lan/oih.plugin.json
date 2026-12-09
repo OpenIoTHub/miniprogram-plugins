@@ -5,8 +5,8 @@
   "version": "0.1.0",
   "name": "Govee LAN",
   "description": {
-    "en": "Controls Govee lights with LAN control switched on, on the local network or behind a gateway: on and off, brightness, colour and colour temperature. Govee lights answer on UDP port 4002; until the app's link can receive there, lights are added by address and show the state last set. Written after the Home Assistant integration \"govee_light_local\".",
-    "zh": "控制打开了局域网控制的 Govee 灯（局域网里或网关后面）：开关、亮度、颜色与色温。Govee 灯在 UDP 4002 端口应答；在应用的 link 能在那里接收之前，灯按地址添加，显示的是最后设置的状态。参照 Home Assistant 集成「govee_light_local」编写。"
+    "en": "Controls Govee lights with LAN control switched on, on the local network or behind a gateway: on and off, brightness, colour and colour temperature. Lights answer on UDP port 4002. When the app can bind that port, scans and status reads work; otherwise lights are added by address and show the state last set. Written after the Home Assistant integration \"govee_light_local\".",
+    "zh": "控制打开了局域网控制的 Govee 灯（局域网里或网关后面）：开关、亮度、颜色与色温。灯在 UDP 4002 端口应答。应用能绑定这个端口时，扫描和状态读取可用；否则按地址添加，显示的是最后设置的状态。参照 Home Assistant 集成「govee_light_local」编写。"
   },
   "author": {
     "name": "OpenIoTHub"
@@ -19,6 +19,7 @@
       {
         "address": "239.255.255.250",
         "port": 4001,
+        "replyPort": 4002,
         "payload": "7b226d7367223a7b22636d64223a227363616e222c2264617461223a7b226163636f756e745f746f706963223a2272657365727665227d7d7d"
       }
     ],

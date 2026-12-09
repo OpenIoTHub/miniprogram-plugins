@@ -207,7 +207,7 @@ icon.png              the icon named by the declaration
 | `match.ssdp` | no | Discovery. Up to 32 rules on the SSDP answer and the UPnP description: `st`, `nt`, `manufacturer`, `manufacturerURL`, `deviceType`, `modelName`, `modelNumber`, `modelDescription`. |
 | `match.ble` | no | Discovery. Up to 32 rules on Bluetooth LE advertisements: `localName`, `serviceUuid`, `serviceDataUuid` (lower case), `manufacturerId`, `manufacturerData` (hex prefix), `connectable`. |
 | `match.serial` | no | Discovery. Up to 32 `{ "vid", "pid", "manufacturer"?, "description"? }` of USB serial adapters on the gateway; ids are four lower-case hex digits. |
-| `match.broadcast` | no | Discovery. Up to 8 `{ "port", "payload", "address"? }`: a UDP probe (hex) the host sends to `255.255.255.255` or a multicast group. |
+| `match.broadcast` | no | Discovery. Up to 8 `{ "port", "payload", "address"?, "replyPort"? }`: a UDP probe (hex) the host sends to `255.255.255.255` or a multicast group. `replyPort` binds the socket to that local port, for a device that answers a fixed port (Govee answers 4002). The host skips the rule when it cannot bind it. |
 | `requires.txt` | no | TXT keys the endpoint must have. |
 | `requires.host` | no | Features the host must have: `link`, `link-tls`, `link-ble`, `link-serial`, `link-multicast`, `link-datagram-port` (4.4). A host that lacks one asks the user to update the app instead of opening the mini program. |
 | `permissions.ports` | no | Up to 16 other TCP ports of the same device: `[8081, 23]`. |
@@ -365,6 +365,7 @@ its TXT record as it was.
 | `ha.st`, `ha.usn`, `ha.location`, `ha.server` | ssdp | `ST`, `USN`, `LOCATION` (as sent) and `SERVER` of the answer that matched. |
 | `ha.devicetype`, `ha.friendlyname`, `ha.manufacturer`, `ha.manufacturerurl`, `ha.modelname`, `ha.modelnumber`, `ha.modeldescription`, `ha.serialnumber`, `ha.udn`, `ha.presentationurl` | ssdp | The members of the root device in the UPnP description, when the host could read it (embedded devices are not looked at). `ha.udn` is a stable identifier of the device. |
 | `ha.probe_address`, `ha.probe_port`, `ha.probe` | broadcast | The probe the device answered: address (`255.255.255.255` or a multicast group), port, and payload in lower-case hex. |
+| `ha.probe_reply_port` | broadcast | Present when the rule set `replyPort`: the local port the answer was received on. |
 | `ha.payload` | broadcast | The answer, in lower-case hex, at most 1500 bytes. |
 
 The `endpoint.id` of an endpoint found by `ssdp` or `broadcast` is
@@ -381,8 +382,8 @@ How the host runs and compares discovery rules:
   only a `type`. Among `ssdp` rules the higher specificity (2.1, counted over
   the members) comes first. Then, as everywhere, a native plugin before an
   installed mini program before one that is only in the catalog, then by id.
-  Mini programs that declare the same `broadcast` probe (address, port and
-  payload) share one probe; its answers go to the first of them in this order.
+  Mini programs that declare the same `broadcast` probe (address, port, payload and
+  `replyPort`) share one probe; its answers go to the first of them in this order.
 - **Case.** The host compares the values of zeroconf rules (type, instance
   name, TXT keys and values) and of `ssdp` rules without regard to case, as
   Home Assistant does; `*` is the only wildcard. (TXT rules of 2.1 keep their
