@@ -1,0 +1,19 @@
+{
+  "component": true,
+  "usingComponents": {
+    "entity-switch": "../switch/switch",
+    "entity-light": "../light/light",
+    "entity-sensor": "../sensor/sensor",
+    "entity-binary-sensor": "../binary-sensor/binary-sensor",
+    "entity-climate": "../climate/climate",
+    "entity-cover": "../cover/cover",
+    "entity-lock": "../lock/lock",
+    "entity-fan": "../fan/fan",
+    "entity-vacuum": "../vacuum/vacuum",
+    "entity-valve": "../valve/valve",
+    "entity-button": "../button/button",
+    "entity-select": "../select/select",
+    "entity-number": "../number/number",
+    "entity-media-player": "../media-player/media-player"
+  }
+}

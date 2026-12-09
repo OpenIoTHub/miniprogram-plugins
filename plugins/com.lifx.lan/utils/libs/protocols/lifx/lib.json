@@ -1,0 +1,6 @@
+{
+  "name": "lifx",
+  "version": "1.0.0",
+  "description": "LIFX lights on the local network: the binary LAN protocol of UDP port 56700 (the 36-byte header, GetService, power, HSBK colour, labels, versions, Wi-Fi signal, acknowledgements), the product capabilities, discovery by broadcast, and a hub that keeps the lights as entities.",
+  "requires": ["bytes"]
+}

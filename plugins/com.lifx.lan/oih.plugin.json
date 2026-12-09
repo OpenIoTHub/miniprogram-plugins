@@ -1,0 +1,40 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.lifx.lan",
+  "version": "0.1.0",
+  "name": "LIFX",
+  "description": {
+    "en": "Controls LIFX lights on the local network or behind a gateway with the LIFX LAN protocol: on and off with transitions, brightness, colour and colour temperature, signal strength. Finds them by mDNS (_lifx._udp) or a GetService broadcast. Written after the Home Assistant integration \"lifx\".",
+    "zh": "用 LIFX 局域网协议控制局域网里或网关后面的 LIFX 灯：带渐变的开关、亮度、颜色与色温、信号强度。经 mDNS（_lifx._udp）或 GetService 广播发现。参照 Home Assistant 集成「lifx」编写。"
+  },
+  "author": {
+    "name": "OpenIoTHub"
+  },
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "zeroconf": [
+      {
+        "type": "_lifx._udp"
+      }
+    ],
+    "broadcast": [
+      {
+        "port": 56700,
+        "payload": "240000344f49483100000000000000000000000000000000000000000000000002000000"
+      }
+    ],
+    "openWith": {
+      "ports": [56700],
+      "protocols": ["udp"]
+    }
+  },
+  "requires": {
+    "host": ["link"]
+  },
+  "permissions": {
+    "network": ["datagram"]
+  }
+}
