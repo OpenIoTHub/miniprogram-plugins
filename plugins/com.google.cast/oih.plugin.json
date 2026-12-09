@@ -1,0 +1,21 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.google.cast",
+  "version": "0.1.0",
+  "name": { "en": "Google Cast", "zh": "Google Cast" },
+  "description": {
+    "en": "Controls a Chromecast, Google TV or Cast speaker on the local network or behind a gateway. Volume, mute, play, pause and stop go over Cast v2 on TLS port 8009. The device certificate is not checked. Written after the Home Assistant integration \"cast\".",
+    "zh": "控制局域网里或网关后面的 Chromecast、Google TV 或 Cast 音箱。音量、静音、播放、暂停和停止走 TLS 8009 上的 Cast v2。不校验设备证书。参照 Home Assistant 集成「cast」编写。"
+  },
+  "author": { "name": "OpenIoTHub", "url": "https://github.com/OpenIoTHub" },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "zeroconf": [{ "type": "_googlecast._tcp" }]
+  },
+  "requires": { "host": ["link", "link-tls"] },
+  "permissions": { "network": ["tcp", "mdns"] }
+}

@@ -1,0 +1,20 @@
+<view wx:if="{{v}}" class="entity {{v.available ? '' : 'unavailable'}}">
+  <view class="head">
+    <view class="title">
+      <text class="name">{{v.name}}</text>
+      <text class="state">{{v.stateText}}</text>
+    </view>
+  </view>
+  <view wx:if="{{v.canOpen || v.canStop || v.canClose}}" class="chips">
+    <view wx:if="{{v.canOpen}}" class="chip {{v.openDisabled ? 'disabled' : ''}}" data-service="open_valve" data-disabled="{{v.openDisabled}}" bindtap="onService">{{v.t.open}}</view>
+    <view wx:if="{{v.canStop}}" class="chip {{v.available ? '' : 'disabled'}}" data-service="stop_valve" bindtap="onService">{{v.t.stop}}</view>
+    <view wx:if="{{v.canClose}}" class="chip {{v.closeDisabled ? 'disabled' : ''}}" data-service="close_valve" data-disabled="{{v.closeDisabled}}" bindtap="onService">{{v.t.close}}</view>
+  </view>
+  <block wx:if="{{v.hasPosition}}">
+    <view class="row">
+      <text class="label">{{v.t.position}}</text>
+      <text class="label">{{v.positionText}}</text>
+    </view>
+    <slider class="control" min="0" max="100" step="1" value="{{v.position}}" block-size="20" disabled="{{!v.available}}" bindchanging="onPositionChanging" bindchange="onPosition" />
+  </block>
+</view>
