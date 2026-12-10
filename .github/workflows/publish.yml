@@ -1,7 +1,25 @@
 name: Publish the catalog
 
 # Builds the catalog from plugins/ and commits it to the dist branch, which is
-# what the app reads (through jsDelivr and raw.githubusercontent.com).
+# what the app reads (through jsDelivr and raw.githubusercontent.com). The same
+# directory is also deployed to Cloudflare Pages, so that site can be another
+# catalog address: https://<project>.pages.dev/ (index.json at the root,
+# packages/ and icons/ beside it).
+#
+# Deploy needs these in the repository's Settings → Secrets and variables → Actions
+# (this workflow runs in OpenIoTHub/miniprogram-plugins, not in the monorepo):
+#   Secrets    CLOUDFLARE_API_TOKEN      Cloudflare API token. Permission:
+#                                        Account → Cloudflare Pages → Edit.
+#                                        An account-wide token can also deploy
+#                                        the gateway firmware site; a token
+#                                        limited to that one project cannot.
+#              CLOUDFLARE_ACCOUNT_ID     Cloudflare account ID
+#   Variables  CLOUDFLARE_PAGES_PROJECT  Pages project name. Optional; default
+#                                        openiothub-miniprogram-catalog, so the
+#                                        catalog base is
+#                                        https://openiothub-miniprogram-catalog.pages.dev/
+# Either secret missing, or a ref other than main: the deploy is skipped and
+# the dist branch is still published.
 
 on:
   push:
@@ -18,6 +36,10 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'openiothub-miniprogram-catalog' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -71,6 +93,41 @@ jobs:
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit --quiet -m "Catalog of ${GITHUB_SHA}"
           git -C publish push origin dist
+
+      # Pages caches by the response Cache-Control. index.json must revalidate
+      # (the app keeps the newest generatedAt); a package or icon path includes
+      # the version and never changes, so those can be cached for a long time.
+      # Written after the dist commit so the git branch stays the catalog only.
+      - name: Decide whether to deploy
+        id: deploy
+        run: |
+          if [[ "${{ github.ref }}" != "refs/heads/main" ]]; then
+            echo "Not main; skipping Cloudflare Pages."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          elif [[ -z "$CLOUDFLARE_API_TOKEN" || -z "$CLOUDFLARE_ACCOUNT_ID" ]]; then
+            echo "::warning::CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is unset; skipping Cloudflare Pages."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy to Cloudflare Pages
+        if: steps.deploy.outputs.run == 'true'
+        run: |
+          cat > dist/_headers <<'EOF'
+          /index.json
+            Cache-Control: no-cache
+          /packages/*
+            Cache-Control: public, max-age=31536000, immutable
+          /icons/*
+            Cache-Control: public, max-age=31536000, immutable
+          EOF
+          # Creating an existing project fails; the deploy below reports a real error.
+          npx --yes wrangler@4 pages project create "$CLOUDFLARE_PAGES_PROJECT" --production-branch main || true
+          npx --yes wrangler@4 pages deploy dist \
+            --project-name "$CLOUDFLARE_PAGES_PROJECT" --branch main \
+            --commit-hash "${{ github.sha }}" --commit-dirty=true
+          echo "Catalog base: https://${CLOUDFLARE_PAGES_PROJECT}.pages.dev/"
 
       # jsDelivr caches a branch for up to 12 hours; ask it to fetch the index again.
       - name: Refresh the mirror
