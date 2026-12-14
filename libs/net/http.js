@@ -20,6 +20,8 @@ var MAX_LINE = 8 * 1024;
 var MAX_AUTH_ROUNDS = 2;
 var TOKEN = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 var HOP_HEADERS = ['host', 'connection', 'content-length', 'transfer-encoding', 'keep-alive', 'upgrade'];
+// Requests sent again on a new connection when a kept one turns out closed.
+var IDEMPOTENT = /^(GET|HEAD|OPTIONS|DELETE)$/;
 
 /** `{ a: 1, b: [2, 3] }` → `a=1&b=2&b=3`; null and undefined are left out. */
 function encodeQuery(query) {
@@ -588,7 +590,12 @@ Client.prototype.exchange = function (request, authorization) {
           connection.on('close', function (info) {
             if (done) return;
             if (!parser.started && acquired.reused) {
-              // A kept connection the server had closed: try once more on a new one.
+              // A kept connection the server had closed: try once more on a new
+              // one, unless the server may have carried the request out already.
+              if (!IDEMPOTENT.test(request.method)) {
+                fail(NetError('closed', 'the connection closed before ' + request.method + ' ' + request.path + ' was answered; it is not sent again'));
+                return;
+              }
               drop(false);
               run(true);
               return;

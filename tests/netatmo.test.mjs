@@ -382,6 +382,12 @@ test('hub: snapshots come from the vpn address, the local address when reported,
   assert.equal(await api.picture('http://prodvpn-eu-2.netatmo.net/cam1/live/snapshot_720.jpg'), null);
 });
 
+test('api: a signed picture address keeps its query', async (t) => {
+  const { api, server } = await signedIn(t);
+  assert.deepEqual(await api.picture('https://prodvpn-eu-2.netatmo.net/events/e2.jpg?sig=abc&exp=9'), PICTURE);
+  assert.deepEqual(plain(server.state.pictures.at(-1)), { path: '/events/e2.jpg', query: { sig: 'abc', exp: '9' } });
+});
+
 test('hub: smoke and CO alarms follow their latest event; camera events carry their picture', async (t) => {
   const { api, server } = await signedIn(t);
   const items = plain(await api.list());

@@ -66,7 +66,8 @@ function errorOf(answer, value) {
 /**
  * `http` is a libs/cloud client; `options`: `clientId`, `clientSecret` (of
  * the user's app at dev.netatmo.com), `token` (as login() resolved),
- * `save(token)` (writes each refreshed token back), `now`.
+ * `save(token, previous)` (writes each refreshed token back),
+ * `onSaveError(error)` (when that kept failing), `now`.
  */
 function Api(http, options) {
   var settings = options || {};
@@ -78,6 +79,7 @@ function Api(http, options) {
     clientSecret: String(settings.clientSecret).trim(),
     token: settings.token || null,
     save: settings.save,
+    onSaveError: settings.onSaveError,
     now: settings.now,
   });
 }
@@ -181,12 +183,13 @@ Api.prototype.cameraPicture = function (imageId, key) {
 
 /**
  * Bytes from an address that is not the API: a camera's vpn_url snapshot or
- * an event picture hosted by Netatmo. Only https addresses of netatmo.net
- * are fetched; anything else resolves with null.
+ * an event picture hosted by Netatmo, with its query (signed addresses need
+ * it). Only https addresses of netatmo.net are fetched, as the request
+ * carries the token; anything else resolves with null.
  */
 Api.prototype.picture = function (url) {
   var target = typeof url === 'string' ? url : '';
-  var match = /^https:\/\/([^/]+\.netatmo\.net)(\/[^?#]*)/.exec(target);
+  var match = /^https:\/\/([^/?#]+\.netatmo\.net)(\/[^#]*)/.exec(target);
   if (!match) return Promise.resolve(null);
   return this.bytes('GET', match[2], null, 'https://' + match[1]);
 };

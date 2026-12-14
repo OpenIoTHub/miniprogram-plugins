@@ -231,7 +231,7 @@ export async function netatmoServer(t, options = {}) {
         return { body: PICTURE, headers: { 'content-type': 'image/jpeg' } };
       default:
         if (request.path.startsWith('/cam') || request.path.startsWith('/noc') || request.path.startsWith('/bell') || request.path.startsWith('/events')) {
-          state.pictures.push(request.path);
+          state.pictures.push(Object.keys(request.query ?? {}).length > 0 ? { path: request.path, query: request.query } : request.path);
           return { body: PICTURE, headers: { 'content-type': 'image/jpeg' } };
         }
         return FAIL(404, 404, 'Not found');

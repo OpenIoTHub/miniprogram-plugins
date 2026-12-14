@@ -27,6 +27,10 @@ function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
+function brightnessPercent(value) {
+  return clamp(Math.round((value / 255) * 100), 1, 100);
+}
+
 /** A number for display: `precision` decimals when given, else at most two. */
 function formatNumber(value, precision) {
   if (!isNumber(value)) return value === null || value === undefined ? '' : String(value);
@@ -163,7 +167,8 @@ function lightView(entity, locale) {
   v.hasColor = modes.some(function (mode) {
     return colorModes.indexOf(mode) >= 0;
   });
-  v.brightness = isNumber(a.brightness) ? clamp(Math.round((a.brightness / 255) * 100), 1, 100) : 100;
+  // The slider works on the 1-255 value itself so that a value round-trips unchanged; the percent is only shown.
+  v.brightness = isNumber(a.brightness) ? clamp(Math.round(a.brightness), 1, 255) : 255;
   v.minKelvin = isNumber(a.min_color_temp_kelvin) ? a.min_color_temp_kelvin : 2000;
   v.maxKelvin = isNumber(a.max_color_temp_kelvin) ? a.max_color_temp_kelvin : 6500;
   v.kelvin = isNumber(a.color_temp_kelvin)
@@ -182,7 +187,7 @@ function lightView(entity, locale) {
   v.effectIndex = effects.index;
   v.effect = effects.current || word('none', locale);
   v.hasEffects = effects.values.length > 0;
-  v.brightnessText = v.brightness + '%';
+  v.brightnessText = brightnessPercent(v.brightness) + '%';
   v.kelvinText = v.kelvin + ' K';
   v.hueText = v.hue + '°';
   v.saturationText = v.saturation + '%';

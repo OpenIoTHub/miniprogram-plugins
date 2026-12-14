@@ -163,7 +163,24 @@ test('account: account and account.<label> in the plugin configuration', async (
     { label: '', value: { token: 't' } },
     { label: 'work', value: { key: 'k', secret: 's' } },
   ]);
+  assert.equal(await account.update(link, 'work', { secret: 'x' }, (stored) => stored.key === 'other'), null, 'expect() false writes nothing');
+  assert.deepEqual(plain(await account.read(link, 'work')), { key: 'k', secret: 's' });
   await account.remove(link, 'work');
   assert.equal(await account.read(link, 'work'), null);
   await assert.rejects(account.read(link, 'bad label'), { code: 'bad_request' });
+
+  // A token written back while the user signs out does not bring the account back.
+  const values = { account: { token: 'old' } };
+  const later = (value) => new Promise((resolve) => setTimeout(() => resolve(value), 20));
+  const slow = {
+    config: {
+      get: (name) => later(values[name] ?? null),
+      set: (name, value) => later((values[name] = value)),
+      remove: (name) => later(delete values[name]),
+    },
+  };
+  const writing = account.update(slow, '', { token: 'renewed' });
+  const removing = account.remove(slow, '');
+  await Promise.all([writing, removing]);
+  assert.equal(values.account, undefined);
 });

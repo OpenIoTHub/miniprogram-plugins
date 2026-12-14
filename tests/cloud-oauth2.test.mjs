@@ -179,14 +179,31 @@ test('Session: refreshes once before expiry, writes the token back, retries a 40
   accepted = 'nobody';
   await assert.rejects(session.json({ url: 'https://api.example.com/v1/devices' }), { code: 'http_401' });
 
+  let online = false;
+  const tries = [];
+  const reported = [];
   const failing = new oauth2.Session(both, {
     tokenUrl: TOKEN_URL,
     clientId: 'id',
     token: { access_token: 'x', refresh_token: session.token.refresh_token, expires_at: 1 },
-    save: () => Promise.reject(new Error('offline')),
+    save: (token, previous) => {
+      tries.push([token.refresh_token, previous.refresh_token]);
+      return online ? null : Promise.reject(new Error('offline'));
+    },
+    onSaveError: (error) => reported.push(error.message),
+    now: () => now,
   });
   assert.match(await failing.accessToken(), /^a\d+$/);
   assert.equal(failing.saveError.message, 'offline');
+  assert.equal(tries.length, 3, 'saving is tried three times');
+  assert.equal(tries[0][1], session.token.refresh_token, 'save gets the token the refresh started from');
+  assert.deepEqual(reported, ['offline']);
+  online = true;
+  await failing.accessToken();
+  await failing.saving;
+  assert.equal(tries.length, 4, 'the next use tries once more');
+  assert.equal(failing.saveError, null);
+  assert.equal(failing.unsaved, null);
   await assert.rejects(new oauth2.Session(both, { tokenUrl: TOKEN_URL, clientId: 'id' }).accessToken(), { code: 'login_required' });
 });
 

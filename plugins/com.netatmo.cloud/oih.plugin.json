@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.netatmo.cloud",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "name": "Netatmo",
   "description": {
     "en": "Controls Netatmo thermostats, valves, cameras, doorbells, alarms and Legrand / BTicino lights, switches, shutters and fans, and reads weather stations and the Healthy Home Coach, through the Netatmo cloud with your own app at dev.netatmo.com: its client ID, client secret and redirect URI, then sign-in in the browser. Add it from \"Other device\" and save what you use to my devices. Written after Home Assistant's \"netatmo\".",

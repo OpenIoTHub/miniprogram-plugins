@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.tuya.cloud",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "name": "Tuya Cloud",
   "description": {
     "en": "Controls the devices of Smart Life and Tuya Smart accounts through the Tuya cloud, with your own cloud project on the Tuya Developer Platform: its Access ID, Access Secret and data centre, and the app accounts linked to it. Lights, plugs, switches, curtains, sensors and other devices appear by their data points. Add it from \"Other device\" and save devices to my devices. Written after Home Assistant's \"tuya\".",

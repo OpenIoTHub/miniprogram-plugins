@@ -158,6 +158,36 @@ test('chunked bodies and keep-alive on one connection', async (t) => {
   assert.equal(connections.length, 1);
 });
 
+test('a kept connection closed by the server: GET is sent again, POST is not', async (t) => {
+  const { net } = load();
+  const seen = [];
+  let connectionCount = 0;
+  const port = await rawServer(t, (socket) => {
+    const number = ++connectionCount;
+    let requests = 0;
+    socket.on('data', (data) => {
+      requests += 1;
+      seen.push(`${number}:${data.toString().split(' ')[0]}`);
+      // The first connection answers once, then drops the next request unanswered.
+      if (number === 1 && requests > 1) socket.destroy();
+      else socket.write('HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: keep-alive\r\n\r\nok');
+    });
+  });
+  const client = net.create(null, { maxSockets: 1 });
+  t.after(() => client.close());
+  assert.equal((await client.request({ host: '127.0.0.1', port })).text(), 'ok');
+  assert.equal((await client.request({ host: '127.0.0.1', port })).text(), 'ok');
+  assert.deepEqual(seen, ['1:GET', '1:GET', '2:GET']);
+
+  connectionCount = 0;
+  seen.length = 0;
+  const other = net.create(null, { maxSockets: 1 });
+  t.after(() => other.close());
+  assert.equal((await other.request({ host: '127.0.0.1', port })).text(), 'ok');
+  await assert.rejects(other.request({ host: '127.0.0.1', port, method: 'POST', json: { on: true } }), { code: 'closed' });
+  assert.deepEqual(seen, ['1:GET', '1:POST']);
+});
+
 test('at most maxSockets connections per host; the others wait', async (t) => {
   const { net } = load();
   const { port, connections } = await httpServer(t, (request, response) => {
@@ -213,7 +243,7 @@ test('a kept connection the server dropped is retried on a new one', async (t) =
   const client = net.create(null);
   t.after(() => client.close());
   assert.equal((await client.request({ host: '127.0.0.1', port })).text(), 'first');
-  assert.equal((await client.request({ host: '127.0.0.1', port, method: 'POST' })).text(), 'first');
+  assert.equal((await client.request({ host: '127.0.0.1', port, method: 'DELETE' })).text(), 'first');
   assert.equal(accepted, 2);
 });
 
@@ -404,6 +434,8 @@ test('WebSocket: text, binary, fragments both ways, ping and a close with a code
   const close = await closed;
   assert.deepEqual(plain(close), { code: 4001, reason: 'done' });
   assert.deepEqual(received, ['a longer text', '09080706', 'bye']);
+  // The pong may still be on its way when the client reports the close.
+  for (const deadline = Date.now() + 1000; !pong && Date.now() < deadline; ) await new Promise((resolve) => setTimeout(resolve, 5));
   assert.ok(pong);
   assert.deepEqual(seen.errors, []);
   assert.equal(socket.readyState, 3);
@@ -425,6 +457,33 @@ test('WebSocket: the client closes with its code; the server sees it', async (t)
   const refused = [];
   socket.send({ data: 'late', fail: (result) => refused.push(result.errMsg) });
   assert.equal(refused.length, 1);
+});
+
+test('WebSocket: after answering the close of the server, the client leaves TCP for the server to close', async (t) => {
+  const { net } = load();
+  const order = [];
+  const port = await rawServer(t, (socket) => {
+    socket.once('data', (data) => {
+      const key = /Sec-WebSocket-Key: (\S+)/i.exec(data.toString())[1];
+      const accept = createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+      socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+      // Close 4001, unmasked as a server sends it.
+      socket.write(Buffer.from([0x88, 0x02, 0x0f, 0xa1]));
+      socket.on('data', (frame) => {
+        if ((frame[0] & 0x0f) === 8) order.push('close frame');
+      });
+      socket.on('end', () => order.push('client ended'));
+      setTimeout(() => {
+        order.push('server closes');
+        socket.end();
+      }, 100);
+    });
+  });
+  const socket = net.webSocket(null, { host: '127.0.0.1', port });
+  const { closed } = events(socket);
+  assert.equal((await closed).code, 4001);
+  while (order.length < 2) await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.deepEqual(order.slice(0, 2), ['close frame', 'server closes']);
 });
 
 test('WebSocket: a wrong handshake fails with an error and close 1006', async (t) => {

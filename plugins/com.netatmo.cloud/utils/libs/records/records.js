@@ -118,22 +118,44 @@ function opened(link) {
  * the address when the id is not known yet).
  */
 function find(link, hints, keys) {
-  var wanted = hints || {};
   var lists = keyLists(keys);
   return opened(link).then(function (record) {
     if (record || lists.length === 0) return record;
-    return link.devices.list().then(function (records) {
-      var mine = (records || []).filter(function (item) {
-        return sameRoute(link, item);
-      });
-      for (var k = 0; k < lists.length; k++) {
-        for (var i = 0; i < mine.length; i++) {
-          if (sameDevice(mine[i], wanted, lists[k])) return mine[i];
-        }
-      }
-      return null;
-    });
+    return onRoute(link, hints || {}, lists);
   });
+}
+
+/** The first record on this route whose hints match a key of `lists`, or null. */
+function onRoute(link, wanted, lists) {
+  return link.devices.list().then(function (records) {
+    var mine = (records || []).filter(function (item) {
+      return sameRoute(link, item);
+    });
+    for (var k = 0; k < lists.length; k++) {
+      for (var i = 0; i < mine.length; i++) {
+        if (sameDevice(mine[i], wanted, lists[k])) return mine[i];
+      }
+    }
+    return null;
+  });
+}
+
+/**
+ * Whether `record` is another device than the one of `hints`: the first key
+ * known on both sides has other values. With no such key it cannot tell, and
+ * the record is taken to be the device.
+ */
+function otherDevice(record, hints, lists) {
+  var have = record.hints || {};
+  for (var k = 0; k < lists.length; k++) {
+    var key = lists[k];
+    var comparable = true;
+    for (var i = 0; i < key.length; i++) {
+      if (!keyText(hints[key[i]]) || !keyText(have[key[i]])) comparable = false;
+    }
+    if (comparable) return !sameDevice(record, hints, key);
+  }
+  return false;
 }
 
 /**
@@ -153,11 +175,17 @@ function refresh(link, record, hints) {
   return link.devices.update(record.id, { hints: merged });
 }
 
+// remember() calls one after the other, so that two saves of one device
+// cannot both find no record and add it twice.
+var remembering = Promise.resolve();
+
 /**
- * Saves a device the mini program has set up: refreshes the hints of the
- * record find() returns, or adds a record with `name` (cut to 64 characters)
- * and `room`. `device`: `{ name, room?, hints, keys }`. Resolves with
- * `{ record, added }`.
+ * Saves a device the mini program has set up: refreshes the hints of its
+ * record, or adds a record with `name` (cut to 64 characters) and `room`.
+ * The record this launch was opened from is its record unless a key says it
+ * is another device (a hub's launch may add another one); then the record is
+ * looked for on this route. `device`: `{ name, room?, hints, keys }`.
+ * Resolves with `{ record, added }`.
  */
 function remember(link, device) {
   var hints = clean(device && device.hints);
@@ -167,18 +195,32 @@ function remember(link, device) {
   } catch (error) {
     return Promise.reject(error);
   }
-  return find(link, hints, device.keys).then(function (record) {
-    if (record) {
-      return refresh(link, record, hints).then(function (saved) {
-        return { record: saved, added: false };
-      });
-    }
-    var fields = { name: name, hints: hints };
-    if (known(device.room)) fields.room = String(device.room);
-    return link.devices.add(fields).then(function (saved) {
-      return { record: saved, added: true };
-    });
+  var lists = keyLists(device.keys);
+  var run = remembering.then(function () {
+    return save(link, device, name, hints, lists);
   });
+  remembering = run.then(null, function () {});
+  return run;
+}
+
+function save(link, device, name, hints, lists) {
+  return opened(link)
+    .then(function (launched) {
+      if (launched && !otherDevice(launched, hints, lists)) return launched;
+      return lists.length === 0 ? null : onRoute(link, hints, lists);
+    })
+    .then(function (record) {
+      if (record) {
+        return refresh(link, record, hints).then(function (saved) {
+          return { record: saved, added: false };
+        });
+      }
+      var fields = { name: name, hints: hints };
+      if (known(device.room)) fields.room = String(device.room);
+      return link.devices.add(fields).then(function (saved) {
+        return { record: saved, added: true };
+      });
+    });
 }
 
 /**

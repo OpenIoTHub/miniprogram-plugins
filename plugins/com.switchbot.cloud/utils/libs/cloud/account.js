@@ -34,25 +34,54 @@ function attempt(work) {
   }
 }
 
+// The reads and writes of each account in this mini program, one after the
+// other, so that a refreshed token written back cannot undo a sign-out or a
+// new sign-in that came in between.
+var queues = {};
+
+function serial(label, work) {
+  var name;
+  try {
+    name = nameOf(label);
+  } catch (error) {
+    return Promise.reject(error);
+  }
+  var next = (queues[name] || Promise.resolve()).then(function () {
+    return attempt(function () {
+      return work(name);
+    });
+  });
+  var settled = next.then(null, function () {});
+  queues[name] = settled;
+  settled.then(function () {
+    if (queues[name] === settled) delete queues[name];
+  });
+  return next;
+}
+
 module.exports = {
   nameOf: nameOf,
   labelOf: labelOf,
   /** The stored account, or null. */
   read: function (link, label) {
-    return attempt(function () {
-      return link.config.get(nameOf(label));
+    return serial(label, function (name) {
+      return link.config.get(name);
     });
   },
   write: function (link, label, value) {
-    return attempt(function () {
-      return link.config.set(nameOf(label), value);
+    return serial(label, function (name) {
+      return link.config.set(name, value);
     });
   },
-  /** Merges `patch` into the stored account (one level) and resolves with the result. */
-  update: function (link, label, patch) {
-    return attempt(function () {
-      var name = nameOf(label);
+  /**
+   * Merges `patch` into the stored account (one level) and resolves with the
+   * result. With `expect(stored)` given and false, nothing is written and it
+   * resolves with null: the account changed since the patch was made.
+   */
+  update: function (link, label, patch, expect) {
+    return serial(label, function (name) {
       return link.config.get(name).then(function (stored) {
+        if (typeof expect === 'function' && !expect(stored)) return null;
         var value = {};
         var sources = [stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {}, patch || {}];
         for (var s = 0; s < sources.length; s++) {
@@ -66,8 +95,8 @@ module.exports = {
     });
   },
   remove: function (link, label) {
-    return attempt(function () {
-      return link.config.remove(nameOf(label));
+    return serial(label, function (name) {
+      return link.config.remove(name);
     });
   },
   /** Every stored account: [{ label, value }], the first account ('') first, then by label. */

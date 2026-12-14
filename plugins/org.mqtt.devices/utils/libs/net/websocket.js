@@ -19,6 +19,9 @@ var MAX_HANDSHAKE = 16 * 1024;
 var DEFAULT_MAX_MESSAGE = 16 * 1024 * 1024;
 var DEFAULT_TIMEOUT = 10000;
 var CLOSE_TIMEOUT = 3000;
+// After writing a close frame of its own, the TCP connection stays this long
+// for the server to close it (RFC 6455 7.1.1), so the frame is not cut off.
+var LINGER = 1000;
 
 function hostHeader(host, port, secure) {
   var name = host.indexOf(':') >= 0 && host.charAt(0) !== '[' ? '[' + host + ']' : host;
@@ -150,17 +153,28 @@ function connect(link, options) {
     }
   }
 
-  function finish(code, reason) {
+  /** `linger`: a close frame was just written; the server closes TCP, or it is closed after LINGER. */
+  function finish(code, reason, linger) {
     if (state === CLOSED) return;
     state = CLOSED;
     if (timer !== null) clearTimeout(timer);
     timer = null;
-    connection.close();
+    if (linger && connection.state !== 'closed') {
+      var lingering = setTimeout(function () {
+        connection.close();
+      }, LINGER);
+      connection.on('close', function () {
+        clearTimeout(lingering);
+      });
+    } else {
+      connection.close();
+    }
     emit('close', { code: code, reason: reason || '' });
   }
 
+  /** Writes the close frame once; true when it was written now. */
   function sendClose(code, reason) {
-    if (closeSent) return;
+    if (closeSent) return false;
     closeSent = true;
     var text = bytes.fromText(reason || '');
     var payload = code === 1005 ? new Uint8Array(0) : new Uint8Array(2 + text.length);
@@ -168,15 +182,15 @@ function connect(link, options) {
       bytes.setUint16(payload, 0, code, false);
       payload.set(text, 2);
     }
-    write(frame(8, payload));
+    return write(frame(8, payload));
   }
 
   /** Fails the connection: tells the server why when it is open, reports the error, closes. */
   function fail(code, message, errorCode) {
     if (state === CLOSED) return;
-    if (state === OPEN || state === CLOSING) sendClose(code, '');
+    var told = (state === OPEN || state === CLOSING) && sendClose(code, '');
     emit('error', { errMsg: message, code: errorCode || 'protocol' });
-    finish(code, message);
+    finish(code, message, told);
   }
 
   function handshake() {
@@ -265,8 +279,7 @@ function connect(link, options) {
         reason = bytes.toText(payload.subarray(2));
         if (reason === null) return fail(1007, 'a close reason that is not UTF-8');
       }
-      sendClose(code, '');
-      finish(code, reason);
+      finish(code, reason, sendClose(code, ''));
       return;
     }
     if (opcode === 9) {

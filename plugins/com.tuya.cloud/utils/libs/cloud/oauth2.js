@@ -15,6 +15,8 @@ var jsonOf = require('./http.js').jsonOf;
 var CloudError = require('../net/errors.js').NetError;
 
 var DEFAULT_MARGIN = 60000;
+// Writing a refreshed token back is tried this many times before onSaveError.
+var SAVE_TRIES = 3;
 var LOOPBACK = /^http:\/\/(?:127\.0\.0\.1|localhost):(\d{4,5})(?:\/[^?#\s]*)?$/;
 // Token errors that only a new sign-in mends (RFC 6749 5.2).
 var SIGN_IN_AGAIN = ['invalid_grant', 'invalid_client', 'unauthorized_client'];
@@ -204,9 +206,12 @@ function refresh(http, options) {
 
 /**
  * A signed-in account. `http` is a Client of http.js. `options`: those of
- * tokenRequest, `token` (as exchange resolved), `save(token)` (called after
- * every refresh, to write the token back to the account), `margin` (ms
- * before expiry to refresh, default 60000), `now`.
+ * tokenRequest, `token` (as exchange resolved), `save(token, previous)`
+ * (called after every refresh, to write the token back to the account; tried
+ * up to three times, and again on the next use while it fails),
+ * `onSaveError(error)` (when the tries failed: a provider that renews the
+ * refresh token stops accepting the stored one), `margin` (ms before expiry
+ * to refresh, default 60000), `now`.
  */
 function Session(http, options) {
   this.http = http;
@@ -216,7 +221,50 @@ function Session(http, options) {
   this.pending = null;
   /** The last error of save(), or null: the refreshed token is used anyway. */
   this.saveError = null;
+  this.unsaved = null;
+  this.saving = null;
 }
+
+/** Writes `token` back with options.save, up to SAVE_TRIES times; keeps it to try again when that fails. */
+Session.prototype.save = function (token, previous) {
+  var self = this;
+  if (typeof this.options.save !== 'function') return Promise.resolve();
+  var tries = 0;
+  function attempt() {
+    tries += 1;
+    return Promise.resolve()
+      .then(function () {
+        return self.options.save(token, previous);
+      })
+      .then(
+        function () {
+          self.saveError = null;
+          if (self.unsaved && self.unsaved.token === token) self.unsaved = null;
+        },
+        function (error) {
+          if (tries < SAVE_TRIES) return attempt();
+          self.saveError = error;
+          self.unsaved = { token: token, previous: previous };
+          if (typeof self.options.onSaveError === 'function') self.options.onSaveError(error);
+        }
+      );
+  }
+  this.saving = attempt().then(function () {
+    self.saving = null;
+  });
+  return this.saving;
+};
+
+/** Tries once more to write back a token that could not be saved, unless a newer one replaced it. */
+Session.prototype.saveAgain = function () {
+  var unsaved = this.unsaved;
+  if (!unsaved || this.saving || this.pending) return;
+  if (unsaved.token !== this.token) {
+    this.unsaved = null;
+    return;
+  }
+  this.save(unsaved.token, unsaved.previous);
+};
 
 Session.prototype.expiring = function () {
   if (!this.token) return true;
@@ -232,24 +280,13 @@ Session.prototype.refresh = function () {
   var names = Object.keys(this.options);
   for (var i = 0; i < names.length; i++) settings[names[i]] = this.options[names[i]];
   settings.token = this.token;
+  var previous = this.token;
   this.pending = refresh(this.http, settings)
     .then(function (token) {
       self.token = token;
-      if (typeof self.options.save !== 'function') return token;
-      return Promise.resolve()
-        .then(function () {
-          return self.options.save(token);
-        })
-        .then(
-          function () {
-            self.saveError = null;
-            return token;
-          },
-          function (error) {
-            self.saveError = error;
-            return token;
-          }
-        );
+      return self.save(token, previous).then(function () {
+        return token;
+      });
     })
     .then(
       function (token) {
@@ -267,6 +304,7 @@ Session.prototype.refresh = function () {
 /** Resolves with an access token that is good for at least `margin`. */
 Session.prototype.accessToken = function () {
   if (!this.token) return Promise.reject(CloudError('login_required', 'not signed in'));
+  this.saveAgain();
   if (!this.expiring()) return Promise.resolve(this.token.access_token);
   return this.refresh().then(function (token) {
     return token.access_token;

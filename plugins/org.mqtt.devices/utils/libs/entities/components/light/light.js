@@ -10,10 +10,10 @@ Component(
       this.call(valueOf(event) ? 'turn_on' : 'turn_off');
     },
     onBrightnessChanging: function (event) {
-      this.setData({ 'v.brightnessText': valueOf(event) + '%' });
+      this.setData({ 'v.brightnessText': Math.max(1, Math.round((valueOf(event) * 100) / 255)) + '%' });
     },
     onBrightness: function (event) {
-      this.call('turn_on', { brightness: Math.round((valueOf(event) * 255) / 100) });
+      this.call('turn_on', { brightness: Math.round(valueOf(event)) });
     },
     onKelvinChanging: function (event) {
       this.setData({ 'v.kelvinText': valueOf(event) + ' K' });

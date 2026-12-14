@@ -219,6 +219,7 @@ Page({
     } else {
       this.shown[item.id] = true;
       const added = await this.hub.add(item).catch((error) => {
+        delete this.shown[item.id];
         this.setData({ status: describe(error) });
         return null;
       });

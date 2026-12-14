@@ -69,8 +69,15 @@ const texts = {
   added: { en: 'Added to my devices', zh: '已添加到我的设备' },
   change: { en: 'Change account', zh: '更换账号' },
   forget: { en: 'Sign out', zh: '退出登录' },
+  saveError: {
+    en: 'The renewed Netatmo sign-in could not be saved; it is tried again. If this page is closed before that works, you may have to sign in again.',
+    zh: '续期后的 Netatmo 登录没能保存，会再试。如果在保存成功前关闭这个页面，之后可能要重新登录。',
+  },
   empty: { en: 'Tap Show on a device to see it here.', zh: '点设备的「显示」在这里查看。' },
 };
+/** Whether the stored token is still the one a refresh started from. */
+const sameSignIn = (stored, previous) => !stored || !previous || stored.refresh_token === previous.refresh_token;
+
 const t = (key, values = {}) =>
   oih.localize(texts[key]).replace(/\{(\w+)\}/g, (match, name) => (values[name] === undefined ? match : String(values[name])));
 
@@ -145,13 +152,21 @@ Page({
     this.list = null;
     this.shown = {};
     this.shots = {};
-    this.api = netatmo.api(this.client, {
+    const api = netatmo.api(this.client, {
       clientId: stored.clientId,
       clientSecret: stored.clientSecret,
       token: stored.token,
       // Netatmo renews the refresh token on every refresh: the old one stops working.
-      save: (token) => cloud.account.update(this.link, this.label, { token }),
+      // A sign-out or another sign-in since then is kept.
+      save: (token, previous) =>
+        this.api === api
+          ? cloud.account.update(this.link, this.label, { token }, (current) => !!current && sameSignIn(current.token, previous))
+          : null,
+      onSaveError: () => {
+        if (this.api === api) this.setData({ status: t('saveError') });
+      },
     });
+    this.api = api;
     this.hub = netatmo.createHub({
       api: this.api,
       store: this.store,
@@ -358,15 +373,20 @@ Page({
     if (cameras.length > 0) this.showShots();
   },
 
-  /** A camera's live snapshot, or the picture of its latest event when it has no live address. */
+  /**
+   * A camera's live snapshot, or the picture of its latest event when there
+   * is no live address this page may fetch (a local one, say).
+   */
   async pictureOf(item, events) {
     const home = await this.api.homeStatus(item.home);
     const live = netatmo.devices.snapshotOf(item, home);
-    if (live) return this.api.picture(live);
+    const shot = live ? await this.api.picture(live) : null;
+    if (shot) return shot;
     if (!events[item.home]) events[item.home] = await this.api.events(item.home).catch(() => []);
     const picture = (netatmo.devices.latestEvent(events[item.home], item.module) || {}).picture;
     if (!picture) return null;
-    if (picture.url) return this.api.picture(picture.url);
+    const hosted = picture.url ? await this.api.picture(picture.url) : null;
+    if (hosted) return hosted;
     if (picture.id) return this.api.cameraPicture(picture.id, picture.key);
     return null;
   },

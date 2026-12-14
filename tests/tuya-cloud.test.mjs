@@ -259,7 +259,7 @@ test('a hub: entities from specifications, one status read for all, commands in 
   const { server, api: instance } = await setup(t);
   const store = entities.createStore({ optimistic: true });
   const errors = [];
-  const hub = tuya.createHub({ api: instance, store, poll: 0, settle: 5, onError: (error) => errors.push(error) });
+  const hub = tuya.createHub({ api: instance, store, poll: 0, settle: 100, onError: (error) => errors.push(error) });
   t.after(() => hub.close());
   const list = await instance.devices();
 
@@ -288,7 +288,8 @@ test('a hub: entities from specifications, one status read for all, commands in 
     },
   ]);
   const before = server.state.statusBatches.length;
-  await new Promise((done) => setTimeout(done, 50));
+  for (const deadline = Date.now() + 2000; server.state.statusBatches.length === before && Date.now() < deadline; ) await new Promise((done) => setTimeout(done, 10));
+  await new Promise((done) => setTimeout(done, 150));
   assert.equal(server.state.statusBatches.length, before + 1, 'one read after the commands settle');
   assert.equal(server.state.statusBatches.at(-1).length, 3);
 

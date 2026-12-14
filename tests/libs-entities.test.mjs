@@ -207,7 +207,11 @@ test('views: what the components show', () => {
   assert.equal(light.dimmable, true);
   assert.equal(light.hasTemp, true);
   assert.equal(light.hasColor, true);
-  assert.equal(light.brightness, 50);
+  assert.equal(light.brightness, 128);
+  assert.equal(light.brightnessText, '50%');
+  const dim = plain(entities.viewOf(store.add({ entityId: 'light.dim', state: 'on', attributes: { supported_color_modes: ['brightness'], brightness: 3 } }), 'en'));
+  assert.equal(dim.brightness, 3, 'a dim value is kept, not rounded to a percent');
+  assert.equal(dim.brightnessText, '1%');
   assert.deepEqual([light.hue, light.saturation], [30, 50]);
   assert.equal(light.t.brightness, '亮度');
 

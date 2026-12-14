@@ -59,6 +59,28 @@ test('remember adds once, then refreshes the hints and keeps the name and room',
   assert.equal(link.list.length, 1);
 });
 
+test('remember from a launch of another device adds the new one instead of overwriting', async () => {
+  const link = fakeLink({ device: 'hub', stored: [record('hub', { mac: 'AA' }), record('plug', { mac: 'BB' })] });
+  const other = await records.remember(link, { name: 'Plug', hints: { mac: 'bb', host: '10.0.0.5' }, keys: ['mac'] });
+  assert.equal(other.added, false);
+  assert.equal(other.record.id, 'plug');
+  const fresh = await records.remember(link, { name: 'Lamp', hints: { mac: 'CC' }, keys: ['mac'] });
+  assert.equal(fresh.added, true);
+  assert.equal(link.list.find((item) => item.id === 'hub').hints.mac, 'AA', 'the launched record keeps its hints');
+  const self = await records.remember(link, { name: 'Hub', hints: { mac: 'aa', host: '10.0.0.1' }, keys: ['mac'] });
+  assert.equal(self.record.id, 'hub');
+  const unknown = fakeLink({ device: 'old', stored: [record('old', { host: '10.0.0.7' })] });
+  assert.equal((await records.remember(unknown, { name: 'Old', hints: { mac: 'DD' }, keys: ['mac'] })).record.id, 'old', 'a record without the key is the launched device');
+});
+
+test('two saves of one device at once add it once', async () => {
+  const link = fakeLink();
+  const device = { name: 'Plug', hints: { mac: 'EE' }, keys: ['mac'] };
+  const [first, second] = await Promise.all([records.remember(link, device), records.remember(link, device)]);
+  assert.equal(link.list.length, 1);
+  assert.deepEqual([first.added, second.added], [true, false]);
+});
+
 test('remember on the cloud route adds a cloud record', async () => {
   const link = fakeLink({ via: 'cloud' });
   const { record: saved } = await records.remember(link, { name: 'Plug', hints: { account: 'home', id: 'dev1' }, keys: [['account', 'id']] });
