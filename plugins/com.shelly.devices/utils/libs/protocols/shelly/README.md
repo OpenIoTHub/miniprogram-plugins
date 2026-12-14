@@ -1,5 +1,7 @@
 # `protocols/shelly`
 
+[简体中文](README.zh-CN.md)
+
 Shelly devices of every generation, written after Home Assistant's `shelly`
 integration (commit `64337aea`) and the library it pins, `aioshelly` 14.8.0.
 No code of either is copied. Requires `net` and `bytes`.

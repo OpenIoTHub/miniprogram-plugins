@@ -1,5 +1,7 @@
 # hap
 
+[简体中文](README.zh-CN.md)
+
 The HomeKit Accessory Protocol for IP accessories (`_hap._tcp`), on the TCP
 of the link (sdk/link.js) or the container. Protocol behaviour follows
 aiohomekit 4.0.1 and the entities follow Home Assistant's

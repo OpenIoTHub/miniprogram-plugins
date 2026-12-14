@@ -1,5 +1,7 @@
 # `protocols/zwavejs`
 
+[简体中文](README.zh-CN.md)
+
 A client of [Z-Wave JS Server](https://github.com/zwave-js/zwave-js-server):
 its WebSocket API (default port 3000, mDNS `_zwave-js-server._tcp`), the
 network it reports, the entities Home Assistant's `zwave_js` integration

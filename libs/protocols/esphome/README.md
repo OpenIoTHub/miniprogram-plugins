@@ -1,5 +1,7 @@
 # `protocols/esphome`
 
+[简体中文](README.zh-CN.md)
+
 ESPHome's native API on TCP port 6053, written after Home Assistant's
 `esphome` integration (commit `64337aea`) and the library it pins,
 `aioesphomeapi` 46.30.0. No code of either is copied. Requires `bytes`,

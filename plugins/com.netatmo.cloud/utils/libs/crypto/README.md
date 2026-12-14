@@ -1,143 +1,145 @@
 # libs/crypto
 
-小程序用的纯 JavaScript 加解密库，版本 1.1.0（见 `lib.json`）。CommonJS、ES5 语法，不依赖 Node 内置模块与 `Buffer`，不写 BigInt 字面量，能在 Dimina 的各个 JS 运行时里跑（iOS 的 JavaScriptCore、Android 的 QuickJS 一类、桌面运行时）。
+[简体中文](README.zh-CN.md)
 
-| 文件 | 内容 |
+A pure JavaScript cryptography library for mini programs, version 1.1.0 (see `lib.json`). CommonJS and ES5 syntax. It does not depend on Node built-in modules or `Buffer`, and it does not use BigInt literals, so it runs in each of Dimina's JavaScript runtimes (JavaScriptCore on iOS, QuickJS and the like on Android, and the desktop runtime).
+
+| File | Contents |
 | --- | --- |
-| `index.js` | 汇总下面所有模块 |
-| `util.js` | 字节工具、`CryptoError` |
-| `random.js` | 随机数 |
-| `hash.js` | MD5、SHA-1、SHA-256、SHA-512、HMAC、HKDF、PBKDF2 |
-| `aes.js` | AES-128/192/256：ECB、CBC、CTR、GCM、CCM |
-| `chacha.js` | ChaCha20、Poly1305、ChaCha20-Poly1305（RFC 8439） |
-| `curve25519.js` | X25519、Ed25519 |
-| `bignum.js` | SRP 用的模运算（BigInt 或分段数组） |
-| `srp.js` | SRP-6a 客户端（HomeKit 参数） |
-| `noise.js` | Noise 握手与传输（ESPHome 用 `Noise_NNpsk0_25519_ChaChaPoly_SHA256`） |
+| `index.js` | Gathers every module below |
+| `util.js` | Byte utilities, `CryptoError` |
+| `random.js` | Random numbers |
+| `hash.js` | MD5, SHA-1, SHA-256, SHA-512, HMAC, HKDF, PBKDF2 |
+| `aes.js` | AES-128/192/256: ECB, CBC, CTR, GCM, CCM |
+| `chacha.js` | ChaCha20, Poly1305, ChaCha20-Poly1305 (RFC 8439) |
+| `curve25519.js` | X25519, Ed25519 |
+| `bignum.js` | Modular arithmetic for SRP (BigInt or limb arrays) |
+| `srp.js` | SRP-6a client (HomeKit parameters) |
+| `noise.js` | Noise handshake and transport (ESPHome uses `Noise_NNpsk0_25519_ChaChaPoly_SHA256`) |
 
-## 使用
+## Usage
 
-按仓库的库约定（`docs/ha-migration/README.md` 5.2），把整个目录原样拷到小程序的 `utils/libs/crypto/`，按相对路径 `require`：
+Following the repository's library convention (`docs/ha-migration/README.md` 5.2), copy this whole directory unchanged into the mini program's `utils/libs/crypto/` and `require` it by relative path:
 
 ```js
 var crypto = require('../../utils/libs/crypto/index.js');
 ```
 
-只用到一部分时可以直接 `require` 单个模块（例如 `hash.js`、`aes.js`），编译器只打包用到的文件。模块之间的依赖：`hash.js`、`aes.js`、`chacha.js` 只依赖 `util.js`；`random.js` 依赖 `chacha.js` 与 `hash.js`；`curve25519.js` 依赖 `hash.js` 与 `random.js`；`srp.js` 依赖 `bignum.js`；`noise.js` 依赖 `aes.js`、`chacha.js`、`curve25519.js`。
+When only part of it is needed, `require` a single module directly (for example `hash.js` or `aes.js`); the compiler packs only the files that are used. Dependencies between modules: `hash.js`, `aes.js` and `chacha.js` depend only on `util.js`; `random.js` depends on `chacha.js` and `hash.js`; `curve25519.js` depends on `hash.js` and `random.js`; `srp.js` depends on `bignum.js`; `noise.js` depends on `aes.js`, `chacha.js` and `curve25519.js`.
 
-## 约定
+## Conventions
 
-- 字节串参数接受 `Uint8Array`，也接受 `ArrayBuffer`、任意 `ArrayBuffer` 视图、字节值数组和字符串（按 UTF-8 编码）。返回值都是新的 `Uint8Array`。
-- 出错时抛 `CryptoError`（`error.name === 'CryptoError'`），`error.code` 取值：
+- Byte-string arguments accept a `Uint8Array`, and also an `ArrayBuffer`, any `ArrayBuffer` view, an array of byte values, or a string (encoded as UTF-8). Every return value is a new `Uint8Array`.
+- On failure it throws `CryptoError` (`error.name === 'CryptoError'`). `error.code` is one of:
 
-| `code` | 含义 |
+| `code` | Meaning |
 | --- | --- |
-| `bad_input` | 参数类型或取值不对 |
-| `bad_length` | 长度不对（密钥、nonce、IV、输出长度等） |
-| `bad_key` | 密钥格式不对（例如 PSK 不是 32 字节） |
-| `bad_public_key` | 对方公钥不可用（X25519 低阶点、SRP 的 B 为 0 等） |
-| `bad_padding` | PKCS#7 填充错误 |
-| `bad_state` | 调用顺序错误（哈希已结束、握手轮次不对、握手已失败） |
-| `bad_message` | Noise 握手消息太短 |
-| `auth` | Noise 握手消息认证失败（ESPHome：加密密钥不对） |
-| `no_random` | 没有可用的随机数来源 |
-| `unsupported` | 不支持的选项（例如运行时没有 BigInt 却指定了 `engine: 'bigint'`） |
+| `bad_input` | Wrong argument type or value |
+| `bad_length` | Wrong length (key, nonce, IV, output length, and so on) |
+| `bad_key` | Wrong key format (for example a PSK that is not 32 bytes) |
+| `bad_public_key` | The peer public key cannot be used (an X25519 low-order point, an SRP B of 0, and so on) |
+| `bad_padding` | Bad PKCS#7 padding |
+| `bad_state` | Calls out of order (the hash has already finished, the handshake round is wrong, the handshake has already failed) |
+| `bad_message` | The Noise handshake message is too short |
+| `auth` | Noise handshake-message authentication failed (ESPHome: the encryption key is wrong) |
+| `no_random` | No random source is available |
+| `unsupported` | An unsupported option (for example the runtime has no BigInt but `engine: 'bigint'` was given) |
 
-- AEAD（GCM、CCM、ChaCha20-Poly1305）与 Noise 传输解密在认证失败时**返回 `null`**，不抛异常；调用方必须检查。
+- AEAD (GCM, CCM, ChaCha20-Poly1305) and Noise transport decryption **return `null`** when authentication fails, and do not throw. The caller must check.
 
 ## API
 
-### 随机数 `crypto.random`
+### Random numbers `crypto.random`
 
-来源按顺序：`wx.getRandomValues`（容器的平台随机数），然后 `crypto.getRandomValues`（Web Crypto），最后是应用经 link 给的安全随机数（`GET /v1/random`，见 `docs/STANDARD.md` 4.4）；都没有时抛 `no_random`，不会退到 `Math.random`。
+Sources, in order: `wx.getRandomValues` (the container's platform random numbers), then `crypto.getRandomValues` (Web Crypto), and last the secure random numbers the app supplies over the link (`GET /v1/random`, see `docs/STANDARD.md` 4.4). If none of them is available it throws `no_random`. It never falls back to `Math.random`.
 
-`wx.getRandomValues` 与 link 都只能异步应答，所以它们的字节用作 ChaCha20 生成器的种子；生成器每次输出后换钥（fast key erasure），并在后台再取种子混入（从 link 取时最多每秒一次）。
+Both `wx.getRandomValues` and the link can answer only asynchronously, so their bytes seed a ChaCha20 generator. The generator rekeys after every output (fast key erasure) and mixes in a new seed in the background (at most once a second when the seed comes from the link).
 
-目前各平台的 Dimina 容器都没有 `wx.getRandomValues`，JavaScriptCore / QuickJS 也没有 Web Crypto，所以真机上的来源是 link。小程序只要建过 link（`require('./link.js').of(oih.context)`，`sdk/link.js` 会把自己的 `random` 登记在全局名 `__oihLinkRandom` 下），`random.ready()` 就能自己找到它；也可以显式传入：`random.ready(link)` 或 `random.useLink(link)`。应用太旧没有 link 时仍然抛 `no_random`。
+Dimina containers on every current platform have no `wx.getRandomValues`, and JavaScriptCore / QuickJS have no Web Crypto, so on a real device the source is the link. Once a mini program has created a link (`require('./link.js').of(oih.context)`; `sdk/link.js` registers its own `random` under the global name `__oihLinkRandom`), `random.ready()` finds it by itself. It can also be passed explicitly: `random.ready(link)` or `random.useLink(link)`. An app too old to have a link still throws `no_random`.
 
 ```js
 var oih = require('../../utils/oih.js');
 var link = require('../../utils/link.js').of(oih.context);
 var crypto = require('../../utils/libs/crypto/index.js');
-await crypto.random.ready(link);   // 之后 bytes()、x25519.keyPair()、SRP、Noise 都能同步取随机数
+await crypto.random.ready(link);   // after this, bytes(), x25519.keyPair(), SRP and Noise can take random bytes synchronously
 ```
 
-| 调用 | 说明 |
+| Call | Description |
 | --- | --- |
-| `random.ready(link?)` | Promise；能同步取随机数时 resolve，没有来源时 reject。**需要随机数的功能（生成密钥对、SRP、Noise 握手）之前先等它一次**。给了 `link` 时先 `useLink(link)` |
-| `random.bytes(n)` | 同步返回 n 个随机字节；来源还没准备好时抛 `no_random` |
-| `random.bytesAsync(n)` | Promise；直接向来源取 n 个字节（平台失败时依次退到 Web Crypto、link） |
-| `random.setSource(fn)` | 用 `fn(n) → Uint8Array` 替换来源（必须是密码学安全的）；传 `null` 恢复 |
-| `random.useLink(link)` | 平台没有随机数时用这个 link：`link.js` 的 `of()` 返回的对象（用它的 `random(n)`），或 `fn(n) → Promise<Uint8Array>`；`null` 恢复为 `link.js` 登记的那个。`link.available` 为 false 时抛 `no_random` |
-| `crypto.randomBytes(n)` | 同 `random.bytes(n)` |
+| `random.ready(link?)` | A Promise. It resolves when random bytes can be taken synchronously, and rejects when there is no source. **Wait for it once before any feature that needs random numbers (generating a key pair, SRP, a Noise handshake).** When `link` is given, `useLink(link)` runs first |
+| `random.bytes(n)` | Synchronously returns n random bytes. Throws `no_random` when the source is not ready yet |
+| `random.bytesAsync(n)` | A Promise. Takes n bytes directly from the source (if the platform source fails, it falls back to Web Crypto, then the link) |
+| `random.setSource(fn)` | Replaces the source with `fn(n) → Uint8Array` (it must be cryptographically secure). Pass `null` to restore it |
+| `random.useLink(link)` | When the platform has no random numbers, use this link: the object `of()` in `link.js` returns (using its `random(n)`), or `fn(n) → Promise<Uint8Array>`. `null` restores the one `link.js` registered. Throws `no_random` when `link.available` is false |
+| `crypto.randomBytes(n)` | The same as `random.bytes(n)` |
 
-版本：1.1.0 新增 link 来源与 `useLink`，`ready()` 接受可选的 `link`；1.0.0 的调用不变。
+Version: 1.1.0 adds the link source and `useLink`, and `ready()` accepts an optional `link`. Calls from 1.0.0 are unchanged.
 
-### 字节工具 `crypto.bytes`
+### Byte utilities `crypto.bytes`
 
-`fromHex(text)`（忽略空白）、`toHex(bytes)`、`fromBase64(text)`（标准与 URL 安全两种字母表，跳过非字母表字符，遇 `=` 停止，与 Python 的 `a2b_base64` 一样宽松）、`toBase64(bytes)`、`fromText(string)`（UTF-8）、`toText(bytes)`、`concat(a, b, …)` 或 `concat([a, b, …])`、`equal(a, b)`（时间只取决于长度）、`wipe(bytes)`。
+`fromHex(text)` (whitespace is ignored), `toHex(bytes)`, `fromBase64(text)` (both the standard and the URL-safe alphabets; characters outside the alphabet are skipped, and it stops at `=`, as lenient as Python's `a2b_base64`), `toBase64(bytes)`, `fromText(string)` (UTF-8), `toText(bytes)`, `concat(a, b, …)` or `concat([a, b, …])`, `equal(a, b)` (the time depends only on the length), `wipe(bytes)`.
 
-### 哈希 `crypto.md5`、`sha1`、`sha256`、`sha512`
+### Hashes `crypto.md5`, `sha1`, `sha256`, `sha512`
 
 ```js
 crypto.sha256(data)                                   // Uint8Array(32)
-crypto.sha512.create().update(a).update(b).digest()   // 增量；对象可 clone()
+crypto.sha512.create().update(a).update(b).digest()   // incremental; the object can be clone()d
 crypto.sha256.blockSize, .outputSize, .algorithm      // 64, 32, 'sha256'
 ```
 
-凡是接受 `hash` 参数的地方，都可以传上面的函数，也可以传名字：`'md5'`、`'sha1'`、`'sha256'`、`'SHA-512'` 等。
+Wherever a `hash` argument is accepted, you can pass one of the functions above, or a name: `'md5'`, `'sha1'`, `'sha256'`, `'SHA-512'`, and so on.
 
-| 调用 | 说明 |
+| Call | Description |
 | --- | --- |
-| `hmac(hash, key, data)` | HMAC（RFC 2104）；`hmac.create(hash, key)` 返回可 `update()`/`digest()`/`clone()` 的对象 |
-| `hkdf(hash, ikm, salt, info, length)` | HKDF（RFC 5869）；`salt` 为空时用全零。也有 `hkdf.extract(hash, salt, ikm)`、`hkdf.expand(hash, prk, info, length)` |
-| `pbkdf2(hash, password, salt, iterations, length)` | PBKDF2（RFC 8018） |
+| `hmac(hash, key, data)` | HMAC (RFC 2104). `hmac.create(hash, key)` returns an object with `update()`, `digest()` and `clone()` |
+| `hkdf(hash, ikm, salt, info, length)` | HKDF (RFC 5869). An empty `salt` means all zeros. Also `hkdf.extract(hash, salt, ikm)` and `hkdf.expand(hash, prk, info, length)` |
+| `pbkdf2(hash, password, salt, iterations, length)` | PBKDF2 (RFC 8018) |
 
-HomeKit 的密钥派生例子：`crypto.hkdf('sha512', srpK, 'Pair-Setup-Encrypt-Salt', 'Pair-Setup-Encrypt-Info', 32)`。
+A HomeKit key-derivation example: `crypto.hkdf('sha512', srpK, 'Pair-Setup-Encrypt-Salt', 'Pair-Setup-Encrypt-Info', 32)`.
 
 ### AES `crypto.aes`
 
-`key` 是 16、24 或 32 字节，也可以传 `aes.create(key)` 的结果以免重复扩展密钥。
+`key` is 16, 24 or 32 bytes. You can also pass the result of `aes.create(key)` so the key is not expanded again.
 
-| 调用 | 说明 |
+| Call | Description |
 | --- | --- |
-| `aes.create(key)` | 扩展后的密钥：`encryptBlock(in, inOff, out, outOff)`、`decryptBlock(…)` |
-| `aes.ecb.encrypt(key, data, options)` / `decrypt` | 默认 PKCS#7 填充；`{padding: false}` 时数据必须是 16 的整数倍（需要零填充的协议自己补零） |
-| `aes.cbc.encrypt(key, iv, data, options)` / `decrypt` | 同上，`iv` 16 字节 |
-| `aes.ctr(key, counterBlock, data)` | 16 字节初始计数块按 128 位大端整数递增；加密解密相同 |
-| `aes.gcm.encrypt(key, iv, plaintext, aad, tagLength)` | 返回密文‖标签；`tagLength` 4–16，默认 16；`iv` 任意非零长度（12 字节最快） |
-| `aes.gcm.decrypt(key, iv, sealed, aad, tagLength)` | 输入密文‖标签；认证失败返回 `null` |
-| `aes.ccm.encrypt(key, nonce, plaintext, aad, tagLength)` / `decrypt` | nonce 7–13 字节，`tagLength` 4–16 的偶数，默认 16；格式同 GCM |
+| `aes.create(key)` | The expanded key: `encryptBlock(in, inOff, out, outOff)`, `decryptBlock(…)` |
+| `aes.ecb.encrypt(key, data, options)` / `decrypt` | PKCS#7 padding by default. With `{padding: false}` the data must be a multiple of 16 (a protocol that needs zero-padding pads with zeros itself) |
+| `aes.cbc.encrypt(key, iv, data, options)` / `decrypt` | The same, with a 16-byte `iv` |
+| `aes.ctr(key, counterBlock, data)` | The 16-byte initial counter block increments as a 128-bit big-endian integer. Encryption and decryption are the same operation |
+| `aes.gcm.encrypt(key, iv, plaintext, aad, tagLength)` | Returns ciphertext ‖ tag. `tagLength` is 4–16, default 16. `iv` may be any non-zero length (12 bytes is the fastest) |
+| `aes.gcm.decrypt(key, iv, sealed, aad, tagLength)` | The input is ciphertext ‖ tag. Returns `null` when authentication fails |
+| `aes.ccm.encrypt(key, nonce, plaintext, aad, tagLength)` / `decrypt` | The nonce is 7–13 bytes. `tagLength` is an even number from 4 to 16, default 16. The format is the same as GCM |
 
-ECB/CBC 解密时填充错误抛 `bad_padding`。
+ECB/CBC decryption throws `bad_padding` when the padding is wrong.
 
-### ChaCha20 与 Poly1305
+### ChaCha20 and Poly1305
 
-| 调用 | 说明 |
+| Call | Description |
 | --- | --- |
-| `chacha20(key, nonce, data, counter)` | 与密钥流异或；`key` 32 字节，`nonce` 12 字节（8 字节时前面补 4 个零字节，与原始 ChaCha20 在计数器小于 2^32 时相同），`counter` 默认 0 |
-| `poly1305(oneTimeKey, message)` | 16 字节标签 |
-| `chacha20poly1305.encrypt(key, nonce, plaintext, aad)` | RFC 8439 AEAD，返回密文‖16 字节标签 |
-| `chacha20poly1305.decrypt(key, nonce, sealed, aad)` | 认证失败返回 `null` |
+| `chacha20(key, nonce, data, counter)` | XOR with the keystream. `key` is 32 bytes. `nonce` is 12 bytes (an 8-byte nonce is prefixed with 4 zero bytes, which matches the original ChaCha20 while the counter is below 2^32). `counter` defaults to 0 |
+| `poly1305(oneTimeKey, message)` | A 16-byte tag |
+| `chacha20poly1305.encrypt(key, nonce, plaintext, aad)` | RFC 8439 AEAD. Returns the ciphertext ‖ a 16-byte tag |
+| `chacha20poly1305.decrypt(key, nonce, sealed, aad)` | Returns `null` when authentication fails |
 
-HomeKit 的 nonce 是 4 个零字节加 8 字节，例如 `'PS-Msg05'`；可以直接传 8 字节的 `crypto.bytes.fromText('PS-Msg05')`。
+A HomeKit nonce is 4 zero bytes plus 8 bytes, for example `'PS-Msg05'`. The 8-byte `crypto.bytes.fromText('PS-Msg05')` can be passed directly.
 
-### X25519 与 Ed25519
+### X25519 and Ed25519
 
-| 调用 | 说明 |
+| Call | Description |
 | --- | --- |
-| `x25519.keyPair(secret?)` | `{secretKey, publicKey}`；不给 `secret` 时随机生成 |
-| `x25519.publicKey(secret)` | 32 字节公钥 |
-| `x25519.sharedKey(secret, peerPublic)` | 共享密钥；结果全零（对方是低阶点）时抛 `bad_public_key` |
-| `x25519.scalarMult(scalar, u)` | RFC 7748 的 X25519 函数本身，不做检查 |
-| `ed25519.keyPair(seed?)` | `{secretKey, publicKey}`，`secretKey` 是 32 字节种子（与 aiohomekit / `cryptography` 的私钥字节相同） |
-| `ed25519.publicKey(seed)` | 32 字节公钥 |
-| `ed25519.sign(seed, message)` | 64 字节签名；也接受 64 字节的“种子‖公钥”，但公钥总是从种子重新算 |
-| `ed25519.verify(publicKey, message, signature)` | 布尔值；S 不小于群阶的签名也判为无效（RFC 8032） |
+| `x25519.keyPair(secret?)` | `{secretKey, publicKey}`. Generated at random when `secret` is omitted |
+| `x25519.publicKey(secret)` | A 32-byte public key |
+| `x25519.sharedKey(secret, peerPublic)` | The shared secret. Throws `bad_public_key` when the result is all zeros (the peer is a low-order point) |
+| `x25519.scalarMult(scalar, u)` | The X25519 function of RFC 7748 itself, with no checks |
+| `ed25519.keyPair(seed?)` | `{secretKey, publicKey}`. `secretKey` is a 32-byte seed (the same private-key bytes as aiohomekit / `cryptography`) |
+| `ed25519.publicKey(seed)` | A 32-byte public key |
+| `ed25519.sign(seed, message)` | A 64-byte signature. A 64-byte "seed ‖ public key" is also accepted, but the public key is always recomputed from the seed |
+| `ed25519.verify(publicKey, message, signature)` | A boolean. A signature whose S is not less than the group order is invalid as well (RFC 8032) |
 
-### SRP-6a 客户端 `crypto.srp`
+### SRP-6a client `crypto.srp`
 
-默认参数就是 HomeKit 的：RFC 5054 附录 A 的 3072 位群（即 RFC 3526 第 15 组的素数）、g = 5、SHA-512、用户名 `Pair-Setup`。字节布局对照 aiohomekit（`aiohomekit/crypto/srp.py`）：
+The default parameters are HomeKit's: the 3072-bit group from RFC 5054 Appendix A (the prime of group 15 in RFC 3526), g = 5, SHA-512, and the username `Pair-Setup`. The byte layout follows aiohomekit (`aiohomekit/crypto/srp.py`):
 
 ```
 k  = H(N | PAD(g))           u  = H(PAD(A) | PAD(B))
@@ -146,65 +148,65 @@ K  = H(PAD(S))               M1 = H((H(N) xor H(g)) | H(I) | salt | PAD(A) | PAD
 M2 = H(PAD(A) | M1 | K)
 ```
 
-PAD 是补零到 N 的长度（384 字节）；不足 16 字节的盐左侧补零到 16 字节。随机的私有值 a 是 32 字节，A 或 S 以零字节开头时重新抽取，这样按“不补零”算的配件也能对上。
+PAD zero-pads to the length of N (384 bytes). A salt shorter than 16 bytes is padded with zeros on the left to 16 bytes. The random private value a is 32 bytes. When A or S starts with a zero byte it is drawn again, so an accessory that counts the value without a leading zero still matches.
 
 ```js
 var client = crypto.srp.client({
-  password: '031-45-154',    // HomeKit 设置码，带横线
-  salt: tlv.salt,            // pair-setup M2 里的盐
-  B: tlv.publicKey,          // pair-setup M2 里的 B（可以缺前导零）
+  password: '031-45-154',    // HomeKit setup code, hyphens included
+  salt: tlv.salt,            // the salt from pair-setup M2
+  B: tlv.publicKey,          // B from pair-setup M2 (a leading zero may be missing)
 });
-// M3 发送 client.A（384 字节）与 client.M1（64 字节）
-if (!client.verify(tlv.proof)) { /* M4 的 M2 不对：设置码错误 */ }
-var sessionKey = client.K;   // 64 字节，再用 HKDF-SHA-512 派生
+// M3 sends client.A (384 bytes) and client.M1 (64 bytes)
+if (!client.verify(tlv.proof)) { /* M2 in M4 does not match: the setup code is wrong */ }
+var sessionKey = client.K;   // 64 bytes; derive further with HKDF-SHA-512
 ```
 
-`srp.client(options)` 的其余选项：`username`、`group: {N, g}`（`g` 可以是数）、`hash`、`a`（只给测试用）、`engine`（`'bigint'` 或 `'limbs'`，强制使用某种运算实现，测试与测速用）。返回 `{A, M1, K, premasterSecret, verify(M2)}`。`srp.GROUP_3072` 是 `{N, g}`。B 为 0、等于 N 的倍数或比 N 长时抛 `bad_public_key`。
+Other options of `srp.client(options)`: `username`, `group: {N, g}` (`g` may be a number), `hash`, `a` (for tests only), `engine` (`'bigint'` or `'limbs'`, forcing one arithmetic implementation, for tests and benchmarks). Returns `{A, M1, K, premasterSecret, verify(M2)}`. `srp.GROUP_3072` is `{N, g}`. Throws `bad_public_key` when B is 0, a multiple of N, or longer than N.
 
 ### Noise `crypto.noise`
 
-实现 Noise 协议框架第 34 版的 NN、NNpsk0、NNpsk2、XX 四种模式，DH 固定 25519，加密 ChaChaPoly 或 AESGCM，哈希 SHA256 或 SHA512。
+Implements revision 34 of the Noise Protocol Framework: the four patterns NN, NNpsk0, NNpsk2 and XX. DH is fixed to 25519, the cipher is ChaChaPoly or AESGCM, and the hash is SHA256 or SHA512.
 
-ESPHome 原生 API（对照 aioesphomeapi 的 `_frame_helper/noise.py`）：
+The ESPHome native API (compared with aioesphomeapi's `_frame_helper/noise.py`):
 
 ```js
-var hs = crypto.noise.esphome(apiEncryptionKey);   // base64 的 32 字节密钥
-// 1. 发送 ClientHello 帧 01 00 00，再发送握手帧：01 长度高 长度低 00 ‖ hs.writeMessage()
-// 2. 收到 ServerHello 帧（首字节 0x01 为所选协议，之后是以 0 结尾的名称、MAC）
-// 3. 收到握手帧：首字节非 0 时其余是错误说明；为 0 时 hs.readMessage(帧[1:])
-//    密钥不对时 readMessage 抛 code 为 'auth' 的 CryptoError
+var hs = crypto.noise.esphome(apiEncryptionKey);   // a 32-byte key, base64-encoded
+// 1. Send a ClientHello frame 01 00 00, then a handshake frame: 01, length high, length low, 00 ‖ hs.writeMessage()
+// 2. Receive the ServerHello frame (the first byte 0x01 is the chosen protocol, then a NUL-terminated name and the MAC)
+// 3. Receive the handshake frame: if the first byte is not 0, the rest is an error string; if it is 0, hs.readMessage(frame.slice(1))
+//    A wrong key makes readMessage throw a CryptoError whose code is 'auth'
 var session = hs.split();                          // {send, receive}
-var sealed = session.send.encrypt(typeLenPayload); // 类型 2 字节 ‖ 长度 2 字节 ‖ 数据，AD 为空
-var plain = session.receive.decrypt(frameBody);    // 认证失败返回 null
+var sealed = session.send.encrypt(typeLenPayload); // 2-byte type ‖ 2-byte length ‖ data, with an empty AD
+var plain = session.receive.decrypt(frameBody);    // returns null when authentication fails
 ```
 
-| 调用 | 说明 |
+| Call | Description |
 | --- | --- |
-| `noise.handshake(options)` | 通用握手；选项：`pattern`（默认 `'NNpsk0'`）、`initiator`（默认 `true`）、`prologue`、`psk`（32 字节或其 base64）、`staticKey`（XX 用）、`ephemeral`（只给测试用）、`cipher`、`hash` |
-| `noise.esphome(psk)` | ESPHome 的发起方：NNpsk0、prologue `"NoiseAPIInit\0\0"` |
-| `hs.writeMessage(payload?)` | 下一条握手消息 |
-| `hs.readMessage(message)` | 读对方的握手消息，返回其中的 payload；认证失败抛 `auth`，太短抛 `bad_message`，之后握手不能继续 |
-| `hs.finished`、`hs.handshakeHash`、`hs.protocolName`、`hs.remoteStaticKey()` | 状态 |
-| `hs.split()` | 握手结束后返回 `{send, receive}`，每次返回同一对，避免 nonce 重用 |
-| `cipherState.encrypt(plaintext, ad?)` / `decrypt(ciphertext, ad?)` | 传输加解密；`decrypt` 认证失败返回 `null` 且 nonce 不前进；`nonce` 属性是已用的计数 |
-| `noise.decodePsk(text)` | base64 → 32 字节，长度不对时抛 `bad_key` |
-| `noise.ESPHOME_PROLOGUE` | `"NoiseAPIInit\0\0"` 的字节 |
+| `noise.handshake(options)` | A general-purpose handshake. Options: `pattern` (default `'NNpsk0'`), `initiator` (default `true`), `prologue`, `psk` (32 bytes, or its base64), `staticKey` (for XX), `ephemeral` (for tests only), `cipher`, `hash` |
+| `noise.esphome(psk)` | The ESPHome initiator: NNpsk0, prologue `"NoiseAPIInit\0\0"` |
+| `hs.writeMessage(payload?)` | The next handshake message |
+| `hs.readMessage(message)` | Reads the peer's handshake message and returns the payload inside it. Authentication failure throws `auth`, a message that is too short throws `bad_message`, and the handshake cannot continue after that |
+| `hs.finished`, `hs.handshakeHash`, `hs.protocolName`, `hs.remoteStaticKey()` | State |
+| `hs.split()` | After the handshake, returns `{send, receive}`. Each call returns the same pair, so a nonce is not reused |
+| `cipherState.encrypt(plaintext, ad?)` / `decrypt(ciphertext, ad?)` | Transport encryption and decryption. On an authentication failure `decrypt` returns `null` and does not advance the nonce. The `nonce` property is the count already used |
+| `noise.decodePsk(text)` | base64 → 32 bytes. Throws `bad_key` when the length is wrong |
+| `noise.ESPHOME_PROLOGUE` | The bytes of `"NoiseAPIInit\0\0"` |
 
-### 模运算 `crypto.bignum`
+### Modular arithmetic `crypto.bignum`
 
-SRP 内部使用，也导出给需要模幂的协议：`bignum.hasBigInt`；`bignum.modulus(N, engine?)` 返回带 `fromBytes`、`toBytes`、`mul`、`sub`、`pow(base, exponentBytes)`、`isZero`、`one` 的对象（数在内部表示，只能与同一个对象一起用）；`bignum.multiply(a, b)`、`bignum.add(a, b)` 是字节串的普通乘法与加法。`limbs` 实现要求 N 为奇数。
+Used inside SRP, and also exported for protocols that need modular exponentiation: `bignum.hasBigInt`; `bignum.modulus(N, engine?)` returns an object with `fromBytes`, `toBytes`, `mul`, `sub`, `pow(base, exponentBytes)`, `isZero` and `one` (numbers are an internal representation and can be used only together with the same object); `bignum.multiply(a, b)` and `bignum.add(a, b)` are ordinary multiplication and addition of byte strings. The `limbs` implementation requires N to be odd.
 
-## 出处与许可证
+## Provenance and licence
 
-- `curve25519.js` 移植自 TweetNaCl-js 0.14.5（Dmitry Chestnykh、Devi Mandiri；源自 Bernstein、van Gastel、Janssen、Lange、Schwabe、Smetsers 的 TweetNaCl 20140427），**公有领域**。改动：`modL` 的进位用 `Math.floor`（与 TweetNaCl-js 后续版本相同，避免大中间值越过 32 位），验签时拒绝 S 不小于群阶的签名，私钥统一为 32 字节种子。
-- `chacha.js` 的 Poly1305 采用 TweetNaCl-js 中 poly1305-donna-16 的十个 13 位分段布局（公有领域），代码按本仓库风格重写。
-- 其余代码为本仓库编写，许可证与仓库相同（MIT）。常数取自标准：SHA 的常数（FIPS 180-4）、AES 的 S 盒在加载时按 FIPS 197 的定义计算、MD5 的表（RFC 1321）、SRP 的 3072 位素数（RFC 5054 附录 A / RFC 3526）。
-- 互操作对照（只读其行为，未拷贝代码）：aiohomekit 的 `aiohomekit/crypto/srp.py`（Apache-2.0），aioesphomeapi 的 `aioesphomeapi/_frame_helper/noise.py`、`noise_encryption.py`（MIT）。
-- 测试向量：RFC 1321、3174、2202、4231、5869、6070、3610、5054、7748、8032、8439，FIPS 197、NIST SP 800-38A/38C，NIST CAVP 的 GCM 向量（取自 Go 标准库 `crypto/cipher` 的测试），cacophony 的 Noise 向量；见 `tests/crypto-*.test.mjs`。
+- `curve25519.js` is ported from TweetNaCl-js 0.14.5 (Dmitry Chestnykh, Devi Mandiri; from the TweetNaCl 20140427 of Bernstein, van Gastel, Janssen, Lange, Schwabe and Smetsers), **public domain**. Changes: the carry in `modL` uses `Math.floor` (the same as later versions of TweetNaCl-js, so a large intermediate does not cross 32 bits), verification rejects a signature whose S is not less than the group order, and a private key is always a 32-byte seed.
+- The Poly1305 in `chacha.js` uses the ten 13-bit limb layout of poly1305-donna-16 from TweetNaCl-js (public domain). The code is rewritten in this repository's style.
+- The rest of the code is written in this repository, under the same licence as the repository (MIT). Constants are taken from the standards: the SHA constants (FIPS 180-4), the AES S-box computed at load time from the definition in FIPS 197, the MD5 table (RFC 1321), and the SRP 3072-bit prime (RFC 5054 Appendix A / RFC 3526).
+- Interoperability references (their behaviour was only read; no code was copied): aiohomekit's `aiohomekit/crypto/srp.py` (Apache-2.0), and aioesphomeapi's `aioesphomeapi/_frame_helper/noise.py` and `noise_encryption.py` (MIT).
+- Test vectors: RFC 1321, 3174, 2202, 4231, 5869, 6070, 3610, 5054, 7748, 8032, 8439, FIPS 197, NIST SP 800-38A/38C, the NIST CAVP GCM vectors (taken from the tests of the Go standard library `crypto/cipher`), and cacophony's Noise vectors. See `tests/crypto-*.test.mjs`.
 
-## 性能注意
+## Performance notes
 
-- **SRP-3072**：一次客户端计算约是 256 位、512 位与约 1300 位指数的三次 3072 位模幂，合计约 2300 次 3072 位模乘。有 `BigInt()` 时用原生大数（QuickJS、JavaScriptCore 都有）；没有时用 26 位分段的 Montgomery 乘法，每次模乘约 2.8 万次浮点乘加，合计约 6500 万次，解释执行的引擎上可能要数秒。计算是同步的，调用前先让界面显示“正在配对”并用 `setTimeout` 让出一帧。
-- **X25519 / Ed25519**：一次 X25519 约 3000 次域乘法（每次 256 次浮点乘加），一次 Ed25519 签名或验签各含两次标量乘，约一万次；有 JIT 时是毫秒级，解释执行时约为几十到几百毫秒。
-- **AES** 用查表实现，**GCM 的 GHASH** 逐位计算（每 16 字节 128 轮），适合局域网设备协议的小消息，不适合大批量数据。查表与逐位实现都不是常数时间，对能在同一进程里测时间的攻击者不设防；小程序运行时里没有这类共居者，可以接受。
-- 随机数：同步取随机数之前先 `await crypto.random.ready()`；目前各平台的 Dimina 容器都还没有实现 `wx.getRandomValues`，真机上的种子来自 link（一次本机回环上的 HTTP 请求），所以要在建过 link 之后、或者把 link 传给 `ready(link)`。
+- **SRP-3072**: one client computation is about three 3072-bit modular exponentiations, with exponents of 256 bits, 512 bits and about 1300 bits, about 2300 modular multiplications of 3072 bits in all. When `BigInt()` exists, native big integers are used (both QuickJS and JavaScriptCore have them). Without it, Montgomery multiplication on 26-bit limbs is used: about 28,000 floating-point multiply-adds per modular multiplication, about 65 million in all, which can take several seconds on an interpreted engine. The computation is synchronous. Before calling it, show "pairing" in the UI and yield a frame with `setTimeout`.
+- **X25519 / Ed25519**: one X25519 is about 3,000 field multiplications (256 floating-point multiply-adds each). One Ed25519 signature or verification each contains two scalar multiplications, about ten thousand. With a JIT this is milliseconds; interpreted, it is about tens to hundreds of milliseconds.
+- **AES** is implemented with lookup tables, and **GHASH for GCM** is computed bit by bit (128 rounds per 16 bytes). That suits the small messages of LAN device protocols, and is not meant for bulk data. Neither the tables nor the bit-by-bit implementation is constant-time, and they do not defend against an attacker who can measure time in the same process. A mini-program runtime has no such co-resident, which is acceptable.
+- Random numbers: `await crypto.random.ready()` before taking them synchronously. Dimina containers on every current platform still do not implement `wx.getRandomValues`. On a real device the seed comes from the link (one HTTP request over the local loopback), so this has to happen after a link has been created, or the link has to be passed to `ready(link)`.

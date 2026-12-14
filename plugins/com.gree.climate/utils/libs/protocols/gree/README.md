@@ -1,30 +1,28 @@
 # gree
 
-格力（Gree）空调的局域网协议：UDP 7000 上的 JSON，`pack` 字段加密。旧模块用
-AES-128-ECB（cipher 1），新固件用 AES-128-GCM（cipher 2，固定 nonce 与附加数据，
-`tag` 字段带认证标签）。扫描和绑定用协议的通用密钥，绑定得到的设备密钥用于之后的
-状态和命令。协议与空调模型对照 greeclimate 4.3.1，实体对照 Home Assistant 的
-`gree` 集成（climate 与 5 个 switch）。只对照，没有拷贝代码。
+[简体中文](README.zh-CN.md)
 
-依赖：`bytes`、`crypto`；实体用 `entities`（插件自己拷贝）。
+The LAN protocol for Gree air conditioners: JSON over UDP 7000, with the `pack` field encrypted. Older modules use AES-128-ECB (cipher 1). Newer firmware uses AES-128-GCM (cipher 2, a fixed nonce and additional data, with the authentication tag in the `tag` field). Scanning and binding use the protocol's common key. The device key obtained by binding is used for later status and commands. The protocol and the air-conditioner model are compared with greeclimate 4.3.1, and the entities with Home Assistant's `gree` integration (climate and 5 switches). Comparison only; no code was copied.
+
+Requires `bytes` and `crypto`; entities use `entities` (the plugin copies that itself).
 
 ## API
 
 ```js
 var gree = require('../../utils/libs/protocols/gree/index.js');
 
-var udp = gree.wrap(await link.datagram());        // 一个通道给扫描和所有设备共用
+var udp = gree.wrap(await link.datagram());        // one channel shared by the scan and every device
 var found = await gree.scan(udp, { timeout: 4000 }); // [{ mac, name, brand, model, version, host, port, cipher }]
 
 var device = new gree.GreeDevice({ udp: udp, host: info.host, mac: info.mac, key: saved.key, cipher: saved.cipher });
-if (!device.bound()) await device.bind();           // { key, cipher }，存进 link.config.device(id)
+if (!device.bound()) await device.bind();           // { key, cipher }, stored in link.config.device(id)
 var ac = new gree.AirConditioner(device);
 var view = gree.attach(store, ac, { deviceId: 'gree-' + info.mac, info: info, interval: 60000 });
 store.handle(view.handle);
 await view.refresh();
 ```
 
-插件页面一般直接用 `createHub`（多台设备、绑定、密钥保存、轮询、实体调用都在里面）：
+Plugin pages usually call `createHub` directly (several devices, binding, saving the key, polling and entity calls are all inside it):
 
 ```js
 var hub = gree.createHub({
@@ -33,24 +31,21 @@ var hub = gree.createHub({
   onError: function (error, entry) {}
 });
 var found = await hub.discover();
-await hub.add(found[0]);          // 或 { host }：先单播扫描问出 MAC
-hub.keyOf(mac);                   // 本次绑定得到的 { key, cipher }，新建记录后存进 config.device(id)
+await hub.add(found[0]);          // or { host }: a unicast scan first, to learn the MAC
+hub.keyOf(mac);                   // the { key, cipher } from this bind; save it in config.device(id) after creating the record
 ```
 
-| 名称 | 说明 |
+| Name | Description |
 | --- | --- |
-| `createHub(options)` | `link` 或 `udp`、`store`、`keys`、`interval`、`onError`；接管 `store.handle`。方法 `discover`、`add`、`keyOf`、`list`、`close`。已存密钥读状态超时时重新绑定一次。 |
-| `wrap(channel)` | 把 `link.datagram()` 的通道包成 `{ send, subscribe, close }`；同一通道只包一次。 |
-| `scan(udp, { address, timeout, interval, onDevice })` | 广播（默认 255.255.255.255）`{"t":"scan"}`，按 MAC 去重收集回答。 |
-| `parseScanReply(data, host, port)` | 一个扫描回答（`match.broadcast` 启动时 `ha.payload` 也能用它解）。 |
-| `GreeDevice` | `hello()`、`bind(cipher?)`（先 cipher 1，超时再 cipher 2）、`status(columns)`、`command({ name: value })`、`bound()`、`close()`。请求串行，2 秒重发，8 秒超时。 |
-| `AirConditioner` | greeclimate 的属性模型：`update()`、`set()`/`push()`、`hvacMode()`、`targetTemperature()`（含华氏换算）、`currentTemperature()`（TemSen 偏移 40 的学习）、风速、预设、上下与左右摆风、`firmware()`。 |
-| `attach(store, ac, options)` | 加入 climate 与 switch 实体并执行调用；返回 `{ refresh, handle, entityIds, close }`。`interval` 为轮询间隔（HA 为 60 秒）。 |
-| `protocol` | 编码细节：`encryptPack`/`decryptPack`、`envelope`/`encode`/`decode`、`parseProperties`、`fahrenheitRecord`/`toUnits`。 |
+| `createHub(options)` | `link` or `udp`, `store`, `keys`, `interval`, `onError`; takes over `store.handle`. Methods: `discover`, `add`, `keyOf`, `list`, `close`. When a status read with a stored key times out, it binds once more. |
+| `wrap(channel)` | Wraps the channel from `link.datagram()` as `{ send, subscribe, close }`. The same channel is wrapped only once. |
+| `scan(udp, { address, timeout, interval, onDevice })` | Broadcasts (default 255.255.255.255) `{"t":"scan"}` and collects the answers, deduplicated by MAC. |
+| `parseScanReply(data, host, port)` | One scan answer (`ha.payload` can also decode with it when `match.broadcast` starts). |
+| `GreeDevice` | `hello()`, `bind(cipher?)` (cipher 1 first, then cipher 2 on timeout), `status(columns)`, `command({ name: value })`, `bound()`, `close()`. Requests are serial, resent after 2 seconds, with an 8-second timeout. |
+| `AirConditioner` | The property model from greeclimate: `update()`, `set()`/`push()`, `hvacMode()`, `targetTemperature()` (including the Fahrenheit conversion), `currentTemperature()` (learning the TemSen offset of 40), fan speed, presets, vertical and horizontal swing, `firmware()`. |
+| `attach(store, ac, options)` | Adds the climate and switch entities and carries out calls. Returns `{ refresh, handle, entityIds, close }`. `interval` is the polling interval (60 seconds in HA). |
+| `protocol` | Encoding details: `encryptPack`/`decryptPack`, `envelope`/`encode`/`decode`, `parseProperties`, `fahrenheitRecord`/`toUnits`. |
 
-实体：`climate.gree_<mac>`（hvac 模式 auto/cool/dry/fan_only/heat/off，目标温度步长 1，
-风速 6 档，预设 eco/away/boost/none/sleep，上下摆风 12 档，左右摆风 7 档），
-`switch.gree_<mac>_{panel_light,quiet,fresh_air,xfan,health_mode}`。
+Entities: `climate.gree_<mac>` (hvac modes auto/cool/dry/fan_only/heat/off, target-temperature step 1, 6 fan speeds, presets eco/away/boost/none/sleep, 12 vertical-swing steps, 7 horizontal-swing steps), and `switch.gree_<mac>_{panel_light,quiet,fresh_air,xfan,health_mode}`.
 
-错误都是 `name: 'OihError'` 的 `Error`，`code` 为 `timeout`、`bind`、`not_bound`、
-`decrypt`、`protocol`、`bad_request`、`unsupported` 或 `closed`。
+Errors are all `Error`s with `name: 'OihError'`. `code` is `timeout`, `bind`, `not_bound`, `decrypt`, `protocol`, `bad_request`, `unsupported` or `closed`.

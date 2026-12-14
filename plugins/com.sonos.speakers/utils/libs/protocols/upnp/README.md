@@ -1,5 +1,7 @@
 # `protocols/upnp`
 
+[简体中文](README.zh-CN.md)
+
 UPnP and DLNA for mini programs: the device description, SOAP actions,
 DIDL-Lite, SSDP search over the link, GENA helpers, and the media renderer
 and media server profiles as Home Assistant's `dlna_dmr` and `dlna_dms` use

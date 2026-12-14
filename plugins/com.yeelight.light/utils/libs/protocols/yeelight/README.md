@@ -1,5 +1,7 @@
 # libs/protocols/yeelight
 
+[简体中文](README.zh-CN.md)
+
 Yeelight LAN control for mini programs. Requires `bytes` and `net`. Written
 after the Yeelight WiFi Light Inter-Operation Specification, the `yeelight`
 library 0.7.16 and Home Assistant's `yeelight` at `64337aea`; no code of them

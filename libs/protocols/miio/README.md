@@ -1,5 +1,7 @@
 # libs/protocols/miio
 
+[简体中文](README.zh-CN.md)
+
 The Xiaomi miIO local protocol for mini programs: UDP port 54321, packets
 encrypted with the device token. Requires `bytes` and `crypto` (MD5,
 AES-128-CBC). Written after python-miio 0.5.12 and Home Assistant's
