@@ -1,6 +1,6 @@
 {
   "indexVersion": 2,
-  "generatedAt": "2026-12-09T12:36:32.464Z",
+  "generatedAt": "2026-12-14T12:21:49.333Z",
   "plugins": [
     {
       "declaration": {
@@ -119,7 +119,7 @@
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.apple.homekit.ip",
-        "version": "0.1.3",
+        "version": "0.1.6",
         "name": {
           "en": "HomeKit accessories",
           "zh": "HomeKit 配件"
@@ -159,23 +159,23 @@
         }
       },
       "appId": "com_apple_homekit_ip",
-      "versionCode": 1003,
+      "versionCode": 1006,
       "package": {
-        "path": "packages/com.apple.homekit.ip-0.1.3.zip",
-        "sha256": "0c1108b347443ae12f285609c135e4c98742767494a73762d63fc858903e58c7",
-        "size": 207000
+        "path": "packages/com.apple.homekit.ip-0.1.6.zip",
+        "sha256": "77738955cbdfd150852d5a10bd349774bcefb30d6545c1d75a4834ced2febab2",
+        "size": 207163
       },
       "source": {
-        "sha256": "79e4989570d9016bf6719236f787cca295c5936ef4c0881f6a4169a21867fb84"
+        "sha256": "0bdc2336325fa9c391917ce50e02413ffbc2d3714cd188a9a2117b5461a47012"
       },
-      "icon": "icons/com.apple.homekit.ip-0.1.3.png"
+      "icon": "icons/com.apple.homekit.ip-0.1.6.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.google.androidtv",
-        "version": "0.2.0",
+        "version": "0.2.2",
         "name": {
           "en": "Android TV",
           "zh": "Android TV"
@@ -213,23 +213,23 @@
         }
       },
       "appId": "com_google_androidtv",
-      "versionCode": 2000,
+      "versionCode": 2002,
       "package": {
-        "path": "packages/com.google.androidtv-0.2.0.zip",
-        "sha256": "e9370768c5ef8eb55fcc60169d576e52baf7898ed457f3d015c2c119c69c6e8a",
-        "size": 165324
+        "path": "packages/com.google.androidtv-0.2.2.zip",
+        "sha256": "b82260bd1cf18264fcf80c63dfc5065d2e0b24d748c9a0697271a3883022ff5c",
+        "size": 165670
       },
       "source": {
-        "sha256": "0acefa4839ecfea843fd67cb3405c434348d8cac4fd75042660f19f0091034e6"
+        "sha256": "c72c9a0f9653e4d2212dbcb9b67b0a7abfd4ea677068182e43027ed870757083"
       },
-      "icon": "icons/com.google.androidtv-0.2.0.png"
+      "icon": "icons/com.google.androidtv-0.2.2.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.google.cast",
-        "version": "0.2.0",
+        "version": "0.2.1",
         "name": {
           "en": "Google Cast",
           "zh": "Google Cast"
@@ -267,23 +267,23 @@
         }
       },
       "appId": "com_google_cast",
-      "versionCode": 2000,
+      "versionCode": 2001,
       "package": {
-        "path": "packages/com.google.cast-0.2.0.zip",
-        "sha256": "dd2b2c74c873181bf98295b1835bffb3ec6915cab23a91b9b3a731029af99a95",
-        "size": 168152
+        "path": "packages/com.google.cast-0.2.1.zip",
+        "sha256": "63a311b522a5ef137ffef53bd5b848cf89ff22b3535b7c40bf3d55eee3706624",
+        "size": 168412
       },
       "source": {
-        "sha256": "63442c7392a2e3919c19e644927d4c626ae4c02d569f75f4783e7329f4e01119"
+        "sha256": "28089791ef1fd188710098b306efaeeca45ed60ef3d5906a58b68fab770c4e5d"
       },
-      "icon": "icons/com.google.cast-0.2.0.png"
+      "icon": "icons/com.google.cast-0.2.1.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.govee.lan",
-        "version": "0.1.4",
+        "version": "0.1.6",
         "name": "Govee LAN",
         "description": {
           "en": "Controls Govee lights with LAN control switched on, on the local network or behind a gateway: on and off, brightness, colour and colour temperature. Lights answer on UDP port 4002. When the app can bind that port, scans and status reads work; otherwise lights are added by address and show the state last set. Written after the Home Assistant integration \"govee_light_local\".",
@@ -328,23 +328,23 @@
         }
       },
       "appId": "com_govee_lan",
-      "versionCode": 1004,
+      "versionCode": 1006,
       "package": {
-        "path": "packages/com.govee.lan-0.1.4.zip",
-        "sha256": "9acf2e02add115e0af538acdf5cf77b795274dc2af13844d2d956baeb1fa2aed",
-        "size": 154995
+        "path": "packages/com.govee.lan-0.1.6.zip",
+        "sha256": "c5c2ecc1387bd1769d27a1273a3d60cf72933066eaa50f74bd69d4966efd76d3",
+        "size": 155059
       },
       "source": {
-        "sha256": "86cb4ceaef59ba03692d1bbc8a2f7079604f5773be04ccd46db85143e4e27e56"
+        "sha256": "30bccd2455d23a8d29d1fe78e6a81e0a48e7fa9e4927d50ceb4b87572d25f4f0"
       },
-      "icon": "icons/com.govee.lan-0.1.4.png"
+      "icon": "icons/com.govee.lan-0.1.6.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.gree.climate",
-        "version": "0.1.4",
+        "version": "0.1.7",
         "name": "Gree",
         "description": {
           "en": "Controls Gree air conditioners (and brands with the same Wi-Fi module) on the local network or behind a gateway: modes, target temperature, fan speed, presets, vertical and horizontal swing, panel light, quiet, fresh air, XFan and health mode. Finds them with the Gree scan broadcast on UDP 7000 and binds them with AES-ECB or, on newer firmware, AES-GCM. Written after the Home Assistant integration \"gree\".",
@@ -387,23 +387,23 @@
         }
       },
       "appId": "com_gree_climate",
-      "versionCode": 1004,
+      "versionCode": 1007,
       "package": {
-        "path": "packages/com.gree.climate-0.1.4.zip",
-        "sha256": "f3690b6682cfff0da62ed32b1aca7393594d6fc16ff6237406dadc319c8b723e",
-        "size": 162294
+        "path": "packages/com.gree.climate-0.1.7.zip",
+        "sha256": "63bd972e930807ff2f798efd6ffdaebae66d14c1c6b6345a0847fac9a0d757c1",
+        "size": 162451
       },
       "source": {
-        "sha256": "795e6db767a1d1548c59e8c0610bd9894aa35e2085eb0e682200b533fd9c5906"
+        "sha256": "5543cf7ae4334572043d224deb408bf7e5f1146741b83e6708455734046274d6"
       },
-      "icon": "icons/com.gree.climate-0.1.4.png"
+      "icon": "icons/com.gree.climate-0.1.7.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.ibroadlink.devices",
-        "version": "0.1.4",
+        "version": "0.1.7",
         "name": "Broadlink",
         "description": {
           "en": "Controls Broadlink devices on the local network or behind a gateway: learns and sends infrared codes with RM remotes (and radio codes with RM pro models), keeps the learned codes with your account, switches SP plugs and reads their power, and shows the RM4 and A1 sensors. Finds them with the Broadlink hello broadcast on UDP 80. Written after the Home Assistant integration \"broadlink\".",
@@ -446,16 +446,16 @@
         }
       },
       "appId": "com_ibroadlink_devices",
-      "versionCode": 1004,
+      "versionCode": 1007,
       "package": {
-        "path": "packages/com.ibroadlink.devices-0.1.4.zip",
-        "sha256": "85cbe0d1c9b41bd734f1fc2bfa9f3c706396c80b11fe81c01528bebdae7c7646",
-        "size": 165735
+        "path": "packages/com.ibroadlink.devices-0.1.7.zip",
+        "sha256": "aea700f5076aa809f44252fb0b53a18ff3662e73e309bc5f38d658e50bd883dd",
+        "size": 165861
       },
       "source": {
-        "sha256": "aa151045a25ea13260c7a574e1d5c03c51004995bb7198a58e0c9ff957338e3f"
+        "sha256": "945be73b8667babdbf64d06d7939c1ad3c0da2decff6df5ca6ab2c9b9e780ed5"
       },
-      "icon": "icons/com.ibroadlink.devices-0.1.4.png"
+      "icon": "icons/com.ibroadlink.devices-0.1.7.png"
     },
     {
       "declaration": {
@@ -2117,7 +2117,7 @@
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.lg.webos",
-        "version": "0.2.0",
+        "version": "0.2.1",
         "name": {
           "en": "LG webOS",
           "zh": "LG webOS"
@@ -2154,23 +2154,23 @@
         }
       },
       "appId": "com_lg_webos",
-      "versionCode": 2000,
+      "versionCode": 2001,
       "package": {
-        "path": "packages/com.lg.webos-0.2.0.zip",
-        "sha256": "4a9d92be97aa346c665d0eb3dd40cfc909305dceda68a915135f829e6b35ec8e",
-        "size": 168811
+        "path": "packages/com.lg.webos-0.2.1.zip",
+        "sha256": "18206b1d1398ce504ca8a31bd5abe163bd5cc7c3fc4a3b0e16cf945310d0f78e",
+        "size": 169034
       },
       "source": {
-        "sha256": "3121d4a2bc5b8bb361db5ab71dbdf28f3c0967d8091985d9ebbbdf105738e16c"
+        "sha256": "eabc779826b66887092fa07cdb6330ccc248d91a0166e0df2d9f8471f3912ba8"
       },
-      "icon": "icons/com.lg.webos-0.2.0.png"
+      "icon": "icons/com.lg.webos-0.2.1.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.lifx.lan",
-        "version": "0.1.3",
+        "version": "0.1.4",
         "name": "LIFX",
         "description": {
           "en": "Controls LIFX lights on the local network or behind a gateway with the LIFX LAN protocol: on and off with transitions, brightness, colour and colour temperature, signal strength. Finds them by mDNS (_lifx._udp) or a GetService broadcast. Written after the Home Assistant integration \"lifx\".",
@@ -2215,23 +2215,23 @@
         }
       },
       "appId": "com_lifx_lan",
-      "versionCode": 1003,
+      "versionCode": 1004,
       "package": {
-        "path": "packages/com.lifx.lan-0.1.3.zip",
-        "sha256": "f6348641e553ef5e38df53ce0bc9a0746230a9347b07b002d7b4c5f33511e52b",
-        "size": 155269
+        "path": "packages/com.lifx.lan-0.1.4.zip",
+        "sha256": "edf13a0572b4e860c0e119869ce3a39983efa7b87e186981a3c043547aac2e99",
+        "size": 155313
       },
       "source": {
-        "sha256": "626c88b26ece913a1aea8c73d584c1dc9a77b1414c99eae797a2cd7cfc0461c1"
+        "sha256": "ff763f367d02028b859c6b09429637fd786ca07eaa67ecf18fdb313bf088afd0"
       },
-      "icon": "icons/com.lifx.lan-0.1.3.png"
+      "icon": "icons/com.lifx.lan-0.1.4.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.midea.appliances",
-        "version": "0.1.4",
+        "version": "0.1.7",
         "name": "Midea",
         "description": {
           "en": "Controls Midea air conditioners and dehumidifiers on the local network or behind a gateway: modes, target temperature or humidity, fan speed, swing, presets, child lock and the room sensors. Finds them with the Midea discovery broadcast on UDP 6445 and 20086. Older appliances (protocol 2) work as they are; newer ones (protocol 3) need the token and key of the appliance, which you enter once (there is no Midea cloud login). Written after the Home Assistant integration \"midea\".",
@@ -2279,23 +2279,23 @@
         }
       },
       "appId": "com_midea_appliances",
-      "versionCode": 1004,
+      "versionCode": 1007,
       "package": {
-        "path": "packages/com.midea.appliances-0.1.4.zip",
-        "sha256": "6907a2a9944c45e56de9f6cda6fc140a7cba6c7a29e186e2fcd54b77f0ac3ee1",
-        "size": 185259
+        "path": "packages/com.midea.appliances-0.1.7.zip",
+        "sha256": "869b4163007ac04a0a966b3221976cda63ccbda18e1055c6419651226818f8cc",
+        "size": 185633
       },
       "source": {
-        "sha256": "0012e3b1d8b2e95a8374d288cacb1470adab536a9f9e4a1ad491125b89315d3f"
+        "sha256": "723ac3fe6136e16c8a4c2897d1cf5dee029c00c87c687e10e25b81ddb3077745"
       },
-      "icon": "icons/com.midea.appliances-0.1.4.png"
+      "icon": "icons/com.midea.appliances-0.1.7.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.netatmo.cloud",
-        "version": "0.2.0",
+        "version": "0.2.2",
         "name": "Netatmo",
         "description": {
           "en": "Controls Netatmo thermostats, valves, cameras, doorbells, alarms and Legrand / BTicino lights, switches, shutters and fans, and reads weather stations and the Healthy Home Coach, through the Netatmo cloud with your own app at dev.netatmo.com: its client ID, client secret and redirect URI, then sign-in in the browser. Add it from \"Other device\" and save what you use to my devices. Written after Home Assistant's \"netatmo\".",
@@ -2330,23 +2330,23 @@
         }
       },
       "appId": "com_netatmo_cloud",
-      "versionCode": 2000,
+      "versionCode": 2002,
       "package": {
-        "path": "packages/com.netatmo.cloud-0.2.0.zip",
-        "sha256": "d4335c5cff1958d9e5c23891bcc99173f426423862ba330d492617781cf7b113",
-        "size": 188434
+        "path": "packages/com.netatmo.cloud-0.2.2.zip",
+        "sha256": "bacbf63703eb0a0a01fe7158e5c3d7721ce3bae479d1e3d499c27af37aae7c36",
+        "size": 189196
       },
       "source": {
-        "sha256": "e9072bf7592071cba45896ef858f4d16b5816ce55e825213436beece663e41d1"
+        "sha256": "a824a7f27ac5e76bec54fe3cf482608283700d32e213f23b7a72874f62b3f40a"
       },
-      "icon": "icons/com.netatmo.cloud-0.2.0.png"
+      "icon": "icons/com.netatmo.cloud-0.2.2.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.shelly.devices",
-        "version": "0.2.3",
+        "version": "0.2.6",
         "name": "Shelly",
         "description": {
           "en": "Controls Shelly relays, plugs, dimmers, lights, roller shutters, energy meters and sensors on the local network or behind a gateway: the first generation over HTTP and CoIoT, the second and later generations over RPC with live updates. Written after the Home Assistant integration \"shelly\".",
@@ -2390,23 +2390,23 @@
         }
       },
       "appId": "com_shelly_devices",
-      "versionCode": 2003,
+      "versionCode": 2006,
       "package": {
-        "path": "packages/com.shelly.devices-0.2.3.zip",
-        "sha256": "bacf43c53da989b88b73bb1d49987c3641a188d5a8fe72481f775dea30f98e8a",
-        "size": 180608
+        "path": "packages/com.shelly.devices-0.2.6.zip",
+        "sha256": "82c1949a8b757ac46a7af3db7cfcc998080ae380a040d032ef622d84ae7617fc",
+        "size": 180783
       },
       "source": {
-        "sha256": "54e2fbcc65158543a96dbcc48d765343e1f9a74b2731227b801a903ebf5bbb59"
+        "sha256": "c541e885105b8807a748aeb3967232d053b55fbc57985ed5e35999ff9a9b4be1"
       },
-      "icon": "icons/com.shelly.devices-0.2.3.png"
+      "icon": "icons/com.shelly.devices-0.2.6.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.signify.hue",
-        "version": "0.2.0",
+        "version": "0.2.1",
         "name": {
           "en": "Philips Hue",
           "zh": "飞利浦 Hue"
@@ -2444,23 +2444,23 @@
         }
       },
       "appId": "com_signify_hue",
-      "versionCode": 2000,
+      "versionCode": 2001,
       "package": {
-        "path": "packages/com.signify.hue-0.2.0.zip",
-        "sha256": "14b600423ea94df48180c7c21007f624442ccdaa9b4c74e32aa8b4f4aa8706d0",
-        "size": 167933
+        "path": "packages/com.signify.hue-0.2.1.zip",
+        "sha256": "0b0309454efce0c72e3dc779faab8ca980e48b1466111763f7da91dcb6a108f3",
+        "size": 168197
       },
       "source": {
-        "sha256": "6ffaa7e1e9df302bda6263e973ab6c4a015aed970e8296580d49929be4c21838"
+        "sha256": "38e30c69ec6ae31bf3883efea7598661109e87e9752ca329c1bdf5a08e82959e"
       },
-      "icon": "icons/com.signify.hue-0.2.0.png"
+      "icon": "icons/com.signify.hue-0.2.1.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.sonos.speakers",
-        "version": "0.1.4",
+        "version": "0.1.6",
         "name": "Sonos",
         "description": {
           "en": "Plays, pauses, groups and sets the volume, bass, treble and loudness of every Sonos speaker in the household over UPnP on port 1400, with the Sonos favorites as sources. Found by SSDP or _sonos._tcp. Written after the Home Assistant integration sonos; the state is polled because Sonos events need a callback the app does not offer.",
@@ -2509,23 +2509,23 @@
         }
       },
       "appId": "com_sonos_speakers",
-      "versionCode": 1004,
+      "versionCode": 1006,
       "package": {
-        "path": "packages/com.sonos.speakers-0.1.4.zip",
-        "sha256": "0c9c8af826343abd25ccdfc210461d91d8c1ae6c3f31d1b32814225b4ae58e89",
-        "size": 180764
+        "path": "packages/com.sonos.speakers-0.1.6.zip",
+        "sha256": "b5ce4f04bd2806746251035f73473b556537951fb09163e841be0270222c0b4f",
+        "size": 181077
       },
       "source": {
-        "sha256": "753eb50f7aec7386dfffec75efc48648bfe56cf722e3e26bb22f222aa32c3cd0"
+        "sha256": "58eabdf324de7e4ba1b10469f8529273b58c269cbc71c3112442656e982dfa75"
       },
-      "icon": "icons/com.sonos.speakers-0.1.4.png"
+      "icon": "icons/com.sonos.speakers-0.1.6.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.switchbot.cloud",
-        "version": "0.1.0",
+        "version": "0.1.2",
         "name": "SwitchBot Cloud",
         "description": {
           "en": "Controls a SwitchBot account's devices through the SwitchBot cloud with the token and secret from the SwitchBot app's Developer Options: plugs, relays and Bots, curtains and roller shades, bulbs and lights, locks, humidifiers, meters and sensors, and infrared remote buttons. Add it from \"Other device\" and save devices to my devices. Bluetooth devices need a hub with cloud service on. Status is read at most once a minute. Written after Home Assistant's \"switchbot_cloud\".",
@@ -2557,23 +2557,23 @@
         }
       },
       "appId": "com_switchbot_cloud",
-      "versionCode": 1000,
+      "versionCode": 1002,
       "package": {
-        "path": "packages/com.switchbot.cloud-0.1.0.zip",
-        "sha256": "5fec77fdde3a9c6344c1fad5d7111158806df4d3ee2a1b653677fe63970e83c0",
-        "size": 184482
+        "path": "packages/com.switchbot.cloud-0.1.2.zip",
+        "sha256": "a0c77f1eac052bece771e29cd44e89c917dd71f09700e64259ad9978ccfba49d",
+        "size": 185016
       },
       "source": {
-        "sha256": "5921f1067edda11e8648c576bcbed119d3659da392de94d895fa3ffd7b82a939"
+        "sha256": "6b0487ee63717546c61fe4d2db223424334a974ff6e0a6642299281742ff0c44"
       },
-      "icon": "icons/com.switchbot.cloud-0.1.0.png"
+      "icon": "icons/com.switchbot.cloud-0.1.2.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.tp-link.kasa-tapo",
-        "version": "0.1.3",
+        "version": "0.1.6",
         "name": "TP-Link Kasa and Tapo",
         "description": {
           "en": "Controls TP-Link Kasa and Tapo plugs, power strips, wall switches, dimmers, bulbs and light strips on the local network or behind a gateway: on and off, brightness, colour and colour temperature, power and energy readings, signal strength. Speaks the legacy Kasa protocol and the KLAP and AES transports of newer firmware; devices that need it ask for the TP-Link account once. Written after the Home Assistant integration \"tplink\".",
@@ -2619,23 +2619,23 @@
         }
       },
       "appId": "com_tp-link_kasa-tapo",
-      "versionCode": 1003,
+      "versionCode": 1006,
       "package": {
-        "path": "packages/com.tp-link.kasa-tapo-0.1.3.zip",
-        "sha256": "65c2a47373b3a8cae92fc62fc4fa36d6a978ff33fd2f655124c7be920976cf79",
-        "size": 190191
+        "path": "packages/com.tp-link.kasa-tapo-0.1.6.zip",
+        "sha256": "81aa034246f0c09aa8e1ee3ef2c213c979f1e97b0f02abd0f083e22f4b556fd7",
+        "size": 190449
       },
       "source": {
-        "sha256": "915865ad8ef4ab1cea24dda18249a659c1dd785765763f9cc7a027f60a869ed8"
+        "sha256": "6c1d9574751f2792a50c878e016d878dc553a33ad28d2c4cbcceb3c2c87cae07"
       },
-      "icon": "icons/com.tp-link.kasa-tapo-0.1.3.png"
+      "icon": "icons/com.tp-link.kasa-tapo-0.1.6.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.tuya.cloud",
-        "version": "0.1.0",
+        "version": "0.1.2",
         "name": "Tuya Cloud",
         "description": {
           "en": "Controls the devices of Smart Life and Tuya Smart accounts through the Tuya cloud, with your own cloud project on the Tuya Developer Platform: its Access ID, Access Secret and data centre, and the app accounts linked to it. Lights, plugs, switches, curtains, sensors and other devices appear by their data points. Add it from \"Other device\" and save devices to my devices. Written after Home Assistant's \"tuya\".",
@@ -2673,23 +2673,23 @@
         }
       },
       "appId": "com_tuya_cloud",
-      "versionCode": 1000,
+      "versionCode": 1002,
       "package": {
-        "path": "packages/com.tuya.cloud-0.1.0.zip",
-        "sha256": "003def1dc69ad1a20b4dc2a93cbc9bc923b84a43d1acdcef04344c3fbf6d17ea",
-        "size": 187042
+        "path": "packages/com.tuya.cloud-0.1.2.zip",
+        "sha256": "4df91b04db547b3c011c58703677aa18bfe7aace2b708e423d2348b1150cc642",
+        "size": 187630
       },
       "source": {
-        "sha256": "69827ddf3e58f22baacb2b552c3ed33c2bd8b5573209346a60d14313d4555c2d"
+        "sha256": "f2b0db0f2b456e44ab9c489aefbf1797ce60c950268b67b37adb19bb73f7c9df"
       },
-      "icon": "icons/com.tuya.cloud-0.1.0.png"
+      "icon": "icons/com.tuya.cloud-0.1.2.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.wizconnected.light",
-        "version": "0.1.3",
+        "version": "0.1.4",
         "name": "WiZ",
         "description": {
           "en": "Controls WiZ lights and sockets on the local network or behind a gateway: on and off, brightness, colour, colour temperature and scenes, signal strength and socket power. Finds them with the WiZ registration broadcast. Written after the Home Assistant integration \"wiz\".",
@@ -2729,23 +2729,23 @@
         }
       },
       "appId": "com_wizconnected_light",
-      "versionCode": 1003,
+      "versionCode": 1004,
       "package": {
-        "path": "packages/com.wizconnected.light-0.1.3.zip",
-        "sha256": "87536cb86a5bfaadc5f4e88e4a7e9914962af1bb9f03ac169f70b126cf84e024",
-        "size": 155842
+        "path": "packages/com.wizconnected.light-0.1.4.zip",
+        "sha256": "bd59c06539f3ef581d7ebe23b136c6a37e6120ab4cc0c9452cfa5ae0fb5a633f",
+        "size": 155878
       },
       "source": {
-        "sha256": "ede49aa4eaade9c722eab5b9ce242802642be4e15cf4d4b51679f35a7c730e26"
+        "sha256": "6e199bd7d597e571a5cc5f329f3362582f9cd5386c992585a35dadb027accc0e"
       },
-      "icon": "icons/com.wizconnected.light-0.1.3.png"
+      "icon": "icons/com.wizconnected.light-0.1.4.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.xiaomi.miio",
-        "version": "0.1.4",
+        "version": "0.1.6",
         "name": {
           "en": "Xiaomi Home (miIO)",
           "zh": "米家（miIO）"
@@ -2791,23 +2791,23 @@
         }
       },
       "appId": "com_xiaomi_miio",
-      "versionCode": 1004,
+      "versionCode": 1006,
       "package": {
-        "path": "packages/com.xiaomi.miio-0.1.4.zip",
-        "sha256": "53aca19a6808f931c5de17fb650a0b719ee94223219c84084953c15cc2baeb07",
-        "size": 173206
+        "path": "packages/com.xiaomi.miio-0.1.6.zip",
+        "sha256": "a6c4aafddc6e3c21d094c9ed50102744731c77dbcdb6886abf769dda3b71783a",
+        "size": 173230
       },
       "source": {
-        "sha256": "16ff02ebcbf6171b6f5f5af2e550e1f1ccc32c33061d120586edd339608e6f17"
+        "sha256": "f62bd39817e3043ef3409a7ba47c9fba03690a9561dd2aac69719c1d21e1773d"
       },
-      "icon": "icons/com.xiaomi.miio-0.1.4.png"
+      "icon": "icons/com.xiaomi.miio-0.1.6.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.yeelight.light",
-        "version": "0.1.4",
+        "version": "0.1.6",
         "name": {
           "en": "Yeelight",
           "zh": "Yeelight 易来"
@@ -2855,23 +2855,23 @@
         }
       },
       "appId": "com_yeelight_light",
-      "versionCode": 1004,
+      "versionCode": 1006,
       "package": {
-        "path": "packages/com.yeelight.light-0.1.4.zip",
-        "sha256": "bf8ebdb206ccb7c6284b4e3d6855aecb9d3d0bea8d83dcdbeffbfcf8452eff0e",
-        "size": 171186
+        "path": "packages/com.yeelight.light-0.1.6.zip",
+        "sha256": "725201659bb7aa1e5c25c15ed918ede4a7bbb11ee549f9cb7388711ac2d9171e",
+        "size": 171353
       },
       "source": {
-        "sha256": "354240642a4a6f7fe8f4365becd6585e1d7875bbc467c7309b3d15fee691f908"
+        "sha256": "4291521c6664e1124ee099365e25853454ce554c68bc8181fc167c46295566f3"
       },
-      "icon": "icons/com.yeelight.light-0.1.4.png"
+      "icon": "icons/com.yeelight.light-0.1.6.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.zengge.magic-home",
-        "version": "0.1.3",
+        "version": "0.1.4",
         "name": "Magic Home",
         "description": {
           "en": "Controls Magic Home (Zengge, flux_led) LED strip controllers, bulbs and sockets on the local network or behind a gateway: on and off, brightness, colour, white and colour temperature, the built-in effects. Finds them with the HF-A11ASSISTHREAD broadcast. Written after the Home Assistant integration \"flux_led\".",
@@ -2912,16 +2912,16 @@
         }
       },
       "appId": "com_zengge_magic-home",
-      "versionCode": 1003,
+      "versionCode": 1004,
       "package": {
-        "path": "packages/com.zengge.magic-home-0.1.3.zip",
-        "sha256": "24ef7835d8190b6d8b41cf0107a22552be33395dcddd4de8ed8a84f5823173bb",
-        "size": 168910
+        "path": "packages/com.zengge.magic-home-0.1.4.zip",
+        "sha256": "811ca9987102759ccc0a6c4210163485f3e8b25bc9aaac0550baecdfbea1578a",
+        "size": 169084
       },
       "source": {
-        "sha256": "64952775f481db615547712c9c4423bd3d89a964d68398bacbf6d8ccf9f6f6a4"
+        "sha256": "8647196aa996375e485c4f7898d62e8afbf72730d378d455d7913b7da9811348"
       },
-      "icon": "icons/com.zengge.magic-home-0.1.3.png"
+      "icon": "icons/com.zengge.magic-home-0.1.4.png"
     },
     {
       "declaration": {
@@ -3150,7 +3150,7 @@
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "de.dresden-elektronik.deconz",
-        "version": "0.1.3",
+        "version": "0.1.5",
         "name": {
           "en": "deCONZ (ConBee, RaspBee)",
           "zh": "deCONZ（ConBee、RaspBee）"
@@ -3170,7 +3170,8 @@
         "match": {
           "ssdp": [
             {
-              "manufacturer": "Royal Philips Electronics"
+              "manufacturer": "Royal Philips Electronics",
+              "manufacturerURL": "http://www.dresden-elektronik.de"
             }
           ]
         },
@@ -3186,23 +3187,23 @@
         }
       },
       "appId": "de_dresden-elektronik_deconz",
-      "versionCode": 1003,
+      "versionCode": 1005,
       "package": {
-        "path": "packages/de.dresden-elektronik.deconz-0.1.3.zip",
-        "sha256": "80c3e524912537b4fefe9848e76f49d6f74dba87f77545cbfa67bebc241c7b07",
-        "size": 170077
+        "path": "packages/de.dresden-elektronik.deconz-0.1.5.zip",
+        "sha256": "4db82195b2ced5081b7cc33c20e7405b51ecdd82dc698badbe851263f6cd5f71",
+        "size": 170259
       },
       "source": {
-        "sha256": "ee017537faa676da4dc6b3c290f303599ca38ca4a701e81060d32e6d68626fcf"
+        "sha256": "948bc5fbb4992b54692e571c5c0b562fd0114bf95735b6e48c21eb417abce50e"
       },
-      "icon": "icons/de.dresden-elektronik.deconz-0.1.3.png"
+      "icon": "icons/de.dresden-elektronik.deconz-0.1.5.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "io.esphome.native-api",
-        "version": "0.1.3",
+        "version": "0.1.6",
         "name": "ESPHome",
         "description": {
           "en": "Finds ESPHome devices on the network and controls their entities over the native API (port 6053), with or without the API encryption key, written after the Home Assistant integration \"esphome\".",
@@ -3236,23 +3237,23 @@
         }
       },
       "appId": "io_esphome_native-api",
-      "versionCode": 1003,
+      "versionCode": 1006,
       "package": {
-        "path": "packages/io.esphome.native-api-0.1.3.zip",
-        "sha256": "a93e1bd47a893996b4d7d8bb6fced269c1fca115778f75dfdfb1ae7a58962029",
-        "size": 202886
+        "path": "packages/io.esphome.native-api-0.1.6.zip",
+        "sha256": "78b31a1b7b8ee45c24399fdf10403bd3c8bc68eb054aa90b27f76ea71442b430",
+        "size": 203113
       },
       "source": {
-        "sha256": "9eea51dd1dfd472ecaacbee95dc48f1d1786d5f01842dd31802e50002d9245a8"
+        "sha256": "385b631766a21013d690e96ab2d9cec906076733bf0f3af3b3e9c1697e974358"
       },
-      "icon": "icons/io.esphome.native-api-0.1.3.png"
+      "icon": "icons/io.esphome.native-api-0.1.6.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "io.zwave-js.server",
-        "version": "0.2.0",
+        "version": "0.2.2",
         "name": "Z-Wave JS",
         "description": {
           "en": "Controls the Z-Wave devices of a Z-Wave JS Server you already run (Z-Wave JS UI, the Home Assistant add-on, zwave-js-server): switches, dimmers, colour lights, covers, fans, thermostats, locks, sensors and meters, with live updates, and adds and removes devices with S2 security. Written after the Home Assistant integration \"zwave_js\".",
@@ -3297,23 +3298,23 @@
         }
       },
       "appId": "io_zwave-js_server",
-      "versionCode": 2000,
+      "versionCode": 2002,
       "package": {
-        "path": "packages/io.zwave-js.server-0.2.0.zip",
-        "sha256": "08776d1b2e899867839299ad164b76e1ec329a866abd1524c228674d844cd106",
-        "size": 186700
+        "path": "packages/io.zwave-js.server-0.2.2.zip",
+        "sha256": "3936c32cee768d5b242a1a2a2c2223d81e09e69a2b5f80642922123e1926f8d1",
+        "size": 186890
       },
       "source": {
-        "sha256": "243e61a9bad8228841508008c7f4cfb3ad774f248b37ffd95c951257a9e4db06"
+        "sha256": "9db66c8cbca94593090b8bdc2594b3e6cc806f7ab1d6442dbdf2ac482692d2bf"
       },
-      "icon": "icons/io.zwave-js.server-0.2.0.png"
+      "icon": "icons/io.zwave-js.server-0.2.2.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "me.wled.light",
-        "version": "0.1.3",
+        "version": "0.1.5",
         "name": "WLED",
         "description": {
           "en": "Controls WLED LED controllers on the local network or behind a gateway: the light and its segments with colour, colour temperature and effects, palettes, presets and playlists, effect speed and intensity, nightlight, sync and restart. Follows the device over its WebSocket. Written after the Home Assistant integration \"wled\".",
@@ -3347,16 +3348,16 @@
         }
       },
       "appId": "me_wled_light",
-      "versionCode": 1003,
+      "versionCode": 1005,
       "package": {
-        "path": "packages/me.wled.light-0.1.3.zip",
-        "sha256": "51ec575f7240f5846699bcf0952578ad1e28f49a84d1ecbfd36bf46e2e9f12a6",
-        "size": 170271
+        "path": "packages/me.wled.light-0.1.5.zip",
+        "sha256": "58bca97a6a00f39502ab30ac762c3118c017bf320068176efb8246b2b6cc8d44",
+        "size": 171553
       },
       "source": {
-        "sha256": "ed43cc15236bdb521c9652701985e67d425e7363fbd843b928f374cc8ec1e980"
+        "sha256": "81208fe7579fe2585703b2db1922ce2361fcd6c2eab52d4d7e64b04ffac81953"
       },
-      "icon": "icons/me.wled.light-0.1.3.png"
+      "icon": "icons/me.wled.light-0.1.5.png"
     },
     {
       "declaration": {
@@ -3471,7 +3472,7 @@
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "org.bluetooth.sensors",
-        "version": "0.2.0",
+        "version": "0.2.2",
         "name": {
           "en": "Bluetooth sensors",
           "zh": "蓝牙传感器"
@@ -3504,23 +3505,23 @@
         }
       },
       "appId": "org_bluetooth_sensors",
-      "versionCode": 2000,
+      "versionCode": 2002,
       "package": {
-        "path": "packages/org.bluetooth.sensors-0.2.0.zip",
-        "sha256": "4edbfd5a65a405a8cf0f6e28d70b2f4c9e45e5425cd37085f009ec1595081e27",
-        "size": 157760
+        "path": "packages/org.bluetooth.sensors-0.2.2.zip",
+        "sha256": "54dc0b72fdfee2e26d14d6b7395f5b3e7c0646b1c2fbff140357d8b2be508305",
+        "size": 158184
       },
       "source": {
-        "sha256": "3dd3478b81fe2aada676f9fac237f5f8e2cba4f8ee374b0e8576ff7164bbebac"
+        "sha256": "78265014284609030d4823033732402f86b57d3c336357ad3f37808ed3ac3502"
       },
-      "icon": "icons/org.bluetooth.sensors-0.2.0.png"
+      "icon": "icons/org.bluetooth.sensors-0.2.2.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "org.dlna.renderer",
-        "version": "0.1.3",
+        "version": "0.1.5",
         "name": {
           "en": "DLNA media renderer",
           "zh": "DLNA 媒体渲染器"
@@ -3571,23 +3572,23 @@
         }
       },
       "appId": "org_dlna_renderer",
-      "versionCode": 1003,
+      "versionCode": 1005,
       "package": {
-        "path": "packages/org.dlna.renderer-0.1.3.zip",
-        "sha256": "d0b09dd1a260d96ee2773bdccf14014c395c796dc2e22569a88ed705923e97c0",
-        "size": 176979
+        "path": "packages/org.dlna.renderer-0.1.5.zip",
+        "sha256": "4fe5bd95d350ca063bbd54bf42bddb7cb2b9026e6ea42ce59a966e1586324807",
+        "size": 177115
       },
       "source": {
-        "sha256": "fc5e467698905ffc4eaf7a16fe3ef2febbf9c0991cefc7ed3db69ab14ef3098c"
+        "sha256": "a3c58e75ae5fc87af08a7afb82541db0cc23a4edcd0b5346f8473294354a81a0"
       },
-      "icon": "icons/org.dlna.renderer-0.1.3.png"
+      "icon": "icons/org.dlna.renderer-0.1.5.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "org.dlna.server",
-        "version": "0.1.3",
+        "version": "0.1.5",
         "name": {
           "en": "DLNA media server",
           "zh": "DLNA 媒体服务器"
@@ -3642,23 +3643,23 @@
         }
       },
       "appId": "org_dlna_server",
-      "versionCode": 1003,
+      "versionCode": 1005,
       "package": {
-        "path": "packages/org.dlna.server-0.1.3.zip",
-        "sha256": "5b10b19af9b9fcd7b23f9ba943b39db501907adfac30e41304211f6515707f06",
-        "size": 153756
+        "path": "packages/org.dlna.server-0.1.5.zip",
+        "sha256": "15bfc036c5a337989a28c647e125eb977b5833f7fc6d00e06e1f05e67264b6bc",
+        "size": 153904
       },
       "source": {
-        "sha256": "1067b63f8bcba707ddb6ea05acd97866c8d8ed13e0a14621ef7cc5841c0ace1d"
+        "sha256": "bc353dbeeaa288f6b3cce85df988130f5fe0cc2ca76f98ffef2237a31820820a"
       },
-      "icon": "icons/org.dlna.server-0.1.3.png"
+      "icon": "icons/org.dlna.server-0.1.5.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "org.knx.tunnel",
-        "version": "0.2.0",
+        "version": "0.2.2",
         "name": {
           "en": "KNX",
           "zh": "KNX"
@@ -3700,23 +3701,23 @@
         }
       },
       "appId": "org_knx_tunnel",
-      "versionCode": 2000,
+      "versionCode": 2002,
       "package": {
-        "path": "packages/org.knx.tunnel-0.2.0.zip",
-        "sha256": "0c442bc71ba22ddca1f76b39e9b9d40d03e07e5866aedb27568703afcfdc1792",
-        "size": 150912
+        "path": "packages/org.knx.tunnel-0.2.2.zip",
+        "sha256": "29f5667d16ace4b6598fed49bbbf9febb97c499e06e088b108902752e685748d",
+        "size": 151152
       },
       "source": {
-        "sha256": "64a7611cb49c57c9a7679f672c05d8653cc4f75e2a5e28e5f8ba7c6f5cc5594c"
+        "sha256": "947ad4c97ef8488838c8c2427f06e583fd815120edb00a3702c5140ee1666ebc"
       },
-      "icon": "icons/org.knx.tunnel-0.2.0.png"
+      "icon": "icons/org.knx.tunnel-0.2.2.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "org.modbus.devices",
-        "version": "0.2.0",
+        "version": "0.2.2",
         "name": {
           "en": "Modbus",
           "zh": "Modbus"
@@ -3759,23 +3760,23 @@
         }
       },
       "appId": "org_modbus_devices",
-      "versionCode": 2000,
+      "versionCode": 2002,
       "package": {
-        "path": "packages/org.modbus.devices-0.2.0.zip",
-        "sha256": "84539dc09aac28e162221a8477637a2a2d65e045785b196a3a7b5353c4a0b7fa",
-        "size": 167764
+        "path": "packages/org.modbus.devices-0.2.2.zip",
+        "sha256": "8007a4f3a80dec061300e8ea9398dffd19a811dfbaca22dd9865433491b126a8",
+        "size": 167986
       },
       "source": {
-        "sha256": "4667f6d0a131249f02dec4d424dadc765a40a0091bac0b48a3a57d763e7489df"
+        "sha256": "9d3a1aeb60ead0b3340154d5bd8394cd537364230268d871a5c84adbd220e8e6"
       },
-      "icon": "icons/org.modbus.devices-0.2.0.png"
+      "icon": "icons/org.modbus.devices-0.2.2.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "org.mqtt.devices",
-        "version": "0.1.4",
+        "version": "0.1.7",
         "name": "MQTT devices",
         "description": {
           "en": "Connects to your MQTT broker (Mosquitto, EMQX, the Home Assistant add-on…) over TCP, TLS or WebSocket and controls the devices that announce themselves there: Home Assistant MQTT discovery (Zigbee2MQTT, ESPHome, Tasmota, Shelly, OpenMQTTGateway and others) and Tasmota's own discovery. Switches, lights, sensors, covers, fans, thermostats, locks, buttons, selects, numbers and valves, with live updates. Written after the Home Assistant integrations \"mqtt\" and \"tasmota\".",
@@ -3822,23 +3823,23 @@
         }
       },
       "appId": "org_mqtt_devices",
-      "versionCode": 1004,
+      "versionCode": 1007,
       "package": {
-        "path": "packages/org.mqtt.devices-0.1.4.zip",
-        "sha256": "9d29a31ec70ad3e729d031617795cb6b5479851579acadcccdb720115be7f5f3",
-        "size": 207984
+        "path": "packages/org.mqtt.devices-0.1.7.zip",
+        "sha256": "681c6afec01915c10b9055e865bd7af223275fdd371ca27b20514e9b9da7778a",
+        "size": 208160
       },
       "source": {
-        "sha256": "46c3424cc61771ef8211f439458d9093937205030bea6f61c26ab122e8b9c89e"
+        "sha256": "e5d25ea3c06ae279ea778c50f4581e066d46a07fa93293c3b56151231ffb479d"
       },
-      "icon": "icons/org.mqtt.devices-0.1.4.png"
+      "icon": "icons/org.mqtt.devices-0.1.7.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "org.zigbee.gateway",
-        "version": "0.2.0",
+        "version": "0.2.2",
         "name": {
           "en": "Zigbee gateway",
           "zh": "Zigbee 网关"
@@ -3948,16 +3949,16 @@
         }
       },
       "appId": "org_zigbee_gateway",
-      "versionCode": 2000,
+      "versionCode": 2002,
       "package": {
-        "path": "packages/org.zigbee.gateway-0.2.0.zip",
-        "sha256": "dc548e20497e5b06b821a85e2df15caa4421e8658071b5275281935a3d27c9ae",
-        "size": 159810
+        "path": "packages/org.zigbee.gateway-0.2.2.zip",
+        "sha256": "89842480730f7b9362190982ec5b4083e400e227765e22acbea0b417683be7c5",
+        "size": 160252
       },
       "source": {
-        "sha256": "de9a17c41a538a8e45532fe868315ef91b0edcc2e6cb5cd53e1a2e3c98ef1d15"
+        "sha256": "ed0f2cd21bab60dc82604790ad94d10af8ebb9e7b29dce05b7ed24a8c9d46ee1"
       },
-      "icon": "icons/org.zigbee.gateway-0.2.0.png"
+      "icon": "icons/org.zigbee.gateway-0.2.2.png"
     }
   ]
 }
