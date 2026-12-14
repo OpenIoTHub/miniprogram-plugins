@@ -276,8 +276,10 @@ Connection.prototype.sendQuietly = function (name, fields) {
 /**
  * Waits for messages: `take(name, message)` is called for each one and
  * returns true when the wait is over. Resolves with what `result()` returns.
+ * `start()`, when given, sends the request once the wait is in place; if it
+ * throws, the wait is dropped and rejects with that error.
  */
-Connection.prototype.wait = function (take, result, timeout, what) {
+Connection.prototype.wait = function (take, result, timeout, what, start) {
   var self = this;
   if (this.state === 'closed') return Promise.reject(errors.EspError('not_connected', 'the connection to the device is closed'));
   return new Promise(function (resolve, reject) {
@@ -287,6 +289,13 @@ Connection.prototype.wait = function (take, result, timeout, what) {
       reject(errors.EspError('timeout', 'the device did not answer ' + what + ' in time'));
     }, timeout || REQUEST_TIMEOUT);
     self.waiters.push(waiter);
+    if (!start) return;
+    try {
+      start();
+    } catch (error) {
+      self.removeWaiter(waiter);
+      reject(error);
+    }
   });
 };
 
@@ -303,8 +312,9 @@ Connection.prototype.finishWaiter = function (waiter) {
 
 /** Sends `name` and resolves with the first `responseName` message. */
 Connection.prototype.request = function (name, fields, responseName, timeout) {
+  var self = this;
   var answer = null;
-  var waiting = this.wait(
+  return this.wait(
     function (received, message) {
       if (received !== responseName) return false;
       answer = message;
@@ -314,14 +324,11 @@ Connection.prototype.request = function (name, fields, responseName, timeout) {
       return answer;
     },
     timeout,
-    name
+    name,
+    function () {
+      self.send(name, fields);
+    }
   );
-  try {
-    this.send(name, fields);
-  } catch (error) {
-    return Promise.reject(error);
-  }
-  return waiting;
 };
 
 Connection.prototype.deviceInfo = function () {
@@ -339,9 +346,10 @@ Connection.prototype.deviceCapabilities = function () {
  * [ListEntitiesServicesResponse] }` once the device says it is done.
  */
 Connection.prototype.listEntities = function () {
+  var self = this;
   var entities = [];
   var services = [];
-  var waiting = this.wait(
+  return this.wait(
     function (name, message) {
       if (name === 'ListEntitiesDoneResponse') return true;
       if (name === 'ListEntitiesServicesResponse') services.push(message);
@@ -352,14 +360,11 @@ Connection.prototype.listEntities = function () {
       return { entities: entities, services: services };
     },
     LIST_TIMEOUT,
-    'ListEntitiesRequest'
+    'ListEntitiesRequest',
+    function () {
+      self.send('ListEntitiesRequest', {});
+    }
   );
-  try {
-    this.send('ListEntitiesRequest', {});
-  } catch (error) {
-    return Promise.reject(error);
-  }
-  return waiting;
 };
 
 /** Asks for the states; they arrive as `message` events (messages.STATE_KINDS names them). */

@@ -276,3 +276,37 @@ test('discover() describes what link.mdns finds', async () => {
   assert.equal(found[0].host, '192.168.1.50');
   assert.equal(found[0].encrypted, true);
 });
+
+test('a request whose send fails leaves no waiter behind', async () => {
+  const connection = new esphome.Connection({ link: fakeDevice(lib, {}).link, host: '192.168.1.50', port: 6053, psk: null, expectedName: 'kitchen' });
+  await connection.open();
+  const broken = new Error('the socket is gone');
+  connection.socket.write = () => {
+    throw broken;
+  };
+  await assert.rejects(connection.deviceInfo(), (error) => error === broken);
+  await assert.rejects(connection.listEntities(), (error) => error === broken);
+  assert.equal(connection.waiters.length, 0);
+  connection.close(null);
+});
+
+test('a device stopped while its address is looked up does not connect', async () => {
+  const fake = fakeDevice(lib, { entities: SWITCH, states: SWITCH_STATE });
+  let found;
+  const device = new esphome.Device({
+    link: fake.link,
+    store: entities.createStore(),
+    deviceId: 'd1',
+    host: '192.168.1.50',
+    port: 6053,
+    name: 'kitchen',
+    resolve: () => new Promise((resolve) => (found = resolve)),
+  });
+  device.tries = 1;
+  const attempt = device.attempt();
+  await device.stop();
+  found({ host: '192.168.1.50' });
+  await assert.rejects(attempt, { code: 'closed' });
+  assert.equal(device.connection, null);
+  assert.equal(fake.received.some((item) => item.name === 'HelloRequest'), false);
+});

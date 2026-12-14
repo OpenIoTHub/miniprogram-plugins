@@ -62,11 +62,13 @@ Page({
   },
 
   onUnload() {
+    this.closed = true;
     this.detach();
     session.close();
   },
 
   start() {
+    if (this.closed) return null;
     this.link = linkClient.of(oih.context);
     const labels = {};
     ['setupTitle', 'setupHint', 'addBroker', 'brokers', 'settings', 'devices', 'noEntities', 'retry', 'waitingDevice'].forEach((key) => {
@@ -98,6 +100,7 @@ Page({
   /** Loads the brokers and shows `preferred`, the last one shown, or the first. */
   refresh(preferred, strict, launched) {
     return Promise.all([brokers.list(this.link), brokers.current(this.link)]).then(([list, last]) => {
+      if (this.closed) return null;
       this.brokers = list;
       let broker = null;
       if (launched) {

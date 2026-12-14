@@ -45,6 +45,7 @@ in the gateway's network) and `mdns` (finding a saved device again by its MAC).
 | WebSocket `/ws` when `info.ws` ≥ 0; polling every 10 s without it, an immediate update when an open socket drops, a busy answer asked once more with `{"v": true}` | `coordinator._use_websocket`, `WLED.listen()`, `SCAN_INTERVAL` |
 | Firmware before 0.14.0 refused; a device with another MAC refused | `MIN_REQUIRED_VERSION`, `mac_address_mismatch` |
 | `light.wled_<mac>` (main, only with more than one segment), `light.wled_<mac>_<segment>`: colour modes from the light capabilities, colour temperature 2000–6535 K over `cct` 0–255, transition in 100 ms units, one segment also switches and dims the whole device | `light.py`, `const.py` |
+| `GET /json/cfg` with the lists and every 5 minutes, only `hw.led` kept; a segment whose outputs all have RGB, white and warm/cold white, without `cr`, offers `color_temp` and `rgbww`, the white split and combined over warm and cold white as WLED does | `_has_warm_and_cold_white`, `Device.segment_led_outputs`, `split_white`, `combine_white` |
 | `select`: preset, playlist, live override, colour palette per segment | `select.py` |
 | `number`: speed and intensity per segment | `number.py` |
 | `switch`: nightlight, sync send, sync receive (`rgrp` since 0.15), AudioReactive, reverse and freeze per segment | `switch.py`, `WLED.sync()` |
@@ -57,8 +58,6 @@ Entity ids are `<domain>.wled_` followed by Home Assistant's unique id.
 
 - **Effects** are the `effect_list` and `effect` of each segment light, as in
   Home Assistant; there is no separate effect select.
-- **Warm and cold white** (`rgbww` from the LED outputs in `/json/cfg`) is not
-  read: an RGBCCT segment offers `rgbw` and `color_temp`.
 - **Live override** options are `off`, `on`, `until_restart` (Home Assistant:
   `0`, `1`, `2` with these labels), so the entity list can show words.
 - **Firmware update** (`update.py`) is not offered.
@@ -69,4 +68,4 @@ Entity ids are `<domain>.wled_` followed by Home Assistant's unique id.
 - A segment light whose capabilities are unknown offers `onoff`, as Home
   Assistant does with no colour modes.
 - `xy_color` is refused; the light component sends `hs_color`, turned into RGB
-  (and into RGBW the way Home Assistant does for RGBW lights).
+  (and into RGBW or RGBWW the way Home Assistant does for such lights).

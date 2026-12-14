@@ -112,6 +112,7 @@ Page({
   },
 
   onUnload() {
+    this.closed = true;
     this.closeAccessory();
   },
 
@@ -120,6 +121,7 @@ Page({
   },
 
   start() {
+    if (this.closed) return null;
     this.link = linkClient.of(oih.context);
     const labels = {};
     ['found', 'saved', 'none', 'searching', 'search', 'codeHint', 'allowInsecure', 'pair', 'cancel', 'identify', 'back', 'refresh', 'unpair'].forEach(
@@ -304,6 +306,7 @@ Page({
   },
 
   openEntry(entry) {
+    if (this.closed) return null;
     this.closeAccessory();
     const record = entry.record;
     this.record = record;

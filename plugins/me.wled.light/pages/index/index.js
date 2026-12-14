@@ -70,10 +70,12 @@ Page({
   },
 
   onUnload() {
+    this.closed = true;
     this.stop();
   },
 
   start() {
+    if (this.closed) return null;
     this.link = linkClient.of(oih.context);
     // Devices on the gateway's network go through the link; the endpoint, a
     // tunnel of the app on 127.0.0.1 or the device on the phone's network,
@@ -81,9 +83,14 @@ Page({
     this.client = net.create(this.link);
     this.store = entities.createStore({ optimistic: true });
     this.view = entities.attach(this, this.store, { locale: oih.locale });
+    const client = this.client;
+    // A page closed or retried meanwhile has another client, or none.
+    const current = () => !this.closed && this.client === client;
     return this.find()
-      .then((found) => this.follow(found))
-      .catch((error) => this.setData({ error: errorText(error), finding: false }));
+      .then((found) => (current() ? this.follow(found) : null))
+      .catch((error) => {
+        if (current()) this.setData({ error: errorText(error), finding: false });
+      });
   },
 
   stop() {

@@ -105,6 +105,7 @@ Device.prototype.attempt = function () {
   var where = this.tries > 1 && typeof this.options.resolve === 'function' ? Promise.resolve(this.options.resolve()) : Promise.resolve(null);
   return where
     .then(function (found) {
+      if (self.stopped) throw errors.EspError('closed', 'the device was stopped');
       if (found && found.host) {
         self.host = found.host;
         if (found.port) self.port = found.port;
@@ -153,6 +154,7 @@ Device.prototype.open = function () {
       return Promise.all([conn.deviceInfo(), conn.listEntities()]);
     })
     .then(function (results) {
+      if (self.stopped || self.connection !== conn) throw errors.EspError('closed', 'the device was stopped');
       var info = results[0];
       self.info = info;
       self.mapper.setDevice(info);

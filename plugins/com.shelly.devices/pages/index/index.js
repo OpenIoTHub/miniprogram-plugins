@@ -43,6 +43,9 @@ const texts = {
 const t = (key, values = {}) =>
   oih.localize(texts[key]).replace(/\{(\w+)\}/g, (match, name) => (values[name] === undefined ? match : values[name]));
 
+/** The page was closed while a connection was on its way. */
+const closedError = () => Object.assign(new Error('the page was closed'), { code: 'closed' });
+
 Page({
   data: {
     error: '',
@@ -74,6 +77,7 @@ Page({
   },
 
   onUnload() {
+    this.closed = true;
     this.stop();
     if (this.view) this.view.detach();
     if (this.client) this.client.close();
@@ -85,6 +89,7 @@ Page({
   },
 
   start() {
+    if (this.closed) return null;
     this.link = linkClient.of(oih.context);
     this.client = net.create(this.link, { maxSockets: 1 });
     this.store = entities.createStore({ optimistic: true });
@@ -111,7 +116,9 @@ Page({
         }
         return this.open(this.address);
       })
-      .catch((error) => this.setData({ error: error.message }));
+      .catch((error) => {
+        if (!this.closed) this.setData({ error: error.message });
+      });
   },
 
   /** The device record this launch was opened from, if any. */
@@ -144,8 +151,9 @@ Page({
   open(address, retried) {
     const name = oih.endpoint.name || undefined;
     return this.loadAuth()
-      .then((auth) =>
-        shelly.connect({
+      .then((auth) => {
+        if (this.closed) throw closedError();
+        return shelly.connect({
           client: this.client,
           store: this.store,
           link: this.link.available ? this.link : null,
@@ -155,14 +163,19 @@ Page({
           auth: auth || null,
           name,
           onState: (state) => this.showState(state),
-        }),
-      )
+        });
+      })
       .then((device) => {
+        if (this.closed) {
+          device.close();
+          throw closedError();
+        }
         this.device = device;
         this.showInfo(device.info);
         return this.matchRecord(device);
       })
       .catch((error) => {
+        if (this.closed) throw closedError();
         const hints = this.record && this.record.hints;
         if (!retried && hints && this.link.available) {
           return shelly.discover(this.link, { mac: hints.mac, instance: hints.instance }).then((found) => {

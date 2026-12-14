@@ -93,6 +93,7 @@ Page({
   },
 
   onUnload() {
+    this.closed = true;
     this.closeDevice();
   },
 
@@ -101,6 +102,7 @@ Page({
   },
 
   start() {
+    if (this.closed) return null;
     this.link = linkClient.of(oih.context);
     const labels = {};
     ['found', 'saved', 'none', 'searching', 'search', 'added', 'encrypted', 'connect', 'cancel', 'changeKey', 'remove', 'back'].forEach(
@@ -248,11 +250,13 @@ Page({
       .then(() => connection.deviceInfo())
       .then((info) => {
         connection.disconnect();
+        if (this.closed) return null;
         return this.addRecord(candidate, info, psk);
       })
-      .then((record) => this.openRecord(record))
+      .then((record) => record && this.openRecord(record))
       .catch((error) => {
         connection.close(null);
+        if (this.closed) return null;
         if (error.code === 'plaintext' && psk) return this.probe(candidate, null);
         if (error.code === 'requires_encryption' || error.code === 'invalid_key' || error.code === 'bad_key') {
           this.askKey(label, error.code === 'requires_encryption' && !psk ? '' : messageOf(error));
@@ -294,6 +298,7 @@ Page({
   },
 
   openRecord(record) {
+    if (this.closed) return null;
     this.closeDevice();
     this.record = record;
     this.store = entities.createStore({ optimistic: true });
@@ -304,6 +309,7 @@ Page({
       .device(record.id)
       .get(PSK)
       .then((psk) => {
+        if (this.closed || this.record !== record) return null;
         const hints = record.hints || {};
         const device = new esphome.Device({
           link: this.link,

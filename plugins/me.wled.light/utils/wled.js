@@ -8,6 +8,7 @@
 //   GET  /json, /json/si       state and info (/json also has the lists)
 //   GET  /json/eff, /json/pal  the complete effect and palette lists
 //   GET  /presets.json         presets and playlists, in one file
+//   GET  /json/cfg             the configuration; only its LED setup (hw.led) is kept
 //   POST /json/state           a change; with "v": true the answer is the new state
 //   GET  /reset                restart
 //   ws   /ws                   the device pushes { state, info } after every change
@@ -56,6 +57,14 @@ var COLOR_MODES = {
   6: ['color_temp'],
   7: ['color_temp', 'rgbw'],
 };
+
+// Which LED types have which channels, the way WLED's bus manager decides it
+// (Bus::hasRGB, hasWhite and hasCCT), as the wled library lists them.
+var TYPES_WITHOUT_RGB = [18, 19, 20, 21, 40, 41, 42];
+var TYPES_WITH_WHITE = [18, 19, 20, 21, 28, 29, 30, 31, 32, 34, 41, 42, 44, 45, 88, 89];
+var TYPES_WITH_CCT = [21, 28, 32, 34, 42, 45];
+// WLED changes its LED setup without restarting, so it is read again after this long.
+var LED_CONFIG_MAX_AGE = 300000;
 
 var LIGHT = entities.FEATURES.light;
 // The values of "lor"; Home Assistant's options are "0", "1", "2" with these meanings.
@@ -195,6 +204,89 @@ function rgbToRgbw(rgb) {
   return rgbw.map(function (part) {
     return Math.round(part * factor);
   });
+}
+
+/** RGBWW of an RGB colour as Home Assistant converts it: the white of the middle colour temperature goes to both whites. */
+function rgbToRgbww(rgb) {
+  var middle = Math.floor(1000000 / KELVIN_MAX) + (Math.floor(1000000 / KELVIN_MIN) - Math.floor(1000000 / KELVIN_MAX)) / 2;
+  var white = entities.colors.kelvinToRgb(Math.floor(1000000 / middle));
+  var level = Math.min(white[0] ? rgb[0] / white[0] : 0, white[1] ? rgb[1] / white[1] : 0, white[2] ? rgb[2] / white[2] : 0);
+  var rgbww = [rgb[0] - white[0] * level, rgb[1] - white[1] * level, rgb[2] - white[2] * level, Math.round(level * 255), Math.round(level * 255)];
+  var highestIn = Math.max(rgb[0], rgb[1], rgb[2]);
+  var highestOut = Math.max.apply(null, rgbww);
+  var factor = highestOut === 0 ? 0 : highestIn / highestOut;
+  return rgbww.map(function (part) {
+    return Math.round(part * factor);
+  });
+}
+
+function truncate(value) {
+  return value < 0 ? Math.ceil(value) : Math.floor(value);
+}
+
+/**
+ * How WLED splits `white` over warm and cold white at the colour temperature
+ * `cct` (0 warm … 255 cold) with the blend `blend` (percent, -100 to 100), as
+ * Bus::calculateCCT of WLED 16.0 does: [warm, cold].
+ */
+function splitWhite(white, cct, blend) {
+  blend = clamp(blend, -100, 100);
+  var internal = truncate((blend * 127 + (blend >= 0 ? 50 : -50)) / 100);
+  var warm;
+  var cold;
+  if (internal < 0) {
+    warm = truncate(((255 + internal - cct) * 255) / (255 - 2 * -internal));
+    cold = 255 - warm;
+  } else if (internal) {
+    warm = truncate(((255 - cct) * 255) / (255 - internal));
+    cold = truncate((cct * 255) / (255 - internal));
+  } else {
+    warm = 255 - cct;
+    cold = cct;
+  }
+  warm = clamp(warm, 0, 255);
+  cold = clamp(cold, 0, 255);
+  return [Math.floor((white * warm) / 255), Math.floor((white * cold) / 255)];
+}
+
+/** The white and colour temperature that come closest to `warm` and `cold`: [white, cct]. */
+function combineWhite(warm, cold, blend) {
+  if (!warm && !cold) return [0, 127];
+  var best = null;
+  for (var cct = 0; cct < 256; cct++) {
+    var full = splitWhite(255, cct, blend);
+    var candidates = [];
+    [[warm, full[0]], [cold, full[1]]].forEach(function (pair) {
+      if (!pair[1]) return;
+      for (var offset = -1; offset <= 2; offset++) {
+        var white = clamp(truncate((pair[0] * 255) / pair[1]) + offset, 0, 255);
+        if (candidates.indexOf(white) < 0) candidates.push(white);
+      }
+    });
+    candidates.sort(function (a, b) {
+      return a - b;
+    });
+    for (var i = 0; i < candidates.length; i++) {
+      var got = splitWhite(candidates[i], cct, blend);
+      var error = Math.abs(got[0] - warm) + Math.abs(got[1] - cold);
+      if (best === null || error < best[0]) best = [error, candidates[i], cct];
+    }
+  }
+  return [best[1], best[2]];
+}
+
+/** The LED setup of /json/cfg: `{ cctFromRgb, cctBlend, outputs: [{ start, length, type }] }`, or null. */
+function ledConfigOf(cfg) {
+  var led = isObject(cfg) && isObject(cfg.hw) && isObject(cfg.hw.led) ? cfg.hw.led : null;
+  if (!led) return null;
+  var outputs = (Array.isArray(led.ins) ? led.ins : []).filter(isObject).map(function (output) {
+    return {
+      start: isNumber(output.start) ? output.start : 0,
+      length: isNumber(output.len) ? output.len : 0,
+      type: isNumber(output.type) ? output.type : 0,
+    };
+  });
+  return { cctFromRgb: led.cr === true, cctBlend: isNumber(led.cb) ? led.cb : 0, outputs: outputs };
 }
 
 function kelvinTo255(kelvin) {
@@ -359,6 +451,8 @@ function connect(options) {
   var listsMissing = {};
   var catalogVersion = null;
   var presetsVersion = null;
+  var ledConfigFetched = null; // ms, when /json/cfg was last asked for
+  var ledConfigMissing = false; // the last try failed, not with 404
   var reachable = false;
   var lastError = null;
 
@@ -438,10 +532,12 @@ function connect(options) {
     }
     if (catalog) {
       var nextCatalog = catalogVersionOf(data.info);
-      var lists = versionChanged(catalogVersion, nextCatalog)
-        ? ['effects', 'palettes']
-        : Object.keys(listsMissing);
+      var changed = versionChanged(catalogVersion, nextCatalog);
+      var lists = changed ? ['effects', 'palettes'] : Object.keys(listsMissing);
       catalogVersion = nextCatalog;
+      if (changed || ledConfigMissing || (ledConfigFetched !== null && Date.now() - ledConfigFetched > LED_CONFIG_MAX_AGE)) {
+        steps.push(fetchLedConfig(data));
+      }
       lists.forEach(function (list) {
         steps.push(
           optional(list === 'effects' ? '/json/eff' : '/json/pal').then(function (value) {
@@ -460,6 +556,27 @@ function connect(options) {
     return Promise.all(steps).then(function () {
       return data;
     });
+  }
+
+  /**
+   * The LED setup, extra like in the library: it never fails the update, and
+   * while it cannot be read it is not known. A device without it (404) is not
+   * asked again until the next restart or the next while.
+   */
+  function fetchLedConfig(data) {
+    ledConfigFetched = Date.now();
+    return retry(function () {
+      return get('/json/cfg');
+    }).then(
+      function (cfg) {
+        ledConfigMissing = false;
+        data.ledConfig = ledConfigOf(cfg);
+      },
+      function (error) {
+        ledConfigMissing = !(error && error.status === 404);
+        data.ledConfig = null;
+      }
+    );
   }
 
   /** One full update: state and info, and the lists and presets when they changed. */
@@ -493,8 +610,10 @@ function connect(options) {
         palettes: {},
         presets: {},
         playlists: {},
+        ledConfig: null,
       };
     }
+    if (data.ledConfig !== undefined) model.ledConfig = data.ledConfig;
     if (isObject(data.info)) {
       model.info = data.info;
       model.version = parseVersion(data.info.ver);
@@ -625,9 +744,40 @@ function connect(options) {
    * light also switches and dims the whole device (its brightness is the
    * product of both).
    */
+  /**
+   * Whether the white of a segment is split over warm and cold white: LEDs
+   * with both on every output the segment is on, and WLED using the colour
+   * temperature for them rather than calculating it from the RGB colour.
+   */
+  function warmAndCold(segment) {
+    var config = model.ledConfig;
+    if (segment.capabilities === null || (segment.capabilities & (RGB | WHITE | CCT)) !== (RGB | WHITE | CCT)) return false;
+    if (!config || config.cctFromRgb) return false;
+    var raw = segment.raw;
+    var outputs = config.outputs;
+    if (!(isObject(model.info.leds) && model.info.leds.matrix)) {
+      if (!isNumber(raw.start) || !isNumber(raw.stop)) return false;
+      outputs = outputs.filter(function (output) {
+        return output.start < raw.stop && raw.start < output.start + output.length;
+      });
+    }
+    return (
+      outputs.length > 0 &&
+      outputs.every(function (output) {
+        return TYPES_WITHOUT_RGB.indexOf(output.type) < 0 && TYPES_WITH_WHITE.indexOf(output.type) >= 0 && TYPES_WITH_CCT.indexOf(output.type) >= 0;
+      })
+    );
+  }
+
   function segmentLight(id) {
     function modesOf(segment) {
-      return segment.capabilities === null ? [] : COLOR_MODES[segment.capabilities & (RGB | WHITE | CCT)];
+      if (segment.capabilities === null) return [];
+      // With separate warm and cold white, the white channel holds both.
+      if (warmAndCold(segment)) return ['color_temp', 'rgbww'];
+      return COLOR_MODES[segment.capabilities & (RGB | WHITE | CCT)];
+    }
+    function cctBlend() {
+      return model.ledConfig ? model.ledConfig.cctBlend : 0;
     }
     return {
       key: String(id),
@@ -673,6 +823,12 @@ function connect(options) {
         a.brightness = main ? segmentBrightness : Math.floor((segmentBrightness * (model.state.bri || 0)) / 255);
         a.rgb_color = primary ? primary.slice(0, 3) : undefined;
         a.rgbw_color = primary && modes.indexOf('rgbw') >= 0 ? [primary[0], primary[1], primary[2], primary[3] || 0] : undefined;
+        if (primary && modes.indexOf('rgbww') >= 0) {
+          var whites = splitWhite(primary[3] || 0, isNumber(raw.cct) ? raw.cct : 0, cctBlend());
+          a.rgbww_color = [primary[0], primary[1], primary[2], whites[1], whites[0]];
+        } else {
+          a.rgbww_color = undefined;
+        }
         a.hs_color = primary ? entities.colors.rgbToHs(primary.slice(0, 3)) : undefined;
         a.color_temp_kelvin = modes.indexOf('color_temp') >= 0 && isNumber(raw.cct) ? kelvinFrom255(raw.cct) : undefined;
         a.effect = has(model.effects, raw.fx) ? model.effects[raw.fx] : null;
@@ -698,8 +854,17 @@ function connect(options) {
         var rgb = data.rgb_color;
         if (data.hs_color !== undefined) rgb = entities.colors.hsToRgb(data.hs_color[0], data.hs_color[1]);
         if (data.xy_color !== undefined) throw WledError('bad_request', 'give the colour as hs_color or rgb_color');
-        if (rgb !== undefined) update.col = [modes.indexOf('rgbw') >= 0 ? rgbToRgbw(rgb) : rgb.slice(0, 3)];
+        var rgbww = data.rgbww_color;
+        if (rgb !== undefined) {
+          if (modes.indexOf('rgbww') >= 0) rgbww = rgbToRgbww(rgb);
+          else update.col = [modes.indexOf('rgbw') >= 0 ? rgbToRgbw(rgb) : rgb.slice(0, 3)];
+        }
         if (data.rgbw_color !== undefined) update.col = [data.rgbw_color.slice(0, 4)];
+        if (rgbww !== undefined) {
+          var combined = combineWhite(rgbww[4], rgbww[3], cctBlend());
+          update.col = [[rgbww[0], rgbww[1], rgbww[2], combined[0]]];
+          update.cct = combined[1];
+        }
         if (data.color_temp_kelvin !== undefined) {
           update.cct = kelvinTo255(data.color_temp_kelvin);
           // A colour temperature only shows on white: the white channel, or full RGB white.
@@ -1294,6 +1459,10 @@ module.exports = {
   segmentsOf: segmentsOf,
   parseColor: parseColor,
   rgbToRgbw: rgbToRgbw,
+  rgbToRgbww: rgbToRgbww,
+  splitWhite: splitWhite,
+  combineWhite: combineWhite,
+  ledConfigOf: ledConfigOf,
   kelvinTo255: kelvinTo255,
   kelvinFrom255: kelvinFrom255,
 };
