@@ -119,6 +119,20 @@ test('lib.json: name, version, description and requires', async (t) => {
   ]);
 });
 
+test('a BigInt literal in a library is reported, one in a comment or a string is not', async (t) => {
+  const root = await tempDir(t);
+  await library(root, 'big', { name: 'big', version: '1.0.0', description: 'x' }, {
+    'index.js': "'use strict';\n// 1n in a comment\nvar text = '2n';\nvar a = BigInt(3);\nvar b = 0n;\nvar c = 0xffn + 1e3;\n",
+    'ok.js': "var d = BigInt('0x' + 'ff'); /* 4n */ var e = `5n`; var f = x1n;\n",
+  });
+  assert.deepEqual([...(await allLibraryProblems(root))], [
+    [
+      'libs/big',
+      ['index.js: BigInt literal on line 5, 6; make the number with BigInt() so the file still loads without BigInt'],
+    ],
+  ]);
+});
+
 test('protocol families are copied to utils/libs/protocols/<name>/', async (t) => {
   const root = await tempDir(t);
   await library(root, 'good', { name: 'good', version: '1.0.0', description: 'Fine.' });

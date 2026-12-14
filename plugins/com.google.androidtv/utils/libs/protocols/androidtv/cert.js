@@ -6,7 +6,13 @@
 
 var crypto = require('../../crypto/index.js');
 
-var E = 65537n;
+var Big = typeof BigInt === 'function' ? BigInt : null;
+var ZERO = Big ? Big(0) : null;
+var ONE = Big ? Big(1) : null;
+var TWO = Big ? Big(2) : null;
+var THREE = Big ? Big(3) : null;
+var E = Big ? Big(65537) : null;
+var SERIAL_MASK = Big ? (ONE << Big(63)) - ONE : null;
 var SHA256_INFO = Uint8Array.from([
   0x30, 0x31, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01, 0x05, 0x00, 0x04, 0x20,
 ]);
@@ -56,7 +62,7 @@ function seq(parts) {
 }
 
 function unsignedBytes(value) {
-  if (value === 0n) return new Uint8Array([0]);
+  if (value === ZERO) return new Uint8Array([0]);
   var hex = value.toString(16);
   if (hex.length % 2) hex = '0' + hex;
   return crypto.bytes.fromHex(hex);
@@ -123,23 +129,23 @@ function pemBody(text) {
 }
 
 function modPow(base, exp, mod) {
-  var result = 1n;
+  var result = ONE;
   var value = base % mod;
   var e = exp;
-  while (e > 0n) {
-    if (e & 1n) result = (result * value) % mod;
-    e >>= 1n;
+  while (e > ZERO) {
+    if (e & ONE) result = (result * value) % mod;
+    e >>= ONE;
     value = (value * value) % mod;
   }
   return result;
 }
 
 function modInverse(value, mod) {
-  var t = 0n;
-  var next = 1n;
+  var t = ZERO;
+  var next = ONE;
   var r = mod;
   var nextR = value % mod;
-  while (nextR !== 0n) {
+  while (nextR !== ZERO) {
     var q = r / nextR;
     var saved = next;
     next = t - q * next;
@@ -148,8 +154,8 @@ function modInverse(value, mod) {
     nextR = r - q * nextR;
     r = saved;
   }
-  if (r !== 1n) throw AtvError('failed', 'the public exponent is not invertible');
-  if (t < 0n) t += mod;
+  if (r !== ONE) throw AtvError('failed', 'the public exponent is not invertible');
+  if (t < ZERO) t += mod;
   return t;
 }
 
@@ -165,29 +171,29 @@ function trial(n) {
   for (var i = 0; i < SMALL_PRIMES.length; i++) {
     var p = BigInt(SMALL_PRIMES[i]);
     if (n === p) return true;
-    if (n % p === 0n) return false;
+    if (n % p === ZERO) return false;
   }
   return true;
 }
 
 function isPrime(n) {
-  if (n < 2n || n % 2n === 0n) return n === 2n;
+  if (n < TWO || n % TWO === ZERO) return n === TWO;
   if (!trial(n)) return false;
-  var d = n - 1n;
+  var d = n - ONE;
   var s = 0;
-  while ((d & 1n) === 0n) {
-    d >>= 1n;
+  while ((d & ONE) === ZERO) {
+    d >>= ONE;
     s++;
   }
   for (var round = 0; round < 12; round++) {
     var raw = crypto.random.bytes(16);
-    var a = (BigInt('0x' + crypto.bytes.toHex(raw)) % (n - 3n)) + 2n;
+    var a = (BigInt('0x' + crypto.bytes.toHex(raw)) % (n - THREE)) + TWO;
     var x = modPow(a, d, n);
-    if (x === 1n || x === n - 1n) continue;
+    if (x === ONE || x === n - ONE) continue;
     var passed = false;
     for (var r = 1; r < s; r++) {
       x = (x * x) % n;
-      if (x === n - 1n) {
+      if (x === n - ONE) {
         passed = true;
         break;
       }
@@ -267,12 +273,12 @@ function buildIdentity(p, q, name) {
     q = swap;
   }
   var n = p * q;
-  var phi = (p - 1n) * (q - 1n);
+  var phi = (p - ONE) * (q - ONE);
   var d = modInverse(E, phi);
   var now = Date.now();
   var tbs = seq([
-    tlv(0xa0, asn1Integer(2n)),
-    asn1Integer(BigInt('0x' + crypto.bytes.toHex(crypto.random.bytes(8))) & ((1n << 63n) - 1n) | 1n),
+    tlv(0xa0, asn1Integer(TWO)),
+    asn1Integer(BigInt('0x' + crypto.bytes.toHex(crypto.random.bytes(8))) & SERIAL_MASK | ONE),
     seq([oid(OID_SHA256_RSA), nullValue()]),
     directoryName(name),
     seq([utcTime(new Date(now - 86400000)), utcTime(new Date(now + 10 * 365 * 86400000))]),
@@ -285,17 +291,17 @@ function buildIdentity(p, q, name) {
   var parsed = rsaPublicFromCert(cert);
   if (parsed.n !== n || parsed.e !== E) throw AtvError('failed', 'the certificate key does not match');
   var pkcs1 = seq([
-    asn1Integer(0n),
+    asn1Integer(ZERO),
     asn1Integer(n),
     asn1Integer(E),
     asn1Integer(d),
     asn1Integer(p),
     asn1Integer(q),
-    asn1Integer(d % (p - 1n)),
-    asn1Integer(d % (q - 1n)),
+    asn1Integer(d % (p - ONE)),
+    asn1Integer(d % (q - ONE)),
     asn1Integer(modInverse(q, p)),
   ]);
-  var pkcs8 = seq([asn1Integer(0n), seq([oid(OID_RSA), nullValue()]), tlv(0x04, pkcs1)]);
+  var pkcs8 = seq([asn1Integer(ZERO), seq([oid(OID_RSA), nullValue()]), tlv(0x04, pkcs1)]);
   return { n: n, e: E, cert: pem('CERTIFICATE', cert), key: pem('PRIVATE KEY', pkcs8), der: cert };
 }
 
@@ -342,7 +348,7 @@ function readTlv(data, cursor) {
 
 function integerToBig(body) {
   var bytes = body[0] === 0 ? body.subarray(1) : body;
-  if (bytes.length === 0) return 0n;
+  if (bytes.length === 0) return ZERO;
   return BigInt('0x' + crypto.bytes.toHex(bytes));
 }
 

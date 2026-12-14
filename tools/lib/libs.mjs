@@ -74,6 +74,58 @@ async function walk(directory) {
   return { files, problems };
 }
 
+/**
+ * The lines of a JavaScript source that hold a BigInt literal (`0n`, `0xffn`).
+ * Comments, strings and template literals are skipped. A runtime without
+ * BigInt cannot even parse such a file, so libraries make BigInts only through
+ * `BigInt()` calls (docs/LIBS.md 2).
+ */
+export function bigIntLiteralLines(source) {
+  const lines = [];
+  let line = 1;
+  let i = 0;
+  const text = String(source);
+  const skipQuoted = (quote) => {
+    i++;
+    while (i < text.length && text[i] !== quote) {
+      if (text[i] === '\\') i++;
+      else if (text[i] === '\n') line++;
+      i++;
+    }
+    i++;
+  };
+  while (i < text.length) {
+    const c = text[i];
+    if (c === '\n') {
+      line++;
+      i++;
+    } else if (c === '/' && text[i + 1] === '/') {
+      while (i < text.length && text[i] !== '\n') i++;
+    } else if (c === '/' && text[i + 1] === '*') {
+      i += 2;
+      while (i < text.length && !(text[i] === '*' && text[i + 1] === '/')) {
+        if (text[i] === '\n') line++;
+        i++;
+      }
+      i += 2;
+    } else if (c === "'" || c === '"' || c === '`') {
+      skipQuoted(c);
+    } else if (/[A-Za-z_$]/.test(c)) {
+      while (i < text.length && /[\w$]/.test(text[i])) i++;
+    } else if (/[0-9]/.test(c)) {
+      const match = /^(?:0[xXoObB][0-9a-fA-F_]+|[0-9][0-9_]*)(n?)/.exec(text.slice(i, i + 64));
+      if (match[1] === 'n' && !/[\w$]/.test(text[i + match[0].length] ?? '') && !lines.includes(line)) {
+        lines.push(line);
+      }
+      i += match[0].length;
+      while (i < text.length && /[\w$.]/.test(text[i])) i++;
+    } else {
+      i++;
+    }
+  }
+  return lines;
+}
+
 /** The names of all libraries of the repository, sorted: `bytes`, `net`, …, `protocols/mqtt`, … */
 export async function listLibraries(root = libsRoot) {
   const names = [];
@@ -125,6 +177,14 @@ export async function readLibrary(name, root = libsRoot) {
     const base = path.slice(path.lastIndexOf('/') + 1);
     if (SDK_NAMES.has(base)) {
       result.problems.push(`${path}: ${base} is the name of a file of sdk/; choose another name`);
+    }
+    if (path.endsWith('.js')) {
+      const found = bigIntLiteralLines(await readFile(listed.files.get(path), 'utf8'));
+      if (found.length > 0) {
+        result.problems.push(
+          `${path}: BigInt literal on line ${found.join(', ')}; make the number with BigInt() so the file still loads without BigInt`,
+        );
+      }
     }
   }
 

@@ -174,7 +174,7 @@ function secretMessage(secret) {
 }
 
 function minimalBytes(value) {
-  if (value === 0n) return new Uint8Array([0]);
+  if (value.toString(16) === '0') return new Uint8Array([0]);
   var hex = value.toString(16);
   if (hex.length % 2) hex = '0' + hex;
   return crypto.bytes.fromHex(hex);
