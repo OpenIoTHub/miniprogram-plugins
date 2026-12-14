@@ -1,6 +1,6 @@
 {
   "name": "ezsp",
-  "version": "1.0.0",
-  "description": "Silicon Labs EZSP over ASH: UART framing, the version command, network init, form and permit joining, incoming APS messages, ZDO device announce and a ZCL On/Off command plus attribute reports.",
+  "version": "1.1.0",
+  "description": "Silicon Labs EZSP 14 and later over ASH: UART framing, the version command, network init, form and permit joining, incoming APS messages, ZDO device announce and a ZCL On/Off command plus attribute reports.",
   "requires": []
 }

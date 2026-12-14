@@ -121,13 +121,15 @@ function encodeDpt(dpt, value) {
   if (dpt === '1.001') return new Uint8Array([value ? 1 : 0]);
   if (dpt === '5.001') return new Uint8Array([Math.round((Number(value) * 255) / 100) & 0xff]);
   if (dpt === '9.001') {
+    var scaled = Number(value) * 100;
     var exp = 0;
-    var mantissa = Math.round(Math.abs(Number(value)) * 100);
-    while (mantissa > 2047) {
-      mantissa >>= 1;
+    var mantissa = Math.round(scaled);
+    while ((mantissa > 2047 || mantissa < -2048) && exp < 15) {
       exp++;
+      mantissa = Math.round(scaled / Math.pow(2, exp));
     }
-    var raw = (value < 0 ? 0x8000 : 0) | ((exp & 0x0f) << 11) | (mantissa & 0x7ff);
+    if (mantissa > 2047 || mantissa < -2048 || isNaN(mantissa)) throw KnxError('bad_request', value + ' is out of range for 9.001');
+    var raw = (mantissa < 0 ? 0x8000 : 0) | (exp << 11) | (mantissa & 0x7ff);
     return new Uint8Array([(raw >> 8) & 0xff, raw & 0xff]);
   }
   throw KnxError('unsupported', 'data point type ' + dpt + ' is not supported');
@@ -168,7 +170,9 @@ function parseTable(text) {
 module.exports = {
   KnxError: KnxError,
   CONNECT: CONNECT,
+  CONNECT_RESPONSE: CONNECT_RESPONSE,
   STATE: STATE,
+  STATE_RESPONSE: STATE_RESPONSE,
   TUNNEL: TUNNEL,
   TUNNEL_ACK: TUNNEL_ACK,
   parseGroup: parseGroup,

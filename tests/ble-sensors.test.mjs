@@ -107,34 +107,36 @@ test('SwitchBot Meter and Govee H5075', () => {
   assert.equal(reading.humidity, 50.1);
 });
 
-test('an encrypted MiBeacon opens with the bind key', () => {
-  const mac = new Uint8Array([0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff]);
-  const key = new Uint8Array(16).fill(3);
-  const product = 0x045b;
-  const frameCnt = 9;
-  const token = new Uint8Array([0x10, 0x20, 0x30]);
-  const objects = new Uint8Array([0x04, 0x10, 0x02, 0xfa, 0x00]);
-  const nonce = new Uint8Array(12);
-  nonce.set(mac);
-  nonce[6] = product & 0xff;
-  nonce[7] = product >> 8;
-  nonce[8] = frameCnt;
-  nonce.set(token, 9);
-  const sealed = aes.ccm.encrypt(key, nonce, objects, new Uint8Array(0), 4);
-  const payload = new Uint8Array(5 + 6 + sealed.length + 3);
-  payload[0] = 0x58;
-  payload[1] = 0x20;
-  payload[2] = product & 0xff;
-  payload[3] = product >> 8;
-  payload[4] = frameCnt;
-  payload.set(mac, 5);
-  payload.set(sealed.subarray(0, objects.length), 11);
-  payload.set(token, 11 + objects.length);
-  payload.set(sealed.subarray(objects.length), 11 + objects.length + 3);
-  const parsed = mibeacon.parse(ad16(0xfe95, payload), mac, key);
+const hex = (text) => Uint8Array.from(text.match(/../g).map((byte) => parseInt(byte, 16)));
+const printed = (address) => Uint8Array.from(address.split(':').map((part) => parseInt(part, 16)));
+
+test('encrypted MiBeacon v5 frames from the Home Assistant tests open with their bind keys', () => {
+  // tests/components/xiaomi_ble/test_sensor.py: 58:2D:34:12:20:89 reports 22.6 °C.
+  const withMac = hex('58586f0607892012342d585f176dd54f0200002fa453fa');
+  const parsed = mibeacon.parse(ad16(0xfe95, withMac), printed('58:2D:34:12:20:89'), hex('a3bfe9853dd85a620debe3620caaa351'));
   assert.equal(parsed.encrypted, true);
+  assert.equal(parsed.measurements[0].name, 'temperature');
+  assert.equal(Math.round(parsed.measurements[0].value * 10) / 10, 22.6);
+  assert.equal(mibeacon.parse(ad16(0xfe95, withMac), printed('58:2D:34:12:20:89'), new Uint8Array(16)).measurements.length, 0);
+
+  // Without the address in the frame, the printed one is reversed for the nonce (toothbrush ED:DE:34:3F:48:0C).
+  const withoutMac = hex('48580608c9480ef11281079733fc1400005644db41');
+  const body = mibeacon.decrypt(withoutMac, 5, printed('ED:DE:34:3F:48:0C').reverse(), hex('1330b99cded13258acc391627e9771f7'));
+  assert.ok(body);
+  assert.equal(body[body.length - 1], 83);
+});
+
+test('a MiBeacon capability byte with the IO bit is followed by one more byte', () => {
+  const frame = Uint8Array.from([0x60, 0x20, 0x5b, 0x04, 0x01, 0x20, 0x00, 0x04, 0x10, 0x02, 0xfa, 0x00]);
+  const parsed = mibeacon.parse(ad16(0xfe95, frame));
   assert.equal(parsed.measurements[0].value, 25);
-  assert.equal(mibeacon.parse(ad16(0xfe95, payload), mac, new Uint8Array(16)).measurements.length, 0);
+});
+
+test('BTHome v1 objects carry their format and length; v2 0x10 is one byte, CO2 is 0x12', () => {
+  const v1 = bthome.parse(ad16(0x181c, Uint8Array.from([0x23, 0x02, 0xca, 0x09, 0x03, 0x03, 0xbf, 0x13, 0x02, 0x99, 0x01])), new Uint8Array(6));
+  assert.deepEqual(v1.measurements.map((item) => item.value), [25.06, 50.55]);
+  const v2 = bthome.objectsFrom(Uint8Array.from([0x10, 0x01, 0x12, 0xe2, 0x04, 0x01, 0x61]));
+  assert.deepEqual(v2.map((item) => [item.name, item.value]), [['power_on', 1], ['co2', 1250], ['battery', 97]]);
 });
 
 test('Inkbird and a SwitchBot curtain', () => {

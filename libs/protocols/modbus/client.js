@@ -51,19 +51,29 @@ Client.prototype.open = function () {
   });
 };
 
+/**
+ * TCP frames of other transactions (late answers) are skipped until the one
+ * awaited. RTU has no framing to resynchronise on, so a bad CRC drops
+ * everything buffered.
+ */
 Client.prototype.onBytes = function (chunk) {
   this.buffer = concat(this.buffer, chunk);
-  if (!this.wait) return;
-  try {
-    var frame = this.serial ? protocol.rtuTake(this.buffer) : protocol.tcpTake(this.buffer);
+  while (this.wait) {
+    var waiter = this.wait;
+    var frame;
+    try {
+      frame = this.serial ? protocol.rtuTake(this.buffer) : protocol.tcpTake(this.buffer);
+    } catch (error) {
+      this.buffer = new Uint8Array(0);
+      this.wait = null;
+      waiter.reject(error);
+      return;
+    }
     if (!frame) return;
     this.buffer = frame.rest;
-    if (!this.serial && frame.transaction !== this.wait.transaction) return;
-    this.wait.resolve(frame.pdu);
+    if (!this.serial && frame.transaction !== waiter.transaction) continue;
     this.wait = null;
-  } catch (error) {
-    this.wait.reject(error);
-    this.wait = null;
+    waiter.resolve(frame.pdu);
   }
 };
 
@@ -90,7 +100,8 @@ Client.prototype.pdu = function (request) {
         reject(error);
       },
     };
-    var write = self.serial ? self.connection.write(frame) : self.connection.write(frame);
+    if (self.serial) self.buffer = new Uint8Array(0);
+    var write = self.connection.write(frame);
     if (write && typeof write.then === 'function') {
       write.catch(function (error) {
         self.wait = null;

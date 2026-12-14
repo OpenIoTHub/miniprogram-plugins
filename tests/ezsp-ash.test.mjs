@@ -30,6 +30,18 @@ test('the published CRC, LFSR and RST frame', () => {
   assert.deepEqual(Array.from(ash.encodeRst()), [0x1a, 0xc0, 0x38, 0xbc, 0x7e]);
 });
 
+test('the published DATA(2, 5, 0) frame carrying the version command', () => {
+  const frame = ash.encodeData(Uint8Array.from([0x00, 0x00, 0x00, 0x02]), 2, 5, false);
+  assert.deepEqual(Array.from(frame), [0x25, 0x42, 0x21, 0xa8, 0x56, 0xa6, 0x09, 0x7e]);
+  const got = ash.createParser().push(frame)[0];
+  assert.equal(got.frmNum, 2);
+  assert.equal(got.ackNum, 5);
+  assert.equal(got.reTx, false);
+  const again = ash.createParser().push(ash.encodeData(Uint8Array.from([1]), 3, 1, true))[0];
+  assert.equal(again.frmNum, 3);
+  assert.equal(again.reTx, true);
+});
+
 test('a DATA frame with reserved bytes comes back, and a bad CRC is dropped', () => {
   const payload = Uint8Array.from([0x7e, 0x11, 0x00, 0x08]);
   const frame = ash.encodeData(payload, 1, 2, false);

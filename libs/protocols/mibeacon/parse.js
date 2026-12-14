@@ -1,8 +1,10 @@
 // Xiaomi MiBeacon objects (service UUID 0xfe95), after the public frame
-// layout used by Home Assistant's xiaomi_ble. An encrypted payload is
-// AES-CCM with a 4-byte tag: the nonce is the 6-byte address, the product
-// id, the frame counter and the 3-byte token that sits in front of the tag.
-// No upstream code is copied.
+// layout used by Home Assistant's xiaomi_ble. An encrypted v4/v5 payload is
+// AES-CCM with a 4-byte tag and associated data 0x11: the nonce is the
+// address as sent over the air (the printed address reversed), the product
+// id, the frame counter and the 3-byte counter that sits in front of the
+// tag. Encrypted v2/v3 frames carry no tag and are not opened. No upstream
+// code is copied.
 
 'use strict';
 
@@ -50,39 +52,62 @@ function objectsFrom(payload) {
   return out;
 }
 
-/** Plain object bytes, or null when the key does not open the payload. */
-function decrypt(mac, product, frameCnt, payload, key) {
-  if (!key || !mac || mac.length < 6 || payload.length < 8) return null;
-  var token = payload.subarray(payload.length - 7, payload.length - 4);
-  var sealed = new Uint8Array(payload.length - 3);
-  sealed.set(payload.subarray(0, payload.length - 7));
-  sealed.set(payload.subarray(payload.length - 4), payload.length - 7);
+var ASSOCIATED = new Uint8Array([0x11]);
+
+/**
+ * Plain object bytes of a v4/v5 frame (the whole service data), or null when
+ * the key does not open it. `airMac` is the address as sent over the air,
+ * `offset` where the encrypted objects start.
+ */
+function decrypt(frame, offset, airMac, key) {
+  if (!key || !airMac || airMac.length < 6 || frame.length < offset + 9) return null;
   var nonce = new Uint8Array(12);
-  nonce.set(mac.subarray(0, 6), 0);
-  nonce[6] = product & 0xff;
-  nonce[7] = (product >> 8) & 0xff;
-  nonce[8] = frameCnt & 0xff;
-  nonce.set(token, 9);
-  return aes.ccm.decrypt(key, nonce, sealed, new Uint8Array(0), 4);
+  nonce.set(airMac.subarray(0, 6), 0);
+  nonce.set(frame.subarray(2, 5), 6);
+  nonce.set(frame.subarray(frame.length - 7, frame.length - 4), 9);
+  var cipher = frame.subarray(offset, frame.length - 7);
+  var sealed = new Uint8Array(cipher.length + 4);
+  sealed.set(cipher, 0);
+  sealed.set(frame.subarray(frame.length - 4), cipher.length);
+  return aes.ccm.decrypt(key, nonce, sealed, ASSOCIATED, 4);
 }
 
-/** Null when the advertisement is not a MiBeacon. `key` opens an encrypted frame. */
+function reversed(bytes) {
+  var out = new Uint8Array(bytes.length);
+  for (var i = 0; i < bytes.length; i++) out[i] = bytes[bytes.length - 1 - i];
+  return out;
+}
+
+/**
+ * Null when the advertisement is not a MiBeacon. `mac` is the printed address
+ * as 6 bytes (`AA:BB:…` in that order); `key` opens an encrypted frame.
+ */
 function parse(data, mac, key) {
   var services = ad.serviceData16(data);
   for (var i = 0; i < services.length; i++) {
     var service = services[i];
-    if (service.uuid !== UUID || service.data.length < 5) continue;
-    var control = service.data[0] | (service.data[1] << 8);
-    var product = service.data[2] | (service.data[3] << 8);
+    var frame = service.data;
+    if (service.uuid !== UUID || frame.length < 5) continue;
+    var control = frame[0] | (frame[1] << 8);
+    var product = frame[2] | (frame[3] << 8);
+    var version = control >> 12;
     var offset = 5;
-    if (control & 0x10) offset += 6;
-    if (control & 0x20) offset += 1;
-    if (offset > service.data.length) continue;
+    var airMac = mac && mac.length >= 6 ? reversed(mac.subarray(0, 6)) : null;
+    if (control & 0x10) {
+      if (frame.length < offset + 6) continue;
+      airMac = frame.slice(offset, offset + 6);
+      offset += 6;
+    }
+    if (control & 0x20) {
+      if (frame.length < offset + 1) continue;
+      if (frame[offset] & 0x20) offset += 1;
+      offset += 1;
+    }
+    if (offset > frame.length) continue;
     var encrypted = (control & 0x08) !== 0;
-    var payload = service.data.subarray(offset);
-    var body = payload;
+    var body = frame.subarray(offset);
     if (encrypted) {
-      body = decrypt(mac, product, service.data[4], payload, key);
+      body = version >= 4 ? decrypt(frame, offset, airMac, key) : null;
       if (!body) return { product: product, encrypted: true, measurements: [] };
     }
     return { product: product, encrypted: encrypted, measurements: objectsFrom(body) };

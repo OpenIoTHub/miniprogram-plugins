@@ -121,7 +121,7 @@ function encodeWords(row, value) {
   }
   if (row.dataType === 'float32') {
     var view = new DataView(new ArrayBuffer(4));
-    view.setFloat32(0, Number(value), false);
+    view.setFloat32(0, (Number(value) - row.offset) / (row.scale || 1), false);
     return [view.getUint16(0, false), view.getUint16(2, false)];
   }
   throw ModbusError('unsupported', 'cannot write ' + row.dataType);
@@ -147,7 +147,6 @@ function decodeValue(row, data) {
   } else if (row.dataType === 'string') {
     return bytes.toText(data).replace(/\u0000+$/, '');
   } else throw ModbusError('unsupported', 'cannot read ' + row.dataType);
-  if (row.dataType === 'float32') return value * row.scale + row.offset;
   return value * row.scale + row.offset;
 }
 

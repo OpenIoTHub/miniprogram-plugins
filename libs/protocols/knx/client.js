@@ -26,7 +26,7 @@ Tunnel.prototype.open = function () {
     socket.onMessage(function (message) {
       self.onFrame(new Uint8Array(message.data));
     });
-    return self.roundTrip(protocol.connectRequest(), self.host, self.port).then(function (frame) {
+    return self.roundTrip(protocol.connectRequest(), self.host, self.port, protocol.CONNECT_RESPONSE).then(function (frame) {
       var result = protocol.connectResult(frame);
       self.id = result.channel;
       if (result.host) self.dataHost = result.host;
@@ -39,21 +39,32 @@ Tunnel.prototype.open = function () {
   });
 };
 
+/**
+ * Every tunnelling request is acknowledged, also confirmations (L_Data.con)
+ * that carry no group telegram, or the gateway repeats it and drops the
+ * tunnel. Other frames go to the waiter for that service (and, for a
+ * tunnelling ACK, that sequence); anything else is ignored.
+ */
 Tunnel.prototype.onFrame = function (frame) {
   var service = protocol.serviceOf(frame);
   if (service === protocol.TUNNEL) {
+    if (frame.length < 10 || frame[7] !== this.id) return;
+    this.socket.send(this.dataHost, this.dataPort, protocol.tunnelAck(this.id, frame[8]));
     var telegram = protocol.telegramOf(frame);
-    if (telegram) {
-      this.socket.send(this.dataHost, this.dataPort, protocol.tunnelAck(this.id, telegram.sequence));
-      if (this.onTelegram) this.onTelegram(telegram);
-    }
+    if (telegram && this.onTelegram) this.onTelegram(telegram);
     return;
   }
-  var waiter = this.waiters.shift();
-  if (waiter) waiter.resolve(frame);
+  for (var i = 0; i < this.waiters.length; i++) {
+    var waiter = this.waiters[i];
+    if (waiter.service !== service) continue;
+    if (waiter.sequence !== undefined && (frame.length < 10 || frame[7] !== this.id || frame[8] !== waiter.sequence)) continue;
+    this.waiters.splice(i, 1);
+    waiter.resolve(frame);
+    return;
+  }
 };
 
-Tunnel.prototype.roundTrip = function (frame, host, port) {
+Tunnel.prototype.roundTrip = function (frame, host, port, service, sequence) {
   var self = this;
   return new Promise(function (resolve, reject) {
     var timer = setTimeout(function () {
@@ -62,6 +73,8 @@ Tunnel.prototype.roundTrip = function (frame, host, port) {
       reject(protocol.KnxError('timeout', 'the KNX gateway did not answer'));
     }, 5000);
     var waiter = {
+      service: service,
+      sequence: sequence,
       resolve: function (answer) {
         clearTimeout(timer);
         resolve(answer);
@@ -75,13 +88,15 @@ Tunnel.prototype.roundTrip = function (frame, host, port) {
 Tunnel.prototype.write = function (group, data) {
   var sequence = this.sequence & 0xff;
   this.sequence = (this.sequence + 1) & 0xff;
-  return this.roundTrip(protocol.tunnelRequest(this.id, sequence, group, data, false), this.dataHost, this.dataPort);
+  var frame = protocol.tunnelRequest(this.id, sequence, group, data, false);
+  return this.roundTrip(frame, this.dataHost, this.dataPort, protocol.TUNNEL_ACK, sequence);
 };
 
 Tunnel.prototype.read = function (group) {
   var sequence = this.sequence & 0xff;
   this.sequence = (this.sequence + 1) & 0xff;
-  return this.roundTrip(protocol.tunnelRequest(this.id, sequence, group, null, true), this.dataHost, this.dataPort);
+  var frame = protocol.tunnelRequest(this.id, sequence, group, null, true);
+  return this.roundTrip(frame, this.dataHost, this.dataPort, protocol.TUNNEL_ACK, sequence);
 };
 
 Tunnel.prototype.close = function () {

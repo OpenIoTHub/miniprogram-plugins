@@ -80,6 +80,55 @@ test('the exported network key and the network parameters', () => {
   assert.equal(ezsp.networkKeyInfo(info).frameCounter, 0x5678);
 });
 
+test('a newer NCP is asked again in the extended format; an older one is reported unsupported', () => {
+  const ash = load(path.join(LIBS, 'protocols/ezsp/ash.js'));
+  const ncp = ash.createHost();
+  const host = ezsp.createController();
+  const asked = ash.createParser().push(host.version())[0];
+  assert.equal(asked.data[3], ezsp.PROTOCOL);
+  const first = host.push(ncp.data(Uint8Array.from([0x00, 0x80, 0x00, 16, 0x02, 0x34, 0x12])));
+  assert.equal(first[0].version, undefined);
+  const again = ezsp.decodeExtended(ash.createParser().push(first[0].send)[0].data);
+  assert.equal(again.frameId, ezsp.VERSION);
+  assert.deepEqual(Array.from(again.params), [16]);
+  const settled = host.push(ncp.data(Uint8Array.from([again.sequence, 0x80, 0x01, 0x00, 0x00, 16, 0x02, 0x34, 0x12])));
+  assert.equal(settled[0].version.protocol, 16);
+  assert.equal(settled[0].version.supported, true);
+  assert.ok(!settled[0].ezsp);
+
+  const old = ezsp.createController();
+  old.version();
+  const seen = old.push(ash.createHost().data(Uint8Array.from([0x00, 0x80, 0x00, 13, 0x02, 0x00, 0x07])));
+  assert.equal(seen[0].version.protocol, 13);
+  assert.equal(seen[0].version.supported, false);
+  assert.equal(seen[0].send, undefined);
+});
+
+test('incomingMessageHandler of EZSP 14: sender, LQI and RSSI from the packet info', () => {
+  const params = new Uint8Array(31 + 3);
+  params[0] = 0;
+  params[1] = 0x04;
+  params[2] = 0x01;
+  params[3] = 0x02;
+  params[4] = 0x04;
+  params[5] = 1;
+  params[6] = 1;
+  params[12] = 0x34;
+  params[13] = 0x12;
+  params[24] = 200;
+  params[25] = 0xc4;
+  params[30] = 3;
+  params.set([0x18, 0x01, 0x0a], 31);
+  const message = ezsp.incomingMessage(params);
+  assert.equal(message.profileId, ezsp.HA_PROFILE);
+  assert.equal(message.clusterId, 0x0402);
+  assert.equal(message.sender, 0x1234);
+  assert.equal(message.lqi, 200);
+  assert.equal(message.rssi, -60);
+  assert.deepEqual(Array.from(message.message), [0x18, 0x01, 0x0a]);
+  assert.equal(ezsp.incomingMessage(params.subarray(0, 33)), null);
+});
+
 test('after the version reply, commands use the extended header', () => {
   const ncp = ezsp.createController();
   const host = ezsp.createController();

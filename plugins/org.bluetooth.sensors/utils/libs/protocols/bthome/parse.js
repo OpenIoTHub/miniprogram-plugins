@@ -18,7 +18,8 @@ var OBJECTS = {
   0x04: { name: 'pressure', size: 3, factor: 0.01, unit: 'hPa', deviceClass: 'pressure' },
   0x05: { name: 'illuminance', size: 3, factor: 0.01, unit: 'lx', deviceClass: 'illuminance' },
   0x0c: { name: 'voltage', size: 2, factor: 0.001, unit: 'V', deviceClass: 'voltage' },
-  0x10: { name: 'co2', size: 2, unit: 'ppm', deviceClass: 'carbon_dioxide' },
+  0x10: { name: 'power_on', size: 1 },
+  0x12: { name: 'co2', size: 2, unit: 'ppm', deviceClass: 'carbon_dioxide' },
   0x2e: { name: 'humidity', size: 1, unit: '%', deviceClass: 'humidity' },
   0x3a: { name: 'button', size: 1 },
 };
@@ -35,6 +36,17 @@ function readSigned(data, offset, size) {
   return value >= sign ? value - sign * 2 : value;
 }
 
+function measurement(id, spec, raw) {
+  return {
+    id: id,
+    name: spec.name,
+    value: spec.factor ? Math.round(raw * spec.factor * 1000) / 1000 : raw,
+    unit: spec.unit || '',
+    deviceClass: spec.deviceClass || '',
+  };
+}
+
+/** v2 objects: an id, then as many bytes as that id has. Stops at an unknown id. */
 function objectsFrom(body) {
   var out = [];
   var i = 0;
@@ -42,14 +54,33 @@ function objectsFrom(body) {
     var spec = OBJECTS[body[i]];
     if (!spec || i + 1 + spec.size > body.length) break;
     var raw = spec.signed ? readSigned(body, i + 1, spec.size) : readUnsigned(body, i + 1, spec.size);
-    out.push({
-      id: body[i],
-      name: spec.name,
-      value: spec.factor ? Math.round(raw * spec.factor * 1000) / 1000 : raw,
-      unit: spec.unit || '',
-      deviceClass: spec.deviceClass || '',
-    });
+    out.push(measurement(body[i], spec, raw));
     i += 1 + spec.size;
+  }
+  return out;
+}
+
+/**
+ * v1 objects: a format byte (type in bits 7–5, 0 unsigned and 1 signed; the
+ * length of id and value in bits 4–0), the id, the value. Unknown ids and
+ * other types are skipped by their length.
+ */
+function objectsFromV1(body) {
+  var out = [];
+  var i = 0;
+  while (i < body.length) {
+    var format = body[i];
+    var length = format & 0x1f;
+    var type = format >> 5;
+    if (length < 2 || i + 1 + length > body.length) break;
+    var id = body[i + 1];
+    var spec = OBJECTS[id];
+    var size = length - 1;
+    if (spec && (type === 0 || type === 1) && size <= 4) {
+      var raw = type === 1 ? readSigned(body, i + 2, size) : readUnsigned(body, i + 2, size);
+      out.push(measurement(id, spec, raw));
+    }
+    i += 1 + length;
   }
   return out;
 }
@@ -79,7 +110,7 @@ function parse(data, mac, key) {
   for (var i = 0; i < services.length; i++) {
     var service = services[i];
     if (service.uuid === UUID_V1) {
-      return { version: 1, encrypted: false, measurements: objectsFrom(service.data) };
+      return { version: 1, encrypted: false, measurements: objectsFromV1(service.data) };
     }
     if (service.uuid !== UUID_V2 || service.data.length < 1) continue;
     var info = service.data[0];
@@ -95,4 +126,4 @@ function parse(data, mac, key) {
   return null;
 }
 
-module.exports = { parse: parse, UUID_V2: UUID_V2, objectsFrom: objectsFrom };
+module.exports = { parse: parse, UUID_V2: UUID_V2, objectsFrom: objectsFrom, objectsFromV1: objectsFromV1 };

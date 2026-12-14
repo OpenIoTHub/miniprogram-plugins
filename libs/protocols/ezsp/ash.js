@@ -81,7 +81,7 @@ function encode(control, data, random) {
 }
 
 function dataControl(frmNum, ackNum, reTx) {
-  return ((reTx ? 1 : 0) << 6) | ((frmNum & 7) << 3) | (ackNum & 7);
+  return ((frmNum & 7) << 4) | ((reTx ? 1 : 0) << 3) | (ackNum & 7);
 }
 
 function encodeData(payload, frmNum, ackNum, reTx) {
@@ -115,9 +115,9 @@ function frameOf(bytes) {
   if ((control & 0x80) === 0) {
     return {
       type: 'data',
-      frmNum: (control >> 3) & 7,
+      frmNum: (control >> 4) & 7,
       ackNum: control & 7,
-      reTx: (control & 0x40) !== 0,
+      reTx: (control & 0x08) !== 0,
       data: randomize(data),
     };
   }

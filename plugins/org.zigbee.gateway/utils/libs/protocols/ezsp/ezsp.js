@@ -3,12 +3,15 @@
 // sequence, frame-control low, frame-control high (format version 1), and a
 // little-endian frame id. networkInit, networkState, formNetwork and
 // permitJoining use the ids and parameter layouts in that guide. No client
-// library is copied.
+// library is copied. Statuses, packet info and message tags follow EZSP 14
+// (EmberZNet 7.4) and later; an older NCP is reported, not spoken to.
 
 'use strict';
 
 var ash = require('./ash.js');
 
+var VERSION = 0x0000;
+var PROTOCOL = 14;
 var NETWORK_INIT = 0x0017;
 var NETWORK_STATE = 0x0018;
 var STACK_STATUS = 0x0019;
@@ -162,7 +165,7 @@ function put16(out, offset, value) {
 
 /**
  * One `incomingMessageHandler` parameter block. The APS frame is 11 bytes
- * and the packet info is 18, as in the EZSP reference. Returns null when
+ * and the packet info is 18, as in EZSP 14 and later. Returns null when
  * the buffer is shorter than the length it declares.
  */
 function incomingMessage(params) {
@@ -206,17 +209,24 @@ function Controller() {
   this.host = ash.createHost();
   this.extended = false;
   this.sequence = 0;
+  this.desired = PROTOCOL;
+  this.protocol = 0;
+  this.renegotiating = false;
 }
 
 Controller.prototype.rst = function () {
   this.extended = false;
   this.sequence = 0;
+  this.protocol = 0;
+  this.renegotiating = false;
   return this.host.rst();
 };
 
+/** The legacy version command; `desired` defaults to EZSP 14. */
 Controller.prototype.version = function (desired) {
   this.sequence = 1;
-  return this.host.version(desired);
+  this.desired = desired === undefined ? PROTOCOL : desired;
+  return this.host.version(this.desired);
 };
 
 /** ASH bytes for one extended command. */
@@ -226,6 +236,12 @@ Controller.prototype.command = function (frameId, params) {
   return this.host.data(payload);
 };
 
+/**
+ * Events of `host.push`. `version` is set once the protocol is settled, with
+ * `supported` false below EZSP 14. When the NCP answers with a newer version
+ * than asked, the version command is sent again with it in the extended
+ * format (`send`, written after `reply`), as the NCP expects.
+ */
 Controller.prototype.push = function (chunk) {
   var self = this;
   var events = this.host.push(chunk);
@@ -236,11 +252,31 @@ Controller.prototype.push = function (chunk) {
       var version = ash.versionReply(item.frame.data);
       if (version) {
         self.extended = version.protocol >= 8;
-        item.version = version;
+        self.protocol = version.protocol;
+        if (version.protocol >= PROTOCOL && version.protocol !== self.desired) {
+          self.renegotiating = true;
+          item.send = self.command(VERSION, new Uint8Array([version.protocol]));
+        } else {
+          version.supported = version.protocol >= PROTOCOL;
+          item.version = version;
+        }
       }
       continue;
     }
-    item.ezsp = decodeExtended(item.frame.data);
+    var decoded = decodeExtended(item.frame.data);
+    if (self.renegotiating && decoded && decoded.response && decoded.frameId === VERSION && decoded.params.length >= 4) {
+      self.renegotiating = false;
+      self.protocol = decoded.params[0];
+      item.version = {
+        sequence: decoded.sequence,
+        protocol: decoded.params[0],
+        stackType: decoded.params[1],
+        stackVersion: u16(decoded.params, 2),
+        supported: decoded.params[0] >= PROTOCOL,
+      };
+      continue;
+    }
+    item.ezsp = decoded;
   }
   return events;
 };
@@ -250,6 +286,8 @@ function createController() {
 }
 
 module.exports = {
+  VERSION: VERSION,
+  PROTOCOL: PROTOCOL,
   NETWORK_INIT: NETWORK_INIT,
   NETWORK_STATE: NETWORK_STATE,
   STACK_STATUS: STACK_STATUS,

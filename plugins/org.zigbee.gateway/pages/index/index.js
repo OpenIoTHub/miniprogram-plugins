@@ -26,6 +26,10 @@ const texts = {
   open: { en: 'Open', zh: '打开' },
   waiting: { en: 'Waiting for the coordinator…', zh: '正在等待协调器…' },
   live: { en: 'The coordinator answered.', zh: '协调器已应答。' },
+  oldFirmware: {
+    en: 'The coordinator firmware speaks EZSP {v}. Update it to EmberZNet 7.4 or later (EZSP 14).',
+    zh: '协调器固件是 EZSP {v}。请升级到 EmberZNet 7.4 或更新版本（EZSP 14）。',
+  },
   form: { en: 'Form a network on channel 15', zh: '在 15 信道组网' },
   permit: { en: 'Allow joining for 3 minutes', zh: '允许加入 3 分钟' },
   closeJoin: { en: 'Stop joining', zh: '停止加入' },
@@ -386,14 +390,19 @@ Page({
     for (let i = 0; i < events.length; i++) {
       const item = events[i];
       if (item.reply && this.port) this.port.write(item.reply);
+      if (item.send && this.port) this.port.write(item.send);
       if (item.frame.type === 'rstack') {
         this.markAnswered();
-        this.port.write(this.ncp.version(8));
+        this.port.write(this.ncp.version(ezsp.PROTOCOL));
         this.setData({ status: 'ASH ' + item.frame.version + ', reset 0x' + (item.frame.code || 0).toString(16) });
       }
       if (item.version) {
         this.markAnswered();
         if (this.timer) clearTimeout(this.timer);
+        if (!item.version.supported) {
+          this.setData({ status: this.data.t.oldFirmware.replace('{v}', item.version.protocol) });
+          continue;
+        }
         this.setData({ status: this.data.t.live + ' EZSP ' + item.version.protocol });
         this.port.write(this.ncp.command(ezsp.NETWORK_INIT, ezsp.networkInit()));
       }
