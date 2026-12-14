@@ -47,12 +47,20 @@ test('turn_on plans', () => {
   assert.equal(warm.state.kelvin, 2700);
 });
 
-/** A light at 192.168.1.23 that answers on port 4002 only when the channel is there. */
-function fakeLink(light, port) {
+/**
+ * A light at 192.168.1.23 that answers on port 4002 only when the channel is
+ * there. `mode`: 'bind' (the link binds 4002), 'old' (an app that cannot bind
+ * a port), 'busy' (the link can bind ports but 4002 is taken).
+ */
+function fakeLink(light, mode) {
   const listeners = [];
   const sent = [];
+  const opened = [];
+  let port;
   const channel = {
-    port,
+    get port() {
+      return port;
+    },
     send(host, toPort, data) {
       const message = protocol.decode(new Uint8Array(data));
       sent.push({ host, port: toPort, cmd: message.cmd });
@@ -70,9 +78,14 @@ function fakeLink(light, port) {
   };
   return {
     sent,
+    opened,
     available: true,
+    supports: (feature) => mode !== 'old' && feature === 'datagram-port',
     datagram: (options) => {
-      assert.equal(options.port, protocol.REPLY_PORT);
+      const wanted = options && options.port;
+      opened.push(wanted);
+      if (wanted !== undefined && mode !== 'bind') return Promise.reject(Object.assign(new Error('port 4002 is in use'), { code: 'conflict' }));
+      port = wanted === undefined ? (mode === 'old' ? undefined : 50123) : wanted;
       return Promise.resolve(channel);
     },
     info: () => Promise.resolve({ capabilities: [{ id: 'datagram', broadcast: true, multicast: true }] }),
@@ -82,7 +95,7 @@ function fakeLink(light, port) {
 test('the hub reads and sets a light on port 4002', async () => {
   const light = { onOff: 0, brightness: 40, color: { r: 255, g: 0, b: 0 }, colorTemInKelvin: 0 };
   const store = entities.createStore();
-  const hub = govee.createHub({ link: fakeLink(light, 4002), store, poll: 0 });
+  const hub = govee.createHub({ link: fakeLink(light, 'bind'), store, poll: 0 });
   const info = await hub.add({ host: '192.168.1.23', id: '1F:80:C5:32:32:36:72:4E', sku: 'H618E' });
   assert.equal(info.assumed, false);
   const id = 'light.govee_1f80c5323236724e';
@@ -95,10 +108,11 @@ test('the hub reads and sets a light on port 4002', async () => {
 
 test('without port 4002 the hub assumes the state and refuses to scan', async () => {
   const light = { onOff: 0, brightness: 40, color: { r: 255, g: 0, b: 0 }, colorTemInKelvin: 0 };
-  const link = fakeLink(light, undefined);
+  const link = fakeLink(light, 'old');
   const store = entities.createStore();
   const hub = govee.createHub({ link, store, poll: 0 });
-  await assert.rejects(hub.discover(), { code: 'unsupported' });
+  await assert.rejects(hub.discover(), { code: 'unsupported', message: /4002/ });
+  assert.deepEqual(link.opened, [undefined]);
   const info = await hub.add({ host: '192.168.1.23' });
   assert.equal(info.assumed, true);
   const id = 'light.govee_192168123';
@@ -108,5 +122,21 @@ test('without port 4002 the hub assumes the state and refuses to scan', async ()
   assert.equal(light.brightness, 50);
   assert.equal(store.get(id).state, 'on');
   assert.equal(link.sent.some((item) => item.cmd === 'devStatus'), false);
+  hub.close();
+});
+
+test('when port 4002 is taken the hub still sends commands from another port', async () => {
+  const light = { onOff: 0, brightness: 40, color: { r: 255, g: 0, b: 0 }, colorTemInKelvin: 0 };
+  const link = fakeLink(light, 'busy');
+  const store = entities.createStore();
+  const hub = govee.createHub({ link, store, poll: 0 });
+  await assert.rejects(hub.discover(), { code: 'unsupported', message: /4002/ });
+  assert.deepEqual(link.opened, [protocol.REPLY_PORT, undefined]);
+  const info = await hub.add({ host: '192.168.1.23' });
+  assert.equal(info.assumed, true);
+  await store.call('light.govee_192168123', 'turn_off');
+  assert.equal(light.onOff, 0);
+  await store.call('light.govee_192168123', 'turn_on');
+  assert.equal(light.onOff, 1);
   hub.close();
 });

@@ -41,7 +41,7 @@ await hub.saveCode(entry.mac, '客厅电视', '电源', code);
 
 | 名称 | 说明 |
 | --- | --- |
-| `createHub(options)` | 接管 `store.handle`。`discover`、`add`、`learn`、`saveCode`、`removeCode`、`sendCommand`、`list`、`close`。轮询 60 秒（A1 10 秒），连续 3 次失败才标为不可用（同 HA）。 |
+| `createHub(options)` | 接管 `store.handle`。`discover`、`add`、`learn`、`saveCode`、`removeCode`、`sendCommand`、`list`、`close`。轮询 60 秒（A1 10 秒），连续 3 次失败才标为不可用（同 HA）。不带 `address` 的 `discover()` 在链路的网关没报告能广播时以 `unsupported` 失败。 |
 | `scan(udp, { address, timeout, interval, onDevice })` | 广播 hello（默认 255.255.255.255），每秒重发，按 MAC 去重。 |
 | `hello(options)` / `parseHello(data, host, port)` | hello 报文与回答解析（`match.broadcast` 启动时 `ha.payload` 可用它解）。 |
 | `BroadlinkDevice` | `auth()`、`request(type, payload)`（1 秒重发，10 秒超时，按计数匹配回答，会话失效时重认证一次）、`sendData`、`learn`、`enterLearning`/`checkData`/`sweepFrequency`/`checkFrequency`/`findRfPacket`/`cancelLearning`、`rmSensors`、`getState`/`setState`/`getEnergy`、`a1Sensors`。 |

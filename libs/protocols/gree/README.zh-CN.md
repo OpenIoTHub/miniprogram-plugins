@@ -41,7 +41,7 @@ hub.keyOf(mac);                   // 本次绑定得到的 { key, cipher }，新
 
 | 名称 | 说明 |
 | --- | --- |
-| `createHub(options)` | `link` 或 `udp`、`store`、`keys`、`interval`、`onError`；接管 `store.handle`。方法 `discover`、`add`、`keyOf`、`list`、`close`。已存密钥读状态超时时重新绑定一次。 |
+| `createHub(options)` | `link` 或 `udp`、`store`、`keys`、`interval`、`onError`；接管 `store.handle`。方法 `discover`、`add`、`keyOf`、`list`、`close`。已存密钥读状态超时时重新绑定一次。不带 `address` 的 `discover()` 在链路的网关没报告能广播时以 `unsupported` 失败。 |
 | `wrap(channel)` | 把 `link.datagram()` 的通道包成 `{ send, subscribe, close }`；同一通道只包一次。 |
 | `scan(udp, { address, timeout, interval, onDevice })` | 广播（默认 255.255.255.255）`{"t":"scan"}`，按 MAC 去重收集回答。 |
 | `parseScanReply(data, host, port)` | 一个扫描回答（`match.broadcast` 启动时 `ha.payload` 也能用它解）。 |

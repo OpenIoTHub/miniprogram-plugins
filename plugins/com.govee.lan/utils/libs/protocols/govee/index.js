@@ -57,9 +57,20 @@ function Hub(options) {
   });
 }
 
-/** The datagram socket of the launch, opened on first use. */
+/**
+ * The datagram socket of the launch, opened on first use: on local port 4002
+ * when the link can bind it, otherwise on a port the system picks, so that
+ * commands still go out.
+ */
 Hub.prototype.socket = function () {
-  if (!this.opening) this.opening = udp.open(this.link, { port: protocol.REPLY_PORT });
+  if (this.opening) return this.opening;
+  var link = this.link;
+  var bindable = !!link && typeof link.supports === 'function' && link.supports('datagram-port') === true;
+  this.opening = bindable
+    ? udp.open(link, { port: protocol.REPLY_PORT }).catch(function () {
+        return udp.open(link);
+      })
+    : udp.open(link);
   return this.opening;
 };
 

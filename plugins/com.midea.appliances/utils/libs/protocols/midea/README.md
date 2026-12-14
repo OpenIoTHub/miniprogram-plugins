@@ -32,7 +32,7 @@ try {
 
 | Name | Description |
 | --- | --- |
-| `createHub(options)` | `link` (or `connect` + `udp`), `store`, `credentials`, `interval`, `onError`; takes over `store.handle`. Methods: `discover`, `identify(host)`, `add`, `secretOf`, `list`, `close`. |
+| `createHub(options)` | `link` (or `connect` + `udp`), `store`, `credentials`, `interval`, `onError`; takes over `store.handle`. Methods: `discover`, `identify(host)`, `add`, `secretOf`, `list`, `close`. `discover()` without `address` fails with `unsupported` when the gateway of the link does not report broadcast. |
 | `scan(udp, { address, timeout, interval, onDevice })` | Broadcasts the discovery message to both ports, and deduplicates by device id. |
 | `parseDiscovery(data, host)` | One discovery answer (`ha.payload` can decode with it when `match.broadcast` starts). |
 | `MideaDevice` | One TCP connection: `open()` (the protocol 3 handshake), `request(frame, accept, timeout)`, `onFrame`, `queryAppliance()`, `close()`. A 10-second heartbeat; after a disconnect the next request reconnects. |

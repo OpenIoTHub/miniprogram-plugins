@@ -219,3 +219,16 @@ test('the hub drives a legacy plug with an energy meter', async () => {
 // A KLAP v2 Tapo bulb over the simulated HTTP of the link is left to the
 // central simulator (Z1): libs/net needs a full HTTP exchange on the TCP
 // socket, which the simulator provides.
+
+test('a device that answers both discoveries keeps the transport of the 20002 answer', () => {
+  const legacy = [{ host: '192.168.1.50', family: 'IOT', type: 'IOT.SMARTPLUGSWITCH', encryption: 'XOR', model: 'HS100(UK)', mac: 'aa:bb:cc:dd:ee:ff', alias: 'Lamp', sysinfo: { alias: 'Lamp' } },
+    { host: '192.168.1.52', family: 'IOT', type: 'IOT.SMARTBULB', encryption: 'XOR', model: 'KL110', mac: '', alias: 'Bulb', sysinfo: {} }];
+  const current = [{ host: '192.168.1.50', family: 'IOT', type: 'IOT.SMARTPLUGSWITCH', encryption: 'KLAP', https: false, httpPort: 80, loginVersion: 2, model: 'HS100(UK)', mac: 'aa:bb:cc:dd:ee:ff', deviceId: 'x' }];
+  const merged = tplink.merge(legacy, current);
+  assert.equal(merged.length, 2);
+  assert.equal(merged[0].host, '192.168.1.50');
+  assert.equal(merged[0].encryption, 'KLAP');
+  assert.equal(merged[0].alias, 'Lamp');
+  assert.equal(merged[1].encryption, 'XOR');
+  assert.deepEqual([...tplink.merge(legacy.slice().reverse(), current).map((item) => item.encryption)], ['KLAP', 'XOR']);
+});

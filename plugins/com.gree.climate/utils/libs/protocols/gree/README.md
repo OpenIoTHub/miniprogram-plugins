@@ -37,7 +37,7 @@ hub.keyOf(mac);                   // the { key, cipher } from this bind; save it
 
 | Name | Description |
 | --- | --- |
-| `createHub(options)` | `link` or `udp`, `store`, `keys`, `interval`, `onError`; takes over `store.handle`. Methods: `discover`, `add`, `keyOf`, `list`, `close`. When a status read with a stored key times out, it binds once more. |
+| `createHub(options)` | `link` or `udp`, `store`, `keys`, `interval`, `onError`; takes over `store.handle`. Methods: `discover`, `add`, `keyOf`, `list`, `close`. When a status read with a stored key times out, it binds once more. `discover()` without `address` fails with `unsupported` when the gateway of the link does not report broadcast. |
 | `wrap(channel)` | Wraps the channel from `link.datagram()` as `{ send, subscribe, close }`. The same channel is wrapped only once. |
 | `scan(udp, { address, timeout, interval, onDevice })` | Broadcasts (default 255.255.255.255) `{"t":"scan"}` and collects the answers, deduplicated by MAC. |
 | `parseScanReply(data, host, port)` | One scan answer (`ha.payload` can also decode with it when `match.broadcast` starts). |

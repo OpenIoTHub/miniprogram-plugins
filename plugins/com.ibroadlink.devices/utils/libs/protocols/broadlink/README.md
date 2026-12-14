@@ -38,7 +38,7 @@ await hub.saveCode(entry.mac, 'living-room TV', 'power', code);
 
 | Name | Description |
 | --- | --- |
-| `createHub(options)` | Takes over `store.handle`. `discover`, `add`, `learn`, `saveCode`, `removeCode`, `sendCommand`, `list`, `close`. Polls every 60 seconds (A1 every 10 seconds). Marked unavailable only after 3 failures in a row (the same as HA). |
+| `createHub(options)` | Takes over `store.handle`. `discover`, `add`, `learn`, `saveCode`, `removeCode`, `sendCommand`, `list`, `close`. Polls every 60 seconds (A1 every 10 seconds). Marked unavailable only after 3 failures in a row (the same as HA). `discover()` without `address` fails with `unsupported` when the gateway of the link does not report broadcast. |
 | `scan(udp, { address, timeout, interval, onDevice })` | Broadcasts hello (default 255.255.255.255), resends every second, and deduplicates by MAC. |
 | `hello(options)` / `parseHello(data, host, port)` | The hello message and parsing of the answer (`ha.payload` can decode with it when `match.broadcast` starts). |
 | `BroadlinkDevice` | `auth()`, `request(type, payload)` (resend after 1 second, 10-second timeout, match the answer by the counter, re-authenticate once when the session is no longer valid), `sendData`, `learn`, `enterLearning`/`checkData`/`sweepFrequency`/`checkFrequency`/`findRfPacket`/`cancelLearning`, `rmSensors`, `getState`/`setState`/`getEnergy`, `a1Sensors`. |

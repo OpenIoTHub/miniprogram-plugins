@@ -173,7 +173,7 @@ Page({
     } catch (error) {
       if (!hints.mac || error.code !== 'timeout') throw error;
       // The address of a saved device may have changed: find it by its MAC.
-      const found = (await this.hub.discover()).find((item) => item.mac === hints.mac);
+      const found = (await this.hub.discover().catch(() => [])).find((item) => item.mac === hints.mac);
       if (!found) throw error;
       this.primary = await this.open({ ...found, name });
       await this.link.devices.update(record.id, { hints: { ...hints, host: found.host } });

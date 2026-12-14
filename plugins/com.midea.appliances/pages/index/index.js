@@ -185,7 +185,7 @@ Page({
     } catch (error) {
       if (!record || error.code !== 'timeout') throw error;
       // The address of a saved appliance may have changed: find it by its device id.
-      const found = (await this.hub.discover()).find((item) => item.deviceId === String(hints.deviceId));
+      const found = (await this.hub.discover().catch(() => [])).find((item) => item.deviceId === String(hints.deviceId));
       if (!found) throw error;
       await this.open({ ...found, name });
       await this.link.devices.update(record.id, { hints: { ...hints, host: found.host } });

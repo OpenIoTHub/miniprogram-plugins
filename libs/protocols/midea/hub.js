@@ -68,16 +68,41 @@ Hub.prototype.channel = function () {
   return this._opening;
 };
 
+/**
+ * Resolves when the gateway of the link says it sends broadcasts, and rejects
+ * with `unsupported` otherwise. A hub made with `udp` does not ask.
+ */
+Hub.prototype.broadcastable = function () {
+  if (!this.link || typeof this.link.info !== 'function') return Promise.resolve();
+  return Promise.resolve(this.link.info())
+    .then(null, function () {
+      return null;
+    })
+    .then(function (info) {
+      var list = (info && info.capabilities) || [];
+      for (var i = 0; i < list.length; i++) {
+        if (list[i] && list[i].id === 'datagram' && list[i].broadcast === true) return;
+      }
+      throw MideaError('unsupported', 'the gateway cannot send broadcasts');
+    });
+};
+
 /** Broadcasts the discovery packets; resolves with the answers (`supported` tells which this library drives). */
 Hub.prototype.discover = function (options) {
-  return this.channel().then(function (udp) {
-    return device.scan(udp, options).then(function (list) {
-      list.forEach(function (info) {
-        info.supported = !!supported(info.type);
+  var self = this;
+  var asking = options && options.address ? Promise.resolve() : this.broadcastable();
+  return asking
+    .then(function () {
+      return self.channel();
+    })
+    .then(function (udp) {
+      return device.scan(udp, options).then(function (list) {
+        list.forEach(function (info) {
+          info.supported = !!supported(info.type);
+        });
+        return list;
       });
-      return list;
     });
-  });
 };
 
 /** Asks one address (a unicast discovery); resolves with its answer. */

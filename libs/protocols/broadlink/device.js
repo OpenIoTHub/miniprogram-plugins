@@ -48,7 +48,6 @@ function BroadlinkDevice(options) {
   this.interval = options.interval || 1000;
   this.authenticated = false;
   this._queue = Promise.resolve();
-  this._recent = [];
   this._closed = false;
 }
 
@@ -66,8 +65,6 @@ BroadlinkDevice.prototype._serial = function (run) {
 BroadlinkDevice.prototype._exchange = function (packetType, payload) {
   var self = this;
   var framed = this.session.frame(packetType, payload);
-  this._recent.push(framed.count);
-  if (this._recent.length > 16) this._recent.shift();
   return new Promise(function (resolve, reject) {
     var done = false;
     var timer = null;
@@ -84,8 +81,8 @@ BroadlinkDevice.prototype._exchange = function (packetType, payload) {
       if (message.host !== self.host) return;
       var answer = packet.parseFrame(message.data);
       if (!answer) return;
-      // A late answer to an earlier request carries that request's counter.
-      if (answer.count !== framed.count && self._recent.indexOf(answer.count) >= 0) return;
+      // The device echoes the counter; a late answer to an earlier request carries that request's.
+      if (answer.count !== framed.count) return;
       finish(null, answer);
     });
     function send() {

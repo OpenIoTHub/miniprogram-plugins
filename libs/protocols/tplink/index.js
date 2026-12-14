@@ -78,19 +78,27 @@ function accept(event) {
   return discovery.parseAny(event.data, event.host, event.port);
 }
 
-/** Merges the answers of one host: the 20002 answer names the transport, the 9999 one carries the sysinfo. */
-function merge(found) {
+/**
+ * Merges the answers of one host: the 20002 answer names the transport, so it
+ * wins; the 9999 one fills in the alias and sysinfo it lacks.
+ */
+function merge(legacy, current) {
   var byHost = {};
   var order = [];
-  found.forEach(function (item) {
+  function put(item) {
+    if (!item) return;
+    if (!byHost[item.host]) order.push(item.host);
+    byHost[item.host] = item;
+  }
+  current.forEach(put);
+  legacy.forEach(function (item) {
     if (!item) return;
     var known = byHost[item.host];
-    if (!known) {
-      byHost[item.host] = item;
-      order.push(item.host);
-    } else if (item.encryption === 'XOR') {
-      byHost[item.host] = item;
-    }
+    if (!known) return put(item);
+    if (!known.alias && item.alias) known.alias = item.alias;
+    if (!known.sysinfo && item.sysinfo) known.sysinfo = item.sysinfo;
+    if (!known.mac && item.mac) known.mac = item.mac;
+    if (!known.model && item.model) known.model = item.model;
   });
   return order.map(function (host) {
     return byHost[host];
@@ -116,7 +124,7 @@ Hub.prototype.discover = function (options) {
       } }),
     ];
     return Promise.all(probes).then(function (lists) {
-      return merge(lists[0].concat(lists[1]));
+      return merge(lists[0], lists[1]);
     });
   });
 };
@@ -680,5 +688,6 @@ module.exports = {
   iot: iot,
   smart: smart,
   legacy: legacy,
+  merge: merge,
   PORT: xor.PORT,
 };
