@@ -98,7 +98,84 @@
     </view>
   </view>
 
-  <!-- TAB 2: NETWORK -->
+  <!-- TAB 2: SERVICES -->
+  <view wx:if="{{tab === 'services'}}">
+    <view class="card">
+      <text class="section-title">{{t.svcTitle}}</text>
+      <text class="muted">{{t.svcHelp}}</text>
+    </view>
+
+    <view class="card">
+      <view class="row-between">
+        <text class="section-title">{{t.camTitle}}</text>
+        <text class="chip {{camRunning ? 'chip-ok' : 'chip-bad'}}">{{camRunning ? t.camRunning : t.camStopped}}</text>
+      </view>
+
+      <view wx:if="{{!camLoaded}}">
+        <text class="muted">{{t.loading}}</text>
+      </view>
+      <view wx:elif="{{!camSupported}}">
+        <text class="muted">{{t.camUnsupported}}</text>
+      </view>
+      <view wx:else>
+        <view wx:if="{{camSensor}}" class="kv-row">
+          <text class="kv-label">{{t.camSensor}}</text>
+          <text class="kv-val">{{camSensor}}</text>
+        </view>
+        <view class="kv-row">
+          <text class="kv-label">{{t.camModel}}</text>
+          <text class="kv-val mono">{{camModel}}</text>
+        </view>
+
+        <view class="switch-row">
+          <text>{{t.camEnable}}</text>
+          <switch checked="{{camEnabled}}" bindchange="onCamEnabledChange" />
+        </view>
+
+        <text class="field-label">{{t.camName}}</text>
+        <input class="field" value="{{camName}}" bindinput="onCamNameInput" />
+
+        <text class="field-label">{{t.camPort}}</text>
+        <input class="field" type="number" value="{{camPort}}" bindinput="onCamPortInput" />
+
+        <text class="field-label">{{t.camPreset}}</text>
+        <picker mode="selector" range="{{camPresetLabels}}" value="{{camPresetIndex}}" bindchange="onCamPresetChange">
+          <view class="picker-box">{{camPresetLabels[camPresetIndex] || t.camCustom}}</view>
+        </picker>
+
+        <text class="field-label">{{t.camXclk}}</text>
+        <input class="field" type="number" value="{{camXclk}}" bindinput="onCamXclkInput" />
+
+        <button class="btn-secondary" bindtap="onToggleCamPins">
+          {{camPinsExpanded ? t.camPinsHide : t.camPinsShow}}
+        </button>
+
+        <view wx:if="{{camPinsExpanded}}">
+          <text class="muted" style="margin-top: 6px;">{{t.camPinsHint}}</text>
+          <view class="pin-grid">
+            <view wx:for="{{camPinItems}}" wx:key="key" class="pin-cell">
+              <text class="pin-name">{{item.label}}</text>
+              <input
+                class="pin-input"
+                type="text"
+                value="{{item.value}}"
+                data-key="{{item.key}}"
+                bindinput="onCamPinInput"
+              />
+            </view>
+          </view>
+        </view>
+
+        <button class="btn-primary" disabled="{{camSaving}}" bindtap="onSaveCam">
+          {{camSaving ? t.camSaving : t.camSave}}
+        </button>
+        <text wx:if="{{camError}}" class="warn-text">{{camError}}</text>
+        <text wx:if="{{camMsg}}" class="msg-text">{{camMsg}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- TAB 3: NETWORK -->
   <view wx:if="{{tab === 'network'}}">
     <view class="card">
       <text class="section-title">{{t.netTitle}}</text>

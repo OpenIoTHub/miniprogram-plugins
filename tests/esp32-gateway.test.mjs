@@ -141,6 +141,16 @@ test('MCP server exposes ESP32 gateway status, logs, Wi-Fi scan, firmware check 
           body: JSON.stringify({ current: '3.6.5', latest: '3.6.6', update: true }),
         };
       }
+      if (req.path === '/api/services') {
+        return {
+          status: 200,
+          body: JSON.stringify({
+            services: [
+              { id: 'espcam', model: 'cloud.iothub.devices.espcam', supported: true, enabled: true, running: true, port: 8081 },
+            ],
+          }),
+        };
+      }
       if (req.path === '/reboot') {
         return { status: 200, body: '设备正在重启…' };
       }
@@ -167,6 +177,10 @@ test('MCP server exposes ESP32 gateway status, logs, Wi-Fi scan, firmware check 
   const fw = await mcp.call('check_firmware', {}, ep);
   assert.equal(fw.update_available, true);
   assert.equal(fw.latest, '3.6.6');
+
+  const svcs = await mcp.call('get_services', {}, ep);
+  assert.equal(svcs.services.length, 1);
+  assert.equal(svcs.services[0].model, 'cloud.iothub.devices.espcam');
 
   const rb = await mcp.call('reboot', {}, ep);
   assert.equal(rb.ok, true);

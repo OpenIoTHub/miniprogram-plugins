@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "cloud.iothub.services.esp32-gateway",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": {
     "en": "ESP32 Gateway",
     "zh": "ESP32 网关",
@@ -130,6 +130,11 @@
       {
         "name": "check_firmware",
         "description": "Check whether a newer gateway firmware is published for this chip.",
+        "readOnly": true
+      },
+      {
+        "name": "get_services",
+        "description": "List optional built-in device services on this ESP32 gateway (such as ESPCAM) with their enabled state, running status, port and configuration.",
         "readOnly": true
       },
       {

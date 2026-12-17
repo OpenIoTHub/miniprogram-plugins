@@ -4,6 +4,11 @@ const text = require('../../utils/text.js');
 
 const POLL_MS = 5000;
 const PASS_KEY = 'admin_password';
+const CAM_PIN_KEYS = [
+  'pwdn', 'reset', 'xclk', 'siod', 'sioc',
+  'd7', 'd6', 'd5', 'd4', 'd3', 'd2', 'd1', 'd0',
+  'vsync', 'href', 'pclk', 'led',
+];
 
 function buildTexts() {
   const out = {};
@@ -86,6 +91,25 @@ Page({
     // Access Log
     logs: [],
     logsLoading: false,
+
+    // Built-in Services (ESPCAM)
+    camLoaded: false,
+    camSupported: false,
+    camRunning: false,
+    camSensor: '',
+    camModel: 'cloud.iothub.devices.espcam',
+    camEnabled: false,
+    camName: '',
+    camPort: '8081',
+    camXclk: '20000000',
+    camPresetIds: [],
+    camPresetLabels: [],
+    camPresetIndex: 0,
+    camPinsExpanded: false,
+    camPinItems: [],
+    camSaving: false,
+    camError: '',
+    camMsg: '',
   },
 
   onLoad(query) {
@@ -125,6 +149,7 @@ Page({
           this.setData({ adminPass: savedPass });
         }
         this.refreshStatus();
+        this.refreshServices();
         this.checkFirmware();
         this.resumeOta();
         this._armPoll();
@@ -174,6 +199,7 @@ Page({
     const labels = t || this._t || buildTexts();
     return [
       { id: 'overview', label: labels.tabOverview, selected: active === 'overview' },
+      { id: 'services', label: labels.tabServices, selected: active === 'services' },
       { id: 'network', label: labels.tabNetwork, selected: active === 'network' },
       { id: 'system', label: labels.tabSystem, selected: active === 'system' },
       { id: 'logs', label: labels.tabLogs, selected: active === 'logs' },
@@ -245,6 +271,7 @@ Page({
     const tab = event.currentTarget.dataset.tab;
     if (!tab || tab === this.data.tab) return;
     this.setData({ tab, tabs: this._buildTabs(tab) });
+    if (tab === 'services') this.refreshServices();
     if (tab === 'logs') this.refreshLogs();
     if (tab === 'system' && !this._fwInfo && !this.data.fwChecking) this.checkFirmware();
   },
@@ -252,6 +279,7 @@ Page({
   onRefresh() {
     if (!this._ready) return;
     this.refreshStatus();
+    if (this.data.tab === 'services') this.refreshServices();
     if (this.data.tab === 'logs') this.refreshLogs();
     if (this.data.tab === 'system') this.checkFirmware();
   },
@@ -1026,6 +1054,159 @@ Page({
     this._paintOtaOverlay();
     this.refreshStatus();
     this.checkFirmware();
+  },
+
+  // ---------------- Built-in Services (ESPCAM) ----------------
+
+  _pinItemsFromObj(pins) {
+    const src = pins && typeof pins === 'object' ? pins : {};
+    return CAM_PIN_KEYS.map((key) => ({
+      key,
+      label: key.toUpperCase(),
+      value: src[key] != null ? String(src[key]) : '-1',
+    }));
+  },
+
+  refreshServices() {
+    return oih.device
+      .json('/api/services/espcam', { timeout: 8000 })
+      .then((s) => {
+        if (this._stopped || !s || typeof s !== 'object') return;
+        this._applyCamState(s, true);
+      })
+      .catch(() => {
+        if (this._stopped) return;
+        if (!this.data.camLoaded) {
+          this.setData({ camLoaded: true, camSupported: false });
+        }
+      });
+  },
+
+  _applyCamState(s, syncForm) {
+    if (Array.isArray(s.presets)) {
+      this._camPresets = s.presets;
+    }
+    const presets = Array.isArray(this._camPresets) ? this._camPresets : [];
+    const ids = presets.map((p) => p.id).concat(['custom']);
+    const labels = presets.map((p) => p.label).concat([this._t.camCustom]);
+    const patch = {
+      camLoaded: true,
+      camSupported: Boolean(s.supported),
+      camRunning: Boolean(s.running),
+      camSensor: s.sensor || '',
+      camModel: s.model || 'cloud.iothub.devices.espcam',
+      camPresetIds: ids,
+      camPresetLabels: labels,
+      camError: s.error ? gw.translateServerMessage(s.error, oih.locale) : '',
+    };
+    if (syncForm && s.config && typeof s.config === 'object') {
+      const cfg = s.config;
+      const idx = ids.indexOf(cfg.preset || 'custom');
+      patch.camEnabled = Boolean(cfg.enabled);
+      patch.camName = cfg.name || '';
+      patch.camPort = String(cfg.port || 8081);
+      patch.camXclk = String(cfg.xclk_hz || 20000000);
+      patch.camPresetIndex = idx >= 0 ? idx : ids.length - 1;
+      patch.camPinItems = this._pinItemsFromObj(cfg.pins);
+    }
+    this.setData(patch);
+  },
+
+  onCamEnabledChange(event) {
+    this.setData({ camEnabled: Boolean(event.detail.value) });
+  },
+
+  onCamNameInput(event) {
+    this.setData({ camName: event.detail.value });
+  },
+
+  onCamPortInput(event) {
+    this.setData({ camPort: event.detail.value });
+  },
+
+  onCamXclkInput(event) {
+    this.setData({ camXclk: event.detail.value });
+  },
+
+  onCamPresetChange(event) {
+    const idx = Number(event.detail.value) || 0;
+    const id = this.data.camPresetIds[idx] || 'custom';
+    const presets = Array.isArray(this._camPresets) ? this._camPresets : [];
+    const found = presets.find((p) => p.id === id);
+    const patch = { camPresetIndex: idx };
+    if (found && found.pins) {
+      patch.camPinItems = this._pinItemsFromObj(found.pins);
+    }
+    this.setData(patch);
+  },
+
+  onToggleCamPins() {
+    this.setData({ camPinsExpanded: !this.data.camPinsExpanded });
+  },
+
+  onCamPinInput(event) {
+    const key = event.currentTarget.dataset.key;
+    const val = event.detail.value;
+    const next = this.data.camPinItems.map((item) =>
+      item.key === key ? Object.assign({}, item, { value: val }) : item,
+    );
+    const customIdx = this.data.camPresetIds.indexOf('custom');
+    const patch = { camPinItems: next };
+    if (customIdx >= 0) patch.camPresetIndex = customIdx;
+    this.setData(patch);
+  },
+
+  onSaveCam() {
+    if (this.data.camSaving) return;
+    const pins = {};
+    for (let i = 0; i < this.data.camPinItems.length; i += 1) {
+      const it = this.data.camPinItems[i];
+      const n = parseInt(String(it.value).trim(), 10);
+      pins[it.key] = Number.isFinite(n) ? n : -1;
+    }
+    const preset = this.data.camPresetIds[this.data.camPresetIndex] || 'custom';
+    const payload = JSON.stringify({
+      enabled: Boolean(this.data.camEnabled),
+      name: String(this.data.camName || '').trim(),
+      port: parseInt(String(this.data.camPort || '8081'), 10),
+      preset,
+      xclk_hz: parseInt(String(this.data.camXclk || '20000000'), 10),
+      pins,
+    });
+    this.setData({ camSaving: true, camMsg: '', camError: '' });
+    oih.device
+      .request('/api/services/espcam', {
+        method: 'POST',
+        data: payload,
+        dataType: 'text',
+        timeout: 20000,
+        header: this._authHeaders({ 'content-type': 'application/json' }),
+      })
+      .then((res) => {
+        if (this._stopped) return;
+        const status = res.statusCode || 0;
+        const raw = typeof res.data === 'string' ? res.data : '';
+        if (status === 401) {
+          oih.ui.toast(this._t.authRequired, { error: true });
+          this.setData({ camSaving: false, camError: this._t.authRequired });
+          return;
+        }
+        if (status < 200 || status >= 300) {
+          const msg = gw.translateServerMessage(raw, oih.locale) || this._t.unreachable;
+          this.setData({ camSaving: false, camError: msg });
+          oih.ui.toast(msg, { error: true });
+          return;
+        }
+        let parsed = null;
+        try { parsed = JSON.parse(raw); } catch (_) {}
+        this.setData({ camSaving: false, camMsg: parsed && parsed.error ? '' : this._t.camSaved });
+        if (parsed) this._applyCamState(parsed, true);
+        if (!parsed || !parsed.error) oih.ui.toast(this._t.camSaved);
+      })
+      .catch((error) => {
+        if (this._stopped) return;
+        this.setData({ camSaving: false, camError: errorMessage(error, this._t) });
+      });
   },
 
   // ---------------- Access Logs ----------------

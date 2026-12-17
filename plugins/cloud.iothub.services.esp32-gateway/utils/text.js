@@ -16,9 +16,44 @@ const texts = {
 
   // Tabs
   tabOverview: { en: 'Gateway', zh: '网关', 'zh-Hant': '閘道' },
+  tabServices: { en: 'Services', zh: '服务', 'zh-Hant': '服務' },
   tabNetwork: { en: 'Network', zh: '网络', 'zh-Hant': '網路' },
   tabSystem: { en: 'System', zh: '系统', 'zh-Hant': '系統' },
   tabLogs: { en: 'Logs', zh: '日志', 'zh-Hant': '日誌' },
+
+  // Built-in services (ESPCAM etc.)
+  svcTitle: { en: 'Built-in services', zh: '内置扩展服务', 'zh-Hant': '內建擴充服務' },
+  svcHelp: {
+    en: 'Enabled services are advertised as _iotdevice._tcp so they appear directly in the OpenIoTHub Smart list with their dedicated mini program.',
+    zh: '开启后的内置服务将声明为 _iotdevice._tcp，可在云亿连“智能”列表中直接发现并打开对应小程序。',
+    'zh-Hant': '開啟後的內建服務將宣告為 _iotdevice._tcp，可在雲億連「智慧」清單中直接發現並開啟對應小程式。',
+  },
+  camTitle: { en: 'ESPCAM (Built-in camera)', zh: 'ESPCAM（内置摄像头）', 'zh-Hant': 'ESPCAM（內建攝影機）' },
+  camRunning: { en: 'Running', zh: '运行中', 'zh-Hant': '執行中' },
+  camStopped: { en: 'Stopped', zh: '未运行', 'zh-Hant': '已停止' },
+  camUnsupported: {
+    en: 'This ESP32 chip does not support the built-in ESPCAM camera service.',
+    zh: '当前芯片不支持内置 ESPCAM 摄像头服务。',
+    'zh-Hant': '目前晶片不支援內建 ESPCAM 攝影機服務。',
+  },
+  camEnable: { en: 'Enable ESPCAM', zh: '开启 ESPCAM 服务', 'zh-Hant': '開啟 ESPCAM 服務' },
+  camName: { en: 'Device name', zh: '设备名称', 'zh-Hant': '裝置名稱' },
+  camPort: { en: 'HTTP port', zh: 'HTTP 端口', 'zh-Hant': 'HTTP 連接埠' },
+  camPreset: { en: 'Board preset', zh: '开发板预设', 'zh-Hant': '開發板預設' },
+  camCustom: { en: 'Custom GPIO', zh: '自定义引脚', 'zh-Hant': '自訂腳位' },
+  camXclk: { en: 'XCLK frequency (Hz)', zh: 'XCLK 频率 (Hz)', 'zh-Hant': 'XCLK 頻率 (Hz)' },
+  camPinsShow: { en: 'Show GPIO pin mapping', zh: '展开 GPIO 引脚配置', 'zh-Hant': '展開 GPIO 腳位設定' },
+  camPinsHide: { en: 'Hide GPIO pin mapping', zh: '收起 GPIO 引脚配置', 'zh-Hant': '收起 GPIO 腳位設定' },
+  camPinsHint: {
+    en: 'Valid GPIO range: 0–48. Optional pins (PWDN / RESET / LED) can be -1.',
+    zh: '有效 GPIO 范围 0~48，可选引脚（PWDN / RESET / LED）未接可填 -1。',
+    'zh-Hant': '有效 GPIO 範圍 0~48，可選腳位（PWDN / RESET / LED）未接可填 -1。',
+  },
+  camSave: { en: 'Save and apply', zh: '保存并应用', 'zh-Hant': '儲存並套用' },
+  camSaving: { en: 'Applying…', zh: '正在保存并应用…', 'zh-Hant': '正在儲存並套用…' },
+  camSaved: { en: 'Saved and applied.', zh: '已保存并应用。', 'zh-Hant': '已儲存並套用。' },
+  camSensor: { en: 'Sensor', zh: '传感器', 'zh-Hant': '感測器' },
+  camModel: { en: 'Mini program model', zh: '对应小程序', 'zh-Hant': '對應小程式' },
 
   // Status badges
   online: { en: 'Online', zh: '在线', 'zh-Hant': '在線' },

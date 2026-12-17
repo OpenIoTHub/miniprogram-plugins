@@ -99,6 +99,14 @@ async function call(name, args, endpoint) {
     };
   }
 
+  if (name === 'get_services') {
+    const data = await getJson('/api/services');
+    if (!Array.isArray(data.services)) {
+      throw new Error(NOT_GATEWAY);
+    }
+    return { services: data.services };
+  }
+
   if (name === 'reboot') {
     const response = await oih.http({
       method: 'POST',

@@ -1,0 +1,140 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="card card-error">
+    <text class="warn-text">{{error}}</text>
+  </view>
+
+  <!-- Live Preview Card -->
+  <view class="card">
+    <view class="stage">
+      <image wx:if="{{frameSrc}}" class="preview-img" src="{{frameSrc}}" mode="widthFix" />
+      <text wx:else class="stage-placeholder">{{loaded ? t.noFrame : t.loading}}</text>
+    </view>
+
+    <view class="meta-row">
+      <text class="chip {{playing ? 'chip-live' : 'chip-paused'}}">{{playing ? t.live : t.pause}}</text>
+      <text wx:if="{{sensorName}}" class="chip">{{sensorName}}</text>
+      <text wx:if="{{resLabel}}" class="chip">{{resLabel}}</text>
+      <text wx:if="{{frameSizeText}}" class="chip">{{frameSizeText}}</text>
+      <text wx:if="{{fpsText}}" class="chip">{{fpsText}}</text>
+    </view>
+
+    <view class="btn-row">
+      <button class="btn-primary-mini" size="mini" bindtap="onTogglePlay">
+        {{playing ? t.pause : t.resume}}
+      </button>
+      <button class="btn-mini" size="mini" bindtap="onSnapshot">{{t.snapshot}}</button>
+      <button wx:if="{{frameSrc}}" class="btn-mini" size="mini" bindtap="onSavePhoto">{{t.savePhoto}}</button>
+    </view>
+
+    <view class="field-row">
+      <view class="field-label">
+        <text>{{t.refreshRate}}</text>
+      </view>
+      <picker mode="selector" range="{{intervalLabels}}" value="{{intervalIndex}}" bindchange="onIntervalChange">
+        <view class="picker-box">{{intervalLabels[intervalIndex]}}</view>
+      </picker>
+    </view>
+  </view>
+
+  <!-- Flash LED Card (only when LED pin configured) -->
+  <view wx:if="{{hasLed}}" class="card">
+    <view class="field-label">
+      <text class="section-title">{{t.ledTitle}}</text>
+      <text class="muted">{{ledIntensity}} / 255</text>
+    </view>
+    <slider min="0" max="255" value="{{ledIntensity}}" show-value="{{false}}" bindchange="onLedSlider" />
+    <view class="btn-row">
+      <button class="btn-mini" size="mini" data-val="128" bindtap="onLedQuick">{{t.ledOn}}</button>
+      <button class="btn-mini" size="mini" data-val="0" bindtap="onLedQuick">{{t.ledOff}}</button>
+    </view>
+  </view>
+
+  <!-- Camera Settings Card -->
+  <view wx:if="{{loaded}}" class="card">
+    <text class="section-title">{{t.controlsTitle}}</text>
+
+    <view class="field-row">
+      <view class="field-label"><text>{{t.resolution}}</text></view>
+      <picker mode="selector" range="{{frameSizeLabels}}" value="{{frameSizeIndex}}" bindchange="onFrameSizeChange">
+        <view class="picker-box">{{frameSizeLabels[frameSizeIndex]}}</view>
+      </picker>
+    </view>
+
+    <view class="field-row">
+      <view class="field-label">
+        <text>{{t.quality}}</text>
+        <text class="muted">{{quality}}</text>
+      </view>
+      <slider min="4" max="63" value="{{quality}}" data-var="quality" bindchange="onSliderControl" />
+    </view>
+
+    <view class="field-row">
+      <view class="field-label">
+        <text>{{t.brightness}}</text>
+        <text class="muted">{{brightness}}</text>
+      </view>
+      <slider min="-2" max="2" value="{{brightness}}" data-var="brightness" bindchange="onSliderControl" />
+    </view>
+
+    <view class="field-row">
+      <view class="field-label">
+        <text>{{t.contrast}}</text>
+        <text class="muted">{{contrast}}</text>
+      </view>
+      <slider min="-2" max="2" value="{{contrast}}" data-var="contrast" bindchange="onSliderControl" />
+    </view>
+
+    <view class="field-row">
+      <view class="field-label">
+        <text>{{t.saturation}}</text>
+        <text class="muted">{{saturation}}</text>
+      </view>
+      <slider min="-2" max="2" value="{{saturation}}" data-var="saturation" bindchange="onSliderControl" />
+    </view>
+
+    <view class="field-row">
+      <view class="field-label"><text>{{t.effect}}</text></view>
+      <picker mode="selector" range="{{effectLabels}}" value="{{effectIndex}}" bindchange="onEffectChange">
+        <view class="picker-box">{{effectLabels[effectIndex]}}</view>
+      </picker>
+    </view>
+
+    <view class="field-row">
+      <view class="field-label"><text>{{t.wbMode}}</text></view>
+      <picker mode="selector" range="{{wbLabels}}" value="{{wbIndex}}" bindchange="onWbChange">
+        <view class="picker-box">{{wbLabels[wbIndex]}}</view>
+      </picker>
+    </view>
+
+    <view style="margin-top: 10px;">
+      <view class="switch-row">
+        <text>{{t.hmirror}}</text>
+        <switch checked="{{hmirror}}" data-var="hmirror" bindchange="onSwitchControl" />
+      </view>
+      <view class="switch-row">
+        <text>{{t.vflip}}</text>
+        <switch checked="{{vflip}}" data-var="vflip" bindchange="onSwitchControl" />
+      </view>
+      <view class="switch-row">
+        <text>{{t.awb}}</text>
+        <switch checked="{{awb}}" data-var="awb" bindchange="onSwitchControl" />
+      </view>
+      <view class="switch-row">
+        <text>{{t.aec}}</text>
+        <switch checked="{{aec}}" data-var="aec" bindchange="onSwitchControl" />
+      </view>
+      <view class="switch-row">
+        <text>{{t.agc}}</text>
+        <switch checked="{{agc}}" data-var="agc" bindchange="onSwitchControl" />
+      </view>
+      <view class="switch-row">
+        <text>{{t.lenc}}</text>
+        <switch checked="{{lenc}}" data-var="lenc" bindchange="onSwitchControl" />
+      </view>
+      <view class="switch-row">
+        <text>{{t.colorbar}}</text>
+        <switch checked="{{colorbar}}" data-var="colorbar" bindchange="onSwitchControl" />
+      </view>
+    </view>
+  </view>
+</view>

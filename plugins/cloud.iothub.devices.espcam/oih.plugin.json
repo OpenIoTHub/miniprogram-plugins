@@ -1,0 +1,140 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "cloud.iothub.devices.espcam",
+  "version": "1.0.0",
+  "name": {
+    "en": "ESPCAM",
+    "zh": "ESPCAM 摄像头",
+    "ar": "كاميرا ESPCAM",
+    "bg": "ESPCAM камера",
+    "bn": "ESPCAM ক্যামেরা",
+    "ca": "Càmera ESPCAM",
+    "cs": "Kamera ESPCAM",
+    "da": "ESPCAM-kamera",
+    "de": "ESPCAM-Kamera",
+    "el": "Κάμερα ESPCAM",
+    "es": "Cámara ESPCAM",
+    "fi": "ESPCAM-kamera",
+    "fil": "ESPCAM Camera",
+    "fr": "Caméra ESPCAM",
+    "he": "מצלמת ESPCAM",
+    "hi": "ESPCAM कैमरा",
+    "hr": "ESPCAM kamera",
+    "hu": "ESPCAM kamera",
+    "id": "Kamera ESPCAM",
+    "it": "Fotocamera ESPCAM",
+    "ja": "ESPCAM カメラ",
+    "ko": "ESPCAM 카메라",
+    "ms": "Kamera ESPCAM",
+    "nb": "ESPCAM-kamera",
+    "nl": "ESPCAM-camera",
+    "pl": "Kamera ESPCAM",
+    "pt": "Câmera ESPCAM",
+    "ro": "Cameră ESPCAM",
+    "ru": "Камера ESPCAM",
+    "sk": "Kamera ESPCAM",
+    "sv": "ESPCAM-kamera",
+    "th": "กล้อง ESPCAM",
+    "tr": "ESPCAM Kamera",
+    "uk": "Камера ESPCAM",
+    "vi": "Camera ESPCAM",
+    "zh-Hant": "ESPCAM 攝影機"
+  },
+  "description": {
+    "en": "Live camera viewer and controller for an ESP32 gateway-c built-in ESPCAM service. Watch live video, take snapshots, control the flash LED, and adjust resolution, JPEG quality, mirror/flip, white balance, exposure and color effects.",
+    "zh": "ESP32 gateway-c 内置 ESPCAM 摄像头控制小程序：实时画面预览、抓拍保存、补光灯亮度控制，以及分辨率、JPEG 质量、镜像翻转、白平衡、曝光与色彩特效调节。",
+    "ar": "عارض وتحكم مباشر بكاميرا ESPCAM المدمجة في بوابة ESP32: بث مباشر، التقاط صور، مصباح LED، وضبط الدقة والجودة والانعكاس والألوان.",
+    "bg": "Преглед на живо и управление за вградената ESPCAM камера на ESP32 шлюз: снимки, LED осветление, резолюция, качество и ефекти.",
+    "bn": "ESP32 গেটওয়ের অন্তর্নির্মিত ESPCAM ক্যামেরা ভিউয়ার ও কন্ট্রোলার: লাইভ ভিউ, স্ন্যাপশট, ফ্ল্যাশ LED এবং রেজোলিউশন ও ইমেজ সেটিংস।",
+    "ca": "Visor en directe i control per a la càmera ESPCAM integrada a la passarel·la ESP32: captura, flaix LED, resolució, qualitat i efectes.",
+    "cs": "Živý náhled a ovládání vestavěné kamery ESPCAM brány ESP32: snímky, LED přisvícení, rozlišení, kvalita JPEG, převrácení a efekty.",
+    "da": "Livevisning og styring til ESP32-gatewayens indbyggede ESPCAM-kamera: øjebliksbilleder, LED-lys, opløsning, kvalitet og effekter.",
+    "de": "Live-Ansicht und Steuerung für die eingebaute ESPCAM-Kamera eines ESP32-Gateways: Schnappschüsse, LED-Licht, Auflösung, Qualität, Spiegeln und Effekte.",
+    "el": "Ζωντανή προβολή και έλεγχος για την ενσωματωμένη κάμερα ESPCAM της πύλης ESP32: στιγμιότυπα, φλας LED, ανάλυση, ποιότητα και εφέ.",
+    "es": "Visor en directo y control para la cámara ESPCAM integrada en la puerta de enlace ESP32: capturas, flash LED, resolución, calidad y efectos.",
+    "fi": "Suora kuvanäkymä ja ohjaus ESP32-yhdyskäytävän sisäiselle ESPCAM-kameralle: tilannekuvat, LED-valo, tarkkuus, laatu ja tehosteet.",
+    "fil": "Live camera viewer at controller para sa ESPCAM ng ESP32 gateway: live preview, snapshot, flash LED, resolution at mga setting ng imahe.",
+    "fr": "Aperçu en direct et contrôle de la caméra ESPCAM intégrée à la passerelle ESP32 : captures, flash LED, résolution, qualité, miroir et effets.",
+    "he": "צפייה חיה ושליטה במצלמת ESPCAM המובנית בשער ESP32: צילומי מסך, תאורת LED, רזולוציה, איכות, היפוך ואפקטים.",
+    "hi": "ESP32 गेटवे के अंतर्निर्मित ESPCAM कैमरे का लाइव व्यूअर और कंट्रोलर: लाइव वीडियो, स्नैपशॉट, फ्लैश LED, रिज़ॉल्यूशन और इमेज सेटिंग्स।",
+    "hr": "Pregled uživo i upravljanje ugrađenom ESPCAM kamerom ESP32 pristupnika: snimke, LED bljeskalica, rezolucija, kvaliteta i efekti.",
+    "hu": "Élőkép-néző és vezérlő az ESP32 átjáró beépített ESPCAM kamerájához: pillanatkép, LED vaku, felbontás, minőség és hatások.",
+    "id": "Penampil langsung dan kontrol kamera ESPCAM bawaan gateway ESP32: pratinjau langsung, foto, lampu LED, resolusi, kualitas, dan efek.",
+    "it": "Visualizzatore dal vivo e controllo per la fotocamera ESPCAM integrata nel gateway ESP32: istantanee, flash LED, risoluzione, qualità ed effetti.",
+    "ja": "ESP32 gateway-c 内蔵 ESPCAM カメラのライブ表示・操作プラグインです。プレビュー、スナップショット、LED ライト、解像度・画質・反転・エフェクトを調整できます。",
+    "ko": "ESP32 gateway-c 내장 ESPCAM 카메라 실시간 뷰어 및 제어 플러그인입니다. 라이브 보기, 스냅샷, LED 조명, 해상도·품질·반전·효과를 제어합니다.",
+    "ms": "Pemapar langsung dan pengawal kamera ESPCAM terbina dalam gerbang ESP32: tangkapan gambar, lampu LED, resolusi, kualiti dan kesan.",
+    "nb": "Direktevisning og styring for ESP32-gatewayens innebygde ESPCAM-kamera: øyeblikksbilder, LED-lys, oppløsning, kvalitet og effekter.",
+    "nl": "Livebeeld en bediening voor de ingebouwde ESPCAM-camera van een ESP32-gateway: snapshots, LED-licht, resolutie, kwaliteit, spiegelen en effecten.",
+    "pl": "Podgląd na żywo i sterowanie wbudowaną kamerą ESPCAM bramki ESP32: zdjęcia, lampa LED, rozdzielczość, jakość, odbicie i efekty.",
+    "pt": "Visualizador ao vivo e controle da câmera ESPCAM integrada ao gateway ESP32: capturas, flash LED, resolução, qualidade e efeitos.",
+    "ro": "Vizualizare live și control pentru camera ESPCAM integrată în gateway-ul ESP32: capturi, bliț LED, rezoluție, calitate și efecte.",
+    "ru": "Просмотр в реальном времени и управление встроенной камерой ESPCAM шлюза ESP32: снимки, светодиодная подсветка, разрешение, качество и эффекты.",
+    "sk": "Živý náhľad a ovládanie vstavanej kamery ESPCAM brány ESP32: snímky, LED prisvietenie, rozlíšenie, kvalita JPEG, prevrátenie a efekty.",
+    "sv": "Direktvisning och styrning för ESP32-gatewayens inbyggda ESPCAM-kamera: ögonblicksbilder, LED-lampa, upplösning, kvalitet och effekter.",
+    "th": "ดูภาพสดและควบคุมกล้อง ESPCAM ในตัวของเกตเวย์ ESP32 ถ่ายภาพนิ่ง คุมไฟ LED ปรับความละเอียด คุณภาพ การกลับภาพ และเอฟเฟกต์",
+    "tr": "ESP32 ağ geçidinin dahili ESPCAM kamerası için canlı izleyici ve kumanda: anlık görüntü, LED flaş, çözünürlük, kalite ve efektler.",
+    "uk": "Перегляд наживо та керування вбудованою камерою ESPCAM шлюзу ESP32: знімки, LED-підсвітка, роздільна здатність, якість і ефекти.",
+    "vi": "Xem trực tiếp và điều khiển camera ESPCAM tích hợp trên cổng ESP32: chụp ảnh, đèn LED, độ phân giải, chất lượng, lật ảnh và hiệu ứng.",
+    "zh-Hant": "ESP32 gateway-c 內建 ESPCAM 攝影機控制小程式：即時畫面預覽、擷取儲存、補光燈亮度控制，以及解析度、JPEG 品質、鏡像翻轉、白平衡、曝光與色彩特效調整。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "openWith": {
+      "ports": [
+        8081
+      ],
+      "order": 50
+    }
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "espcam",
+    "summary": "ESP32 built-in ESPCAM camera",
+    "tools": [
+      {
+        "name": "get_status",
+        "description": "Read the camera's sensor model, resolution, quality, image settings and LED flash brightness.",
+        "readOnly": true
+      },
+      {
+        "name": "set_control",
+        "description": "Adjust a camera parameter such as framesize, quality, brightness, contrast, saturation, hmirror, vflip, special_effect, wb_mode, awb, aec, agc or colorbar.",
+        "params": [
+          {
+            "name": "var",
+            "type": "string",
+            "description": "Control name (framesize, quality, brightness, contrast, saturation, hmirror, vflip, special_effect, wb_mode, awb, aec, agc, lenc, colorbar, led_intensity).",
+            "maxLength": 32
+          },
+          {
+            "name": "val",
+            "type": "integer",
+            "description": "Integer value for the control."
+          }
+        ]
+      },
+      {
+        "name": "set_led",
+        "description": "Set the ESPCAM flash LED brightness from 0 (off) to 255 (full brightness).",
+        "params": [
+          {
+            "name": "intensity",
+            "type": "integer",
+            "description": "LED PWM duty from 0 to 255.",
+            "min": 0,
+            "max": 255
+          }
+        ]
+      }
+    ]
+  }
+}
