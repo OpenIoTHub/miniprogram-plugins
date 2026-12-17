@@ -1,0 +1,317 @@
+<view class="page" style="{{style}}">
+  <view class="header-bar">
+    <view class="header-meta">
+      <text class="header-title">{{headerTitle}}</text>
+      <text wx:if="{{headerSub}}" class="header-sub">{{headerSub}}</text>
+    </view>
+    <button class="btn-mini" size="mini" bindtap="onRefresh">{{t.refresh}}</button>
+  </view>
+
+  <view wx:if="{{error}}" class="card card-error">
+    <text class="warn-text">{{error}}</text>
+  </view>
+
+  <view wx:if="{{fwUpdateAvailable && !otaVisible}}" class="card card-banner">
+    <text class="section-title">{{t.fwBannerTitle}}</text>
+    <text class="muted">{{fwSummary}}</text>
+    <text class="warn-text">{{t.fwWarn}}</text>
+    <button class="btn-primary" disabled="{{otaBusy}}" bindtap="onFwUpdate">{{t.fwUpdateBtn}}</button>
+  </view>
+
+  <view class="tabs">
+    <view
+      wx:for="{{tabs}}"
+      wx:key="id"
+      class="tab {{item.selected ? 'selected' : ''}}"
+      data-tab="{{item.id}}"
+      bindtap="onTab"
+    >{{item.label}}</view>
+  </view>
+
+  <!-- TAB 1: GATEWAY / OVERVIEW -->
+  <view wx:if="{{tab === 'overview'}}">
+    <view wx:if="{{!loaded}}" class="card">
+      <text class="muted">{{t.loading}}</text>
+    </view>
+
+    <view wx:if="{{loaded && servers.length === 0}}" class="card">
+      <text class="section-title">{{t.serversTitle}}</text>
+      <text class="muted">{{t.noLogin}}</text>
+    </view>
+
+    <view wx:for="{{servers}}" wx:key="run_id" class="card">
+      <view class="row-between">
+        <text class="section-title">{{item.host}}:{{item.tcp_port}}</text>
+        <text class="chip {{item.online ? 'chip-ok' : 'chip-bad'}}">{{item.online ? t.online : t.offline}}</text>
+      </view>
+      <view wx:if="{{item.qrSrc}}" class="qr-wrap">
+        <image class="qr-img" src="{{item.qrSrc}}" mode="aspectFit" />
+      </view>
+      <text wx:if="{{item.qrSrc}}" class="qr-tip">{{t.qrTip}}</text>
+      <text class="mono muted">{{item.run_id}}</text>
+      <view class="btn-row">
+        <button class="btn-mini" size="mini" data-url="{{item.shareUrl}}" bindtap="onCopyLink">{{t.copyLink}}</button>
+        <button class="btn-mini-danger" size="mini" data-id="{{item.run_id}}" bindtap="onDeleteConfig">{{t.unbindBtn}}</button>
+      </view>
+    </view>
+
+    <view class="card">
+      <text class="section-title">{{t.cfgTitle}}</text>
+      <text class="muted">{{t.cfgHelp}}</text>
+
+      <view wx:if="{{loaded && configs.length === 0}}" style="margin-top: 8px;">
+        <text class="muted">{{t.cfgEmpty}}</text>
+      </view>
+
+      <view wx:for="{{configs}}" wx:key="run_id" class="list-item">
+        <view class="row-between">
+          <text class="ap-name">{{item.host}}:{{item.tcp_port}}</text>
+          <view class="row">
+            <text wx:if="{{item.active}}" class="chip chip-accent">{{t.current}}</text>
+            <text class="chip {{item.online ? 'chip-ok' : 'chip-bad'}}">{{item.online ? t.online : t.notLogged}}</text>
+          </view>
+        </view>
+        <text class="mono muted">{{item.run_id}}</text>
+        <view class="btn-row">
+          <button wx:if="{{!item.active}}" class="btn-mini" size="mini" data-id="{{item.run_id}}" bindtap="onUseConfig">{{t.useBtn}}</button>
+          <button class="btn-mini-danger" size="mini" data-id="{{item.run_id}}" bindtap="onDeleteConfig">{{t.deleteBtn}}</button>
+        </view>
+      </view>
+
+      <button class="btn-primary" disabled="{{cloudBusy}}" bindtap="onCloudLogin">
+        {{cloudBusy ? t.cfgClouding : t.cfgCloud}}
+      </button>
+      <text wx:if="{{cfgMsg}}" class="msg-text">{{cfgMsg}}</text>
+    </view>
+
+    <view class="card">
+      <text class="section-title">{{t.tokTitle}}</text>
+      <textarea
+        class="textarea"
+        value="{{tokenInput}}"
+        placeholder="{{t.tokPh}}"
+        maxlength="2048"
+        bindinput="onTokenInput"
+      />
+      <button class="btn-primary" disabled="{{tokenBusy}}" bindtap="onAddToken">{{t.tokSave}}</button>
+      <text wx:if="{{tokenMsg}}" class="msg-text">{{tokenMsg}}</text>
+    </view>
+  </view>
+
+  <!-- TAB 2: NETWORK -->
+  <view wx:if="{{tab === 'network'}}">
+    <view class="card">
+      <text class="section-title">{{t.netTitle}}</text>
+      <view wx:if="{{!loaded}}">
+        <text class="muted">{{t.loading}}</text>
+      </view>
+      <view wx:else>
+        <view class="kv-row">
+          <text class="kv-label">{{netLinkLabel}}</text>
+          <text class="kv-val">{{netPrimaryText}}</text>
+        </view>
+        <view wx:if="{{netChannelText}}" class="kv-row">
+          <text class="kv-label">{{t.channelLabel}}</text>
+          <text class="kv-val">{{netChannelText}}</text>
+        </view>
+        <view class="kv-row">
+          <text class="kv-label">{{t.ipAddr}}</text>
+          <text class="kv-val mono">{{status.ip || '-'}}</text>
+        </view>
+        <view class="kv-row">
+          <text class="kv-label">{{t.macAddr}}</text>
+          <text class="kv-val mono">{{status.mac || '-'}}</text>
+        </view>
+        <view wx:if="{{status.radio}}" class="kv-row">
+          <text class="kv-label">{{t.radioLabel}}</text>
+          <text class="kv-val">{{status.radio}}</text>
+        </view>
+        <view wx:if="{{provMethodsText}}" class="kv-row">
+          <text class="kv-label">{{t.provMethods}}</text>
+          <text class="kv-val">{{provMethodsText}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{isWifi}}" class="card">
+      <text class="section-title">{{t.wifiTitle}}</text>
+      <button class="btn-secondary" disabled="{{scanning}}" bindtap="onScanWifi">
+        {{scanning ? t.scanning : t.wifiScan}}
+      </button>
+
+      <view wx:if="{{wifiList.length > 0}}" style="margin-top: 6px;">
+        <view
+          wx:for="{{wifiList}}"
+          wx:key="ssid"
+          class="ap-item {{wifiSsid === item.ssid ? 'selected' : ''}}"
+          data-ssid="{{item.ssid}}"
+          bindtap="onPickWifi"
+        >
+          <text class="ap-name">{{item.ssid}}</text>
+          <text class="ap-meta">{{item.rssi}} dBm · {{item.band}}{{item.open ? ' · ' + t.openNet : ''}}</text>
+        </view>
+      </view>
+
+      <input
+        class="field"
+        value="{{wifiSsid}}"
+        placeholder="{{t.wifiSsidPh}}"
+        bindinput="onWifiSsidInput"
+      />
+      <input
+        class="field"
+        password="{{true}}"
+        value="{{wifiPass}}"
+        placeholder="{{t.wifiPassPh}}"
+        bindinput="onWifiPassInput"
+      />
+      <button class="btn-primary" bindtap="onSaveWifi">{{t.wifiSave}}</button>
+      <button class="btn-secondary" bindtap="onReprovision">{{t.wifiForget}}</button>
+      <text wx:if="{{netMsg}}" class="msg-text">{{netMsg}}</text>
+    </view>
+  </view>
+
+  <!-- TAB 3: SYSTEM & OTA -->
+  <view wx:if="{{tab === 'system'}}">
+    <view class="card">
+      <text class="section-title">{{t.sysTitle}}</text>
+      <view wx:if="{{!loaded}}">
+        <text class="muted">{{t.loading}}</text>
+      </view>
+      <view wx:else>
+        <view class="kv-row">
+          <text class="kv-label">{{t.firmwareVer}}</text>
+          <text class="kv-val">{{status.version || '-'}}</text>
+        </view>
+        <view class="kv-row">
+          <text class="kv-label">{{t.chipTarget}}</text>
+          <text class="kv-val">{{status.target || '-'}}</text>
+        </view>
+        <view class="kv-row">
+          <text class="kv-label">{{t.idfVer}}</text>
+          <text class="kv-val">{{status.idf || '-'}}</text>
+        </view>
+        <view wx:if="{{status.build}}" class="kv-row">
+          <text class="kv-label">{{t.buildDate}}</text>
+          <text class="kv-val">{{status.build}}</text>
+        </view>
+        <view wx:if="{{status.partition}}" class="kv-row">
+          <text class="kv-label">{{t.partitionLabel}}</text>
+          <text class="kv-val mono">{{status.partition}}</text>
+        </view>
+        <view class="kv-row">
+          <text class="kv-label">{{t.gatewayUuid}}</text>
+          <text class="kv-val mono">{{status.uuid || '-'}}</text>
+        </view>
+        <view class="kv-row">
+          <text class="kv-label">{{t.uptimeLabel}}</text>
+          <text class="kv-val">{{uptimeText}}</text>
+        </view>
+        <view class="kv-row">
+          <text class="kv-label">{{t.heapLabel}}</text>
+          <text class="kv-val">{{heapText}}</text>
+        </view>
+        <view wx:if="{{internalHeapText}}" class="kv-row">
+          <text class="kv-label">{{t.internalHeapLabel}}</text>
+          <text class="kv-val">{{internalHeapText}}</text>
+        </view>
+        <view wx:if="{{psramText}}" class="kv-row">
+          <text class="kv-label">{{t.psramLabel}}</text>
+          <text class="kv-val">{{psramText}}</text>
+        </view>
+        <view class="kv-row">
+          <text class="kv-label">{{t.featuresLabel}}</text>
+          <text class="kv-val">{{featuresText}}</text>
+        </view>
+        <view wx:if="{{threadsText}}" class="kv-row">
+          <text class="kv-label">{{t.threadsLabel}}</text>
+          <text class="kv-val">{{threadsText}}</text>
+        </view>
+        <view wx:if="{{memGateText}}" class="kv-row">
+          <text class="kv-label">{{t.memGateLabel}}</text>
+          <text class="kv-val">{{memGateText}}</text>
+        </view>
+        <view wx:if="{{status.uuid}}" class="btn-row">
+          <button class="btn-mini" size="mini" bindtap="onCopyUuid">{{t.copyId}}</button>
+        </view>
+      </view>
+    </view>
+
+    <view class="card">
+      <text class="section-title">{{t.fwTitle}}</text>
+      <text class="muted">{{fwSummary || t.fwChecking}}</text>
+      <text class="warn-text">{{t.fwWarn}}</text>
+      <button class="btn-secondary" disabled="{{fwChecking || otaBusy}}" bindtap="onCheckFirmware">{{t.fwCheckBtn}}</button>
+      <button wx:if="{{fwUpdateAvailable}}" class="btn-primary" disabled="{{otaBusy}}" bindtap="onFwUpdate">{{t.fwUpdateBtn}}</button>
+      <button class="btn-secondary" disabled="{{otaBusy}}" bindtap="onUploadFirmware">{{t.fwUploadBtn}}</button>
+      <text wx:if="{{otaError}}" class="warn-text">{{otaError}}</text>
+    </view>
+
+    <view class="card">
+      <text class="section-title">{{t.authTitle}}</text>
+      <text class="muted">{{t.authHelp}}</text>
+      <input
+        class="field"
+        password="{{true}}"
+        value="{{adminPass}}"
+        placeholder="{{t.authPh}}"
+        bindinput="onAdminPassInput"
+      />
+      <view class="btn-row">
+        <button class="btn-mini" size="mini" bindtap="onSaveAdminPass">{{t.authSave}}</button>
+        <button class="btn-mini-danger" size="mini" bindtap="onClearAdminPass">{{t.authClear}}</button>
+      </view>
+    </view>
+
+    <view class="card">
+      <text class="section-title">{{t.powerTitle}}</text>
+      <button class="btn-secondary" bindtap="onReboot">{{t.rebootBtn}}</button>
+      <text class="muted" style="margin-top: 10px;">{{t.rstHelp}}</text>
+      <button class="btn-danger" bindtap="onFactoryReset">{{t.rstBtn}}</button>
+      <text wx:if="{{sysMsg}}" class="msg-text">{{sysMsg}}</text>
+    </view>
+  </view>
+
+  <!-- TAB 4: ACCESS LOG -->
+  <view wx:if="{{tab === 'logs'}}">
+    <view class="card">
+      <view class="row-between">
+        <text class="section-title">{{t.logsTitle}}</text>
+        <button class="btn-mini" size="mini" bindtap="onRefreshLogs">{{t.refresh}}</button>
+      </view>
+      <view wx:if="{{logsLoading}}">
+        <text class="muted">{{t.loading}}</text>
+      </view>
+      <view wx:elif="{{logs.length === 0}}">
+        <text class="muted">{{t.logsEmpty}}</text>
+      </view>
+      <view wx:for="{{logs}}" wx:key="idx" class="log-item">
+        <view class="row-between">
+          <view class="row">
+            <text class="chip {{item.ok ? 'chip-ok' : 'chip-bad'}}">{{item.ok ? t.logsOk : t.logsFail}}</text>
+            <text class="chip">{{item.type}}</text>
+            <text wx:if="{{item.count > 1}}" class="chip">×{{item.count}}</text>
+          </view>
+          <text class="muted">{{item.timeText}}</text>
+        </view>
+        <text class="log-target mono">{{item.target}}</text>
+        <text wx:if="{{item.error}}" class="warn-text">{{item.error}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- OTA PROGRESS OVERLAY -->
+  <view wx:if="{{otaVisible}}" class="ota-mask">
+    <view class="ota-panel">
+      <text class="ota-title">{{t.fwTitle}}</text>
+      <view wx:if="{{otaShowBar}}" class="progress-bar">
+        <view class="progress-fill" style="width: {{otaPct}}%;"></view>
+      </view>
+      <text class="ota-status">{{otaStatusText}}</text>
+      <text wx:if="{{otaSubText}}" class="ota-sub">{{otaSubText}}</text>
+      <text wx:if="{{otaShowWarn}}" class="warn-text">{{t.fwWarn}}</text>
+      <button wx:if="{{otaShowBack}}" class="btn-primary" bindtap="onOtaDismiss">{{t.fwBack}}</button>
+      <button wx:if="{{otaShowSkip}}" class="btn-secondary" bindtap="onOtaDismiss">{{t.fwSkipWait}}</button>
+    </view>
+  </view>
+</view>

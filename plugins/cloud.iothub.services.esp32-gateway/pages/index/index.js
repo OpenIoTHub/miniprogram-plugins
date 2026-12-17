@@ -1,0 +1,1060 @@
+const oih = require('../../utils/oih.js');
+const gw = require('../../utils/gateway.js');
+const text = require('../../utils/text.js');
+
+const POLL_MS = 5000;
+const PASS_KEY = 'admin_password';
+
+function buildTexts() {
+  const out = {};
+  const keys = Object.keys(text.texts);
+  for (let i = 0; i < keys.length; i += 1) {
+    out[keys[i]] = oih.localize(text.texts[keys[i]]);
+  }
+  return out;
+}
+
+function isZhLocale() {
+  return String(oih.locale || '').toLowerCase().startsWith('zh');
+}
+
+function errorMessage(error, t) {
+  const msg = error && error.message ? String(error.message) : '';
+  if (!msg || msg === 'unreachable') return t.unreachable;
+  return gw.translateServerMessage(msg, oih.locale);
+}
+
+Page({
+  data: {
+    style: '',
+    t: {},
+    headerTitle: 'ESP32 Gateway',
+    headerSub: '',
+    error: '',
+    loaded: false,
+    tab: 'overview',
+    tabs: [],
+
+    // Status & servers
+    status: {},
+    servers: [],
+    configs: [],
+    tokenInput: '',
+    tokenBusy: false,
+    tokenMsg: '',
+    cloudBusy: false,
+    cfgMsg: '',
+
+    // Network
+    isWifi: false,
+    netLinkLabel: '',
+    netPrimaryText: '',
+    netChannelText: '',
+    provMethodsText: '',
+    scanning: false,
+    wifiList: [],
+    wifiSsid: '',
+    wifiPass: '',
+    netMsg: '',
+
+    // System
+    uptimeText: '',
+    heapText: '',
+    internalHeapText: '',
+    psramText: '',
+    featuresText: '',
+    threadsText: '',
+    memGateText: '',
+    adminPass: '',
+    sysMsg: '',
+
+    // Firmware / OTA
+    fwChecking: false,
+    fwUpdateAvailable: false,
+    fwSummary: '',
+    otaBusy: false,
+    otaVisible: false,
+    otaShowBar: false,
+    otaPct: 0,
+    otaStatusText: '',
+    otaSubText: '',
+    otaShowWarn: false,
+    otaShowBack: false,
+    otaShowSkip: false,
+    otaError: '',
+
+    // Access Log
+    logs: [],
+    logsLoading: false,
+  },
+
+  onLoad(query) {
+    this._ready = false;
+    this._visible = true;
+    this._stopped = false;
+    this._pollTimer = null;
+    this._otaTimer = null;
+    this._otaGen = 0;
+    this._qrCache = {};
+    this._fwInfo = null;
+    this._otaHold = null; // null | 'uploading' | 'reconnecting' | 'waitonline' | 'back'
+    this._otaPhase = null;
+    this._otaOnlineReady = false;
+    this._otaMisses = 0;
+
+    oih
+      .ready(query)
+      .then(() => {
+        if (this._stopped) return;
+        this._ready = true;
+        const t = buildTexts();
+        this._t = t;
+        const endpointName = (oih.endpoint && oih.endpoint.name) || t.title;
+        oih.ui.setTitle(endpointName).catch(() => {});
+        this.setData({
+          style: oih.themeStyle(),
+          t,
+          headerTitle: endpointName,
+          tabs: this._buildTabs('overview', t),
+        });
+        return oih.storage.device.get(PASS_KEY).catch(() => null);
+      })
+      .then((savedPass) => {
+        if (this._stopped || !this._ready) return;
+        if (typeof savedPass === 'string' && savedPass) {
+          this.setData({ adminPass: savedPass });
+        }
+        this.refreshStatus();
+        this.checkFirmware();
+        this.resumeOta();
+        this._armPoll();
+      })
+      .catch((error) => {
+        const t = buildTexts();
+        this._t = t;
+        this.setData({ t, error: errorMessage(error, t), loaded: true });
+      });
+  },
+
+  onShow() {
+    this._visible = true;
+    if (this._ready && !this._stopped) {
+      this._armPoll();
+      this.resumeOta();
+    }
+  },
+
+  onHide() {
+    this._visible = false;
+    this._disarmPoll();
+  },
+
+  onUnload() {
+    this._stopped = true;
+    this._visible = false;
+    this._disarmPoll();
+    this._clearOtaTimer();
+    this._otaGen += 1;
+  },
+
+  onPullDownRefresh() {
+    const work = this._ready
+      ? Promise.all([
+          this.refreshStatus(),
+          this.data.tab === 'logs' ? this.refreshLogs() : Promise.resolve(),
+        ])
+      : Promise.resolve();
+    work.then(
+      () => wx.stopPullDownRefresh(),
+      () => wx.stopPullDownRefresh(),
+    );
+  },
+
+  _buildTabs(active, t) {
+    const labels = t || this._t || buildTexts();
+    return [
+      { id: 'overview', label: labels.tabOverview, selected: active === 'overview' },
+      { id: 'network', label: labels.tabNetwork, selected: active === 'network' },
+      { id: 'system', label: labels.tabSystem, selected: active === 'system' },
+      { id: 'logs', label: labels.tabLogs, selected: active === 'logs' },
+    ];
+  },
+
+  _armPoll() {
+    this._disarmPoll();
+    if (!this._visible || this._stopped || !this._ready) return;
+    this._pollTimer = setTimeout(() => {
+      this._pollTimer = null;
+      if (!this._visible || this._stopped) return;
+      if (!this.data.otaBusy) {
+        this.refreshStatus().finally(() => this._armPoll());
+      } else {
+        this._armPoll();
+      }
+    }, POLL_MS);
+  },
+
+  _disarmPoll() {
+    if (this._pollTimer) {
+      clearTimeout(this._pollTimer);
+      this._pollTimer = null;
+    }
+  },
+
+  _clearOtaTimer() {
+    if (this._otaTimer) {
+      clearTimeout(this._otaTimer);
+      this._otaTimer = null;
+    }
+  },
+
+  _authHeaders(extra) {
+    const h = Object.assign({}, extra || {});
+    const auth = gw.basicAuthHeader(this.data.adminPass);
+    if (auth) h.Authorization = auth;
+    return h;
+  },
+
+  _postText(path, body, timeout) {
+    return oih.device
+      .request(path, {
+        method: 'POST',
+        data: body,
+        dataType: 'text',
+        timeout: timeout || 15000,
+        header: this._authHeaders({ 'content-type': 'text/plain; charset=utf-8' }),
+      })
+      .then((res) => {
+        const status = res.statusCode || 0;
+        const textBody = typeof res.data === 'string' ? res.data : JSON.stringify(res.data || '');
+        if (status === 401) {
+          oih.ui.toast(this._t.authRequired, { error: true });
+          return { ok: false, status, text: this._t.authRequired };
+        }
+        return {
+          ok: status >= 200 && status < 300,
+          status,
+          text: gw.translateServerMessage(textBody, oih.locale),
+        };
+      });
+  },
+
+  // ---------------- Tabs & Refresh ----------------
+
+  onTab(event) {
+    const tab = event.currentTarget.dataset.tab;
+    if (!tab || tab === this.data.tab) return;
+    this.setData({ tab, tabs: this._buildTabs(tab) });
+    if (tab === 'logs') this.refreshLogs();
+    if (tab === 'system' && !this._fwInfo && !this.data.fwChecking) this.checkFirmware();
+  },
+
+  onRefresh() {
+    if (!this._ready) return;
+    this.refreshStatus();
+    if (this.data.tab === 'logs') this.refreshLogs();
+    if (this.data.tab === 'system') this.checkFirmware();
+  },
+
+  refreshStatus() {
+    return oih.device
+      .json('/status', { timeout: 8000 })
+      .then((s) => {
+        if (this._stopped || !s || typeof s !== 'object') return;
+        this._applyStatus(s);
+        this._loadMissingQrs(Array.isArray(s.servers) ? s.servers : []);
+      })
+      .catch((error) => {
+        if (this._stopped) return;
+        this.setData({ error: errorMessage(error, this._t), loaded: true });
+      });
+  },
+
+  _applyStatus(s) {
+    const t = this._t;
+    const zh = isZhLocale();
+    const servers = (Array.isArray(s.servers) ? s.servers : []).map((v) => ({
+      run_id: v.run_id || '',
+      host: v.host || '',
+      tcp_port: v.tcp_port || 0,
+      online: Boolean(v.online),
+      persistent: Boolean(v.persistent),
+      shareUrl: gw.gatewayShareUrl(v.run_id, v.host),
+      qrSrc: this._qrCache[v.run_id] || '',
+    }));
+    const configs = (Array.isArray(s.configs) ? s.configs : []).map((c) => ({
+      run_id: c.run_id || '',
+      host: c.host || '',
+      tcp_port: c.tcp_port || 0,
+      active: Boolean(c.active),
+      online: Boolean(c.online),
+    }));
+
+    const isWifi = s.link === 'wifi';
+    const band = gw.bandOfChannel(s.channel);
+    let netLinkLabel = t.linkNone;
+    let netPrimaryText = t.linkNone;
+    let netChannelText = '';
+    if (isWifi) {
+      netLinkLabel = t.linkWifi;
+      netPrimaryText = s.ssid ? `${s.ssid} · ${s.rssi} dBm` : t.wifiDown;
+      if (s.channel) {
+        netChannelText = band ? `CH ${s.channel} (${band})` : `CH ${s.channel}`;
+      }
+    } else if (s.link === 'eth') {
+      netLinkLabel = t.linkEth;
+      netPrimaryText = t.linkEth;
+    }
+
+    const caps = [];
+    if (s.tls) caps.push('TLS');
+    if (s.p2p) caps.push('P2P');
+
+    const headerSubParts = [];
+    if (s.target) headerSubParts.push(String(s.target).toUpperCase());
+    if (s.version) headerSubParts.push('v' + s.version);
+    if (s.ip) headerSubParts.push(s.ip);
+
+    let threadsText = '';
+    if (s.threads && typeof s.threads === 'object') {
+      threadsText = `${s.threads.alive || 0} / ${s.threads.peak || 0}`;
+      if (s.threads.create_failed) {
+        threadsText += ` (failed: ${s.threads.create_failed})`;
+      }
+    }
+
+    let memGateText = '';
+    if (s.mem_gate && typeof s.mem_gate === 'object') {
+      const g = s.mem_gate;
+      memGateText = `wait ${g.waiting || 0} · delay ${g.delayed || 0} · refuse ${g.refused || 0}`;
+    }
+
+    this.setData({
+      error: '',
+      loaded: true,
+      status: s,
+      headerSub: headerSubParts.join(' · '),
+      servers,
+      configs,
+      isWifi,
+      netLinkLabel,
+      netPrimaryText,
+      netChannelText,
+      provMethodsText: Array.isArray(s.methods) && s.methods.length ? s.methods.join(', ') : '',
+      uptimeText: gw.formatUptime(s.uptime, zh),
+      heapText: `${gw.formatBytes(s.heap_free)} / ${gw.formatBytes(s.heap_min)}`,
+      internalHeapText: s.heap_internal_free ? gw.formatBytes(s.heap_internal_free) : '',
+      psramText: s.psram ? `${gw.formatBytes(s.psram_free)} / ${gw.formatBytes(s.psram)}` : '',
+      featuresText: caps.length ? caps.join(', ') : '-',
+      threadsText,
+      memGateText,
+    });
+  },
+
+  _loadMissingQrs(servers) {
+    for (let i = 0; i < servers.length; i += 1) {
+      const runId = servers[i] && servers[i].run_id;
+      if (!runId || this._qrCache[runId]) continue;
+      this._qrCache[runId] = 'loading';
+      oih.device
+        .request('/DisplayQrHandler?id=' + encodeURIComponent(runId), {
+          method: 'GET',
+          dataType: 'text',
+          timeout: 8000,
+        })
+        .then((res) => {
+          if (this._stopped) return;
+          const png = gw.svgQrToPngDataUrl(typeof res.data === 'string' ? res.data : '');
+          if (png) {
+            this._qrCache[runId] = png;
+            const next = this.data.servers.map((item) =>
+              item.run_id === runId ? Object.assign({}, item, { qrSrc: png }) : item,
+            );
+            this.setData({ servers: next });
+          } else {
+            delete this._qrCache[runId];
+          }
+        })
+        .catch(() => {
+          delete this._qrCache[runId];
+        });
+    }
+  },
+
+  // ---------------- Gateway Config & Token Actions ----------------
+
+  onCopyLink(event) {
+    const url = event.currentTarget.dataset.url;
+    if (!url) return;
+    oih.ui.copy(url).then(() => oih.ui.toast(this._t.copied)).catch(() => {});
+  },
+
+  onCopyUuid() {
+    const uuid = this.data.status && this.data.status.uuid;
+    if (!uuid) return;
+    oih.ui.copy(uuid).then(() => oih.ui.toast(this._t.copied)).catch(() => {});
+  },
+
+  onTokenInput(event) {
+    this.setData({ tokenInput: event.detail.value });
+  },
+
+  onAddToken() {
+    const token = String(this.data.tokenInput || '').trim();
+    if (!token) {
+      oih.ui.toast(this._t.tokEmpty, { error: true });
+      return;
+    }
+    this.setData({ tokenBusy: true, tokenMsg: '' });
+    this._postText('/token', token)
+      .then((res) => {
+        if (this._stopped) return;
+        this.setData({
+          tokenBusy: false,
+          tokenMsg: res.text,
+          tokenInput: res.ok ? '' : this.data.tokenInput,
+        });
+        if (res.ok) this.refreshStatus();
+      })
+      .catch((error) => {
+        if (this._stopped) return;
+        this.setData({ tokenBusy: false, tokenMsg: errorMessage(error, this._t) });
+      });
+  },
+
+  onCloudLogin() {
+    if (this.data.cloudBusy) return;
+    this.setData({ cloudBusy: true, cfgMsg: this._t.cfgClouding });
+    this._postText('/cloud_login', '1', 30000)
+      .then((res) => {
+        if (this._stopped) return;
+        this.setData({ cloudBusy: false, cfgMsg: res.text });
+        if (res.ok) this.refreshStatus();
+      })
+      .catch((error) => {
+        if (this._stopped) return;
+        this.setData({ cloudBusy: false, cfgMsg: errorMessage(error, this._t) });
+      });
+  },
+
+  onUseConfig(event) {
+    const id = event.currentTarget.dataset.id;
+    if (!id) return;
+    wx.showModal({
+      title: this._t.confirmUseTitle,
+      content: this._t.confirmUse,
+      success: (choice) => {
+        if (!choice.confirm) return;
+        this._postText('/config_use', id)
+          .then((res) => {
+            if (this._stopped) return;
+            this.setData({ cfgMsg: res.text });
+            if (res.ok) this.refreshStatus();
+          })
+          .catch((error) => {
+            if (this._stopped) return;
+            this.setData({ cfgMsg: errorMessage(error, this._t) });
+          });
+      },
+    });
+  },
+
+  onDeleteConfig(event) {
+    const id = event.currentTarget.dataset.id;
+    if (!id) return;
+    wx.showModal({
+      title: this._t.confirmDelTitle,
+      content: this._t.confirmDel,
+      success: (choice) => {
+        if (!choice.confirm) return;
+        this._postText('/token_delete', id)
+          .then((res) => {
+            if (this._stopped) return;
+            oih.ui.toast(res.text || this._t.deleteBtn, { error: !res.ok });
+            this.refreshStatus();
+          })
+          .catch((error) => {
+            if (this._stopped) return;
+            oih.ui.toast(errorMessage(error, this._t), { error: true });
+          });
+      },
+    });
+  },
+
+  // ---------------- Network / Wi-Fi ----------------
+
+  onScanWifi() {
+    if (this.data.scanning) return;
+    this.setData({ scanning: true, netMsg: this._t.scanning });
+    oih.device
+      .json('/scan', { timeout: 20000 })
+      .then((list) => {
+        if (this._stopped) return;
+        const arr = Array.isArray(list) ? list : [];
+        const mapped = arr.map((a) => ({
+          ssid: a.ssid || '',
+          rssi: a.rssi != null ? a.rssi : 0,
+          band: a.band || gw.bandOfChannel(a.ch),
+          open: !a.auth,
+        }));
+        this.setData({
+          scanning: false,
+          wifiList: mapped,
+          netMsg: mapped.length ? '' : this._t.scanNone,
+        });
+      })
+      .catch(() => {
+        if (this._stopped) return;
+        this.setData({ scanning: false, netMsg: this._t.scanFail });
+      });
+  },
+
+  onPickWifi(event) {
+    const ssid = event.currentTarget.dataset.ssid;
+    if (ssid) this.setData({ wifiSsid: ssid });
+  },
+
+  onWifiSsidInput(event) {
+    this.setData({ wifiSsid: event.detail.value });
+  },
+
+  onWifiPassInput(event) {
+    this.setData({ wifiPass: event.detail.value });
+  },
+
+  onSaveWifi() {
+    const ssid = String(this.data.wifiSsid || '').trim();
+    if (!ssid) {
+      oih.ui.toast(this._t.needSsid, { error: true });
+      return;
+    }
+    const payload = JSON.stringify({ ssid, pass: this.data.wifiPass || '' });
+    oih.device
+      .request('/wifi', {
+        method: 'POST',
+        data: payload,
+        dataType: 'text',
+        timeout: 15000,
+        header: this._authHeaders({ 'content-type': 'application/json' }),
+      })
+      .then((res) => {
+        if (this._stopped) return;
+        const status = res.statusCode || 0;
+        if (status === 401) {
+          oih.ui.toast(this._t.authRequired, { error: true });
+          this.setData({ netMsg: this._t.authRequired });
+          return;
+        }
+        const msg = gw.translateServerMessage(typeof res.data === 'string' ? res.data : '', oih.locale);
+        this.setData({ netMsg: msg });
+        oih.ui.toast(msg || this._t.wifiSave, { error: status < 200 || status >= 300 });
+      })
+      .catch((error) => {
+        if (this._stopped) return;
+        this.setData({ netMsg: errorMessage(error, this._t) });
+      });
+  },
+
+  onReprovision() {
+    wx.showModal({
+      title: this._t.confirmForgetTitle,
+      content: this._t.confirmForget,
+      success: (choice) => {
+        if (!choice.confirm) return;
+        this._postText('/reprovision', '1')
+          .then((res) => {
+            if (this._stopped) return;
+            this.setData({ netMsg: res.text });
+            oih.ui.toast(res.text || this._t.wifiForget, { error: !res.ok });
+          })
+          .catch((error) => {
+            if (this._stopped) return;
+            this.setData({ netMsg: errorMessage(error, this._t) });
+          });
+      },
+    });
+  },
+
+  // ---------------- System: Auth, Reboot, Factory Reset ----------------
+
+  onAdminPassInput(event) {
+    this.setData({ adminPass: event.detail.value });
+  },
+
+  onSaveAdminPass() {
+    oih.storage.device
+      .set(PASS_KEY, this.data.adminPass || '')
+      .then(() => oih.ui.toast(this._t.authSaved))
+      .catch(() => {});
+  },
+
+  onClearAdminPass() {
+    this.setData({ adminPass: '' });
+    oih.storage.device
+      .remove(PASS_KEY)
+      .then(() => oih.ui.toast(this._t.authCleared))
+      .catch(() => {});
+  },
+
+  onReboot() {
+    wx.showModal({
+      title: this._t.confirmRebootTitle,
+      content: this._t.confirmReboot,
+      success: (choice) => {
+        if (!choice.confirm) return;
+        this._postText('/reboot', '1')
+          .then((res) => {
+            if (this._stopped) return;
+            this.setData({ sysMsg: res.text });
+            oih.ui.toast(res.text || this._t.rebootBtn, { error: !res.ok });
+          })
+          .catch((error) => {
+            if (this._stopped) return;
+            this.setData({ sysMsg: errorMessage(error, this._t) });
+          });
+      },
+    });
+  },
+
+  onFactoryReset() {
+    wx.showModal({
+      title: this._t.confirmRstTitle,
+      content: this._t.confirmRst,
+      success: (choice) => {
+        if (!choice.confirm) return;
+        this._postText('/factory_reset', 'yes')
+          .then((res) => {
+            if (this._stopped) return;
+            this.setData({ sysMsg: res.text });
+            oih.ui.toast(res.text || this._t.rstBtn, { error: !res.ok });
+          })
+          .catch((error) => {
+            if (this._stopped) return;
+            this.setData({ sysMsg: errorMessage(error, this._t) });
+          });
+      },
+    });
+  },
+
+  // ---------------- Firmware & OTA ----------------
+
+  onCheckFirmware() {
+    this.checkFirmware();
+  },
+
+  checkFirmware() {
+    if (this.data.otaBusy || this.data.fwChecking) return;
+    this.setData({ fwChecking: true });
+    oih.device
+      .json('/api/firmware', { timeout: 20000 })
+      .then((info) => {
+        if (this._stopped) return;
+        this._fwInfo = info || {};
+        this._paintFirmwareInfo();
+      })
+      .catch(() => {
+        if (this._stopped) return;
+        this._fwInfo = { failed: true, update: false };
+        this._paintFirmwareInfo();
+      });
+  },
+
+  _paintFirmwareInfo() {
+    const t = this._t;
+    const f = this._fwInfo;
+    if (!f) {
+      this.setData({ fwChecking: false, fwUpdateAvailable: false, fwSummary: '' });
+      return;
+    }
+    let summary = '';
+    if (f.update) {
+      summary = `${f.current || this.data.status.version || '?'} → ${f.latest || '?'}`;
+    } else if (f.failed) {
+      summary = t.fwCheckFail;
+    } else if (f.error) {
+      summary = gw.translateServerMessage(f.error, oih.locale);
+    } else {
+      const ver = f.latest || f.current || this.data.status.version || '';
+      summary = ver ? `${t.fwLatest} (${ver})` : t.fwLatest;
+    }
+    this.setData({
+      fwChecking: false,
+      fwUpdateAvailable: Boolean(f.update),
+      fwSummary: summary,
+    });
+  },
+
+  _phaseText(phaseObj) {
+    const t = this._t;
+    if (!phaseObj || phaseObj.phase === 'check') return t.fwChecking;
+    if (phaseObj.phase === 'download') {
+      const pct = phaseObj.pct != null ? phaseObj.pct : 0;
+      return `${t.fwDownloading} ${pct}%`;
+    }
+    if (phaseObj.phase === 'downloaded') return t.fwDownloaded;
+    if (phaseObj.phase === 'write') return t.fwWriting;
+    if (phaseObj.phase === 'done') return t.fwDone;
+    if (phaseObj.phase === 'error') return gw.translateServerMessage(phaseObj.msg || '', oih.locale);
+    return t.fwDownloading;
+  },
+
+  _paintOtaOverlay() {
+    const t = this._t;
+    const busy = this.data.otaBusy;
+    if (!busy) {
+      this.setData({
+        otaVisible: false,
+        otaShowBar: false,
+        otaShowWarn: false,
+        otaShowBack: false,
+        otaShowSkip: false,
+        otaSubText: '',
+      });
+      return;
+    }
+    const hold = this._otaHold;
+    const phase = this._otaPhase;
+    const waiting = hold === 'waitonline';
+    const arrived = hold === 'back' && this._otaOnlineReady;
+
+    let statusText = '';
+    if (waiting || arrived) statusText = t.fwSuccess;
+    else if (hold === 'back') statusText = t.fwSuccess;
+    else if (hold === 'reconnecting') statusText = phase && phase.phase === 'done' ? t.fwDone : t.fwReconnecting;
+    else if (hold === 'uploading') statusText = t.fwUploading;
+    else statusText = this._phaseText(phase);
+
+    let subText = '';
+    if (waiting) subText = t.fwWaitOnline;
+    else if (arrived) subText = t.fwNowOnline;
+
+    let pct = null;
+    if (waiting || arrived) {
+      pct = null;
+    } else if (hold === 'uploading' || hold === 'reconnecting' || hold === 'back') {
+      pct = 100;
+    } else if (phase && phase.phase === 'download') {
+      pct = Math.max(0, Math.min(100, Number(phase.pct) || 0));
+    } else if (phase && (phase.phase === 'downloaded' || phase.phase === 'write' || phase.phase === 'done')) {
+      pct = 100;
+    }
+
+    this.setData({
+      otaVisible: true,
+      otaShowBar: pct !== null,
+      otaPct: pct === null ? 0 : pct,
+      otaStatusText: statusText,
+      otaSubText: subText,
+      otaShowWarn: hold !== 'back' && !waiting,
+      otaShowBack: hold === 'back',
+      otaShowSkip: waiting,
+    });
+  },
+
+  resumeOta() {
+    if (this.data.otaBusy || this._stopped) return;
+    oih.device
+      .json('/ota/progress', { timeout: 6000 })
+      .then((o) => {
+        if (this._stopped || this.data.otaBusy) return;
+        if (!o || !o.busy || !gw.isRunningOtaPhase(o.phase)) return;
+        this._otaHold = null;
+        this._otaOnlineReady = false;
+        this._otaPhase = { phase: o.phase, pct: o.pct, msg: o.msg };
+        this.setData({ otaBusy: true, otaError: '' });
+        this._paintOtaOverlay();
+        this._watchOtaProgress();
+      })
+      .catch(() => {});
+  },
+
+  onFwUpdate() {
+    if (this.data.otaBusy) return;
+    wx.showModal({
+      title: this._t.fwConfirmTitle,
+      content: this._t.fwConfirm,
+      success: (choice) => {
+        if (!choice.confirm) return;
+        this._startOnlineOta();
+      },
+    });
+  },
+
+  _startOnlineOta() {
+    this._otaHold = null;
+    this._otaOnlineReady = false;
+    this._otaPhase = { phase: 'check' };
+    this.setData({ otaBusy: true, otaError: '' });
+    this._paintOtaOverlay();
+
+    // Poll /ota/progress concurrently so the UI updates live while POST /ota/fetch streams.
+    this._watchOtaProgress();
+
+    oih.device
+      .request('/ota/fetch', {
+        method: 'POST',
+        data: '1',
+        dataType: 'text',
+        timeout: 600000,
+        header: this._authHeaders({ 'content-type': 'text/plain; charset=utf-8' }),
+      })
+      .then((res) => {
+        if (this._stopped) return;
+        const status = res.statusCode || 0;
+        const raw = typeof res.data === 'string' ? res.data : '';
+        if (status === 401) {
+          this._failOta(this._t.authRequired);
+          return;
+        }
+        if (status < 200 || status >= 300) {
+          this._failOta(gw.translateServerMessage(raw, oih.locale) || this._t.fwCheckFail);
+          return;
+        }
+        const events = gw.parseNdjsonLines(raw);
+        const last = events.length ? events[events.length - 1] : null;
+        if (last && last.phase === 'error') {
+          this._failOta(gw.translateServerMessage(last.msg || '', oih.locale));
+          return;
+        }
+        this._otaPhase = { phase: 'done' };
+        this._beginOtaReconnect();
+      })
+      .catch(() => {
+        if (this._stopped || !this.data.otaBusy) return;
+        // Connection drop during/after flashing normally means the ESP32 is rebooting.
+        if (this._otaPhase && (this._otaPhase.phase === 'write' || this._otaPhase.phase === 'done')) {
+          this._beginOtaReconnect();
+        }
+      });
+  },
+
+  onUploadFirmware() {
+    if (this.data.otaBusy) return;
+    const choose = wx.chooseMessageFile;
+    const fsMgr = typeof wx.getFileSystemManager === 'function' ? wx.getFileSystemManager() : null;
+    if (typeof choose !== 'function' || !fsMgr || typeof fsMgr.readFile !== 'function') {
+      oih.ui.toast(this._t.fwUploadUnsupported, { error: true });
+      return;
+    }
+    choose({
+      count: 1,
+      type: 'file',
+      extension: ['bin'],
+      success: (picked) => {
+        const file = picked && picked.tempFiles && picked.tempFiles[0];
+        if (!file || !file.path) return;
+        fsMgr.readFile({
+          filePath: file.path,
+          success: (readRes) => {
+            this._uploadFirmwareBytes(readRes.data);
+          },
+          fail: (err) => {
+            oih.ui.toast((err && err.errMsg) || this._t.fwCheckFail, { error: true });
+          },
+        });
+      },
+    });
+  },
+
+  _uploadFirmwareBytes(buffer) {
+    this._otaHold = 'uploading';
+    this._otaOnlineReady = false;
+    this._otaPhase = null;
+    this.setData({ otaBusy: true, otaError: '' });
+    this._paintOtaOverlay();
+
+    oih.device
+      .request('/ota', {
+        method: 'POST',
+        data: buffer,
+        dataType: 'text',
+        timeout: 300000,
+        header: this._authHeaders({ 'content-type': 'application/octet-stream' }),
+      })
+      .then((res) => {
+        if (this._stopped) return;
+        const status = res.statusCode || 0;
+        const raw = typeof res.data === 'string' ? res.data : '';
+        if (status === 401) {
+          this._failOta(this._t.authRequired);
+          return;
+        }
+        if (status >= 200 && status < 300) {
+          this._otaPhase = { phase: 'done' };
+          this._beginOtaReconnect();
+        } else {
+          this._failOta(gw.translateServerMessage(raw, oih.locale) || this._t.fwCheckFail);
+        }
+      })
+      .catch(() => {
+        if (this._stopped || !this.data.otaBusy) return;
+        this._beginOtaReconnect();
+      });
+  },
+
+  _failOta(message) {
+    this._clearOtaTimer();
+    this._otaGen += 1;
+    this._otaHold = null;
+    this._otaPhase = null;
+    this.setData({ otaBusy: false, otaError: message || '' });
+    this._paintOtaOverlay();
+    if (message) oih.ui.toast(message, { error: true });
+  },
+
+  _watchOtaProgress() {
+    this._clearOtaTimer();
+    const gen = ++this._otaGen;
+    this._otaMisses = 0;
+
+    const tick = () => {
+      if (this._stopped || gen !== this._otaGen || !this.data.otaBusy || this._otaHold) return;
+      oih.device
+        .json('/ota/progress', { timeout: 6000 })
+        .then((o) => {
+          if (this._stopped || gen !== this._otaGen || !this.data.otaBusy || this._otaHold) return;
+          this._otaMisses = 0;
+          if (!o || !o.busy) {
+            if (o && o.phase === 'done') {
+              this._beginOtaReconnect();
+              return;
+            }
+            if (o && o.phase === 'error') {
+              this._failOta(gw.translateServerMessage(o.msg || '', oih.locale));
+              return;
+            }
+            // Progress may still be starting on the first poll right after POST /ota/fetch
+            this._otaTimer = setTimeout(tick, 1200);
+            return;
+          }
+          if (o.phase === 'done') {
+            this._otaPhase = { phase: 'done' };
+            this._beginOtaReconnect();
+            return;
+          }
+          if (o.phase === 'error') {
+            this._failOta(gw.translateServerMessage(o.msg || '', oih.locale));
+            return;
+          }
+          this._otaPhase = { phase: o.phase, pct: o.pct, msg: o.msg };
+          this._paintOtaOverlay();
+          this._otaTimer = setTimeout(tick, 1200);
+        })
+        .catch(() => {
+          if (this._stopped || gen !== this._otaGen || !this.data.otaBusy || this._otaHold) return;
+          this._otaMisses += 1;
+          if (this._otaMisses >= 3) {
+            this._beginOtaReconnect();
+            return;
+          }
+          this._otaTimer = setTimeout(tick, 1500);
+        });
+    };
+    this._otaTimer = setTimeout(tick, 1000);
+  },
+
+  _beginOtaReconnect() {
+    if (!this.data.otaBusy || this._otaHold === 'reconnecting' || this._otaHold === 'waitonline' || this._otaHold === 'back') {
+      return;
+    }
+    this._clearOtaTimer();
+    this._otaOnlineReady = false;
+    this._otaHold = 'reconnecting';
+    this._paintOtaOverlay();
+
+    const gen = ++this._otaGen;
+    const waitBack = () => {
+      if (this._stopped || gen !== this._otaGen || !this.data.otaBusy || this._otaHold !== 'reconnecting') return;
+      oih.device
+        .json('/status', { timeout: 5000 })
+        .then((s) => {
+          if (this._stopped || gen !== this._otaGen || !this.data.otaBusy) return;
+          if (gw.expectsLogin(s) && !gw.isAnyOnline(s)) {
+            this._otaOnlineReady = false;
+            this._otaHold = 'waitonline';
+            this._paintOtaOverlay();
+            this._waitOtaOnline();
+          } else {
+            this._otaOnlineReady = gw.isAnyOnline(s);
+            this._otaHold = 'back';
+            this._paintOtaOverlay();
+            this._applyStatus(s);
+          }
+        })
+        .catch(() => {
+          if (this._stopped || gen !== this._otaGen || !this.data.otaBusy || this._otaHold !== 'reconnecting') return;
+          this._otaTimer = setTimeout(waitBack, 2000);
+        });
+    };
+    this._otaTimer = setTimeout(waitBack, 2000);
+  },
+
+  _waitOtaOnline() {
+    this._clearOtaTimer();
+    const gen = ++this._otaGen;
+    const poll = () => {
+      if (this._stopped || gen !== this._otaGen || !this.data.otaBusy || this._otaHold !== 'waitonline') return;
+      oih.device
+        .json('/status', { timeout: 5000 })
+        .then((s) => {
+          if (this._stopped || gen !== this._otaGen || !this.data.otaBusy || this._otaHold !== 'waitonline') return;
+          if (gw.isAnyOnline(s) || !gw.expectsLogin(s)) {
+            this._otaOnlineReady = gw.isAnyOnline(s);
+            this._otaHold = 'back';
+            this._paintOtaOverlay();
+            this._applyStatus(s);
+            return;
+          }
+          this._otaTimer = setTimeout(poll, 2000);
+        })
+        .catch(() => {
+          if (this._stopped || gen !== this._otaGen || !this.data.otaBusy || this._otaHold !== 'waitonline') return;
+          this._otaTimer = setTimeout(poll, 2000);
+        });
+    };
+    this._otaTimer = setTimeout(poll, 1500);
+  },
+
+  onOtaDismiss() {
+    if (this._otaHold !== 'back' && this._otaHold !== 'waitonline') return;
+    this._clearOtaTimer();
+    this._otaGen += 1;
+    this._otaHold = null;
+    this._otaPhase = null;
+    this._otaOnlineReady = false;
+    this.setData({ otaBusy: false });
+    this._paintOtaOverlay();
+    this.refreshStatus();
+    this.checkFirmware();
+  },
+
+  // ---------------- Access Logs ----------------
+
+  onRefreshLogs() {
+    this.refreshLogs();
+  },
+
+  refreshLogs() {
+    this.setData({ logsLoading: true });
+    return oih.device
+      .json('/api/access-log?limit=50', { timeout: 8000 })
+      .then((res) => {
+        if (this._stopped) return;
+        const raw = res && Array.isArray(res.entries) ? res.entries : [];
+        const logs = raw.map((e, idx) => ({
+          idx,
+          type: e.type || '',
+          target: e.target || '',
+          ok: Boolean(e.ok),
+          error: e.error || '',
+          count: e.count || 1,
+          timeText: gw.formatTimestamp(e.time),
+        }));
+        this.setData({ logs, logsLoading: false });
+      })
+      .catch(() => {
+        if (this._stopped) return;
+        this.setData({ logsLoading: false });
+      });
+  },
+});

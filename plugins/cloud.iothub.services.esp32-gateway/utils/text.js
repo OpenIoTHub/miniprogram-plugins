@@ -1,0 +1,211 @@
+'use strict';
+
+const texts = {
+  title: { en: 'ESP32 Gateway', zh: 'ESP32 网关', 'zh-Hant': 'ESP32 閘道' },
+  loading: { en: 'Loading…', zh: '加载中…', 'zh-Hant': '載入中…' },
+  unreachable: {
+    en: 'Cannot reach the ESP32 gateway.',
+    zh: '无法连接 ESP32 网关。',
+    'zh-Hant': '無法連線到 ESP32 閘道。',
+  },
+  refresh: { en: 'Refresh', zh: '刷新', 'zh-Hant': '重新整理' },
+  copy: { en: 'Copy', zh: '复制', 'zh-Hant': '複製' },
+  copied: { en: 'Copied', zh: '已复制', 'zh-Hant': '已複製' },
+  copyLink: { en: 'Copy gateway link', zh: '复制绑定链接', 'zh-Hant': '複製綁定連結' },
+  copyId: { en: 'Copy ID', zh: '复制 ID', 'zh-Hant': '複製 ID' },
+
+  // Tabs
+  tabOverview: { en: 'Gateway', zh: '网关', 'zh-Hant': '閘道' },
+  tabNetwork: { en: 'Network', zh: '网络', 'zh-Hant': '網路' },
+  tabSystem: { en: 'System', zh: '系统', 'zh-Hant': '系統' },
+  tabLogs: { en: 'Logs', zh: '日志', 'zh-Hant': '日誌' },
+
+  // Status badges
+  online: { en: 'Online', zh: '在线', 'zh-Hant': '在線' },
+  offline: { en: 'Offline', zh: '离线', 'zh-Hant': '離線' },
+  current: { en: 'Current', zh: '当前', 'zh-Hant': '目前' },
+  notLogged: { en: 'Not logged in', zh: '未登录', 'zh-Hant': '未登入' },
+  noLogin: {
+    en: 'Not logged in to any server yet.',
+    zh: '尚未登录任何服务器。',
+    'zh-Hant': '尚未登入任何伺服器。',
+  },
+
+  // Servers & Configurations
+  serversTitle: { en: 'Active servers', zh: '当前服务器', 'zh-Hant': '目前伺服器' },
+  qrTip: {
+    en: 'Scan this QR code in OpenIoTHub to add this gateway.',
+    zh: '在云亿连 App 中扫描此二维码添加网关。',
+    'zh-Hant': '在雲億連 App 中掃描此 QR Code 新增閘道。',
+  },
+  serverLabel: { en: 'Server', zh: '服务器', 'zh-Hant': '伺服器' },
+  deleteBtn: { en: 'Delete', zh: '删除', 'zh-Hant': '刪除' },
+  unbindBtn: { en: 'Unbind', zh: '解绑', 'zh-Hant': '解除綁定' },
+  useBtn: { en: 'Use', zh: '切换', 'zh-Hant': '切換' },
+  cfgTitle: { en: 'Saved configurations', zh: '服务器配置', 'zh-Hant': '伺服器設定' },
+  cfgHelp: {
+    en: 'Get a new configuration from the server and log in. Switching to another saved configuration logs out of the current one but keeps it in the list.',
+    zh: '从管理后端申请新配置并登录；切换到其它已保存配置时，旧配置会退出登录但仍保留在列表中。',
+    'zh-Hant': '從管理後端申請新設定並登入；切換到其他已儲存設定時，舊設定會登出但仍保留在清單中。',
+  },
+  cfgEmpty: { en: 'No saved configurations.', zh: '暂无已保存配置。', 'zh-Hant': '暫無已儲存設定。' },
+  cfgCloud: {
+    en: 'Get configuration from server & log in',
+    zh: '从服务器获取配置并登录',
+    'zh-Hant': '從伺服器取得設定並登入',
+  },
+  cfgClouding: { en: 'Requesting…', zh: '正在申请…', 'zh-Hant': '正在申請…' },
+  tokTitle: { en: 'Add gateway token', zh: '添加网关 Token', 'zh-Hant': '新增閘道 Token' },
+  tokPh: {
+    en: 'Paste the gateway token (JWT) issued by the server',
+    zh: '粘贴服务器签发的网关 token（JWT）',
+    'zh-Hant': '貼上伺服器簽發的閘道 token（JWT）',
+  },
+  tokSave: { en: 'Save and log in', zh: '保存并登录', 'zh-Hant': '儲存並登入' },
+  tokEmpty: { en: 'Please enter a gateway token.', zh: '请先输入网关 token。', 'zh-Hant': '請先輸入閘道 token。' },
+  confirmDelTitle: { en: 'Unbind configuration', zh: '解绑配置', 'zh-Hant': '解除綁定設定' },
+  confirmDel: {
+    en: 'Delete this saved configuration and unbind it from the gateway?',
+    zh: '确定删除并解绑该服务器配置吗？',
+    'zh-Hant': '確定刪除並解除綁定此伺服器設定嗎？',
+  },
+  confirmUseTitle: { en: 'Switch configuration', zh: '切换配置', 'zh-Hant': '切換設定' },
+  confirmUse: {
+    en: 'Log out of the current server and switch to this configuration?',
+    zh: '确定退出当前服务器并切换到此配置吗？',
+    'zh-Hant': '確定登出目前伺服器並切換到此設定嗎？',
+  },
+
+  // Network
+  netTitle: { en: 'Network status', zh: '网络状态', 'zh-Hant': '網路狀態' },
+  linkWifi: { en: 'Wi-Fi', zh: 'Wi-Fi', 'zh-Hant': 'Wi-Fi' },
+  linkEth: { en: 'Ethernet', zh: '以太网', 'zh-Hant': '乙太網路' },
+  linkNone: { en: 'Disconnected', zh: '未连接', 'zh-Hant': '未連線' },
+  wifiDown: { en: 'Wi-Fi disconnected', zh: 'Wi-Fi 未连接', 'zh-Hant': 'Wi-Fi 未連線' },
+  ipAddr: { en: 'IP Address', zh: 'IP 地址', 'zh-Hant': 'IP 位址' },
+  macAddr: { en: 'MAC Address', zh: 'MAC 地址', 'zh-Hant': 'MAC 位址' },
+  channelLabel: { en: 'Channel', zh: '信道', 'zh-Hant': '頻道' },
+  radioLabel: { en: 'Supported bands', zh: '支持频段', 'zh-Hant': '支援頻段' },
+  provMethods: { en: 'Provisioning', zh: '配网方式', 'zh-Hant': '配網方式' },
+  wifiTitle: { en: 'Switch Wi-Fi', zh: '修改 Wi-Fi', 'zh-Hant': '變更 Wi-Fi' },
+  wifiScan: { en: 'Scan nearby Wi-Fi', zh: '扫描附近 Wi-Fi', 'zh-Hant': '掃描附近 Wi-Fi' },
+  scanning: { en: 'Scanning nearby Wi-Fi…', zh: '正在扫描附近 Wi-Fi…', 'zh-Hant': '正在掃描附近 Wi-Fi…' },
+  scanNone: { en: 'No Wi-Fi networks found.', zh: '未扫描到附近 Wi-Fi。', 'zh-Hant': '未掃描到附近 Wi-Fi。' },
+  scanFail: { en: 'Wi-Fi scan failed.', zh: '扫描 Wi-Fi 失败。', 'zh-Hant': '掃描 Wi-Fi 失敗。' },
+  openNet: { en: 'Open', zh: '开放', 'zh-Hant': '開放' },
+  wifiSsidPh: { en: 'Wi-Fi name (SSID)', zh: '输入或选择 Wi-Fi 名称', 'zh-Hant': '輸入或選擇 Wi-Fi 名稱' },
+  wifiPassPh: {
+    en: 'Wi-Fi password (leave empty for open network)',
+    zh: '新 Wi-Fi 密码（开放网络可留空）',
+    'zh-Hant': '新 Wi-Fi 密碼（開放網路可留空）',
+  },
+  wifiSave: { en: 'Save Wi-Fi and restart', zh: '保存 Wi-Fi 并重启', 'zh-Hant': '儲存 Wi-Fi 並重啟' },
+  needSsid: { en: 'Please select or enter a Wi-Fi name.', zh: '请先选择或输入 Wi-Fi 名称。', 'zh-Hant': '請先選擇或輸入 Wi-Fi 名稱。' },
+  wifiForget: { en: 'Set up Wi-Fi again (reprovision)', zh: '重新进入配网模式', 'zh-Hant': '重新進入配網模式' },
+  confirmForgetTitle: { en: 'Enter provisioning mode', zh: '进入配网模式', 'zh-Hant': '進入配網模式' },
+  confirmForget: {
+    en: 'Restart into provisioning mode? Saved Wi-Fi and tokens are kept; power-cycling reconnects to the previous Wi-Fi.',
+    zh: '确定重启进入配网模式吗？已保存的 Wi-Fi 与 token 不会丢失，断电再开机仍会连回原 Wi-Fi。',
+    'zh-Hant': '確定重啟進入配網模式嗎？已儲存的 Wi-Fi 與 token 不會遺失，斷電重開仍會連回原 Wi-Fi。',
+  },
+
+  // System & Diagnostics
+  sysTitle: { en: 'Device info', zh: '设备信息', 'zh-Hant': '裝置資訊' },
+  firmwareVer: { en: 'Firmware', zh: '固件版本', 'zh-Hant': '韌體版本' },
+  chipTarget: { en: 'Chip', zh: '芯片', 'zh-Hant': '晶片' },
+  idfVer: { en: 'ESP-IDF', zh: 'ESP-IDF', 'zh-Hant': 'ESP-IDF' },
+  buildDate: { en: 'Build date', zh: '构建日期', 'zh-Hant': '建置日期' },
+  partitionLabel: { en: 'Running partition', zh: '运行分区', 'zh-Hant': '執行分區' },
+  gatewayUuid: { en: 'Gateway ID', zh: '网关 ID', 'zh-Hant': '閘道 ID' },
+  uptimeLabel: { en: 'Uptime', zh: '运行时间', 'zh-Hant': '執行時間' },
+  heapLabel: { en: 'Heap (free / min)', zh: '内存（空闲 / 最低）', 'zh-Hant': '記憶體（空閒 / 最低）' },
+  internalHeapLabel: { en: 'Internal RAM free', zh: '片内空闲内存', 'zh-Hant': '片內空閒記憶體' },
+  psramLabel: { en: 'PSRAM (free / total)', zh: 'PSRAM（空闲 / 总量）', 'zh-Hant': 'PSRAM（空閒 / 總量）' },
+  featuresLabel: { en: 'Capabilities', zh: '传输特性', 'zh-Hant': '傳輸特性' },
+  threadsLabel: { en: 'Threads (alive / peak)', zh: '线程（活跃 / 峰值）', 'zh-Hant': '執行緒（活躍 / 峰值）' },
+  memGateLabel: { en: 'Memory gate', zh: '内存闸门', 'zh-Hant': '記憶體閘門' },
+
+  // Firmware / OTA
+  fwBannerTitle: { en: 'New firmware available', zh: '发现新版本固件', 'zh-Hant': '發現新版本韌體' },
+  fwTitle: { en: 'Firmware update', zh: '固件升级', 'zh-Hant': '韌體升級' },
+  fwCheckBtn: { en: 'Check for update', zh: '检查更新', 'zh-Hant': '檢查更新' },
+  fwChecking: { en: 'Checking for updates…', zh: '正在检查更新…', 'zh-Hant': '正在檢查更新…' },
+  fwLatest: { en: 'Up to date', zh: '已是最新版本', 'zh-Hant': '已是最新版本' },
+  fwCheckFail: { en: 'Could not check for updates.', zh: '暂时无法检查更新。', 'zh-Hant': '暫時無法檢查更新。' },
+  fwUpdateBtn: { en: 'Download and update', zh: '在线下载并升级', 'zh-Hant': '線上線上下載並升級' },
+  fwUploadBtn: { en: 'Upload local .bin firmware', zh: '选择本地 .bin 固件升级', 'zh-Hant': '選擇本機 .bin 韌體升級' },
+  fwUploadUnsupported: {
+    en: 'Local file upload is not supported in this container. Use online update or open the built-in web page.',
+    zh: '当前容器不支持本地文件选择，请使用在线升级或通过内置网页上传。',
+    'zh-Hant': '目前容器不支援本機檔案選擇，請使用線上升級或透過內建網頁上傳。',
+  },
+  fwWarn: {
+    en: 'Do not power off or unplug the device during an update.',
+    zh: '升级期间请勿断电或拔出设备。',
+    'zh-Hant': '升級期間請勿斷電或拔除裝置。',
+  },
+  fwConfirmTitle: { en: 'Update firmware', zh: '确认固件升级', 'zh-Hant': '確認韌體升級' },
+  fwConfirm: {
+    en: 'Download and flash the latest firmware? The device will restart automatically.',
+    zh: '确定下载并写入最新固件吗？完成后设备将自动重启。',
+    'zh-Hant': '確定下載並寫入最新韌體嗎？完成後裝置將自動重新啟動。',
+  },
+  fwDownloading: { en: 'Downloading firmware…', zh: '正在下载固件…', 'zh-Hant': '正在下載韌體…' },
+  fwDownloaded: { en: 'Downloaded, verifying…', zh: '下载完成，正在校验…', 'zh-Hant': '下載完成，正在校驗…' },
+  fwWriting: { en: 'Writing to flash…', zh: '正在写入 Flash…', 'zh-Hant': '正在寫入 Flash…' },
+  fwUploading: { en: 'Uploading firmware…', zh: '正在上传固件…', 'zh-Hant': '正在上傳韌體…' },
+  fwDone: { en: 'Update finished, restarting…', zh: '升级完成，正在重启…', 'zh-Hant': '升級完成，正在重啟…' },
+  fwReconnecting: { en: 'Waiting for device to restart…', zh: '正在等待设备重启上线…', 'zh-Hant': '正在等待裝置重啟上線…' },
+  fwSuccess: { en: 'Update succeeded', zh: '固件升级成功', 'zh-Hant': '韌體升級成功' },
+  fwWaitOnline: { en: 'Device restarted, waiting for server login…', zh: '设备已重启，等待登录服务器…', 'zh-Hant': '裝置已重啟，等待登入伺服器…' },
+  fwNowOnline: { en: 'Device is back online.', zh: '设备已重新上线。', 'zh-Hant': '裝置已重新上線。' },
+  fwBack: { en: 'Done', zh: '返回', 'zh-Hant': '返回' },
+  fwSkipWait: { en: 'Stop waiting', zh: '不等它上线', 'zh-Hant': '不等它上線' },
+
+  // Auth & Power
+  authTitle: { en: 'Management password (optional)', zh: '管理口令（可选）', 'zh-Hant': '管理密碼（可選）' },
+  authHelp: {
+    en: 'Only needed if the firmware was built with a web management password (username: admin).',
+    zh: '仅当固件编译时设置了网页管理口令时填写（用户名固定为 admin）。',
+    'zh-Hant': '僅當韌體建置時設定了網頁管理密碼時填寫（使用者名稱固定為 admin）。',
+  },
+  authPh: { en: 'Admin password', zh: '输入管理口令', 'zh-Hant': '輸入管理密碼' },
+  authSave: { en: 'Save password', zh: '保存口令', 'zh-Hant': '儲存密碼' },
+  authClear: { en: 'Clear', zh: '清除', 'zh-Hant': '清除' },
+  authSaved: { en: 'Password saved', zh: '口令已保存', 'zh-Hant': '密碼已儲存' },
+  authCleared: { en: 'Password cleared', zh: '口令已清除', 'zh-Hant': '密碼已清除' },
+  authRequired: {
+    en: 'Authentication required. Enter the management password under System.',
+    zh: '需要管理口令认证，请在“系统”页填写管理口令后重试。',
+    'zh-Hant': '需要管理密碼認證，請在「系統」頁填寫管理密碼後重試。',
+  },
+
+  powerTitle: { en: 'Restart & Reset', zh: '重启与恢复出厂', 'zh-Hant': '重啟與恢復出廠' },
+  rebootBtn: { en: 'Restart device', zh: '重启设备', 'zh-Hant': '重啟裝置' },
+  confirmRebootTitle: { en: 'Restart device', zh: '重启设备', 'zh-Hant': '重啟裝置' },
+  confirmReboot: {
+    en: 'Restart the ESP32 gateway now?',
+    zh: '确定现在重启 ESP32 网关吗？',
+    'zh-Hant': '確定現在重啟 ESP32 閘道嗎？',
+  },
+  rstBtn: { en: 'Factory reset', zh: '恢复出厂设置', 'zh-Hant': '恢復出廠設定' },
+  rstHelp: {
+    en: 'Clears Wi-Fi credentials, saved tokens and the gateway ID. After restart, set up the device again.',
+    zh: '清除 Wi-Fi、所有 token 与网关 ID，重启后需重新配网。',
+    'zh-Hant': '清除 Wi-Fi、所有 token 與閘道 ID，重啟後需重新配網。',
+  },
+  confirmRstTitle: { en: 'Factory reset', zh: '确认恢复出厂', 'zh-Hant': '確認恢復出廠' },
+  confirmRst: {
+    en: 'This will erase Wi-Fi, all tokens and the gateway ID. Continue?',
+    zh: '将清除 Wi-Fi、全部 token 和网关 ID，确定继续吗？',
+    'zh-Hant': '將清除 Wi-Fi、全部 token 與閘道 ID，確定繼續嗎？',
+  },
+
+  // Access log
+  logsTitle: { en: 'Recent access log', zh: '最近访问日志', 'zh-Hant': '最近存取日誌' },
+  logsEmpty: { en: 'No access records yet.', zh: '暂无访问记录。', 'zh-Hant': '暫無存取記錄。' },
+  logsOk: { en: 'OK', zh: '成功', 'zh-Hant': '成功' },
+  logsFail: { en: 'Failed', zh: '失败', 'zh-Hant': '失敗' },
+};
+
+module.exports = { texts };

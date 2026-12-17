@@ -1,0 +1,5 @@
+{
+  "appid": "cloud_iothub_services_esp32-gateway",
+  "projectname": "cloud.iothub.services.esp32-gateway",
+  "compileType": "miniprogram"
+}
