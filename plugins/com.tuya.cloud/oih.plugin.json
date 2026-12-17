@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.tuya.cloud",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "name": "Tuya Cloud",
   "description": {
     "en": "Controls the devices of Smart Life and Tuya Smart accounts through the Tuya cloud, with your own cloud project on the Tuya Developer Platform: its Access ID, Access Secret and data centre, and the app accounts linked to it. Lights, plugs, switches, curtains, sensors and other devices appear by their data points. Add it from \"Other device\" and save devices to my devices. Written after Home Assistant's \"tuya\".",
@@ -14,12 +14,20 @@
   "license": "MIT",
   "category": "device",
   "icon": "icon.png",
-  "setup": ["cloud"],
+  "setup": [
+    "cloud"
+  ],
   "requires": {
-    "host": ["link", "link-cloud", "link-tls"]
+    "host": [
+      "link",
+      "link-cloud",
+      "link-tls"
+    ]
   },
   "permissions": {
-    "network": ["tcp"],
+    "network": [
+      "tcp"
+    ],
     "internet": [
       "https://openapi.tuyacn.com",
       "https://openapi.tuyaus.com",
@@ -28,6 +36,94 @@
       "https://openapi-weaz.tuyaeu.com",
       "https://openapi.tuyain.com",
       "https://openapi-sg.iotbing.com"
+    ]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "tuya",
+    "summary": "Tuya / Smart Life Cloud smart devices",
+    "tools": [
+      {
+        "name": "list_devices",
+        "description": "List all Tuya / Smart Life devices in the signed-in account.",
+        "readOnly": true
+      },
+      {
+        "name": "get_status",
+        "description": "Read live status and entities of a Tuya device.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "target_id",
+            "type": "string",
+            "description": "Optional Tuya device id or name from tuya_list_devices.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "set_power",
+        "description": "Turn a Tuya switch, plug, light, fan, or appliance on or off.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "on",
+            "type": "boolean",
+            "description": "true to turn on, false to turn off.",
+            "required": true
+          },
+          {
+            "name": "target_id",
+            "type": "string",
+            "description": "Optional Tuya device id or name.",
+            "required": false,
+            "maxLength": 200
+          },
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Optional entity id or name.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "call_service",
+        "description": "Invoke any entity service on Tuya Cloud.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "target_id",
+            "type": "string",
+            "description": "Optional Tuya device id or name.",
+            "required": false,
+            "maxLength": 200
+          },
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Entity id or name.",
+            "required": true,
+            "maxLength": 200
+          },
+          {
+            "name": "service",
+            "type": "string",
+            "description": "Entity service name.",
+            "required": true,
+            "maxLength": 80
+          },
+          {
+            "name": "data_json",
+            "type": "string",
+            "description": "Optional JSON object string with service parameters.",
+            "required": false,
+            "maxLength": 2000
+          }
+        ]
+      }
     ]
   }
 }

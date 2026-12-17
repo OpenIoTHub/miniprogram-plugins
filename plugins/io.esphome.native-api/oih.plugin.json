@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "io.esphome.native-api",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "name": "ESPHome",
   "description": {
     "en": "Finds ESPHome devices on the network and controls their entities over the native API (port 6053), with or without the API encryption key, written after the Home Assistant integration \"esphome\".",
@@ -32,6 +32,82 @@
     "network": [
       "tcp",
       "mdns"
+    ]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "esphome",
+    "summary": "ESPHome Native API smart device",
+    "tools": [
+      {
+        "name": "list_entities",
+        "description": "List all lights, switches, fans, covers, climate, locks, numbers, selects, buttons, and sensors on the ESPHome node.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "encryption_key",
+            "type": "string",
+            "description": "Optional base64 Noise encryption key (uses saved key if omitted).",
+            "required": false,
+            "maxLength": 120
+          }
+        ]
+      },
+      {
+        "name": "set_power",
+        "description": "Turn an ESPHome light, switch, or fan entity on or off.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "on",
+            "type": "boolean",
+            "description": "true to turn on, false to turn off.",
+            "required": true
+          },
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Optional entity id or name from esphome_list_entities.",
+            "required": false,
+            "maxLength": 200
+          },
+          {
+            "name": "encryption_key",
+            "type": "string",
+            "description": "Optional base64 Noise encryption key.",
+            "required": false,
+            "maxLength": 120
+          }
+        ]
+      },
+      {
+        "name": "call_service",
+        "description": "Invoke any entity service on the ESPHome device.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Entity id or name.",
+            "required": true,
+            "maxLength": 200
+          },
+          {
+            "name": "service",
+            "type": "string",
+            "description": "Entity service name.",
+            "required": true,
+            "maxLength": 80
+          },
+          {
+            "name": "data_json",
+            "type": "string",
+            "description": "Optional JSON object string with service parameters.",
+            "required": false,
+            "maxLength": 2000
+          }
+        ]
+      }
     ]
   }
 }

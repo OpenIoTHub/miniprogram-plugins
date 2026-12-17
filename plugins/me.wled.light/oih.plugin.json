@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "me.wled.light",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "name": "WLED",
   "description": {
     "en": "Controls WLED LED controllers on the local network or behind a gateway: the light and its segments with colour, colour temperature and effects, palettes, presets and playlists, effect speed and intensity, nightlight, sync and restart. Follows the device over its WebSocket. Written after the Home Assistant integration \"wled\".",
@@ -32,6 +32,133 @@
     "network": [
       "tcp",
       "mdns"
+    ]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "wled",
+    "summary": "WLED addressable LED strip controller",
+    "tools": [
+      {
+        "name": "get_status",
+        "description": "Read WLED device info and all light, segment, preset, and sensor entities.",
+        "readOnly": true
+      },
+      {
+        "name": "set_power",
+        "description": "Turn the WLED light or a specific segment on or off.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "on",
+            "type": "boolean",
+            "description": "true to turn on, false to turn off.",
+            "required": true
+          },
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Optional light entity id or name (defaults to primary light).",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "set_light",
+        "description": "Set WLED power, brightness, RGB color, color temperature, or lighting effect.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Optional light entity id or name.",
+            "required": false,
+            "maxLength": 200
+          },
+          {
+            "name": "on",
+            "type": "boolean",
+            "description": "Optional power state (defaults to true).",
+            "required": false
+          },
+          {
+            "name": "brightness",
+            "type": "integer",
+            "description": "Brightness from 0 to 255.",
+            "required": false,
+            "min": 0,
+            "max": 255
+          },
+          {
+            "name": "red",
+            "type": "integer",
+            "description": "Red channel (0 to 255).",
+            "required": false,
+            "min": 0,
+            "max": 255
+          },
+          {
+            "name": "green",
+            "type": "integer",
+            "description": "Green channel (0 to 255).",
+            "required": false,
+            "min": 0,
+            "max": 255
+          },
+          {
+            "name": "blue",
+            "type": "integer",
+            "description": "Blue channel (0 to 255).",
+            "required": false,
+            "min": 0,
+            "max": 255
+          },
+          {
+            "name": "color_temp_kelvin",
+            "type": "integer",
+            "description": "Color temperature in Kelvin (2000 to 6535).",
+            "required": false,
+            "min": 2000,
+            "max": 6535
+          },
+          {
+            "name": "effect",
+            "type": "string",
+            "description": "Effect name from the WLED effect list.",
+            "required": false,
+            "maxLength": 120
+          }
+        ]
+      },
+      {
+        "name": "call_service",
+        "description": "Invoke any entity service on the WLED device (for example turn_on, turn_off, set_cover_position, select_option, press).",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Entity id or name.",
+            "required": true,
+            "maxLength": 200
+          },
+          {
+            "name": "service",
+            "type": "string",
+            "description": "Service name to call on the entity.",
+            "required": true,
+            "maxLength": 80
+          },
+          {
+            "name": "data_json",
+            "type": "string",
+            "description": "Optional JSON object string with service parameters.",
+            "required": false,
+            "maxLength": 2000
+          }
+        ]
+      }
     ]
   }
 }

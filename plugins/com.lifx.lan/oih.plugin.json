@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.lifx.lan",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "name": "LIFX",
   "description": {
     "en": "Controls LIFX lights on the local network or behind a gateway with the LIFX LAN protocol: on and off with transitions, brightness, colour and colour temperature, signal strength. Finds them by mDNS (_lifx._udp) or a GetService broadcast. Written after the Home Assistant integration \"lifx\".",
@@ -27,14 +27,121 @@
       }
     ],
     "openWith": {
-      "ports": [56700],
-      "protocols": ["udp"]
+      "ports": [
+        56700
+      ],
+      "protocols": [
+        "udp"
+      ]
     }
   },
   "requires": {
-    "host": ["link"]
+    "host": [
+      "link"
+    ]
   },
   "permissions": {
-    "network": ["datagram"]
+    "network": [
+      "datagram"
+    ]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "lifx",
+    "summary": "LIFX Wi-Fi smart light",
+    "tools": [
+      {
+        "name": "get_status",
+        "description": "Read LIFX light state, brightness, color, and attributes.",
+        "readOnly": true
+      },
+      {
+        "name": "set_power",
+        "description": "Turn the LIFX light on or off.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "on",
+            "type": "boolean",
+            "description": "true to turn on, false to turn off.",
+            "required": true
+          },
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Optional entity id or name.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "set_light",
+        "description": "Set LIFX power, brightness (0 to 255), color temperature in Kelvin, or RGB color, or lighting effect.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Optional light entity id or name.",
+            "required": false,
+            "maxLength": 200
+          },
+          {
+            "name": "on",
+            "type": "boolean",
+            "description": "Optional power state (defaults to true).",
+            "required": false
+          },
+          {
+            "name": "brightness",
+            "type": "integer",
+            "description": "Brightness from 0 to 255.",
+            "required": false,
+            "min": 0,
+            "max": 255
+          },
+          {
+            "name": "color_temp_kelvin",
+            "type": "integer",
+            "description": "Color temperature in Kelvin.",
+            "required": false,
+            "min": 1500,
+            "max": 9000
+          },
+          {
+            "name": "red",
+            "type": "integer",
+            "description": "Red channel (0 to 255).",
+            "required": false,
+            "min": 0,
+            "max": 255
+          },
+          {
+            "name": "green",
+            "type": "integer",
+            "description": "Green channel (0 to 255).",
+            "required": false,
+            "min": 0,
+            "max": 255
+          },
+          {
+            "name": "blue",
+            "type": "integer",
+            "description": "Blue channel (0 to 255).",
+            "required": false,
+            "min": 0,
+            "max": 255
+          },
+          {
+            "name": "effect",
+            "type": "string",
+            "description": "Lighting scene or effect name.",
+            "required": false,
+            "maxLength": 120
+          }
+        ]
+      }
+    ]
   }
 }

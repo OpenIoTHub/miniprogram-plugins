@@ -284,29 +284,39 @@ to list tools. On `tools/call` the host checks the arguments, makes the
 device's address reachable the same way it does before opening the page, and
 calls `call`. One runtime is started per mini program, on the first call, and
 stopped when the package is replaced or the app exits. Each call carries the
-endpoint it is for (`id`, `name`, `model`, `mdnsType`, `host`, `port`).
+endpoint it is for (`id`, `name`, `model`, `mdnsType`, `origin`, `protocol`,
+`host`, `port`, optional `remoteHost` and `remotePort`, `txt`, and `link` when
+the mini program declares `requires.host` with `link` or `permissions.network`).
 
-The script reaches that device only through `oih.http`:
+The script reaches that device through `oih.http`, or through sandboxed TCP
+(`wx.createTCPSocket()` / `oih.tcp`, restricted to the endpoint itself and the
+call's loopback `link` service):
 
 ```js
 const response = await oih.http({
   method: 'GET',
   path: '/status',
   query: { status: 'on' },
+  headers: { Authorization: 'token' },
   body: { relay: 1 },
+  rawBody: 'plain text or form body',
   timeoutMs: 6000,
   checkStatus: true
 });
-// response is { status, body } and body is the response text
+// response is { status, body, headers } and body is the response text
 ```
 
 `method` defaults to `GET`. `path` is a path on the device, starting with `/`.
-`query` values are sent as text. `body`, when present, is sent as JSON.
-`timeoutMs`, when omitted, is the host's AI timeout (this app uses 6 seconds).
-`checkStatus` defaults to true: a status outside 200–299 rejects the call.
-`false` returns the status and body anyway (a JSON-RPC endpoint that answers
-400 with an error object). The host fills in the address. The script has no
-other way to open a connection.
+`query` values are sent as text. `headers`, when present, are added to the
+request. `body`, when present, is sent as JSON; otherwise `rawBody`, when
+present, is sent as raw UTF-8 text. `timeoutMs`, when omitted, is the host's AI
+timeout (this app uses 6 seconds). `checkStatus` defaults to true: a status
+outside 200–299 rejects the call. `false` returns the status, body and response
+headers anyway (a JSON-RPC endpoint that answers 400 with an error object).
+Mini programs that declare `link` may require `utils/link.js` (`link.of({ link: endpoint.link })`)
+and reuse their protocol libraries over the call's link service. The host
+enforces the same `permissions.network` channels and sandbox limits as when
+opening the page.
 
 `call` may be asynchronous. It returns a JSON value. The host publishes the
 tool to its one AI server as `<namespace>_<name>` with an extra required

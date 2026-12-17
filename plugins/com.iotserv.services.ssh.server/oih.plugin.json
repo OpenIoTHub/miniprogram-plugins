@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.iotserv.services.ssh.server",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "name": {
     "en": "SSH",
     "zh": "SSH",
@@ -98,5 +98,53 @@
       ],
       "order": 20
     }
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "ssh",
+    "summary": "SSH remote shell server",
+    "tools": [
+      {
+        "name": "get_banner",
+        "description": "Connect to the SSH server and return its SSH protocol version banner.",
+        "readOnly": true
+      },
+      {
+        "name": "run_command",
+        "description": "Sign in to the SSH server with username and password, execute a shell command, and return its output.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "username",
+            "type": "string",
+            "description": "SSH login username.",
+            "required": true,
+            "maxLength": 120
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "SSH login password.",
+            "required": true,
+            "maxLength": 200
+          },
+          {
+            "name": "command",
+            "type": "string",
+            "description": "Shell command to execute on the remote host.",
+            "required": true,
+            "maxLength": 2000
+          },
+          {
+            "name": "wait_ms",
+            "type": "integer",
+            "description": "Maximum milliseconds to wait for command output (500 to 12000).",
+            "required": false,
+            "min": 500,
+            "max": 12000
+          }
+        ]
+      }
+    ]
   }
 }

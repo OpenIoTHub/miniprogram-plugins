@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.xiaomi.miio",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "name": {
     "en": "Xiaomi Home (miIO)",
     "zh": "米家（miIO）"
@@ -32,7 +32,9 @@
       }
     ]
   },
-  "setup": ["local"],
+  "setup": [
+    "local"
+  ],
   "requires": {
     "host": [
       "link"
@@ -42,6 +44,110 @@
     "network": [
       "datagram",
       "mdns"
+    ]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "miio",
+    "summary": "Xiaomi Home (miIO) local smart device",
+    "tools": [
+      {
+        "name": "get_status",
+        "description": "Read Xiaomi miIO device info and all exposed entities and sensor states.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "token",
+            "type": "string",
+            "description": "Optional 32-hex device token (uses saved token if omitted).",
+            "required": false,
+            "maxLength": 64
+          }
+        ]
+      },
+      {
+        "name": "set_power",
+        "description": "Turn the primary Xiaomi miIO entity on or off.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "on",
+            "type": "boolean",
+            "description": "true to turn on, false to turn off.",
+            "required": true
+          },
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Optional entity id or name.",
+            "required": false,
+            "maxLength": 200
+          },
+          {
+            "name": "token",
+            "type": "string",
+            "description": "Optional 32-hex device token.",
+            "required": false,
+            "maxLength": 64
+          }
+        ]
+      },
+      {
+        "name": "call_service",
+        "description": "Invoke any entity service on the Xiaomi miIO device.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Entity id or name.",
+            "required": true,
+            "maxLength": 200
+          },
+          {
+            "name": "service",
+            "type": "string",
+            "description": "Entity service name.",
+            "required": true,
+            "maxLength": 80
+          },
+          {
+            "name": "data_json",
+            "type": "string",
+            "description": "Optional JSON object string with service parameters.",
+            "required": false,
+            "maxLength": 2000
+          }
+        ]
+      },
+      {
+        "name": "call_rpc",
+        "description": "Send a raw miIO JSON-RPC method and params array to the device.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "method",
+            "type": "string",
+            "description": "miIO RPC method name (for example miIO.info or set_power).",
+            "required": true,
+            "maxLength": 120
+          },
+          {
+            "name": "params_json",
+            "type": "string",
+            "description": "Optional JSON array string of RPC parameters.",
+            "required": false,
+            "maxLength": 2000
+          },
+          {
+            "name": "token",
+            "type": "string",
+            "description": "Optional 32-hex device token.",
+            "required": false,
+            "maxLength": 64
+          }
+        ]
+      }
     ]
   }
 }

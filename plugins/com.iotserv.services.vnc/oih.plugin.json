@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.iotserv.services.vnc",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "name": {
     "en": "VNC",
     "zh": "VNC",
@@ -99,5 +99,151 @@
       ],
       "order": 30
     }
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "vnc",
+    "summary": "VNC remote desktop server",
+    "tools": [
+      {
+        "name": "get_info",
+        "description": "Connect to the VNC server and return the remote desktop name, width, and height.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "password",
+            "type": "string",
+            "description": "Optional VNC password.",
+            "required": false,
+            "maxLength": 120
+          }
+        ]
+      },
+      {
+        "name": "send_text",
+        "description": "Type text into the remote VNC desktop, optionally followed by Enter.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "text",
+            "type": "string",
+            "description": "Text to type on the remote desktop.",
+            "required": true,
+            "maxLength": 1000
+          },
+          {
+            "name": "enter",
+            "type": "boolean",
+            "description": "Press Enter after typing.",
+            "required": false
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "Optional VNC password.",
+            "required": false,
+            "maxLength": 120
+          }
+        ]
+      },
+      {
+        "name": "send_key",
+        "description": "Press a special keyboard key on the remote VNC desktop.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "key",
+            "type": "string",
+            "description": "Key name to press.",
+            "required": true,
+            "options": [
+              "enter",
+              "tab",
+              "escape",
+              "backspace",
+              "space",
+              "up",
+              "down",
+              "left",
+              "right",
+              "home",
+              "end",
+              "page_up",
+              "page_down",
+              "delete"
+            ]
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "Optional VNC password.",
+            "required": false,
+            "maxLength": 120
+          }
+        ]
+      },
+      {
+        "name": "click",
+        "description": "Move the remote mouse pointer to pixel coordinates (x, y) and click.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "x",
+            "type": "integer",
+            "description": "Horizontal pixel coordinate.",
+            "required": true,
+            "min": 0,
+            "max": 16384
+          },
+          {
+            "name": "y",
+            "type": "integer",
+            "description": "Vertical pixel coordinate.",
+            "required": true,
+            "min": 0,
+            "max": 16384
+          },
+          {
+            "name": "button",
+            "type": "string",
+            "description": "Mouse button to click.",
+            "required": false,
+            "options": [
+              "left",
+              "right",
+              "middle"
+            ]
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "Optional VNC password.",
+            "required": false,
+            "maxLength": 120
+          }
+        ]
+      },
+      {
+        "name": "set_clipboard",
+        "description": "Set the remote VNC desktop clipboard text.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "text",
+            "type": "string",
+            "description": "Clipboard text to send.",
+            "required": true,
+            "maxLength": 4000
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "Optional VNC password.",
+            "required": false,
+            "maxLength": 120
+          }
+        ]
+      }
+    ]
   }
 }

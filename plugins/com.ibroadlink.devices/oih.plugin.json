@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.ibroadlink.devices",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "name": "Broadlink",
   "description": {
     "en": "Controls Broadlink devices on the local network or behind a gateway: learns and sends infrared codes with RM remotes (and radio codes with RM pro models), keeps the learned codes with your account, switches SP plugs and reads their power, and shows the RM4 and A1 sensors. Finds them with the Broadlink hello broadcast on UDP 80. Written after the Home Assistant integration \"broadlink\".",
@@ -22,15 +22,106 @@
       }
     ],
     "openWith": {
-      "ports": [80],
-      "protocols": ["udp"]
+      "ports": [
+        80
+      ],
+      "protocols": [
+        "udp"
+      ]
     }
   },
-  "setup": ["local"],
+  "setup": [
+    "local"
+  ],
   "requires": {
-    "host": ["link"]
+    "host": [
+      "link"
+    ]
   },
   "permissions": {
-    "network": ["datagram"]
+    "network": [
+      "datagram"
+    ]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "broadlink",
+    "summary": "Broadlink smart plug, light, sensor, or IR/RF remote hub",
+    "tools": [
+      {
+        "name": "get_status",
+        "description": "Read Broadlink device entities, sensor readings, and learned IR/RF remote command names.",
+        "readOnly": true
+      },
+      {
+        "name": "set_power",
+        "description": "Turn a Broadlink smart plug, switch, or light on or off.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "on",
+            "type": "boolean",
+            "description": "true to turn on, false to turn off.",
+            "required": true
+          },
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Optional switch or light entity id or name.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "send_command",
+        "description": "Transmit a learned IR or RF remote command stored on this Broadlink hub.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "command",
+            "type": "string",
+            "description": "Learned command name or button entity id from broadlink_get_status.",
+            "required": true,
+            "maxLength": 200
+          },
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Optional button entity id.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "call_service",
+        "description": "Invoke any entity service on the Broadlink device.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Entity id or name.",
+            "required": true,
+            "maxLength": 200
+          },
+          {
+            "name": "service",
+            "type": "string",
+            "description": "Entity service name.",
+            "required": true,
+            "maxLength": 80
+          },
+          {
+            "name": "data_json",
+            "type": "string",
+            "description": "Optional JSON object string with service parameters.",
+            "required": false,
+            "maxLength": 2000
+          }
+        ]
+      }
+    ]
   }
 }

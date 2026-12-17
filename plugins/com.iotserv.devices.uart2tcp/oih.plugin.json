@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.iotserv.devices.uart2tcp",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "name": {
     "en": "UART to TCP",
     "zh": "串口转 TCP",
@@ -91,6 +91,62 @@
     "txt": [
       {
         "model": "com.iotserv.devices.UART2TCP"
+      }
+    ]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "uart",
+    "summary": "Serial UART-to-TCP bridge device",
+    "tools": [
+      {
+        "name": "send",
+        "description": "Send a text or hex command to the serial device over TCP and return any immediate reply.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "data",
+            "type": "string",
+            "description": "Text or hexadecimal bytes to send over UART.",
+            "required": true,
+            "maxLength": 2000
+          },
+          {
+            "name": "hex",
+            "type": "boolean",
+            "description": "Interpret data as hex bytes instead of UTF-8 text.",
+            "required": false
+          },
+          {
+            "name": "append_newline",
+            "type": "boolean",
+            "description": "Append CRLF after text commands.",
+            "required": false
+          },
+          {
+            "name": "wait_ms",
+            "type": "integer",
+            "description": "Milliseconds to collect reply bytes (50 to 8000).",
+            "required": false,
+            "min": 50,
+            "max": 8000
+          }
+        ]
+      },
+      {
+        "name": "read",
+        "description": "Listen briefly on the UART-to-TCP bridge and return any incoming serial output.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "wait_ms",
+            "type": "integer",
+            "description": "Milliseconds to listen for serial data (50 to 8000).",
+            "required": false,
+            "min": 50,
+            "max": 8000
+          }
+        ]
       }
     ]
   }

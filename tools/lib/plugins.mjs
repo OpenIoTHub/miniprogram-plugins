@@ -304,6 +304,7 @@ export function crossCheck(plugins, reserved) {
   const modelOwner = new Map(reserved.models.map((model) => [model, null]));
   const typeOwner = new Map(reserved.mdnsTypes.map((type) => [type, null]));
   const appIdOwner = new Map();
+  const namespaceOwner = new Map();
   const owner = (id) => (id === null ? 'a plugin built into the app' : id);
 
   for (const { declaration } of plugins) {
@@ -312,6 +313,14 @@ export function crossCheck(plugins, reserved) {
       report(declaration.id, `appId "${appId}" already belongs to ${appIdOwner.get(appId)}`);
     } else {
       appIdOwner.set(appId, declaration.id);
+    }
+    if (declaration.mcp?.namespace) {
+      const ns = declaration.mcp.namespace;
+      if (namespaceOwner.has(ns) && namespaceOwner.get(ns) !== declaration.id) {
+        report(declaration.id, `mcp.namespace "${ns}" already belongs to ${namespaceOwner.get(ns)}`);
+      } else {
+        namespaceOwner.set(ns, declaration.id);
+      }
     }
     for (const model of new Set(exactModels(declaration))) {
       if (modelOwner.has(model)) {

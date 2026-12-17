@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "org.dlna.server",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "name": {
     "en": "DLNA media server",
     "zh": "DLNA 媒体服务器"
@@ -53,6 +53,70 @@
     "network": [
       "tcp",
       "datagram"
+    ]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "dlna_server",
+    "summary": "DLNA / UPnP media library server",
+    "tools": [
+      {
+        "name": "get_info",
+        "description": "Read DLNA media server name, manufacturer, model, and whether search is supported.",
+        "readOnly": true
+      },
+      {
+        "name": "browse",
+        "description": "Browse folders and media items on the DLNA server (use object_id \"0\" for the root).",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "object_id",
+            "type": "string",
+            "description": "Container id to browse (defaults to \"0\").",
+            "required": false,
+            "maxLength": 200
+          },
+          {
+            "name": "start",
+            "type": "integer",
+            "description": "Zero-based starting index.",
+            "required": false,
+            "min": 0,
+            "max": 100000
+          },
+          {
+            "name": "count",
+            "type": "integer",
+            "description": "Maximum number of items to return (1 to 100).",
+            "required": false,
+            "min": 1,
+            "max": 100
+          }
+        ]
+      },
+      {
+        "name": "search",
+        "description": "Search the DLNA media server for items whose title contains the query.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "query",
+            "type": "string",
+            "description": "Title text to search for.",
+            "required": true,
+            "maxLength": 200
+          },
+          {
+            "name": "count",
+            "type": "integer",
+            "description": "Maximum number of items to return (1 to 100).",
+            "required": false,
+            "min": 1,
+            "max": 100
+          }
+        ]
+      }
     ]
   }
 }

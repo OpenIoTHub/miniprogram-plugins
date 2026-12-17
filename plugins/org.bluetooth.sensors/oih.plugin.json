@@ -2,18 +2,64 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "org.bluetooth.sensors",
-  "version": "0.2.2",
-  "name": { "en": "Bluetooth sensors", "zh": "蓝牙传感器" },
+  "version": "0.2.3",
+  "name": {
+    "en": "Bluetooth sensors",
+    "zh": "蓝牙传感器"
+  },
   "description": {
     "en": "Shows BTHome, Xiaomi MiBeacon, SwitchBot Meter and Curtain, Govee and Inkbird sensors heard by the gateway or the phone. An encrypted BTHome or Xiaomi sensor needs its 16-byte key. A SwitchBot Bot can be pressed. A 4-character password is sent as 0x57 0x11 and the CRC-32. Flower Care is read over GATT after writing the realtime mode. Written after the Home Assistant integrations bthome, xiaomi_ble, switchbot, govee_ble and inkbird.",
     "zh": "显示网关或手机听到的 BTHome、小米蓝牙、SwitchBot 温湿度计和窗帘、Govee 与 Inkbird。加密的 BTHome 或小米传感器要填 16 字节密钥。SwitchBot 机器人可以按下；4 位口令会发成 0x57 0x11 加 CRC-32。米家花盆先写实时模式，再读 GATT。参照 Home Assistant 集成 bthome、xiaomi_ble、switchbot、govee_ble、inkbird 编写。"
   },
-  "author": { "name": "OpenIoTHub", "url": "https://github.com/OpenIoTHub" },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
   "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
   "license": "MIT",
   "category": "device",
   "icon": "icon.png",
-  "setup": ["local"],
-  "requires": { "host": ["link", "link-ble"] },
-  "permissions": { "network": ["ble"] }
+  "setup": [
+    "local"
+  ],
+  "requires": {
+    "host": [
+      "link",
+      "link-ble"
+    ]
+  },
+  "permissions": {
+    "network": [
+      "ble"
+    ]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "ble_sensor",
+    "summary": "Bluetooth LE environmental sensors (BTHome, MiBeacon, SwitchBot, Govee, Inkbird)",
+    "tools": [
+      {
+        "name": "read_sensors",
+        "description": "Listen briefly for Bluetooth LE sensor advertisements and return decoded temperature, humidity, battery, and other readings.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "address",
+            "type": "string",
+            "description": "Optional BLE MAC address to filter for a single sensor.",
+            "required": false,
+            "maxLength": 60
+          },
+          {
+            "name": "duration_ms",
+            "type": "integer",
+            "description": "Scan duration in milliseconds (1000 to 10000, default 4000).",
+            "required": false,
+            "min": 1000,
+            "max": 10000
+          }
+        ]
+      }
+    ]
+  }
 }

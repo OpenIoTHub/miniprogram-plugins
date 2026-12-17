@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "io.zwave-js.server",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "name": "Z-Wave JS",
   "description": {
     "en": "Controls the Z-Wave devices of a Z-Wave JS Server you already run (Z-Wave JS UI, the Home Assistant add-on, zwave-js-server): switches, dimmers, colour lights, covers, fans, thermostats, locks, sensors and meters, with live updates, and adds and removes devices with S2 security. Written after the Home Assistant integration \"zwave_js\".",
@@ -23,8 +23,12 @@
       }
     ],
     "openWith": {
-      "ports": [3000],
-      "protocols": ["tcp"]
+      "ports": [
+        3000
+      ],
+      "protocols": [
+        "tcp"
+      ]
     }
   },
   "setup": [
@@ -39,6 +43,66 @@
     "network": [
       "tcp",
       "mdns"
+    ]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "zwave",
+    "summary": "Z-Wave JS smart home server",
+    "tools": [
+      {
+        "name": "list_entities",
+        "description": "List all Z-Wave nodes and their lights, switches, dimmers, covers, locks, thermostats, and sensors.",
+        "readOnly": true
+      },
+      {
+        "name": "set_power",
+        "description": "Turn a Z-Wave switch, light, or fan entity on or off.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "on",
+            "type": "boolean",
+            "description": "true to turn on, false to turn off.",
+            "required": true
+          },
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Optional entity id or name from zwave_list_entities.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "call_service",
+        "description": "Invoke any entity service on Z-Wave JS.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Entity id or name.",
+            "required": true,
+            "maxLength": 200
+          },
+          {
+            "name": "service",
+            "type": "string",
+            "description": "Entity service name.",
+            "required": true,
+            "maxLength": 80
+          },
+          {
+            "name": "data_json",
+            "type": "string",
+            "description": "Optional JSON object string with service parameters.",
+            "required": false,
+            "maxLength": 2000
+          }
+        ]
+      }
     ]
   }
 }

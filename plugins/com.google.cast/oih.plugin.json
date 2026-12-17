@@ -2,20 +2,106 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.google.cast",
-  "version": "0.2.1",
-  "name": { "en": "Google Cast", "zh": "Google Cast" },
+  "version": "0.2.2",
+  "name": {
+    "en": "Google Cast",
+    "zh": "Google Cast"
+  },
   "description": {
     "en": "Controls a Chromecast, Google TV or Cast speaker on the local network or behind a gateway. Volume, mute, play, pause and stop go over Cast v2 on TLS port 8009. The device certificate is not checked. Written after the Home Assistant integration \"cast\".",
     "zh": "控制局域网里或网关后面的 Chromecast、Google TV 或 Cast 音箱。音量、静音、播放、暂停和停止走 TLS 8009 上的 Cast v2。不校验设备证书。参照 Home Assistant 集成「cast」编写。"
   },
-  "author": { "name": "OpenIoTHub", "url": "https://github.com/OpenIoTHub" },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
   "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
   "license": "MIT",
   "category": "device",
   "icon": "icon.png",
   "match": {
-    "zeroconf": [{ "type": "_googlecast._tcp" }]
+    "zeroconf": [
+      {
+        "type": "_googlecast._tcp"
+      }
+    ]
   },
-  "requires": { "host": ["link", "link-tls"] },
-  "permissions": { "network": ["tcp", "mdns"] }
+  "requires": {
+    "host": [
+      "link",
+      "link-tls"
+    ]
+  },
+  "permissions": {
+    "network": [
+      "tcp",
+      "mdns"
+    ]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "cast",
+    "summary": "Google Cast / Chromecast media receiver",
+    "tools": [
+      {
+        "name": "get_status",
+        "description": "Read Google Cast playback state, active app, media title, volume, and mute state.",
+        "readOnly": true
+      },
+      {
+        "name": "playback",
+        "description": "Control playback or stop the active app on the Google Cast device.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "action",
+            "type": "string",
+            "description": "Playback action.",
+            "required": true,
+            "options": [
+              "play",
+              "pause",
+              "stop",
+              "turn_off"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "set_volume",
+        "description": "Set Google Cast volume percentage (0 to 100) or mute state.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "volume_percent",
+            "type": "integer",
+            "description": "Volume percentage (0 to 100).",
+            "required": false,
+            "min": 0,
+            "max": 100
+          },
+          {
+            "name": "muted",
+            "type": "boolean",
+            "description": "true to mute, false to unmute.",
+            "required": false
+          }
+        ]
+      },
+      {
+        "name": "play_url",
+        "description": "Cast and play an HTTP or HTTPS media URL on the Google Cast device.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "url",
+            "type": "string",
+            "description": "Direct http:// or https:// media URL.",
+            "required": true,
+            "maxLength": 2000
+          }
+        ]
+      }
+    ]
+  }
 }

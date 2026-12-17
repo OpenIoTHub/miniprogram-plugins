@@ -2,20 +2,101 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.google.androidtv",
-  "version": "0.2.2",
-  "name": { "en": "Android TV", "zh": "Android TV" },
+  "version": "0.2.3",
+  "name": {
+    "en": "Android TV",
+    "zh": "Android TV"
+  },
   "description": {
     "en": "Remote for an Android TV or Google TV on the local network or behind a gateway. The first time, enter the 6-digit hex code the TV shows. The client certificate is saved with the account. Keys go over TLS port 6466. Written after the Home Assistant integration \"androidtv_remote\".",
     "zh": "控制局域网里或网关后面的 Android TV 或 Google TV。第一次要输入电视上显示的 6 位十六进制配对码。客户端证书随账号保存。按键走 TLS 6466。参照 Home Assistant 集成「androidtv_remote」编写。"
   },
-  "author": { "name": "OpenIoTHub", "url": "https://github.com/OpenIoTHub" },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
   "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
   "license": "MIT",
   "category": "device",
   "icon": "icon.png",
   "match": {
-    "zeroconf": [{ "type": "_androidtvremote2._tcp" }]
+    "zeroconf": [
+      {
+        "type": "_androidtvremote2._tcp"
+      }
+    ]
   },
-  "requires": { "host": ["link", "link-tls"] },
-  "permissions": { "network": ["tcp", "mdns"] }
+  "requires": {
+    "host": [
+      "link",
+      "link-tls"
+    ]
+  },
+  "permissions": {
+    "network": [
+      "tcp",
+      "mdns"
+    ]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "android_tv",
+    "summary": "Paired Android TV or Google TV remote control",
+    "tools": [
+      {
+        "name": "press_key",
+        "description": "Send a remote control button press to the paired Android TV.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "key",
+            "type": "string",
+            "description": "Remote key to press.",
+            "required": true,
+            "options": [
+              "power",
+              "up",
+              "down",
+              "left",
+              "right",
+              "ok",
+              "back",
+              "home",
+              "play",
+              "volume_up",
+              "volume_down"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "send_text",
+        "description": "Send text input to the currently focused text box on Android TV.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "text",
+            "type": "string",
+            "description": "Text to type on the TV.",
+            "required": true,
+            "maxLength": 500
+          }
+        ]
+      },
+      {
+        "name": "open_link",
+        "description": "Launch an app or deep link URL on the paired Android TV.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "url",
+            "type": "string",
+            "description": "App deep link or URL to open on the TV.",
+            "required": true,
+            "maxLength": 1000
+          }
+        ]
+      }
+    ]
+  }
 }

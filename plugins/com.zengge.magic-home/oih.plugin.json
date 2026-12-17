@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.zengge.magic-home",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "name": "Magic Home",
   "description": {
     "en": "Controls Magic Home (Zengge, flux_led) LED strip controllers, bulbs and sockets on the local network or behind a gateway: on and off, brightness, colour, white and colour temperature, the built-in effects. Finds them with the HF-A11ASSISTHREAD broadcast. Written after the Home Assistant integration \"flux_led\".",
@@ -22,14 +22,122 @@
       }
     ],
     "openWith": {
-      "ports": [5577],
-      "protocols": ["tcp"]
+      "ports": [
+        5577
+      ],
+      "protocols": [
+        "tcp"
+      ]
     }
   },
   "requires": {
-    "host": ["link"]
+    "host": [
+      "link"
+    ]
   },
   "permissions": {
-    "network": ["tcp", "datagram"]
+    "network": [
+      "tcp",
+      "datagram"
+    ]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "magic_home",
+    "summary": "Magic Home / FluxLED Wi-Fi LED light controller",
+    "tools": [
+      {
+        "name": "get_status",
+        "description": "Read Magic Home light power, brightness, color, and effect state.",
+        "readOnly": true
+      },
+      {
+        "name": "set_power",
+        "description": "Turn the Magic Home light on or off.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "on",
+            "type": "boolean",
+            "description": "true to turn on, false to turn off.",
+            "required": true
+          },
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Optional entity id or name.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "set_light",
+        "description": "Set Magic Home light power, brightness (0 to 255), color temperature, RGB color, or built-in effect.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Optional light entity id or name.",
+            "required": false,
+            "maxLength": 200
+          },
+          {
+            "name": "on",
+            "type": "boolean",
+            "description": "Optional power state (defaults to true).",
+            "required": false
+          },
+          {
+            "name": "brightness",
+            "type": "integer",
+            "description": "Brightness from 0 to 255.",
+            "required": false,
+            "min": 0,
+            "max": 255
+          },
+          {
+            "name": "color_temp_kelvin",
+            "type": "integer",
+            "description": "Color temperature in Kelvin.",
+            "required": false,
+            "min": 2000,
+            "max": 6500
+          },
+          {
+            "name": "red",
+            "type": "integer",
+            "description": "Red channel (0 to 255).",
+            "required": false,
+            "min": 0,
+            "max": 255
+          },
+          {
+            "name": "green",
+            "type": "integer",
+            "description": "Green channel (0 to 255).",
+            "required": false,
+            "min": 0,
+            "max": 255
+          },
+          {
+            "name": "blue",
+            "type": "integer",
+            "description": "Blue channel (0 to 255).",
+            "required": false,
+            "min": 0,
+            "max": 255
+          },
+          {
+            "name": "effect",
+            "type": "string",
+            "description": "Effect name from get_status attributes.",
+            "required": false,
+            "maxLength": 120
+          }
+        ]
+      }
+    ]
   }
 }

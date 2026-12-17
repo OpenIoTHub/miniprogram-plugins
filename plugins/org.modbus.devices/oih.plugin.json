@@ -2,19 +2,105 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "org.modbus.devices",
-  "version": "0.2.2",
-  "name": { "en": "Modbus", "zh": "Modbus" },
+  "version": "0.2.3",
+  "name": {
+    "en": "Modbus",
+    "zh": "Modbus"
+  },
   "description": {
     "en": "Reads and writes a Modbus TCP slave, or Modbus RTU on a gateway serial port. The register table is lines of name, address, type, data type, scale and unit, saved with the device in my devices. Written after the Home Assistant integration \"modbus\".",
     "zh": "读写一台 Modbus TCP 从站，或网关串口上的 Modbus RTU。寄存器表是一行一个的名称、地址、类型、数据类型、比例和单位，随「我的设备」里的这台设备保存。参照 Home Assistant 集成「modbus」编写。"
   },
-  "author": { "name": "OpenIoTHub", "url": "https://github.com/OpenIoTHub" },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
   "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
   "license": "MIT",
   "category": "device",
   "icon": "icon.png",
-  "match": { "openWith": { "ports": [502], "protocols": ["tcp"] } },
-  "setup": ["local"],
-  "requires": { "host": ["link"] },
-  "permissions": { "network": ["tcp", "serial"] }
+  "match": {
+    "openWith": {
+      "ports": [
+        502
+      ],
+      "protocols": [
+        "tcp"
+      ]
+    }
+  },
+  "setup": [
+    "local"
+  ],
+  "requires": {
+    "host": [
+      "link"
+    ]
+  },
+  "permissions": {
+    "network": [
+      "tcp",
+      "serial"
+    ]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "modbus",
+    "summary": "Modbus TCP or RTU industrial device",
+    "tools": [
+      {
+        "name": "list_entities",
+        "description": "Read all configured Modbus registers, coils, sensors, and switches.",
+        "readOnly": true
+      },
+      {
+        "name": "set_power",
+        "description": "Turn a configured Modbus coil or switch entity on or off.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "on",
+            "type": "boolean",
+            "description": "true to turn on, false to turn off.",
+            "required": true
+          },
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Optional entity id or name from modbus_list_entities.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "call_service",
+        "description": "Invoke any entity service on Modbus.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Entity id or name.",
+            "required": true,
+            "maxLength": 200
+          },
+          {
+            "name": "service",
+            "type": "string",
+            "description": "Entity service name.",
+            "required": true,
+            "maxLength": 80
+          },
+          {
+            "name": "data_json",
+            "type": "string",
+            "description": "Optional JSON object string with service parameters.",
+            "required": false,
+            "maxLength": 2000
+          }
+        ]
+      }
+    ]
+  }
 }

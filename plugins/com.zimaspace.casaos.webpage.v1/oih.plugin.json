@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.zimaspace.casaos.webpage.v1",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "name": {
     "en": "CasaOS",
     "zh": "CasaOS",
@@ -94,5 +94,200 @@
     "openWith": {
       "order": 60
     }
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "casaos",
+    "summary": "CasaOS personal cloud NAS server",
+    "tools": [
+      {
+        "name": "get_utilization",
+        "description": "Read CasaOS CPU, memory, and system disk usage percentages and disk health.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "username",
+            "type": "string",
+            "description": "CasaOS account username (optional after signing in once in this session).",
+            "required": false,
+            "maxLength": 120
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "CasaOS account password (optional after signing in once in this session).",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "get_version",
+        "description": "Read the installed CasaOS version and update status.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "username",
+            "type": "string",
+            "description": "CasaOS account username (optional after signing in once in this session).",
+            "required": false,
+            "maxLength": 120
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "CasaOS account password (optional after signing in once in this session).",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "list_apps",
+        "description": "List installed CasaOS Docker apps with running status and port.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "username",
+            "type": "string",
+            "description": "CasaOS account username (optional after signing in once in this session).",
+            "required": false,
+            "maxLength": 120
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "CasaOS account password (optional after signing in once in this session).",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "set_app_status",
+        "description": "Start, stop, or restart an installed CasaOS app.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "app_name",
+            "type": "string",
+            "description": "App name from casaos_list_apps.",
+            "required": true,
+            "maxLength": 120
+          },
+          {
+            "name": "status",
+            "type": "string",
+            "description": "Desired app action.",
+            "required": true,
+            "options": [
+              "start",
+              "stop",
+              "restart"
+            ]
+          },
+          {
+            "name": "username",
+            "type": "string",
+            "description": "CasaOS account username (optional after signing in once in this session).",
+            "required": false,
+            "maxLength": 120
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "CasaOS account password (optional after signing in once in this session).",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "list_files",
+        "description": "List files and folders under a directory on CasaOS (defaults to /DATA).",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "path",
+            "type": "string",
+            "description": "Directory path on CasaOS.",
+            "required": false,
+            "maxLength": 500
+          },
+          {
+            "name": "username",
+            "type": "string",
+            "description": "CasaOS account username (optional after signing in once in this session).",
+            "required": false,
+            "maxLength": 120
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "CasaOS account password (optional after signing in once in this session).",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "set_usb_automount",
+        "description": "Enable or disable automatic USB drive mounting on CasaOS.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "enabled",
+            "type": "boolean",
+            "description": "true to enable USB auto-mount, false to disable.",
+            "required": true
+          },
+          {
+            "name": "username",
+            "type": "string",
+            "description": "CasaOS account username (optional after signing in once in this session).",
+            "required": false,
+            "maxLength": 120
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "CasaOS account password (optional after signing in once in this session).",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "system_power",
+        "description": "Restart or power off the CasaOS host.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "action",
+            "type": "string",
+            "description": "Power action to perform.",
+            "required": true,
+            "options": [
+              "restart",
+              "off"
+            ]
+          },
+          {
+            "name": "username",
+            "type": "string",
+            "description": "CasaOS account username (optional after signing in once in this session).",
+            "required": false,
+            "maxLength": 120
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "CasaOS account password (optional after signing in once in this session).",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      }
+    ]
   }
 }

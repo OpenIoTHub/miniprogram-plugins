@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.tp-link.kasa-tapo",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "name": "TP-Link Kasa and Tapo",
   "description": {
     "en": "Controls TP-Link Kasa and Tapo plugs, power strips, wall switches, dimmers, bulbs and light strips on the local network or behind a gateway: on and off, brightness, colour and colour temperature, power and energy readings, signal strength. Speaks the legacy Kasa protocol and the KLAP and AES transports of newer firmware; devices that need it ask for the TP-Link account once. Written after the Home Assistant integration \"tplink\".",
@@ -26,14 +26,144 @@
       }
     ],
     "openWith": {
-      "ports": [9999, 80],
-      "protocols": ["tcp"]
+      "ports": [
+        9999,
+        80
+      ],
+      "protocols": [
+        "tcp"
+      ]
     }
   },
   "requires": {
-    "host": ["link"]
+    "host": [
+      "link"
+    ]
   },
   "permissions": {
-    "network": ["tcp", "datagram"]
+    "network": [
+      "tcp",
+      "datagram"
+    ]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "tplink",
+    "summary": "TP-Link Kasa and Tapo smart plug, switch, strip, or light",
+    "tools": [
+      {
+        "name": "get_status",
+        "description": "Read TP-Link Kasa/Tapo switches, lights, power sensors, and entity states.",
+        "readOnly": true
+      },
+      {
+        "name": "set_power",
+        "description": "Turn a TP-Link Kasa or Tapo switch, outlet, or light on or off.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "on",
+            "type": "boolean",
+            "description": "true to turn on, false to turn off.",
+            "required": true
+          },
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Optional entity id or outlet name.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "set_light",
+        "description": "Set TP-Link bulb brightness, color temperature, or RGB color.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Optional light entity id or name.",
+            "required": false,
+            "maxLength": 200
+          },
+          {
+            "name": "on",
+            "type": "boolean",
+            "description": "Optional power state (defaults to true).",
+            "required": false
+          },
+          {
+            "name": "brightness",
+            "type": "integer",
+            "description": "Brightness from 0 to 255.",
+            "required": false,
+            "min": 0,
+            "max": 255
+          },
+          {
+            "name": "color_temp_kelvin",
+            "type": "integer",
+            "description": "Color temperature in Kelvin.",
+            "required": false,
+            "min": 2500,
+            "max": 9000
+          },
+          {
+            "name": "red",
+            "type": "integer",
+            "description": "Red channel (0 to 255).",
+            "required": false,
+            "min": 0,
+            "max": 255
+          },
+          {
+            "name": "green",
+            "type": "integer",
+            "description": "Green channel (0 to 255).",
+            "required": false,
+            "min": 0,
+            "max": 255
+          },
+          {
+            "name": "blue",
+            "type": "integer",
+            "description": "Blue channel (0 to 255).",
+            "required": false,
+            "min": 0,
+            "max": 255
+          }
+        ]
+      },
+      {
+        "name": "call_service",
+        "description": "Invoke any entity service on the TP-Link device.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Entity id or name.",
+            "required": true,
+            "maxLength": 200
+          },
+          {
+            "name": "service",
+            "type": "string",
+            "description": "Entity service name.",
+            "required": true,
+            "maxLength": 80
+          },
+          {
+            "name": "data_json",
+            "type": "string",
+            "description": "Optional JSON object string with service parameters.",
+            "required": false,
+            "maxLength": 2000
+          }
+        ]
+      }
+    ]
   }
 }

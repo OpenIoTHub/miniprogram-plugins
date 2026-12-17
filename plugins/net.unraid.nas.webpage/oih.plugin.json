@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "net.unraid.nas.webpage",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "name": {
     "en": "Unraid",
     "zh": "Unraid",
@@ -91,5 +91,74 @@
     "openWith": {
       "order": 62
     }
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "unraid",
+    "summary": "Unraid NAS server and Docker manager",
+    "tools": [
+      {
+        "name": "list_containers",
+        "description": "List Docker containers on the Unraid server with state, id, and port.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "username",
+            "type": "string",
+            "description": "Unraid account username (optional after signing in once in this session).",
+            "required": false,
+            "maxLength": 120
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "Unraid account password (optional after signing in once in this session).",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "control_container",
+        "description": "Start, stop, pause, resume, or restart an Unraid Docker container by name or id.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "container",
+            "type": "string",
+            "description": "Container name or id from unraid_list_containers.",
+            "required": true,
+            "maxLength": 160
+          },
+          {
+            "name": "action",
+            "type": "string",
+            "description": "Action to perform on the container.",
+            "required": true,
+            "options": [
+              "start",
+              "stop",
+              "pause",
+              "resume",
+              "restart"
+            ]
+          },
+          {
+            "name": "username",
+            "type": "string",
+            "description": "Unraid account username (optional after signing in once in this session).",
+            "required": false,
+            "maxLength": 120
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "Unraid account password (optional after signing in once in this session).",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      }
+    ]
   }
 }

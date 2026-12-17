@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.sonos.speakers",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "name": "Sonos",
   "description": {
     "en": "Plays, pauses, groups and sets the volume, bass, treble and loudness of every Sonos speaker in the household over UPnP on port 1400, with the Sonos favorites as sources. Found by SSDP or _sonos._tcp. Written after the Home Assistant integration sonos; the state is polled because Sonos events need a callback the app does not offer.",
@@ -47,6 +47,122 @@
     ],
     "network": [
       "tcp"
+    ]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "sonos",
+    "summary": "Sonos networked speakers",
+    "tools": [
+      {
+        "name": "get_status",
+        "description": "List Sonos speakers with playback state, track, volume, mute, grouping, and favorites.",
+        "readOnly": true
+      },
+      {
+        "name": "playback",
+        "description": "Control playback on a Sonos speaker.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "action",
+            "type": "string",
+            "description": "Playback action.",
+            "required": true,
+            "options": [
+              "play",
+              "pause",
+              "stop",
+              "next",
+              "previous"
+            ]
+          },
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Optional speaker entity id or room name.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "set_volume",
+        "description": "Set Sonos speaker volume percentage or mute state.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "volume_percent",
+            "type": "integer",
+            "description": "Volume percentage (0 to 100).",
+            "required": false,
+            "min": 0,
+            "max": 100
+          },
+          {
+            "name": "muted",
+            "type": "boolean",
+            "description": "true to mute, false to unmute.",
+            "required": false
+          },
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Optional speaker entity id or room name.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "select_source",
+        "description": "Play a Sonos favorite or switch to an input source on a speaker.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "source",
+            "type": "string",
+            "description": "Favorite or input source name from sonos_get_status.",
+            "required": true,
+            "maxLength": 200
+          },
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Optional speaker entity id or room name.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "call_service",
+        "description": "Invoke any entity service on the Sonos device (for example turn_on, turn_off, set_cover_position, select_option, press).",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Entity id or name.",
+            "required": true,
+            "maxLength": 200
+          },
+          {
+            "name": "service",
+            "type": "string",
+            "description": "Service name to call on the entity.",
+            "required": true,
+            "maxLength": 80
+          },
+          {
+            "name": "data_json",
+            "type": "string",
+            "description": "Optional JSON object string with service parameters.",
+            "required": false,
+            "maxLength": 2000
+          }
+        ]
+      }
     ]
   }
 }

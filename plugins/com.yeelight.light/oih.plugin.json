@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.yeelight.light",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "name": {
     "en": "Yeelight",
     "zh": "Yeelight 易来"
@@ -34,7 +34,9 @@
       }
     ]
   },
-  "setup": ["local"],
+  "setup": [
+    "local"
+  ],
   "requires": {
     "host": [
       "link"
@@ -44,6 +46,105 @@
     "network": [
       "tcp",
       "datagram"
+    ]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "yeelight",
+    "summary": "Yeelight Wi-Fi smart light",
+    "tools": [
+      {
+        "name": "get_status",
+        "description": "Read Yeelight light state, brightness, color, and attributes.",
+        "readOnly": true
+      },
+      {
+        "name": "set_power",
+        "description": "Turn the Yeelight light on or off.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "on",
+            "type": "boolean",
+            "description": "true to turn on, false to turn off.",
+            "required": true
+          },
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Optional entity id or name.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "set_light",
+        "description": "Set Yeelight power, brightness (0 to 255), color temperature in Kelvin, or RGB color, or lighting effect.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Optional light entity id or name.",
+            "required": false,
+            "maxLength": 200
+          },
+          {
+            "name": "on",
+            "type": "boolean",
+            "description": "Optional power state (defaults to true).",
+            "required": false
+          },
+          {
+            "name": "brightness",
+            "type": "integer",
+            "description": "Brightness from 0 to 255.",
+            "required": false,
+            "min": 0,
+            "max": 255
+          },
+          {
+            "name": "color_temp_kelvin",
+            "type": "integer",
+            "description": "Color temperature in Kelvin.",
+            "required": false,
+            "min": 1500,
+            "max": 9000
+          },
+          {
+            "name": "red",
+            "type": "integer",
+            "description": "Red channel (0 to 255).",
+            "required": false,
+            "min": 0,
+            "max": 255
+          },
+          {
+            "name": "green",
+            "type": "integer",
+            "description": "Green channel (0 to 255).",
+            "required": false,
+            "min": 0,
+            "max": 255
+          },
+          {
+            "name": "blue",
+            "type": "integer",
+            "description": "Blue channel (0 to 255).",
+            "required": false,
+            "min": 0,
+            "max": 255
+          },
+          {
+            "name": "effect",
+            "type": "string",
+            "description": "Lighting scene or effect name.",
+            "required": false,
+            "maxLength": 120
+          }
+        ]
+      }
     ]
   }
 }

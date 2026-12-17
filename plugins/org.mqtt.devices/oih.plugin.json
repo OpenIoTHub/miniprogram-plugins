@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "org.mqtt.devices",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "name": "MQTT devices",
   "description": {
     "en": "Connects to your MQTT broker (Mosquitto, EMQX, the Home Assistant add-on…) over TCP, TLS or WebSocket and controls the devices that announce themselves there: Home Assistant MQTT discovery (Zigbee2MQTT, ESPHome, Tasmota, Shelly, OpenMQTTGateway and others) and Tasmota's own discovery. Switches, lights, sensors, covers, fans, thermostats, locks, buttons, selects, numbers and valves, with live updates. Written after the Home Assistant integrations \"mqtt\" and \"tasmota\".",
@@ -23,11 +23,20 @@
       }
     ],
     "openWith": {
-      "ports": [1883, 8883, 8083, 8084],
-      "protocols": ["tcp"]
+      "ports": [
+        1883,
+        8883,
+        8083,
+        8084
+      ],
+      "protocols": [
+        "tcp"
+      ]
     }
   },
-  "setup": ["local"],
+  "setup": [
+    "local"
+  ],
   "requires": {
     "host": [
       "link"
@@ -36,6 +45,99 @@
   "permissions": {
     "network": [
       "tcp"
+    ]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "mqtt",
+    "summary": "MQTT broker and Home Assistant / Tasmota MQTT discovered devices",
+    "tools": [
+      {
+        "name": "list_entities",
+        "description": "Connect to the MQTT broker and list discovered Home Assistant and Tasmota entities with their current states.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "wait_ms",
+            "type": "integer",
+            "description": "Milliseconds to collect retained discovery messages (200 to 5000).",
+            "required": false,
+            "min": 200,
+            "max": 5000
+          }
+        ]
+      },
+      {
+        "name": "publish",
+        "description": "Publish a message payload to an MQTT topic on the broker.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "topic",
+            "type": "string",
+            "description": "MQTT topic path to publish to.",
+            "required": true,
+            "maxLength": 400
+          },
+          {
+            "name": "payload",
+            "type": "string",
+            "description": "Message payload string.",
+            "required": true,
+            "maxLength": 4000
+          },
+          {
+            "name": "qos",
+            "type": "integer",
+            "description": "MQTT QoS level (0 or 1).",
+            "required": false,
+            "min": 0,
+            "max": 1
+          },
+          {
+            "name": "retain",
+            "type": "boolean",
+            "description": "Whether the broker should retain the message.",
+            "required": false
+          }
+        ]
+      },
+      {
+        "name": "call_service",
+        "description": "Invoke any entity service on MQTT devices.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "wait_ms",
+            "type": "integer",
+            "description": "Optional discovery wait time in milliseconds.",
+            "required": false,
+            "min": 200,
+            "max": 5000
+          },
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Entity id or name.",
+            "required": true,
+            "maxLength": 200
+          },
+          {
+            "name": "service",
+            "type": "string",
+            "description": "Entity service name.",
+            "required": true,
+            "maxLength": 80
+          },
+          {
+            "name": "data_json",
+            "type": "string",
+            "description": "Optional JSON object string with service parameters.",
+            "required": false,
+            "maxLength": 2000
+          }
+        ]
+      }
     ]
   }
 }

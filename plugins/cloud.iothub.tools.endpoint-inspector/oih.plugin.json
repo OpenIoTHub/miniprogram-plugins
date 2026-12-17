@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "cloud.iothub.tools.endpoint-inspector",
-  "version": "2.0.3",
+  "version": "2.0.4",
   "name": {
     "en": "Port inspector",
     "zh": "端口调试器",
@@ -95,5 +95,92 @@
       ],
       "order": 900
     }
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "port_inspector",
+    "summary": "Network port and HTTP/TCP endpoint inspector",
+    "tools": [
+      {
+        "name": "get_endpoint_info",
+        "description": "Return the endpoint address, protocol, origin, model, mDNS type, and TXT metadata.",
+        "readOnly": true
+      },
+      {
+        "name": "http_request",
+        "description": "Send an HTTP request to the endpoint and return status code, latency, response headers, and body preview.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "method",
+            "type": "string",
+            "description": "HTTP method to send.",
+            "required": false,
+            "options": [
+              "GET",
+              "POST",
+              "PUT",
+              "DELETE",
+              "HEAD"
+            ]
+          },
+          {
+            "name": "path",
+            "type": "string",
+            "description": "Request path starting with /.",
+            "required": false,
+            "maxLength": 500
+          },
+          {
+            "name": "body",
+            "type": "string",
+            "description": "Optional request body text for POST or PUT.",
+            "required": false,
+            "maxLength": 4000
+          },
+          {
+            "name": "content_type",
+            "type": "string",
+            "description": "Optional Content-Type header.",
+            "required": false,
+            "maxLength": 120
+          }
+        ]
+      },
+      {
+        "name": "tcp_probe",
+        "description": "Test TCP connectivity to the endpoint, optionally send a text or hex payload, and return latency and any received bytes.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "payload",
+            "type": "string",
+            "description": "Optional text or hexadecimal payload to send after connecting.",
+            "required": false,
+            "maxLength": 2000
+          },
+          {
+            "name": "hex",
+            "type": "boolean",
+            "description": "Treat payload as hexadecimal bytes instead of UTF-8 text.",
+            "required": false
+          },
+          {
+            "name": "append_newline",
+            "type": "boolean",
+            "description": "Append a newline when sending text.",
+            "required": false
+          },
+          {
+            "name": "wait_ms",
+            "type": "integer",
+            "description": "Milliseconds to wait for a response (50 to 5000).",
+            "required": false,
+            "min": 50,
+            "max": 5000
+          }
+        ]
+      }
+    ]
   }
 }

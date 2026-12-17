@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.netatmo.cloud",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "name": "Netatmo",
   "description": {
     "en": "Controls Netatmo thermostats, valves, cameras, doorbells, alarms and Legrand / BTicino lights, switches, shutters and fans, and reads weather stations and the Healthy Home Coach, through the Netatmo cloud with your own app at dev.netatmo.com: its client ID, client secret and redirect URI, then sign-in in the browser. Add it from \"Other device\" and save what you use to my devices. Written after Home Assistant's \"netatmo\".",
@@ -14,12 +14,115 @@
   "license": "MIT",
   "category": "device",
   "icon": "icon.png",
-  "setup": ["cloud"],
+  "setup": [
+    "cloud"
+  ],
   "requires": {
-    "host": ["link", "link-cloud", "link-tls", "link-authorize"]
+    "host": [
+      "link",
+      "link-cloud",
+      "link-tls",
+      "link-authorize"
+    ]
   },
   "permissions": {
-    "network": ["tcp"],
-    "internet": ["https://api.netatmo.com", "https://*.netatmo.net", "https://*.blob.core.windows.net"]
+    "network": [
+      "tcp"
+    ],
+    "internet": [
+      "https://api.netatmo.com",
+      "https://*.netatmo.net",
+      "https://*.blob.core.windows.net"
+    ]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "netatmo",
+    "summary": "Netatmo Cloud weather stations, thermostats, valves, and cameras",
+    "tools": [
+      {
+        "name": "list_devices",
+        "description": "List Netatmo homes, rooms, weather stations, and cameras in the signed-in account.",
+        "readOnly": true
+      },
+      {
+        "name": "get_status",
+        "description": "Read current entities and sensor readings for a Netatmo station, room, or camera.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "target_id",
+            "type": "string",
+            "description": "Optional Netatmo device or room id/name from netatmo_list_devices.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "set_temperature",
+        "description": "Set the target temperature on a Netatmo thermostat or radiator valve room.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "temperature",
+            "type": "number",
+            "description": "Target temperature in degrees Celsius.",
+            "required": true,
+            "min": 5,
+            "max": 35
+          },
+          {
+            "name": "target_id",
+            "type": "string",
+            "description": "Optional Netatmo room id or name.",
+            "required": false,
+            "maxLength": 200
+          },
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Optional climate entity id.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "call_service",
+        "description": "Invoke any entity service on Netatmo Cloud.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "target_id",
+            "type": "string",
+            "description": "Optional Netatmo device or room id/name.",
+            "required": false,
+            "maxLength": 200
+          },
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Entity id or name.",
+            "required": true,
+            "maxLength": 200
+          },
+          {
+            "name": "service",
+            "type": "string",
+            "description": "Entity service name.",
+            "required": true,
+            "maxLength": 80
+          },
+          {
+            "name": "data_json",
+            "type": "string",
+            "description": "Optional JSON object string with service parameters.",
+            "required": false,
+            "maxLength": 2000
+          }
+        ]
+      }
+    ]
   }
 }

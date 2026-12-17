@@ -2,19 +2,104 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "org.knx.tunnel",
-  "version": "0.2.2",
-  "name": { "en": "KNX", "zh": "KNX" },
+  "version": "0.2.3",
+  "name": {
+    "en": "KNX",
+    "zh": "KNX"
+  },
   "description": {
     "en": "Controls a KNX installation through a KNXnet/IP tunnel (UDP 3671). The group-address table is lines of address, name and data point type (1.001, 5.001, 9.001), saved with the interface in my devices. Routing mode is not included. Written after the Home Assistant integration \"knx\".",
     "zh": "经 KNXnet/IP 隧道（UDP 3671）控制一套 KNX。组地址表是一行一个的地址、名称和数据点类型（1.001、5.001、9.001），随「我的设备」里的这个接口保存。不含路由模式。参照 Home Assistant 集成「knx」编写。"
   },
-  "author": { "name": "OpenIoTHub", "url": "https://github.com/OpenIoTHub" },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
   "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
   "license": "MIT",
   "category": "device",
   "icon": "icon.png",
-  "match": { "openWith": { "ports": [3671], "protocols": ["udp"] } },
-  "setup": ["local"],
-  "requires": { "host": ["link"] },
-  "permissions": { "network": ["datagram"] }
+  "match": {
+    "openWith": {
+      "ports": [
+        3671
+      ],
+      "protocols": [
+        "udp"
+      ]
+    }
+  },
+  "setup": [
+    "local"
+  ],
+  "requires": {
+    "host": [
+      "link"
+    ]
+  },
+  "permissions": {
+    "network": [
+      "datagram"
+    ]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "knx",
+    "summary": "KNXnet/IP building automation gateway",
+    "tools": [
+      {
+        "name": "list_entities",
+        "description": "Read all configured KNX lights, switches, covers, climate, and sensors.",
+        "readOnly": true
+      },
+      {
+        "name": "set_power",
+        "description": "Turn a configured KNX light or switch group on or off.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "on",
+            "type": "boolean",
+            "description": "true to turn on, false to turn off.",
+            "required": true
+          },
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Optional entity id or name from knx_list_entities.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "call_service",
+        "description": "Invoke any entity service on KNX.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Entity id or name.",
+            "required": true,
+            "maxLength": 200
+          },
+          {
+            "name": "service",
+            "type": "string",
+            "description": "Entity service name.",
+            "required": true,
+            "maxLength": 80
+          },
+          {
+            "name": "data_json",
+            "type": "string",
+            "description": "Optional JSON object string with service parameters.",
+            "required": false,
+            "maxLength": 2000
+          }
+        ]
+      }
+    ]
+  }
 }

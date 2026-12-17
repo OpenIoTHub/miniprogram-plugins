@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "org.dlna.renderer",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "name": {
     "en": "DLNA media renderer",
     "zh": "DLNA 媒体渲染器"
@@ -35,13 +35,94 @@
       }
     ],
     "openWith": {
-      "protocols": ["tcp"]
+      "protocols": [
+        "tcp"
+      ]
     }
   },
   "requires": {
-    "host": ["link"]
+    "host": [
+      "link"
+    ]
   },
   "permissions": {
-    "network": ["tcp", "datagram"]
+    "network": [
+      "tcp",
+      "datagram"
+    ]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "dlna_player",
+    "summary": "DLNA / UPnP media renderer",
+    "tools": [
+      {
+        "name": "get_status",
+        "description": "Read playback state, volume, mute, track title, position, and duration of the DLNA renderer.",
+        "readOnly": true
+      },
+      {
+        "name": "playback",
+        "description": "Control playback on the DLNA media renderer.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "action",
+            "type": "string",
+            "description": "Playback action.",
+            "required": true,
+            "options": [
+              "play",
+              "pause",
+              "stop",
+              "next",
+              "previous"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "set_volume",
+        "description": "Set DLNA renderer volume (0 to 100) or mute state.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "volume_percent",
+            "type": "integer",
+            "description": "Volume percentage (0 to 100).",
+            "required": false,
+            "min": 0,
+            "max": 100
+          },
+          {
+            "name": "muted",
+            "type": "boolean",
+            "description": "true to mute, false to unmute.",
+            "required": false
+          }
+        ]
+      },
+      {
+        "name": "play_url",
+        "description": "Play an HTTP or HTTPS audio/video URL on the DLNA media renderer.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "url",
+            "type": "string",
+            "description": "Direct http:// or https:// media URL to play.",
+            "required": true,
+            "maxLength": 2000
+          },
+          {
+            "name": "title",
+            "type": "string",
+            "description": "Optional display title.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      }
+    ]
   }
 }

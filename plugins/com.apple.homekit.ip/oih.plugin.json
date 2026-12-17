@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.apple.homekit.ip",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "name": {
     "en": "HomeKit accessories",
     "zh": "HomeKit 配件"
@@ -23,7 +23,9 @@
     "zeroconf": [
       {
         "type": "_hap._tcp",
-        "txt": { "sf": "&1=1" }
+        "txt": {
+          "sf": "&1=1"
+        }
       }
     ]
   },
@@ -36,6 +38,71 @@
     "network": [
       "tcp",
       "mdns"
+    ]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "homekit",
+    "summary": "Paired Apple HomeKit IP accessory or bridge",
+    "tools": [
+      {
+        "name": "list_entities",
+        "description": "List all services and entities exposed by the paired HomeKit accessory or bridge.",
+        "readOnly": true
+      },
+      {
+        "name": "set_power",
+        "description": "Turn a HomeKit light, switch, or fan entity on or off.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "on",
+            "type": "boolean",
+            "description": "true to turn on, false to turn off.",
+            "required": true
+          },
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Optional entity id or name from homekit_list_entities.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "identify",
+        "description": "Trigger the HomeKit accessory identify action (such as blinking its LED).",
+        "readOnly": false
+      },
+      {
+        "name": "call_service",
+        "description": "Invoke any entity service on the HomeKit device.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Entity id or name.",
+            "required": true,
+            "maxLength": 200
+          },
+          {
+            "name": "service",
+            "type": "string",
+            "description": "Entity service name.",
+            "required": true,
+            "maxLength": 80
+          },
+          {
+            "name": "data_json",
+            "type": "string",
+            "description": "Optional JSON object string with service parameters.",
+            "required": false,
+            "maxLength": 2000
+          }
+        ]
+      }
     ]
   }
 }

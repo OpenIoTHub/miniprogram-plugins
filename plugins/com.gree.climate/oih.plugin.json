@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.gree.climate",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "name": "Gree",
   "description": {
     "en": "Controls Gree air conditioners (and brands with the same Wi-Fi module) on the local network or behind a gateway: modes, target temperature, fan speed, presets, vertical and horizontal swing, panel light, quiet, fresh air, XFan and health mode. Finds them with the Gree scan broadcast on UDP 7000 and binds them with AES-ECB or, on newer firmware, AES-GCM. Written after the Home Assistant integration \"gree\".",
@@ -22,15 +22,115 @@
       }
     ],
     "openWith": {
-      "ports": [7000],
-      "protocols": ["udp"]
+      "ports": [
+        7000
+      ],
+      "protocols": [
+        "udp"
+      ]
     }
   },
-  "setup": ["local"],
+  "setup": [
+    "local"
+  ],
   "requires": {
-    "host": ["link"]
+    "host": [
+      "link"
+    ]
   },
   "permissions": {
-    "network": ["datagram"]
+    "network": [
+      "datagram"
+    ]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "gree",
+    "summary": "Gree smart air conditioner",
+    "tools": [
+      {
+        "name": "get_status",
+        "description": "Read Gree appliance mode, target/current temperature, fan speed, swing, and auxiliary switches.",
+        "readOnly": true
+      },
+      {
+        "name": "set_climate",
+        "description": "Set Gree air conditioner HVAC mode (off, cool, heat, dry, fan_only, auto), target temperature, fan mode, or swing mode.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Optional climate entity id or name.",
+            "required": false,
+            "maxLength": 200
+          },
+          {
+            "name": "hvac_mode",
+            "type": "string",
+            "description": "Operating mode.",
+            "required": false,
+            "options": [
+              "off",
+              "auto",
+              "cool",
+              "heat",
+              "dry",
+              "fan_only"
+            ]
+          },
+          {
+            "name": "temperature",
+            "type": "number",
+            "description": "Target temperature in degrees Celsius.",
+            "required": false,
+            "min": 10,
+            "max": 40
+          },
+          {
+            "name": "fan_mode",
+            "type": "string",
+            "description": "Fan speed mode from get_status attributes.",
+            "required": false,
+            "maxLength": 60
+          },
+          {
+            "name": "swing_mode",
+            "type": "string",
+            "description": "Swing mode from get_status attributes.",
+            "required": false,
+            "maxLength": 60
+          }
+        ]
+      },
+      {
+        "name": "call_service",
+        "description": "Invoke any entity service on the Gree device.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Entity id or name.",
+            "required": true,
+            "maxLength": 200
+          },
+          {
+            "name": "service",
+            "type": "string",
+            "description": "Entity service name.",
+            "required": true,
+            "maxLength": 80
+          },
+          {
+            "name": "data_json",
+            "type": "string",
+            "description": "Optional JSON object string with service parameters.",
+            "required": false,
+            "maxLength": 2000
+          }
+        ]
+      }
+    ]
   }
 }

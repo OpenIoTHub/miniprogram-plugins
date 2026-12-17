@@ -51,6 +51,21 @@ test('require that leaves the package is refused', () => {
   );
 });
 
+test('require inside comments is ignored when bundling', () => {
+  const bundle = bundleMcp(
+    new Map([
+      [
+        'mcp/server.js',
+        '// Example: var x = require("./nonexistent.js");\n' +
+          '/* Block: require("../../escape.js"); */\n' +
+          'module.exports = { call() { return "ok"; } };\n',
+      ],
+    ]),
+    'mcp/server.js',
+  );
+  assert.match(bundle, /globalThis\.__oihMcp = __load\("mcp\/server\.js"\)/);
+});
+
 test('the one-key switch service bundles', async () => {
   const plugin = await readPlugin(`${repoRoot}/plugins/com.iotserv.devices.one-key-switch`);
   assert.deepEqual(plugin.problems, []);

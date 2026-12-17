@@ -2,20 +2,177 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.signify.hue",
-  "version": "0.2.1",
-  "name": { "en": "Philips Hue", "zh": "飞利浦 Hue" },
+  "version": "0.2.2",
+  "name": {
+    "en": "Philips Hue",
+    "zh": "飞利浦 Hue"
+  },
   "description": {
     "en": "Controls a Philips Hue bridge on the local network or behind a gateway. Press the button on the bridge to create an application key, which is saved with the account. Lights update every few seconds over CLIP v2. Written after the Home Assistant integration \"hue\".",
     "zh": "控制局域网里或网关后面的飞利浦 Hue 桥。按下桥上的按钮来创建应用密钥，密钥随账号保存。灯经 CLIP v2 每隔几秒更新。参照 Home Assistant 集成「hue」编写。"
   },
-  "author": { "name": "OpenIoTHub", "url": "https://github.com/OpenIoTHub" },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
   "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
   "license": "MIT",
   "category": "device",
   "icon": "icon.png",
   "match": {
-    "zeroconf": [{ "type": "_hue._tcp" }]
+    "zeroconf": [
+      {
+        "type": "_hue._tcp"
+      }
+    ]
   },
-  "requires": { "host": ["link", "link-tls"] },
-  "permissions": { "network": ["tcp", "mdns"] }
+  "requires": {
+    "host": [
+      "link",
+      "link-tls"
+    ]
+  },
+  "permissions": {
+    "network": [
+      "tcp",
+      "mdns"
+    ]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "hue",
+    "summary": "Philips Hue lighting bridge",
+    "tools": [
+      {
+        "name": "list_entities",
+        "description": "List Philips Hue lights, rooms, zones, scenes, and sensors with current states.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "api_key",
+            "type": "string",
+            "description": "Optional Hue bridge application key (uses saved paired key if omitted).",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "set_light",
+        "description": "Turn a Philips Hue light or room group on/off and optionally set brightness, color temperature, or RGB color.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Light or group entity id or name from hue_list_entities.",
+            "required": false,
+            "maxLength": 200
+          },
+          {
+            "name": "on",
+            "type": "boolean",
+            "description": "true to turn on, false to turn off.",
+            "required": false
+          },
+          {
+            "name": "brightness",
+            "type": "integer",
+            "description": "Brightness from 0 to 255.",
+            "required": false,
+            "min": 0,
+            "max": 255
+          },
+          {
+            "name": "color_temp_kelvin",
+            "type": "integer",
+            "description": "Color temperature in Kelvin (2000 to 6500).",
+            "required": false,
+            "min": 2000,
+            "max": 6500
+          },
+          {
+            "name": "red",
+            "type": "integer",
+            "description": "Red channel (0 to 255).",
+            "required": false,
+            "min": 0,
+            "max": 255
+          },
+          {
+            "name": "green",
+            "type": "integer",
+            "description": "Green channel (0 to 255).",
+            "required": false,
+            "min": 0,
+            "max": 255
+          },
+          {
+            "name": "blue",
+            "type": "integer",
+            "description": "Blue channel (0 to 255).",
+            "required": false,
+            "min": 0,
+            "max": 255
+          },
+          {
+            "name": "api_key",
+            "type": "string",
+            "description": "Optional Hue bridge application key.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "activate_scene",
+        "description": "Activate a Philips Hue scene by entity id or scene name.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "scene",
+            "type": "string",
+            "description": "Scene entity id or exact name.",
+            "required": true,
+            "maxLength": 200
+          },
+          {
+            "name": "api_key",
+            "type": "string",
+            "description": "Optional Hue bridge application key.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "call_service",
+        "description": "Invoke any entity service on the Philips Hue device (for example turn_on, turn_off, set_cover_position, select_option, press).",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "entity_id",
+            "type": "string",
+            "description": "Entity id or name.",
+            "required": true,
+            "maxLength": 200
+          },
+          {
+            "name": "service",
+            "type": "string",
+            "description": "Service name to call on the entity.",
+            "required": true,
+            "maxLength": 80
+          },
+          {
+            "name": "data_json",
+            "type": "string",
+            "description": "Optional JSON object string with service parameters.",
+            "required": false,
+            "maxLength": 2000
+          }
+        ]
+      }
+    ]
+  }
 }

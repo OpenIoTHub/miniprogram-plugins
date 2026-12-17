@@ -18,9 +18,54 @@ function isPackagePath(path) {
 
 const requireCall = /(?:^|[^\w$.])require\(\s*(['"])(\.[^'"]+)\1\s*\)/g;
 
+/** Removes JS line and block comments while preserving string literals. */
+function stripComments(source) {
+  let out = '';
+  let i = 0;
+  const n = source.length;
+  while (i < n) {
+    const ch = source[i];
+    const next = i + 1 < n ? source[i + 1] : '';
+    if (ch === "'" || ch === '"' || ch === '`') {
+      const quote = ch;
+      out += ch;
+      i += 1;
+      while (i < n) {
+        const c = source[i];
+        out += c;
+        if (c === '\\' && i + 1 < n) {
+          out += source[i + 1];
+          i += 2;
+          continue;
+        }
+        i += 1;
+        if (c === quote) break;
+      }
+      continue;
+    }
+    if (ch === '/' && next === '/') {
+      i += 2;
+      while (i < n && source[i] !== '\n') i += 1;
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      i += 2;
+      while (i < n && !(source[i] === '*' && source[i + 1] === '/')) {
+        if (source[i] === '\n') out += '\n';
+        i += 1;
+      }
+      i = Math.min(n, i + 2);
+      continue;
+    }
+    out += ch;
+    i += 1;
+  }
+  return out;
+}
+
 /** Relative require specifiers in a CommonJS source, in source order. */
 export function requiresOf(source) {
-  return [...source.matchAll(requireCall)].map((match) => match[2]);
+  return [...stripComments(source).matchAll(requireCall)].map((match) => match[2]);
 }
 
 /** Resolves a relative require from `from` (a package path) to another package path. */
