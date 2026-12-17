@@ -1,7 +1,161 @@
 {
   "indexVersion": 2,
-  "generatedAt": "2026-12-14T12:21:49.333Z",
+  "generatedAt": "2026-12-17T16:46:09.808Z",
   "plugins": [
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "cloud.iothub.services.esp32-gateway",
+        "version": "1.0.0",
+        "name": {
+          "en": "ESP32 Gateway",
+          "zh": "ESP32 网关",
+          "ar": "بوابة ESP32",
+          "bg": "ESP32 шлюз",
+          "bn": "ESP32 গেটওয়ে",
+          "ca": "Passarel·la ESP32",
+          "cs": "Brána ESP32",
+          "da": "ESP32-gateway",
+          "de": "ESP32-Gateway",
+          "el": "Πύλη ESP32",
+          "es": "Puerta de enlace ESP32",
+          "fi": "ESP32-yhdyskäytävä",
+          "fil": "ESP32 Gateway",
+          "fr": "Passerelle ESP32",
+          "he": "שער ESP32",
+          "hi": "ESP32 गेटवे",
+          "hr": "ESP32 pristupnik",
+          "hu": "ESP32 átjáró",
+          "id": "Gateway ESP32",
+          "it": "Gateway ESP32",
+          "ja": "ESP32 ゲートウェイ",
+          "ko": "ESP32 게이트웨이",
+          "ms": "Get laluan ESP32",
+          "nb": "ESP32-gateway",
+          "nl": "ESP32-gateway",
+          "pl": "Bramka ESP32",
+          "pt": "Gateway ESP32",
+          "ro": "Gateway ESP32",
+          "ru": "Шлюз ESP32",
+          "sk": "Brána ESP32",
+          "sv": "ESP32-gateway",
+          "th": "เกตเวย์ ESP32",
+          "tr": "ESP32 Ağ Geçidi",
+          "uk": "Шлюз ESP32",
+          "vi": "Cổng ESP32",
+          "zh-Hant": "ESP32 閘道"
+        },
+        "description": {
+          "en": "Control panel for an OpenIoTHub gateway-c device on ESP32. View status, gateway QR codes and access logs, manage tokens and saved configurations, scan and switch Wi-Fi, update firmware over the air, restart or factory reset.",
+          "zh": "ESP32 上 OpenIoTHub gateway-c 网关控制界面：查看运行状态、网关二维码与访问日志，管理服务器配置与 token，扫描并切换 Wi-Fi，在线或本地升级固件，重启与恢复出厂。",
+          "ar": "لوحة تحكم لجهاز بوابة OpenIoTHub على ESP32: عرض الحالة ورموز QR وسجل الوصول، إدارة الإعدادات والرموز، تبديل Wi-Fi، تحديث البرنامج الثابت وإعادة التشغيل.",
+          "bg": "Контролен панел за шлюз OpenIoTHub на ESP32: статус, QR кодове и регистър на достъпа, управление на конфигурации и токени, Wi-Fi, обновяване на фърмуера и рестарт.",
+          "bn": "ESP32-এ OpenIoTHub গেটওয়ে নিয়ন্ত্রণ প্যানেল: স্থিতি, QR কোড ও অ্যাক্সেস লগ দেখুন, কনফিগারেশন ও টোকেন পরিচালনা, Wi-Fi পরিবর্তন, ফার্মওয়্যার আপডেট ও রিস্টার্ট করুন।",
+          "ca": "Panell de control per a una passarel·la OpenIoTHub en ESP32: estat, codis QR i registre d'accés, configuracions i testimonis, Wi-Fi, actualització de microprogramari i reinici.",
+          "cs": "Ovládací panel pro bránu OpenIoTHub na ESP32: stav, QR kódy a záznam přístupů, správa konfigurací a tokenů, Wi-Fi, aktualizace firmwaru a restart.",
+          "da": "Kontrolpanel til en OpenIoTHub-gateway på ESP32: status, QR-koder og adgangslog, konfigurationer og tokens, Wi-Fi, firmwareopdatering og genstart.",
+          "de": "Steuerung für ein OpenIoTHub-Gateway auf ESP32: Status, QR-Codes und Zugriffsprotokoll ansehen, Konfigurationen und Tokens verwalten, WLAN wechseln, Firmware aktualisieren und neu starten.",
+          "el": "Πίνακας ελέγχου για πύλη OpenIoTHub σε ESP32: κατάσταση, κωδικοί QR και αρχείο πρόσβασης, ρυθμίσεις και διακριτικά, Wi-Fi, ενημέρωση υλικολογισμικού και επανεκκίνηση.",
+          "es": "Panel de control para una puerta de enlace OpenIoTHub en ESP32: estado, códigos QR y registro de acceso, configuraciones y tokens, Wi-Fi, actualización de firmware y reinicio.",
+          "fi": "Ohjauspaneeli ESP32:n OpenIoTHub-yhdyskäytävälle: tila, QR-koodit ja käyttöloki, asetukset ja tunnukset, Wi-Fi, laiteohjelmiston päivitys ja uudelleenkäynnistys.",
+          "fil": "Control panel para sa OpenIoTHub gateway sa ESP32: tingnan ang status, QR code at access log, pamahalaan ang token, Wi-Fi, firmware update at restart.",
+          "fr": "Panneau de contrôle pour une passerelle OpenIoTHub sur ESP32 : état, QR codes et journal d'accès, configurations et jetons, Wi-Fi, mise à jour du micrologiciel et redémarrage.",
+          "he": "לוח בקרה לשער OpenIoTHub על ESP32: צפייה במצב, קודי QR ויומן גישה, ניהול תצורות וטוקנים, החלפת Wi-Fi, עדכון קושחה ואתחול.",
+          "hi": "ESP32 पर OpenIoTHub गेटवे नियंत्रण पैनल: स्थिति, QR कोड और एक्सेस लॉग देखें, कॉन्फ़िगरेशन और टोकन प्रबंधित करें, Wi-Fi बदलें, फ़र्मवेयर अपडेट और रीस्टार्ट करें।",
+          "hr": "Upravljačka ploča za OpenIoTHub pristupnik na ESP32: status, QR kodovi i zapisnik pristupa, konfiguracije i tokeni, Wi-Fi, ažuriranje firmvera i ponovno pokretanje.",
+          "hu": "Vezérlőpult ESP32 OpenIoTHub átjáróhoz: állapot, QR-kódok és hozzáférési napló, konfigurációk és tokenek, Wi-Fi, firmware-frissítés és újraindítás.",
+          "id": "Panel kontrol gateway OpenIoTHub di ESP32: lihat status, kode QR, dan log akses, kelola konfigurasi dan token, ganti Wi-Fi, perbarui firmware, dan mulai ulang.",
+          "it": "Pannello di controllo per gateway OpenIoTHub su ESP32: stato, codici QR e registro accessi, configurazioni e token, Wi-Fi, aggiornamento firmware e riavvio.",
+          "ja": "ESP32 の OpenIoTHub gateway-c 用コントロールパネルです。状態・QR コード・アクセスログの確認、設定やトークン管理、Wi-Fi 切替、ファームウェア更新、再起動が行えます。",
+          "ko": "ESP32용 OpenIoTHub gateway-c 제어 패널입니다. 상태·QR 코드·접속 로그 확인, 설정 및 토큰 관리, Wi-Fi 전환, 펌웨어 업데이트, 재시작을 지원합니다.",
+          "ms": "Panel kawalan gerbang OpenIoTHub pada ESP32: lihat status, kod QR dan log akses, urus konfigurasi dan token, tukar Wi-Fi, kemas kini perisian tegar dan mulakan semula.",
+          "nb": "Kontrollpanel for en OpenIoTHub-gateway på ESP32: status, QR-koder og tilgangslogg, konfigurasjoner og tokens, Wi-Fi, fastvareoppdatering og omstart.",
+          "nl": "Bedieningspaneel voor een OpenIoTHub-gateway op ESP32: status, QR-codes en toegangslogboek, configuraties en tokens, wifi, firmware-update en herstart.",
+          "pl": "Panel sterowania bramką OpenIoTHub na ESP32: stan, kody QR i dziennik dostępu, konfiguracje i tokeny, Wi-Fi, aktualizacja oprogramowania i restart.",
+          "pt": "Painel de controle para gateway OpenIoTHub no ESP32: status, códigos QR e log de acesso, configurações e tokens, Wi-Fi, atualização de firmware e reinicialização.",
+          "ro": "Panou de control pentru gateway OpenIoTHub pe ESP32: stare, coduri QR și jurnal de acces, configurări și tokenuri, Wi-Fi, actualizare firmware și repornire.",
+          "ru": "Панель управления шлюзом OpenIoTHub на ESP32: статус, QR-коды и журнал доступа, конфигурации и токены, Wi-Fi, обновление прошивки и перезагрузка.",
+          "sk": "Ovládací panel pre bránu OpenIoTHub na ESP32: stav, QR kódy a záznam prístupov, konfigurácie a tokeny, Wi-Fi, aktualizácia firmvéru a reštart.",
+          "sv": "Kontrollpanel för en OpenIoTHub-gateway på ESP32: status, QR-koder och åtkomstlogg, konfigurationer och token, Wi-Fi, firmwareuppdatering och omstart.",
+          "th": "แผงควบคุมเกตเวย์ OpenIoTHub บน ESP32 ดูสถานะ คิวอาร์โค้ด และบันทึกการเข้าถึง จัดการโทเค็น เปลี่ยน Wi-Fi อัปเดตเฟิร์มแวร์ และรีสตาร์ต",
+          "tr": "ESP32 üzerindeki OpenIoTHub ağ geçidi kontrol paneli: durum, QR kodları ve erişim günlüğü, yapılandırmalar ve belirteçler, Wi-Fi, aygıt yazılımı güncelleme ve yeniden başlatma.",
+          "uk": "Панель керування шлюзом OpenIoTHub на ESP32: стан, QR-коди та журнал доступу, конфігурації й токени, Wi-Fi, оновлення прошивки та перезапуск.",
+          "vi": "Bảng điều khiển cổng OpenIoTHub trên ESP32: xem trạng thái, mã QR và nhật ký truy cập, quản lý cấu hình và token, đổi Wi-Fi, cập nhật firmware và khởi động lại.",
+          "zh-Hant": "ESP32 上 OpenIoTHub gateway-c 閘道控制介面：檢視執行狀態、閘道 QR Code 與存取日誌，管理伺服器設定與 token，掃描並切換 Wi-Fi，線上或本機升級韌體，重新啟動與恢復出廠。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "service",
+        "icon": "icon.png",
+        "match": {
+          "mdnsTypes": [
+            "_oih-esp32._tcp"
+          ],
+          "openWith": {
+            "ports": [
+              34323
+            ],
+            "order": 40
+          }
+        },
+        "mcp": {
+          "entry": "mcp/server.js",
+          "namespace": "esp32_gateway",
+          "summary": "ESP32 OpenIoTHub gateway-c control interface",
+          "tools": [
+            {
+              "name": "get_status",
+              "description": "Read the gateway's status: firmware version, chip target, network link, uptime, free heap/PSRAM, connected servers and saved configurations.",
+              "readOnly": true
+            },
+            {
+              "name": "list_access_log",
+              "description": "Read recent forwarded connection records from the gateway's in-memory access log.",
+              "readOnly": true,
+              "params": [
+                {
+                  "name": "limit",
+                  "type": "integer",
+                  "description": "Maximum number of recent entries to return (1 to 100).",
+                  "min": 1,
+                  "max": 100
+                }
+              ]
+            },
+            {
+              "name": "scan_wifi",
+              "description": "Scan nearby Wi-Fi access points on a Wi-Fi ESP32 gateway (the connection may pause briefly during the scan).",
+              "readOnly": true
+            },
+            {
+              "name": "check_firmware",
+              "description": "Check whether a newer gateway firmware is published for this chip.",
+              "readOnly": true
+            },
+            {
+              "name": "reboot",
+              "description": "Restart the ESP32 gateway device."
+            }
+          ]
+        }
+      },
+      "appId": "cloud_iothub_services_esp32-gateway",
+      "versionCode": 1000000,
+      "package": {
+        "path": "packages/cloud.iothub.services.esp32-gateway-1.0.0.zip",
+        "sha256": "a41cc41f5fb407c4e412c53f5a69eaa65b7f74900d1973fd177e2100a057d16f",
+        "size": 146721
+      },
+      "source": {
+        "sha256": "ee6c997f2cc6f0ae9a8aa0e0de2027b455346fd0c3db6f19c0f152eed66b8809"
+      },
+      "icon": "icons/cloud.iothub.services.esp32-gateway-1.0.0.png"
+    },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
