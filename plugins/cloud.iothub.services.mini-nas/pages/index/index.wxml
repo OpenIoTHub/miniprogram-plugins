@@ -1,0 +1,122 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="card card-error">
+    <text class="warn-text">{{error}}</text>
+  </view>
+
+  <!-- Storage Info Card -->
+  <view class="card">
+    <view class="row-between">
+      <text class="section-title">{{storageTitle}}</text>
+      <view class="row-wrap">
+        <text wx:if="{{readOnly}}" class="chip chip-warn">{{t.readOnly}}</text>
+        <text class="chip {{mounted ? 'chip-ok' : 'chip-warn'}}">{{mountBadge}}</text>
+      </view>
+    </view>
+    <text wx:if="{{backendText}}" class="muted" style="margin-top: 4px;">{{backendText}}</text>
+    <view wx:if="{{mounted && totalBytes > 0}}">
+      <view class="bar"><view class="bar-fill" style="width: {{usagePct}}%;"></view></view>
+      <view class="row-between">
+        <text class="muted">{{usedText}} / {{totalText}} ({{usagePct}}%)</text>
+        <text class="muted">{{t.freeSpace}}: {{freeText}}</text>
+      </view>
+    </view>
+    <text wx:if="{{storageError}}" class="warn-text">{{storageError}}</text>
+    <view class="toolbar">
+      <button class="btn-mini" size="mini" bindtap="onRefresh">{{t.refresh}}</button>
+      <button class="btn-mini" size="mini" bindtap="onRemount">{{t.remount}}</button>
+    </view>
+  </view>
+
+  <!-- Browser Card -->
+  <view wx:if="{{mounted}}" class="card">
+    <view class="crumbs">
+      <view
+        wx:for="{{crumbs}}"
+        wx:key="path"
+        class="crumb"
+        data-path="{{item.path}}"
+        bindtap="onJumpPath"
+      >{{item.label}}</view>
+    </view>
+
+    <view class="toolbar">
+      <button wx:if="{{currentPath !== '/'}}" class="btn-mini" size="mini" bindtap="onGoUp">{{t.upDir}}</button>
+      <button wx:if="{{!readOnly}}" class="btn-primary-mini" size="mini" disabled="{{uploading}}" bindtap="onUpload">
+        {{uploading ? t.uploading : t.upload}}
+      </button>
+      <button wx:if="{{!readOnly}}" class="btn-mini" size="mini" bindtap="onOpenMkdir">{{t.newFolder}}</button>
+      <button wx:if="{{!readOnly}}" class="btn-mini" size="mini" bindtap="onOpenNewNote">{{t.newNote}}</button>
+    </view>
+  </view>
+
+  <!-- Entries List -->
+  <view wx:if="{{mounted}}" class="card">
+    <view wx:if="{{loadingList}}">
+      <text class="muted">{{t.loading}}</text>
+    </view>
+    <view wx:elif="{{entries.length === 0}}">
+      <text class="muted">{{t.emptyDir}}</text>
+    </view>
+
+    <view wx:for="{{entries}}" wx:key="path" class="entry">
+      <view class="entry-head">
+        <view class="entry-main" data-path="{{item.path}}" data-dir="{{item.dir}}" data-kind="{{item.kind}}" data-name="{{item.name}}" data-size="{{item.size}}" bindtap="onTapEntry">
+          <text class="chip {{item.dir ? 'chip-dir' : ''}}">{{item.badge}}</text>
+          <text class="entry-name">{{item.name}}</text>
+        </view>
+      </view>
+      <text wx:if="{{item.metaText}}" class="entry-meta">{{item.metaText}}</text>
+      <view class="toolbar">
+        <button wx:if="{{!item.dir && (item.kind === 'image' || item.kind === 'text')}}" class="btn-mini" size="mini" data-path="{{item.path}}" data-kind="{{item.kind}}" data-name="{{item.name}}" data-size="{{item.size}}" bindtap="onPreviewBtn">{{t.preview}}</button>
+        <button wx:if="{{!item.dir}}" class="btn-mini" size="mini" data-path="{{item.path}}" bindtap="onCopyLink">{{t.copyUrl}}</button>
+        <button wx:if="{{!readOnly}}" class="btn-mini" size="mini" data-path="{{item.path}}" data-name="{{item.name}}" bindtap="onOpenRename">{{t.rename}}</button>
+        <button wx:if="{{!readOnly}}" class="btn-danger-mini" size="mini" data-path="{{item.path}}" data-name="{{item.name}}" bindtap="onDeleteEntry">{{t.del}}</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- Preview Modal -->
+  <view wx:if="{{previewOpen}}" class="modal-mask">
+    <view class="modal-panel">
+      <view class="row-between">
+        <text class="section-title">{{previewName}}</text>
+        <button class="btn-mini" size="mini" bindtap="onClosePreview">{{t.close}}</button>
+      </view>
+      <view wx:if="{{previewLoading}}" style="margin: 14px 0;">
+        <text class="muted">{{t.loading}}</text>
+      </view>
+      <image wx:if="{{previewImgSrc}}" class="preview-img" src="{{previewImgSrc}}" mode="widthFix" />
+      <text wx:if="{{previewHasText}}" class="preview-text" selectable="{{true}}">{{previewText}}</text>
+      <view class="toolbar">
+        <button wx:if="{{previewImgSrc}}" class="btn-primary-mini" size="mini" bindtap="onSavePreviewImage">{{t.saveAlbum}}</button>
+        <button wx:if="{{previewHasText}}" class="btn-mini" size="mini" bindtap="onCopyPreviewText">{{t.copyText}}</button>
+        <button class="btn-mini" size="mini" data-path="{{previewPath}}" bindtap="onCopyLink">{{t.copyUrl}}</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- Dialog Modal: mkdir / rename / newNote -->
+  <view wx:if="{{dialogMode}}" class="modal-mask">
+    <view class="modal-panel">
+      <text class="section-title">{{dialogTitle}}</text>
+      <input
+        class="field"
+        value="{{dialogName}}"
+        placeholder="{{dialogNamePh}}"
+        bindinput="onDialogNameInput"
+      />
+      <textarea
+        wx:if="{{dialogMode === 'note'}}"
+        class="textarea"
+        value="{{dialogBody}}"
+        placeholder="{{t.fileContentPh}}"
+        maxlength="16384"
+        bindinput="onDialogBodyInput"
+      />
+      <view class="toolbar" style="margin-top: 12px;">
+        <button class="btn-primary-mini" size="mini" disabled="{{dialogBusy}}" bindtap="onDialogConfirm">{{t.save}}</button>
+        <button class="btn-mini" size="mini" bindtap="onDialogCancel">{{t.cancel}}</button>
+      </view>
+    </view>
+  </view>
+</view>

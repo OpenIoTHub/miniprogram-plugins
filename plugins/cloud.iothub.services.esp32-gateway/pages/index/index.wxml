@@ -173,6 +173,84 @@
         <text wx:if="{{camMsg}}" class="msg-text">{{camMsg}}</text>
       </view>
     </view>
+
+    <view class="card">
+      <view class="row-between">
+        <text class="section-title">{{t.nasTitle}}</text>
+        <text class="chip {{nasRunning ? 'chip-ok' : 'chip-bad'}}">{{nasRunning ? t.camRunning : t.camStopped}}</text>
+      </view>
+
+      <view wx:if="{{!nasLoaded}}">
+        <text class="muted">{{t.loading}}</text>
+      </view>
+      <view wx:elif="{{!nasSupported}}">
+        <text class="muted">{{t.nasUnsupported}}</text>
+      </view>
+      <view wx:else>
+        <view class="kv-row">
+          <text class="kv-label">{{t.nasStorage}}</text>
+          <text class="kv-val">{{nasMountText}}</text>
+        </view>
+        <view class="kv-row">
+          <text class="kv-label">{{t.camModel}}</text>
+          <text class="kv-val mono">{{nasModel}}</text>
+        </view>
+
+        <view class="switch-row">
+          <text>{{t.nasEnable}}</text>
+          <switch checked="{{nasEnabled}}" bindchange="onNasEnabledChange" />
+        </view>
+        <view class="switch-row">
+          <text>{{t.nasReadOnly}}</text>
+          <switch checked="{{nasReadOnly}}" bindchange="onNasReadOnlyChange" />
+        </view>
+
+        <text class="field-label">{{t.camName}}</text>
+        <input class="field" value="{{nasName}}" bindinput="onNasNameInput" />
+
+        <text class="field-label">{{t.camPort}}</text>
+        <input class="field" type="number" value="{{nasPort}}" bindinput="onNasPortInput" />
+
+        <text class="field-label">{{t.camPreset}}</text>
+        <picker mode="selector" range="{{nasPresetLabels}}" value="{{nasPresetIndex}}" bindchange="onNasPresetChange">
+          <view class="picker-box">{{nasPresetLabels[nasPresetIndex] || t.camCustom}}</view>
+        </picker>
+
+        <text class="field-label">{{t.nasBackend}}</text>
+        <picker mode="selector" range="{{nasBackendLabels}}" value="{{nasBackendIndex}}" bindchange="onNasBackendChange">
+          <view class="picker-box">{{nasBackendLabels[nasBackendIndex] || '-'}}</view>
+        </picker>
+
+        <text class="field-label">{{t.nasFreq}}</text>
+        <input class="field" type="number" value="{{nasFreq}}" bindinput="onNasFreqInput" />
+
+        <button class="btn-secondary" bindtap="onToggleNasPins">
+          {{nasPinsExpanded ? t.camPinsHide : t.camPinsShow}}
+        </button>
+
+        <view wx:if="{{nasPinsExpanded}}">
+          <text class="muted" style="margin-top: 6px;">{{t.nasPinsHint}}</text>
+          <view class="pin-grid">
+            <view wx:for="{{nasPinItems}}" wx:key="key" class="pin-cell">
+              <text class="pin-name">{{item.label}}</text>
+              <input
+                class="pin-input"
+                type="text"
+                value="{{item.value}}"
+                data-key="{{item.key}}"
+                bindinput="onNasPinInput"
+              />
+            </view>
+          </view>
+        </view>
+
+        <button class="btn-primary" disabled="{{nasSaving}}" bindtap="onSaveNas">
+          {{nasSaving ? t.camSaving : t.camSave}}
+        </button>
+        <text wx:if="{{nasError}}" class="warn-text">{{nasError}}</text>
+        <text wx:if="{{nasMsg}}" class="msg-text">{{nasMsg}}</text>
+      </view>
+    </view>
   </view>
 
   <!-- TAB 3: NETWORK -->

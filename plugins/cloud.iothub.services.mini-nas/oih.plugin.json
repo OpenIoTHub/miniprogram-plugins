@@ -1,0 +1,178 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "cloud.iothub.services.mini-nas",
+  "version": "1.0.0",
+  "name": {
+    "en": "Mini NAS",
+    "zh": "迷你 NAS",
+    "ar": "NAS مصغّر",
+    "bg": "Мини NAS",
+    "bn": "মিনি NAS",
+    "ca": "Mini NAS",
+    "cs": "Mini NAS",
+    "da": "Mini NAS",
+    "de": "Mini-NAS",
+    "el": "Mini NAS",
+    "es": "Mini NAS",
+    "fi": "Mini-NAS",
+    "fil": "Mini NAS",
+    "fr": "Mini NAS",
+    "he": "Mini NAS",
+    "hi": "मिनी NAS",
+    "hr": "Mini NAS",
+    "hu": "Mini NAS",
+    "id": "Mini NAS",
+    "it": "Mini NAS",
+    "ja": "ミニ NAS",
+    "ko": "미니 NAS",
+    "ms": "Mini NAS",
+    "nb": "Mini NAS",
+    "nl": "Mini-NAS",
+    "pl": "Mini NAS",
+    "pt": "Mini NAS",
+    "ro": "Mini NAS",
+    "ru": "Мини-NAS",
+    "sk": "Mini NAS",
+    "sv": "Mini-NAS",
+    "th": "มินิ NAS",
+    "tr": "Mini NAS",
+    "uk": "Міні-NAS",
+    "vi": "Mini NAS",
+    "zh-Hant": "迷你 NAS"
+  },
+  "description": {
+    "en": "File manager for an ESP32 gateway-c built-in Mini NAS (TFCard or USB flash drive). Browse folders, inspect capacity, preview photos and text files, upload, create folders, rename, download or delete files.",
+    "zh": "ESP32 gateway-c 内置迷你 NAS（TF 卡 / USB U 盘）文件管理小程序：查看容量与挂载状态，浏览目录、在线预览图片与文本、上传下载文件、新建文件夹、重命名与删除。",
+    "ar": "مدير ملفات لـ Mini NAS المدمج في بوابة ESP32 (بطاقة TF أو فلاش USB): تصفح المجلدات، معاينة الصور والنصوص، الرفع والتنزيل وإدارة الملفات.",
+    "bg": "Файлов мениджър за вградения Mini NAS на ESP32 шлюз (TF карта или USB флаш): преглед на папки, снимки и текст, качване, изтегляне и изтриване.",
+    "bn": "ESP32 গেটওয়ের মিনি NAS (TF কার্ড বা USB ড্রাইভ) ফাইল ম্যানেজার: ফোল্ডার ব্রাউজ, ছবি ও টেক্সট প্রিভিউ, আপলোড, ডাউনলোড ও ফাইল পরিচালনা।",
+    "ca": "Gestor de fitxers per al Mini NAS integrat a la passarel·la ESP32 (targeta TF o memòria USB): explora carpetes, previsualitza imatges i text, puja i baixa fitxers.",
+    "cs": "Správce souborů pro vestavěný Mini NAS brány ESP32 (TF karta nebo USB disk): procházení složek, náhled obrázků a textu, nahrávání, stahování a mazání.",
+    "da": "Filhåndtering til ESP32-gatewayens indbyggede Mini NAS (TF-kort eller USB-drev): gennemse mapper, se billeder og tekst, upload, download og slet filer.",
+    "de": "Dateimanager für das eingebaute Mini-NAS eines ESP32-Gateways (TF-Karte oder USB-Stick): Ordner durchsuchen, Fotos und Text ansehen, hoch- und herunterladen sowie verwalten.",
+    "el": "Διαχειριστής αρχείων για το ενσωματωμένο Mini NAS της πύλης ESP32 (κάρτα TF ή USB): περιήγηση φακέλων, προεπισκόπηση εικόνων και κειμένου, μεταφόρτωση και λήψη.",
+    "es": "Gestor de archivos para el Mini NAS integrado en la puerta de enlace ESP32 (tarjeta TF o memoria USB): explora carpetas, previsualiza fotos y texto, sube y descarga archivos.",
+    "fi": "Tiedostonhallinta ESP32-yhdyskäytävän Mini-NAS:lle (TF-kortti tai USB-tikku): selaa kansioita, esikatsele kuvia ja tekstiä, lataa ja hallitse tiedostoja.",
+    "fil": "File manager para sa Mini NAS ng ESP32 gateway (TFCard o USB drive): mag-browse ng folder, tingnan ang larawan at text, mag-upload, mag-download at magbura.",
+    "fr": "Gestionnaire de fichiers pour le Mini NAS intégré à la passerelle ESP32 (carte TF ou clé USB) : parcourir les dossiers, prévisualiser photos et textes, téléverser et télécharger.",
+    "he": "מנהל קבצים עבור Mini NAS מובנה בשער ESP32 (כרטיס TF או כונן USB): דפדוף בתיקיות, תצוגה מקדימה של תמונות וטקסט, העלאה והורדה.",
+    "hi": "ESP32 गेटवे के मिनी NAS (TF कार्ड या USB ड्राइव) के लिए फ़ाइल प्रबंधक: फ़ोल्डर ब्राउज़ करें, फ़ोटो और टेक्स्ट देखें, अपलोड, डाउनलोड और प्रबंधन करें।",
+    "hr": "Upravitelj datoteka za ugrađeni Mini NAS ESP32 pristupnika (TF kartica ili USB pogon): pregled mapa, slika i teksta, prijenos, preuzimanje i brisanje.",
+    "hu": "Fájlkezelő az ESP32 átjáró beépített Mini NAS szolgáltatásához (TF-kártya vagy USB-meghajtó): mappák böngészése, képek és szöveg megtekintése, feltöltés és letöltés.",
+    "id": "Pengelola file untuk Mini NAS bawaan gateway ESP32 (kartu TF atau flashdisk USB): jelajahi folder, pratinjau foto dan teks, unggah, unduh, dan kelola file.",
+    "it": "Gestore file per il Mini NAS integrato nel gateway ESP32 (scheda TF o chiavetta USB): sfoglia cartelle, visualizza foto e testo, carica, scarica ed elimina file.",
+    "ja": "ESP32 gateway-c 内蔵ミニ NAS（TF カード / USB メモリ）用ファイルマネージャーです。容量確認、フォルダ閲覧、画像・テキストプレビュー、アップロード・ダウンロード・削除ができます。",
+    "ko": "ESP32 gateway-c 내장 미니 NAS(TF 카드 / USB 드라이브) 파일 관리자입니다. 용량 확인, 폴더 탐색, 사진·텍스트 미리보기, 업로드·다운로드·삭제를 지원합니다.",
+    "ms": "Pengurus fail untuk Mini NAS terbina dalam gerbang ESP32 (kad TF atau pemacu USB): semak imbas folder, pratonton foto dan teks, muat naik dan muat turun.",
+    "nb": "Filbehandler for ESP32-gatewayens innebygde Mini NAS (TF-kort eller USB-minnepinne): bla i mapper, forhåndsvis bilder og tekst, last opp og last ned.",
+    "nl": "Bestandsbeheer voor de ingebouwde Mini-NAS van een ESP32-gateway (TF-kaart of USB-stick): mappen bekijken, foto's en tekst openen, uploaden, downloaden en verwijderen.",
+    "pl": "Menedżer plików dla wbudowanego Mini NAS bramki ESP32 (karta TF lub pamięć USB): przeglądaj foldery, podglądaj zdjęcia i tekst, przesyłaj i pobieraj pliki.",
+    "pt": "Gerenciador de arquivos para o Mini NAS integrado ao gateway ESP32 (cartão TF ou pendrive USB): navegue pastas, visualize fotos e textos, envie e baixe arquivos.",
+    "ro": "Manager de fișiere pentru Mini NAS integrat în gateway-ul ESP32 (card TF sau stick USB): navigare foldere, previzualizare imagini și text, încărcare și descărcare.",
+    "ru": "Файловый менеджер для встроенного Мини-NAS шлюза ESP32 (TF-карта или USB-накопитель): просмотр папок, фото и текста, загрузка, скачивание и удаление файлов.",
+    "sk": "Správca súborov pre vstavaný Mini NAS brány ESP32 (TF karta alebo USB kľúč): prehliadanie priečinkov, náhľad obrázkov a textu, nahrávanie, sťahovanie a mazanie.",
+    "sv": "Filhanterare för ESP32-gatewayens inbyggda Mini-NAS (TF-kort eller USB-minne): bläddra i mappar, förhandsgranska bilder och text, ladda upp och ned filer.",
+    "th": "ตัวจัดการไฟล์สำหรับมินิ NAS ในตัวเกตเวย์ ESP32 (การ์ด TF หรือแฟลชไดรฟ์ USB) ดูพื้นที่ เรียกดูโฟลเดอร์ พรีวิวรูปและข้อความ อัปโหลด ดาวน์โหลด และลบไฟล์",
+    "tr": "ESP32 ağ geçidinin dahili Mini NAS (TF kart veya USB bellek) dosya yöneticisi: klasörlere göz atın, fotoğraf ve metin önizleyin, yükleyin, indirin veya silin.",
+    "uk": "Файловий менеджер для вбудованого Міні-NAS шлюзу ESP32 (TF-карта або USB-флешка): перегляд тек, фото й тексту, завантаження, скачування та видалення.",
+    "vi": "Trình quản lý tệp cho Mini NAS tích hợp trên cổng ESP32 (thẻ TF hoặc USB): duyệt thư mục, xem trước ảnh và văn bản, tải lên, tải xuống và xóa tệp.",
+    "zh-Hant": "ESP32 gateway-c 內建迷你 NAS（TF 卡 / USB 隨身碟）檔案管理小程式：檢視容量與掛載狀態，瀏覽目錄、線上預覽圖片與文字、上傳下載檔案、新建資料夾、重新命名與刪除。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "service",
+  "icon": "icon.png",
+  "match": {
+    "openWith": {
+      "ports": [
+        8082
+      ],
+      "order": 50
+    }
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "mini_nas",
+    "summary": "ESP32 built-in Mini NAS (TFCard / USB storage)",
+    "tools": [
+      {
+        "name": "get_info",
+        "description": "Read the Mini NAS mount state, storage backend (TFCard SPI/SDMMC or USB), volume label, read-only flag and total/free/used bytes.",
+        "readOnly": true
+      },
+      {
+        "name": "list_files",
+        "description": "List files and directories under a folder path on the Mini NAS.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "path",
+            "type": "string",
+            "description": "Directory path starting with / (defaults to /).",
+            "maxLength": 256
+          }
+        ]
+      },
+      {
+        "name": "read_text_file",
+        "description": "Read a UTF-8 text file from the Mini NAS.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "path",
+            "type": "string",
+            "description": "File path starting with /.",
+            "maxLength": 256
+          }
+        ]
+      },
+      {
+        "name": "write_text_file",
+        "description": "Create or overwrite a UTF-8 text file on the Mini NAS.",
+        "params": [
+          {
+            "name": "path",
+            "type": "string",
+            "description": "Destination file path starting with /.",
+            "maxLength": 256
+          },
+          {
+            "name": "content",
+            "type": "string",
+            "description": "Text content to write.",
+            "maxLength": 8000
+          }
+        ]
+      },
+      {
+        "name": "create_folder",
+        "description": "Create a new directory on the Mini NAS.",
+        "params": [
+          {
+            "name": "path",
+            "type": "string",
+            "description": "Directory path starting with /.",
+            "maxLength": 256
+          }
+        ]
+      },
+      {
+        "name": "delete_path",
+        "description": "Delete a file or directory (recursively) from the Mini NAS.",
+        "params": [
+          {
+            "name": "path",
+            "type": "string",
+            "description": "File or directory path starting with / (cannot be /).",
+            "maxLength": 256
+          }
+        ]
+      }
+    ]
+  }
+}

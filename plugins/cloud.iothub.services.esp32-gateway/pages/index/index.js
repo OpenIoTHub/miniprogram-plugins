@@ -9,6 +9,13 @@ const CAM_PIN_KEYS = [
   'd7', 'd6', 'd5', 'd4', 'd3', 'd2', 'd1', 'd0',
   'vsync', 'href', 'pclk', 'led',
 ];
+const NAS_PIN_KEYS = ['mosi', 'miso', 'sclk', 'cs', 'clk', 'cmd', 'd0', 'd1', 'd2', 'd3', 'vbus'];
+const NAS_BACKEND_LABELS = {
+  sd_spi: 'TFCard (SPI)',
+  sd_mmc_1bit: 'TFCard (SDMMC 1-bit)',
+  sd_mmc_4bit: 'TFCard (SDMMC 4-bit)',
+  usb_msc: 'USB Flash Drive (OTG)',
+};
 
 function buildTexts() {
   const out = {};
@@ -110,6 +117,29 @@ Page({
     camSaving: false,
     camError: '',
     camMsg: '',
+
+    // Built-in Services (Mini NAS)
+    nasLoaded: false,
+    nasSupported: false,
+    nasRunning: false,
+    nasMountText: '',
+    nasModel: 'cloud.iothub.services.mini-nas',
+    nasEnabled: false,
+    nasReadOnly: false,
+    nasName: '',
+    nasPort: '8082',
+    nasFreq: '20000',
+    nasPresetIds: [],
+    nasPresetLabels: [],
+    nasPresetIndex: 0,
+    nasBackendIds: [],
+    nasBackendLabels: [],
+    nasBackendIndex: 0,
+    nasPinsExpanded: false,
+    nasPinItems: [],
+    nasSaving: false,
+    nasError: '',
+    nasMsg: '',
   },
 
   onLoad(query) {
@@ -1058,9 +1088,10 @@ Page({
 
   // ---------------- Built-in Services (ESPCAM) ----------------
 
-  _pinItemsFromObj(pins) {
+  _pinItemsFromObj(pins, keys) {
     const src = pins && typeof pins === 'object' ? pins : {};
-    return CAM_PIN_KEYS.map((key) => ({
+    const list = keys || CAM_PIN_KEYS;
+    return list.map((key) => ({
       key,
       label: key.toUpperCase(),
       value: src[key] != null ? String(src[key]) : '-1',
@@ -1068,18 +1099,32 @@ Page({
   },
 
   refreshServices() {
-    return oih.device
-      .json('/api/services/espcam', { timeout: 8000 })
-      .then((s) => {
-        if (this._stopped || !s || typeof s !== 'object') return;
-        this._applyCamState(s, true);
-      })
-      .catch(() => {
-        if (this._stopped) return;
-        if (!this.data.camLoaded) {
-          this.setData({ camLoaded: true, camSupported: false });
-        }
-      });
+    return Promise.all([
+      oih.device
+        .json('/api/services/espcam', { timeout: 8000 })
+        .then((s) => {
+          if (this._stopped || !s || typeof s !== 'object') return;
+          this._applyCamState(s, true);
+        })
+        .catch(() => {
+          if (this._stopped) return;
+          if (!this.data.camLoaded) {
+            this.setData({ camLoaded: true, camSupported: false });
+          }
+        }),
+      oih.device
+        .json('/api/services/nas', { timeout: 8000 })
+        .then((s) => {
+          if (this._stopped || !s || typeof s !== 'object') return;
+          this._applyNasState(s, true);
+        })
+        .catch(() => {
+          if (this._stopped) return;
+          if (!this.data.nasLoaded) {
+            this.setData({ nasLoaded: true, nasSupported: false });
+          }
+        }),
+    ]);
   },
 
   _applyCamState(s, syncForm) {
@@ -1206,6 +1251,169 @@ Page({
       .catch((error) => {
         if (this._stopped) return;
         this.setData({ camSaving: false, camError: errorMessage(error, this._t) });
+      });
+  },
+
+  // ---------------- Built-in Services (Mini NAS) ----------------
+
+  _applyNasState(s, syncForm) {
+    if (Array.isArray(s.presets)) this._nasPresets = s.presets;
+    if (Array.isArray(s.backends)) this._nasBackends = s.backends;
+    const presets = Array.isArray(this._nasPresets) ? this._nasPresets : [];
+    const backends = Array.isArray(this._nasBackends) && this._nasBackends.length
+      ? this._nasBackends
+      : ['sd_spi'];
+    const pIds = presets.map((p) => p.id).concat(['custom']);
+    const pLabels = presets.map((p) => p.label).concat([this._t.camCustom]);
+    const bLabels = backends.map((b) => NAS_BACKEND_LABELS[b] || b);
+
+    let mountText = this._t.nasUnmounted;
+    if (s.mounted) {
+      const cap = s.total_bytes ? ` (${gw.formatBytes(s.used_bytes || 0)} / ${gw.formatBytes(s.total_bytes)})` : '';
+      mountText = (s.label ? `${this._t.nasMounted} · ${s.label}` : this._t.nasMounted) + cap;
+    } else if (s.waiting_usb) {
+      mountText = this._t.nasWaitingUsb;
+    }
+
+    const patch = {
+      nasLoaded: true,
+      nasSupported: Boolean(s.supported),
+      nasRunning: Boolean(s.running),
+      nasMountText: mountText,
+      nasModel: s.model || 'cloud.iothub.services.mini-nas',
+      nasPresetIds: pIds,
+      nasPresetLabels: pLabels,
+      nasBackendIds: backends,
+      nasBackendLabels: bLabels,
+      nasError: s.error ? gw.translateServerMessage(s.error, oih.locale) : '',
+    };
+    if (syncForm && s.config && typeof s.config === 'object') {
+      const cfg = s.config;
+      const pIdx = pIds.indexOf(cfg.preset || 'custom');
+      const bIdx = backends.indexOf(cfg.backend || 'sd_spi');
+      patch.nasEnabled = Boolean(cfg.enabled);
+      patch.nasReadOnly = Boolean(cfg.read_only);
+      patch.nasName = cfg.name || '';
+      patch.nasPort = String(cfg.port || 8082);
+      patch.nasFreq = String(cfg.max_freq_khz || 20000);
+      patch.nasPresetIndex = pIdx >= 0 ? pIdx : pIds.length - 1;
+      patch.nasBackendIndex = bIdx >= 0 ? bIdx : 0;
+      patch.nasPinItems = this._pinItemsFromObj(cfg.pins, NAS_PIN_KEYS);
+    }
+    this.setData(patch);
+  },
+
+  onNasEnabledChange(event) {
+    this.setData({ nasEnabled: Boolean(event.detail.value) });
+  },
+
+  onNasReadOnlyChange(event) {
+    this.setData({ nasReadOnly: Boolean(event.detail.value) });
+  },
+
+  onNasNameInput(event) {
+    this.setData({ nasName: event.detail.value });
+  },
+
+  onNasPortInput(event) {
+    this.setData({ nasPort: event.detail.value });
+  },
+
+  onNasFreqInput(event) {
+    this.setData({ nasFreq: event.detail.value });
+  },
+
+  onNasPresetChange(event) {
+    const idx = Number(event.detail.value) || 0;
+    const id = this.data.nasPresetIds[idx] || 'custom';
+    const presets = Array.isArray(this._nasPresets) ? this._nasPresets : [];
+    const found = presets.find((p) => p.id === id);
+    const patch = { nasPresetIndex: idx };
+    if (found) {
+      const bIdx = this.data.nasBackendIds.indexOf(found.backend);
+      if (bIdx >= 0) patch.nasBackendIndex = bIdx;
+      if (found.pins) patch.nasPinItems = this._pinItemsFromObj(found.pins, NAS_PIN_KEYS);
+    }
+    this.setData(patch);
+  },
+
+  onNasBackendChange(event) {
+    const idx = Number(event.detail.value) || 0;
+    const customIdx = this.data.nasPresetIds.indexOf('custom');
+    const patch = { nasBackendIndex: idx };
+    if (customIdx >= 0) patch.nasPresetIndex = customIdx;
+    this.setData(patch);
+  },
+
+  onToggleNasPins() {
+    this.setData({ nasPinsExpanded: !this.data.nasPinsExpanded });
+  },
+
+  onNasPinInput(event) {
+    const key = event.currentTarget.dataset.key;
+    const val = event.detail.value;
+    const next = this.data.nasPinItems.map((item) =>
+      item.key === key ? Object.assign({}, item, { value: val }) : item,
+    );
+    const customIdx = this.data.nasPresetIds.indexOf('custom');
+    const patch = { nasPinItems: next };
+    if (customIdx >= 0) patch.nasPresetIndex = customIdx;
+    this.setData(patch);
+  },
+
+  onSaveNas() {
+    if (this.data.nasSaving) return;
+    const pins = {};
+    for (let i = 0; i < this.data.nasPinItems.length; i += 1) {
+      const it = this.data.nasPinItems[i];
+      const n = parseInt(String(it.value).trim(), 10);
+      pins[it.key] = Number.isFinite(n) ? n : -1;
+    }
+    const preset = this.data.nasPresetIds[this.data.nasPresetIndex] || 'custom';
+    const backend = this.data.nasBackendIds[this.data.nasBackendIndex] || 'sd_spi';
+    const payload = JSON.stringify({
+      enabled: Boolean(this.data.nasEnabled),
+      read_only: Boolean(this.data.nasReadOnly),
+      name: String(this.data.nasName || '').trim(),
+      port: parseInt(String(this.data.nasPort || '8082'), 10),
+      preset,
+      backend,
+      max_freq_khz: parseInt(String(this.data.nasFreq || '20000'), 10),
+      pins,
+    });
+    this.setData({ nasSaving: true, nasMsg: '', nasError: '' });
+    oih.device
+      .request('/api/services/nas', {
+        method: 'POST',
+        data: payload,
+        dataType: 'text',
+        timeout: 20000,
+        header: this._authHeaders({ 'content-type': 'application/json' }),
+      })
+      .then((res) => {
+        if (this._stopped) return;
+        const status = res.statusCode || 0;
+        const raw = typeof res.data === 'string' ? res.data : '';
+        if (status === 401) {
+          oih.ui.toast(this._t.authRequired, { error: true });
+          this.setData({ nasSaving: false, nasError: this._t.authRequired });
+          return;
+        }
+        if (status < 200 || status >= 300) {
+          const msg = gw.translateServerMessage(raw, oih.locale) || this._t.unreachable;
+          this.setData({ nasSaving: false, nasError: msg });
+          oih.ui.toast(msg, { error: true });
+          return;
+        }
+        let parsed = null;
+        try { parsed = JSON.parse(raw); } catch (_) {}
+        this.setData({ nasSaving: false, nasMsg: parsed && parsed.error ? '' : this._t.camSaved });
+        if (parsed) this._applyNasState(parsed, true);
+        if (!parsed || !parsed.error) oih.ui.toast(this._t.camSaved);
+      })
+      .catch((error) => {
+        if (this._stopped) return;
+        this.setData({ nasSaving: false, nasError: errorMessage(error, this._t) });
       });
   },
 

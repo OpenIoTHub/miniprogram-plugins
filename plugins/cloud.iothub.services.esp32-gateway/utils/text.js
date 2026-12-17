@@ -55,6 +55,27 @@ const texts = {
   camSensor: { en: 'Sensor', zh: '传感器', 'zh-Hant': '感測器' },
   camModel: { en: 'Mini program model', zh: '对应小程序', 'zh-Hant': '對應小程式' },
 
+  // Mini NAS service config
+  nasTitle: { en: 'Mini NAS (USB / TFCard)', zh: '迷你 NAS（USB / TF 卡）', 'zh-Hant': '迷你 NAS（USB / TF 卡）' },
+  nasUnsupported: {
+    en: 'Mini NAS service is not enabled in this firmware.',
+    zh: '当前固件未启用内置迷你 NAS 服务。',
+    'zh-Hant': '目前韌體未啟用內建迷你 NAS 服務。',
+  },
+  nasEnable: { en: 'Enable Mini NAS', zh: '开启迷你 NAS 服务', 'zh-Hant': '開啟迷你 NAS 服務' },
+  nasReadOnly: { en: 'Read-only mode', zh: '只读模式（禁止上传与删除）', 'zh-Hant': '唯讀模式（禁止上傳與刪除）' },
+  nasBackend: { en: 'Storage mode', zh: '存储模式', 'zh-Hant': '儲存模式' },
+  nasFreq: { en: 'Bus frequency (kHz)', zh: '总线频率 (kHz)', 'zh-Hant': '匯流排頻率 (kHz)' },
+  nasStorage: { en: 'Storage status', zh: '存储状态', 'zh-Hant': '儲存狀態' },
+  nasMounted: { en: 'Mounted', zh: '已挂载', 'zh-Hant': '已掛載' },
+  nasWaitingUsb: { en: 'Waiting for USB drive', zh: '等待插入 U 盘', 'zh-Hant': '等待插入隨身碟' },
+  nasUnmounted: { en: 'Not mounted', zh: '未挂载', 'zh-Hant': '未掛載' },
+  nasPinsHint: {
+    en: 'SPI uses MOSI/MISO/SCLK/CS; SDMMC uses CLK/CMD/D0 (and D1-D3 for 4-bit); USB uses native OTG pins (optional VBUS GPIO or -1).',
+    zh: 'SPI 用 MOSI/MISO/SCLK/CS；SDMMC 用 CLK/CMD/D0（4-bit 另用 D1~D3）；USB 使用原生 OTG 引脚（VBUS 可选填控制脚或 -1）。',
+    'zh-Hant': 'SPI 用 MOSI/MISO/SCLK/CS；SDMMC 用 CLK/CMD/D0（4-bit 另用 D1~D3）；USB 使用原生 OTG 腳位（VBUS 可填控制腳或 -1）。',
+  },
+
   // Status badges
   online: { en: 'Online', zh: '在线', 'zh-Hant': '在線' },
   offline: { en: 'Offline', zh: '离线', 'zh-Hant': '離線' },
