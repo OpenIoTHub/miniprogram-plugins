@@ -9,7 +9,12 @@ const root = new URL('../plugins/', import.meta.url);
 const casa = new URL('com.zimaspace.casaos.webpage.v1/', root);
 const zima = new URL('com.zimaspace.zimaos.webpage.v1/', root);
 function skipped(name) {
-  return name.endsWith('.json') || name === 'icon.png' || name === 'utils/variant.js';
+  return (
+    name.endsWith('.json') ||
+    name === 'icon.png' ||
+    name === 'utils/variant.js' ||
+    name === 'mcp/server.js'
+  );
 }
 
 async function files(dir, prefix = '') {
