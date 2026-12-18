@@ -251,6 +251,142 @@
         <text wx:if="{{nasMsg}}" class="msg-text">{{nasMsg}}</text>
       </view>
     </view>
+
+    <view class="card">
+      <view class="row-between">
+        <text class="section-title">{{t.zbTitle}}</text>
+        <text class="chip {{zbRunning ? 'chip-ok' : 'chip-bad'}}">{{zbRunning ? t.camRunning : t.camStopped}}</text>
+      </view>
+
+      <view wx:if="{{!zbLoaded}}">
+        <text class="muted">{{t.loading}}</text>
+      </view>
+      <view wx:elif="{{!zbSupported}}">
+        <text class="muted">{{t.zbUnsupported}}</text>
+      </view>
+      <view wx:else>
+        <view wx:if="{{zbEui64}}" class="kv-row">
+          <text class="kv-label">EUI-64</text>
+          <text class="kv-val mono">{{zbEui64}}</text>
+        </view>
+        <view wx:if="{{zbConnectUri}}" class="kv-row">
+          <text class="kv-label">{{t.zbUri}}</text>
+          <text class="kv-val mono">{{zbConnectUri}}</text>
+        </view>
+        <view wx:if="{{zbRunning}}" class="kv-row">
+          <text class="kv-label">{{t.zbClient}}</text>
+          <text class="kv-val">{{zbClientText}}</text>
+        </view>
+        <view wx:if="{{zbRunning}}" class="kv-row">
+          <text class="kv-label">{{t.zbTraffic}}</text>
+          <text class="kv-val mono">{{zbTrafficText}}</text>
+        </view>
+        <view wx:if="{{zbConnectUri}}" class="btn-row">
+          <button class="btn-mini" size="mini" bindtap="onCopyZbUri">{{t.zbCopyUri}}</button>
+        </view>
+
+        <view class="switch-row">
+          <text>{{t.zbEnable}}</text>
+          <switch checked="{{zbEnabled}}" bindchange="onZbEnabledChange" />
+        </view>
+
+        <text class="field-label">{{t.camName}}</text>
+        <input class="field" value="{{zbName}}" bindinput="onZbNameInput" />
+
+        <text class="field-label">{{t.zbPort}}</text>
+        <input class="field" type="number" value="{{zbPort}}" bindinput="onZbPortInput" />
+
+        <text class="field-label">{{t.camPreset}}</text>
+        <picker mode="selector" range="{{zbPresetLabels}}" value="{{zbPresetIndex}}" bindchange="onZbPresetChange">
+          <view class="picker-box">{{zbPresetLabels[zbPresetIndex] || t.camCustom}}</view>
+        </picker>
+
+        <text class="field-label">{{t.zbBackend}}</text>
+        <picker mode="selector" range="{{zbBackendLabels}}" value="{{zbBackendIndex}}" bindchange="onZbBackendChange">
+          <view class="picker-box">{{zbBackendLabels[zbBackendIndex] || '-'}}</view>
+        </picker>
+
+        <text class="field-label">{{t.zbProto}}</text>
+        <picker mode="selector" range="{{zbProtoLabels}}" value="{{zbProtoIndex}}" bindchange="onZbProtoChange">
+          <view class="picker-box">{{zbProtoLabels[zbProtoIndex] || '-'}}</view>
+        </picker>
+
+        <text class="field-label">{{t.zbRadio}}</text>
+        <picker mode="selector" range="{{zbRadioLabels}}" value="{{zbRadioIndex}}" bindchange="onZbRadioChange">
+          <view class="picker-box">{{zbRadioLabels[zbRadioIndex] || '-'}}</view>
+        </picker>
+
+        <view wx:if="{{zbIsNative}}">
+          <text class="field-label">{{t.zbChan}}</text>
+          <input class="field" type="number" value="{{zbChannel}}" bindinput="onZbChannelInput" />
+
+          <text class="field-label">{{t.zbTxPower}}</text>
+          <input class="field" type="text" value="{{zbTxPower}}" bindinput="onZbTxPowerInput" />
+
+          <text class="field-label">{{t.zbPanId}}</text>
+          <input class="field" value="{{zbPanId}}" bindinput="onZbPanIdInput" />
+
+          <button class="btn-secondary" disabled="{{zbScanning}}" bindtap="onScanZbChannels">
+            {{zbScanning ? t.zbScanning : t.zbScan}}
+          </button>
+          <view wx:if="{{zbScanChannels.length > 0}}" style="margin-top: 6px;">
+            <text class="muted">{{t.zbBestChan}}: CH {{zbScanBest}} ({{zbScanBestRssi}} dBm)</text>
+            <view class="chan-grid">
+              <view
+                wx:for="{{zbScanChannels}}"
+                wx:key="channel"
+                class="chan-pill {{item.best ? 'chan-best' : ''}}"
+                data-ch="{{item.channel}}"
+                bindtap="onPickZbChan"
+              >
+                CH{{item.channel}} {{item.rssi}}
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <view wx:else>
+          <text class="field-label">{{t.zbBaud}}</text>
+          <picker mode="selector" range="{{zbBaudOptions}}" value="{{zbBaudIndex}}" bindchange="onZbBaudChange">
+            <view class="picker-box">{{zbBaudOptions[zbBaudIndex] || '115200'}}</view>
+          </picker>
+
+          <text class="field-label">{{t.zbFlow}}</text>
+          <picker mode="selector" range="{{zbFlowLabels}}" value="{{zbFlowIndex}}" bindchange="onZbFlowChange">
+            <view class="picker-box">{{zbFlowLabels[zbFlowIndex] || 'None'}}</view>
+          </picker>
+
+          <button class="btn-secondary" bindtap="onToggleZbPins">
+            {{zbPinsExpanded ? t.camPinsHide : t.camPinsShow}}
+          </button>
+
+          <view wx:if="{{zbPinsExpanded}}">
+            <text class="muted" style="margin-top: 6px;">{{t.zbPinsHint}}</text>
+            <view class="pin-grid">
+              <view wx:for="{{zbPinItems}}" wx:key="key" class="pin-cell">
+                <text class="pin-name">{{item.label}}</text>
+                <input
+                  class="pin-input"
+                  type="text"
+                  value="{{item.value}}"
+                  data-key="{{item.key}}"
+                  bindinput="onZbPinInput"
+                />
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <button class="btn-primary" disabled="{{zbSaving}}" bindtap="onSaveZb">
+          {{zbSaving ? t.camSaving : t.camSave}}
+        </button>
+        <button wx:if="{{zbRunning}}" class="btn-secondary" bindtap="onResetZb">
+          {{t.zbReset}}
+        </button>
+        <text wx:if="{{zbError}}" class="warn-text">{{zbError}}</text>
+        <text wx:if="{{zbMsg}}" class="msg-text">{{zbMsg}}</text>
+      </view>
+    </view>
   </view>
 
   <!-- TAB 3: NETWORK -->

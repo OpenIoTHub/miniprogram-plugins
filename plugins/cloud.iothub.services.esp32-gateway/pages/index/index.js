@@ -16,6 +16,25 @@ const NAS_BACKEND_LABELS = {
   sd_mmc_4bit: 'TFCard (SDMMC 4-bit)',
   usb_msc: 'USB Flash Drive (OTG)',
 };
+const ZB_PIN_KEYS = ['tx', 'rx', 'rts', 'cts', 'rst', 'bsl'];
+const ZB_BAUD_OPTIONS = ['38400', '57600', '115200', '230400', '460800', '921600'];
+const ZB_FLOW_IDS = ['none', 'rts_cts'];
+const ZB_FLOW_LABELS = ['None', 'RTS / CTS'];
+const ZB_BACKEND_LABELS = {
+  native_rcp: 'Native 802.15.4 RCP (On-chip)',
+  uart_bridge: 'External UART Bridge (SLZB / H2)',
+};
+const ZB_PROTO_LABELS = {
+  zigbee: 'ZigBee',
+  thread: 'Thread',
+  multipan: 'MultiPAN (ZigBee + Thread)',
+};
+const ZB_RADIO_LABELS = {
+  spinel: 'Spinel RCP (Thread / MultiPAN)',
+  znp: 'TI Z-Stack (ZNP)',
+  ezsp: 'Silicon Labs (EZSP)',
+  deconz: 'deCONZ (ConBee)',
+};
 
 function buildTexts() {
   const out = {};
@@ -140,6 +159,47 @@ Page({
     nasSaving: false,
     nasError: '',
     nasMsg: '',
+
+    // Built-in Services (ZigBee / Thread Gateway)
+    zbLoaded: false,
+    zbSupported: false,
+    zbRunning: false,
+    zbEui64: '',
+    zbConnectUri: '',
+    zbClientText: '',
+    zbTrafficText: '',
+    zbEnabled: false,
+    zbName: '',
+    zbPort: '6638',
+    zbPresetIds: [],
+    zbPresetLabels: [],
+    zbPresetIndex: 0,
+    zbBackendIds: [],
+    zbBackendLabels: [],
+    zbBackendIndex: 0,
+    zbIsNative: false,
+    zbProtoIds: [],
+    zbProtoLabels: [],
+    zbProtoIndex: 0,
+    zbRadioIds: [],
+    zbRadioLabels: [],
+    zbRadioIndex: 0,
+    zbChannel: '15',
+    zbTxPower: '20',
+    zbPanId: '0x1A62',
+    zbBaudOptions: ZB_BAUD_OPTIONS,
+    zbBaudIndex: 2,
+    zbFlowLabels: ZB_FLOW_LABELS,
+    zbFlowIndex: 0,
+    zbPinsExpanded: false,
+    zbPinItems: [],
+    zbScanning: false,
+    zbScanChannels: [],
+    zbScanBest: 0,
+    zbScanBestRssi: 0,
+    zbSaving: false,
+    zbError: '',
+    zbMsg: '',
   },
 
   onLoad(query) {
@@ -1124,6 +1184,18 @@ Page({
             this.setData({ nasLoaded: true, nasSupported: false });
           }
         }),
+      oih.device
+        .json('/api/services/zbthread', { timeout: 8000 })
+        .then((s) => {
+          if (this._stopped || !s || typeof s !== 'object') return;
+          this._applyZbState(s, true);
+        })
+        .catch(() => {
+          if (this._stopped) return;
+          if (!this.data.zbLoaded) {
+            this.setData({ zbLoaded: true, zbSupported: false });
+          }
+        }),
     ]);
   },
 
@@ -1414,6 +1486,310 @@ Page({
       .catch((error) => {
         if (this._stopped) return;
         this.setData({ nasSaving: false, nasError: errorMessage(error, this._t) });
+      });
+  },
+
+  // ---------------- Built-in Services (ZigBee / Thread Gateway) ----------------
+
+  _applyZbState(s, syncForm) {
+    if (Array.isArray(s.presets)) this._zbPresets = s.presets;
+    if (Array.isArray(s.backends)) this._zbBackends = s.backends;
+    if (Array.isArray(s.protocols)) this._zbProtos = s.protocols;
+    if (Array.isArray(s.radio_types)) this._zbRadios = s.radio_types;
+
+    const presets = Array.isArray(this._zbPresets) ? this._zbPresets : [];
+    const backends = Array.isArray(this._zbBackends) && this._zbBackends.length
+      ? this._zbBackends
+      : ['uart_bridge'];
+    const protos = Array.isArray(this._zbProtos) && this._zbProtos.length
+      ? this._zbProtos
+      : ['zigbee', 'thread', 'multipan'];
+    const radios = Array.isArray(this._zbRadios) && this._zbRadios.length
+      ? this._zbRadios
+      : ['spinel', 'znp', 'ezsp', 'deconz'];
+
+    const pIds = presets.map((p) => p.id).concat(['custom']);
+    const pLabels = presets.map((p) => p.label).concat([this._t.camCustom]);
+    const bLabels = backends.map((b) => ZB_BACKEND_LABELS[b] || b);
+    const prLabels = protos.map((p) => ZB_PROTO_LABELS[p] || p);
+    const rLabels = radios.map((r) => ZB_RADIO_LABELS[r] || r);
+
+    const clientText = s.client_connected
+      ? (s.client_ip || this._t.online)
+      : this._t.zbNoClient;
+    let trafficText = `TX ${gw.formatBytes(s.tx_bytes || 0)} · RX ${gw.formatBytes(s.rx_bytes || 0)}`;
+    if (s.native_154) {
+      trafficText += ` (${s.tx_frames || 0}/${s.rx_frames || 0} f)`;
+    }
+
+    const patch = {
+      zbLoaded: true,
+      zbSupported: Boolean(s.supported),
+      zbRunning: Boolean(s.running),
+      zbEui64: s.eui64 || '',
+      zbConnectUri: s.connect_uri || '',
+      zbClientText: clientText,
+      zbTrafficText: trafficText,
+      zbPresetIds: pIds,
+      zbPresetLabels: pLabels,
+      zbBackendIds: backends,
+      zbBackendLabels: bLabels,
+      zbProtoIds: protos,
+      zbProtoLabels: prLabels,
+      zbRadioIds: radios,
+      zbRadioLabels: rLabels,
+      zbError: s.error ? gw.translateServerMessage(s.error, oih.locale) : '',
+    };
+
+    if (syncForm && s.config && typeof s.config === 'object') {
+      const cfg = s.config;
+      const pIdx = pIds.indexOf(cfg.preset || 'custom');
+      const bIdx = backends.indexOf(cfg.backend || 'uart_bridge');
+      const prIdx = protos.indexOf(cfg.protocol || 'zigbee');
+      const rIdx = radios.indexOf(cfg.radio_type || 'znp');
+      const baudIdx = ZB_BAUD_OPTIONS.indexOf(String(cfg.baud_rate || 115200));
+      const flowIdx = ZB_FLOW_IDS.indexOf(cfg.flow_ctrl || 'none');
+      const chosenBackend = backends[bIdx >= 0 ? bIdx : 0];
+      patch.zbEnabled = Boolean(cfg.enabled);
+      patch.zbName = cfg.name || '';
+      patch.zbPort = String(cfg.port || 6638);
+      patch.zbPresetIndex = pIdx >= 0 ? pIdx : pIds.length - 1;
+      patch.zbBackendIndex = bIdx >= 0 ? bIdx : 0;
+      patch.zbIsNative = chosenBackend === 'native_rcp';
+      patch.zbProtoIndex = prIdx >= 0 ? prIdx : 0;
+      patch.zbRadioIndex = rIdx >= 0 ? rIdx : 0;
+      patch.zbChannel = String(cfg.channel != null ? cfg.channel : 15);
+      patch.zbTxPower = String(cfg.tx_power != null ? cfg.tx_power : 20);
+      patch.zbPanId = cfg.pan_id || '0x1A62';
+      patch.zbBaudIndex = baudIdx >= 0 ? baudIdx : 2;
+      patch.zbFlowIndex = flowIdx >= 0 ? flowIdx : 0;
+      patch.zbPinItems = this._pinItemsFromObj(cfg.pins, ZB_PIN_KEYS);
+    }
+    this.setData(patch);
+  },
+
+  onCopyZbUri() {
+    if (!this.data.zbConnectUri) return;
+    oih.ui.copy(this.data.zbConnectUri).then(() => oih.ui.toast(this._t.copied)).catch(() => {});
+  },
+
+  onZbEnabledChange(event) {
+    this.setData({ zbEnabled: Boolean(event.detail.value) });
+  },
+
+  onZbNameInput(event) {
+    this.setData({ zbName: event.detail.value });
+  },
+
+  onZbPortInput(event) {
+    this.setData({ zbPort: event.detail.value });
+  },
+
+  onZbChannelInput(event) {
+    this.setData({ zbChannel: event.detail.value });
+  },
+
+  onZbTxPowerInput(event) {
+    this.setData({ zbTxPower: event.detail.value });
+  },
+
+  onZbPanIdInput(event) {
+    this.setData({ zbPanId: event.detail.value });
+  },
+
+  onZbPresetChange(event) {
+    const idx = Number(event.detail.value) || 0;
+    const id = this.data.zbPresetIds[idx] || 'custom';
+    const presets = Array.isArray(this._zbPresets) ? this._zbPresets : [];
+    const found = presets.find((p) => p.id === id);
+    const patch = { zbPresetIndex: idx };
+    if (found) {
+      const bIdx = this.data.zbBackendIds.indexOf(found.backend);
+      if (bIdx >= 0) {
+        patch.zbBackendIndex = bIdx;
+        patch.zbIsNative = found.backend === 'native_rcp';
+      }
+      const prIdx = this.data.zbProtoIds.indexOf(found.protocol);
+      if (prIdx >= 0) patch.zbProtoIndex = prIdx;
+      const rIdx = this.data.zbRadioIds.indexOf(found.radio_type);
+      if (rIdx >= 0) patch.zbRadioIndex = rIdx;
+      const baudIdx = ZB_BAUD_OPTIONS.indexOf(String(found.baud_rate || 115200));
+      if (baudIdx >= 0) patch.zbBaudIndex = baudIdx;
+      const flowIdx = ZB_FLOW_IDS.indexOf(found.flow_ctrl || 'none');
+      if (flowIdx >= 0) patch.zbFlowIndex = flowIdx;
+      if (found.pins) patch.zbPinItems = this._pinItemsFromObj(found.pins, ZB_PIN_KEYS);
+    }
+    this.setData(patch);
+  },
+
+  onZbBackendChange(event) {
+    const idx = Number(event.detail.value) || 0;
+    const backend = this.data.zbBackendIds[idx] || 'uart_bridge';
+    const customIdx = this.data.zbPresetIds.indexOf('custom');
+    const patch = { zbBackendIndex: idx, zbIsNative: backend === 'native_rcp' };
+    if (customIdx >= 0) patch.zbPresetIndex = customIdx;
+    this.setData(patch);
+  },
+
+  onZbProtoChange(event) {
+    this.setData({ zbProtoIndex: Number(event.detail.value) || 0 });
+  },
+
+  onZbRadioChange(event) {
+    this.setData({ zbRadioIndex: Number(event.detail.value) || 0 });
+  },
+
+  onZbBaudChange(event) {
+    this.setData({ zbBaudIndex: Number(event.detail.value) || 0 });
+  },
+
+  onZbFlowChange(event) {
+    this.setData({ zbFlowIndex: Number(event.detail.value) || 0 });
+  },
+
+  onToggleZbPins() {
+    this.setData({ zbPinsExpanded: !this.data.zbPinsExpanded });
+  },
+
+  onZbPinInput(event) {
+    const key = event.currentTarget.dataset.key;
+    const val = event.detail.value;
+    const next = this.data.zbPinItems.map((item) =>
+      item.key === key ? Object.assign({}, item, { value: val }) : item,
+    );
+    const customIdx = this.data.zbPresetIds.indexOf('custom');
+    const patch = { zbPinItems: next };
+    if (customIdx >= 0) patch.zbPresetIndex = customIdx;
+    this.setData(patch);
+  },
+
+  onPickZbChan(event) {
+    const ch = event.currentTarget.dataset.ch;
+    if (ch != null) this.setData({ zbChannel: String(ch) });
+  },
+
+  onScanZbChannels() {
+    if (this.data.zbScanning) return;
+    this.setData({ zbScanning: true, zbError: '' });
+    oih.device
+      .json('/api/services/zbthread/scan', { timeout: 15000 })
+      .then((d) => {
+        if (this._stopped) return;
+        const best = Number(d && d.recommended) || 15;
+        const list = (Array.isArray(d && d.channels) ? d.channels : []).map((c) => ({
+          channel: c.channel,
+          rssi: c.rssi,
+          best: c.channel === best,
+        }));
+        this.setData({
+          zbScanning: false,
+          zbScanChannels: list,
+          zbScanBest: best,
+          zbScanBestRssi: d && d.best_rssi != null ? d.best_rssi : -100,
+        });
+      })
+      .catch((error) => {
+        if (this._stopped) return;
+        this.setData({ zbScanning: false, zbError: errorMessage(error, this._t) });
+      });
+  },
+
+  onResetZb() {
+    this.setData({ zbMsg: '', zbError: '' });
+    oih.device
+      .request('/api/services/zbthread/reset', {
+        method: 'POST',
+        data: '{}',
+        dataType: 'text',
+        timeout: 10000,
+        header: this._authHeaders({ 'content-type': 'application/json' }),
+      })
+      .then((res) => {
+        if (this._stopped) return;
+        const status = res.statusCode || 0;
+        const raw = typeof res.data === 'string' ? res.data : '';
+        if (status === 401) {
+          oih.ui.toast(this._t.authRequired, { error: true });
+          this.setData({ zbError: this._t.authRequired });
+          return;
+        }
+        const msg = gw.translateServerMessage(raw, oih.locale);
+        if (status >= 200 && status < 300) {
+          this.setData({ zbMsg: msg || this._t.zbReset });
+          oih.ui.toast(msg || this._t.zbReset);
+        } else {
+          this.setData({ zbError: msg || this._t.unreachable });
+          oih.ui.toast(msg || this._t.unreachable, { error: true });
+        }
+      })
+      .catch((error) => {
+        if (this._stopped) return;
+        this.setData({ zbError: errorMessage(error, this._t) });
+      });
+  },
+
+  onSaveZb() {
+    if (this.data.zbSaving) return;
+    const pins = {};
+    for (let i = 0; i < this.data.zbPinItems.length; i += 1) {
+      const it = this.data.zbPinItems[i];
+      const n = parseInt(String(it.value).trim(), 10);
+      pins[it.key] = Number.isFinite(n) ? n : -1;
+    }
+    const preset = this.data.zbPresetIds[this.data.zbPresetIndex] || 'custom';
+    const backend = this.data.zbBackendIds[this.data.zbBackendIndex] || 'uart_bridge';
+    const protocol = this.data.zbProtoIds[this.data.zbProtoIndex] || 'zigbee';
+    const radioType = this.data.zbRadioIds[this.data.zbRadioIndex] || 'znp';
+    const baudRate = parseInt(ZB_BAUD_OPTIONS[this.data.zbBaudIndex] || '115200', 10);
+    const flowCtrl = ZB_FLOW_IDS[this.data.zbFlowIndex] || 'none';
+    const payload = JSON.stringify({
+      enabled: Boolean(this.data.zbEnabled),
+      name: String(this.data.zbName || '').trim(),
+      port: parseInt(String(this.data.zbPort || '6638'), 10),
+      preset,
+      backend,
+      protocol,
+      radio_type: radioType,
+      channel: parseInt(String(this.data.zbChannel || '15'), 10),
+      tx_power: parseInt(String(this.data.zbTxPower || '20'), 10),
+      pan_id: String(this.data.zbPanId || '0x1A62').trim(),
+      baud_rate: baudRate,
+      flow_ctrl: flowCtrl,
+      pins,
+    });
+    this.setData({ zbSaving: true, zbMsg: '', zbError: '' });
+    oih.device
+      .request('/api/services/zbthread', {
+        method: 'POST',
+        data: payload,
+        dataType: 'text',
+        timeout: 20000,
+        header: this._authHeaders({ 'content-type': 'application/json' }),
+      })
+      .then((res) => {
+        if (this._stopped) return;
+        const status = res.statusCode || 0;
+        const raw = typeof res.data === 'string' ? res.data : '';
+        if (status === 401) {
+          oih.ui.toast(this._t.authRequired, { error: true });
+          this.setData({ zbSaving: false, zbError: this._t.authRequired });
+          return;
+        }
+        if (status < 200 || status >= 300) {
+          const msg = gw.translateServerMessage(raw, oih.locale) || this._t.unreachable;
+          this.setData({ zbSaving: false, zbError: msg });
+          oih.ui.toast(msg, { error: true });
+          return;
+        }
+        let parsed = null;
+        try { parsed = JSON.parse(raw); } catch (_) {}
+        this.setData({ zbSaving: false, zbMsg: parsed && parsed.error ? '' : this._t.camSaved });
+        if (parsed) this._applyZbState(parsed, true);
+        if (!parsed || !parsed.error) oih.ui.toast(this._t.camSaved);
+      })
+      .catch((error) => {
+        if (this._stopped) return;
+        this.setData({ zbSaving: false, zbError: errorMessage(error, this._t) });
       });
   },
 

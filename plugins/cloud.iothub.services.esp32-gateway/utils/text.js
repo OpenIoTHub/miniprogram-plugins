@@ -76,6 +76,38 @@ const texts = {
     'zh-Hant': 'SPI 用 MOSI/MISO/SCLK/CS；SDMMC 用 CLK/CMD/D0（4-bit 另用 D1~D3）；USB 使用原生 OTG 腳位（VBUS 可填控制腳或 -1）。',
   },
 
+  // ZigBee / Thread gateway service config
+  zbTitle: { en: 'ZigBee / Thread Gateway', zh: 'ZigBee / Thread 网关', 'zh-Hant': 'ZigBee / Thread 閘道' },
+  zbUnsupported: {
+    en: 'ZigBee / Thread gateway service is not enabled in this firmware.',
+    zh: '当前固件未启用内置 ZigBee / Thread 网关服务。',
+    'zh-Hant': '目前韌體未啟用內建 ZigBee / Thread 閘道服務。',
+  },
+  zbEnable: { en: 'Enable ZigBee / Thread gateway', zh: '开启 ZigBee / Thread 网关', 'zh-Hant': '開啟 ZigBee / Thread 閘道' },
+  zbPort: { en: 'TCP port', zh: 'TCP 端口', 'zh-Hant': 'TCP 連接埠' },
+  zbBackend: { en: 'Radio mode', zh: '射频模式', 'zh-Hant': '射頻模式' },
+  zbProto: { en: 'Protocol role', zh: '协议角色', 'zh-Hant': '協定角色' },
+  zbRadio: { en: 'Coordinator protocol', zh: '协调器协议', 'zh-Hant': '協調器協定' },
+  zbChan: { en: '802.15.4 Channel (11–26)', zh: '802.15.4 信道（11–26）', 'zh-Hant': '802.15.4 頻道（11–26）' },
+  zbTxPower: { en: 'TX power (dBm, -15..20)', zh: '发射功率（dBm，-15..20）', 'zh-Hant': '發射功率（dBm，-15..20）' },
+  zbPanId: { en: 'PAN ID (hex)', zh: 'PAN ID（十六进制）', 'zh-Hant': 'PAN ID（十六進位）' },
+  zbScan: { en: 'Scan 2.4 GHz channels', zh: '扫描 2.4 GHz 信道干扰', 'zh-Hant': '掃描 2.4 GHz 頻道干擾' },
+  zbScanning: { en: 'Scanning channels 11–26…', zh: '正在扫描 11–26 信道…', 'zh-Hant': '正在掃描 11–26 頻道…' },
+  zbBestChan: { en: 'Recommended channel', zh: '推荐干净信道', 'zh-Hant': '推薦乾淨頻道' },
+  zbBaud: { en: 'UART baud rate', zh: 'UART 波特率', 'zh-Hant': 'UART 鮑率' },
+  zbFlow: { en: 'Flow control', zh: '硬件流控', 'zh-Hant': '硬體流控' },
+  zbReset: { en: 'Reset radio', zh: '复位射频模块', 'zh-Hant': '重設射頻模組' },
+  zbUri: { en: 'Connect URI', zh: '接入地址', 'zh-Hant': '連線位址' },
+  zbCopyUri: { en: 'Copy URI', zh: '复制地址', 'zh-Hant': '複製位址' },
+  zbClient: { en: 'Client', zh: '当前客户端', 'zh-Hant': '目前用戶端' },
+  zbNoClient: { en: 'Waiting for client', zh: '等待客户端连接', 'zh-Hant': '等待用戶端連線' },
+  zbTraffic: { en: 'Traffic', zh: '数据统计', 'zh-Hant': '資料統計' },
+  zbPinsHint: {
+    en: 'TX/RX are required for external UART radio modules. RTS/CTS are required only when Flow control is RTS/CTS. RST/BSL are optional (-1 if unused).',
+    zh: '外接 UART 射频模块必填 TX / RX；开启 RTS/CTS 流控时需填 RTS / CTS；RST / BSL 可选（未接填 -1）。',
+    'zh-Hant': '外接 UART 射頻模組必填 TX / RX；開啟 RTS/CTS 流控時需填 RTS / CTS；RST / BSL 可選（未接填 -1）。',
+  },
+
   // Status badges
   online: { en: 'Online', zh: '在线', 'zh-Hant': '在線' },
   offline: { en: 'Offline', zh: '离线', 'zh-Hant': '離線' },
