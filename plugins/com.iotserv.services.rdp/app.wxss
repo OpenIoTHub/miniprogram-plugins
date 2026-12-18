@@ -1,0 +1,384 @@
+page {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--oih-background, #f8f9ff);
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  box-sizing: border-box;
+  padding: 12px;
+  background: var(--oih-background, #f8f9ff);
+  color: var(--oih-on-surface, #1a1c1e);
+}
+
+.page-live {
+  padding: 6px 6px 8px 6px;
+}
+
+.login-wrap {
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 12px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--oih-surface-variant, #e8edf5);
+}
+
+.error-card {
+  padding: 10px 14px;
+  margin-bottom: 8px;
+}
+
+.error-text {
+  color: var(--oih-error, #ba1a1a);
+  font-size: 13px;
+}
+
+.field {
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--oih-surface, #ffffff);
+  color: var(--oih-on-surface, #1a1c1e);
+  font-size: 14px;
+}
+
+.secret {
+  margin-bottom: 12px;
+}
+
+.row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pref-row {
+  padding: 6px 2px 12px 2px;
+}
+
+.label {
+  font-size: 14px;
+  color: var(--oih-on-surface, #1a1c1e);
+}
+
+.sub-label {
+  font-size: 12px;
+  color: var(--oih-on-surface-variant, #44474e);
+  margin-bottom: 6px;
+  display: block;
+}
+
+.pref-block {
+  margin-bottom: 12px;
+}
+
+.pill-toggle {
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  border: 2px solid var(--oih-outline, #74777f);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+  box-sizing: border-box;
+}
+
+.pill-toggle.on {
+  background: var(--oih-primary, #005ac1);
+  border-color: var(--oih-primary, #005ac1);
+  color: var(--oih-on-primary, #ffffff);
+}
+
+.seg-row {
+  display: flex;
+  gap: 6px;
+}
+
+.seg-btn {
+  flex: 1 1 0;
+  margin: 0;
+  padding: 0 6px;
+  height: 30px;
+  line-height: 30px;
+  font-size: 12px;
+  border-radius: 10px;
+  background: var(--oih-surface, #ffffff);
+  color: var(--oih-on-surface-variant, #44474e);
+}
+
+.seg-btn::after,
+.tool-btn::after,
+.key-btn::after,
+.tab-btn::after,
+.chip-btn::after {
+  border: none;
+}
+
+.primary {
+  background: var(--oih-primary, #005ac1);
+  color: var(--oih-on-primary, #ffffff);
+  border-radius: 18px;
+  margin-top: 4px;
+  font-size: 15px;
+  line-height: 40px;
+}
+
+/* ---------------- Live Desktop Stage ---------------- */
+
+.stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 180px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #0d0e11;
+}
+
+.screen,
+.scroll {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.stage-overlay {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(13, 14, 17, 0.72);
+  pointer-events: none;
+}
+
+.overlay-text {
+  color: #e6e8ec;
+  font-size: 14px;
+  padding: 8px 16px;
+  border-radius: 16px;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.hud-bar {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 4;
+  display: flex;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.hud-chip {
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.52);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 11px;
+  line-height: 18px;
+}
+
+.hud-warn {
+  background: rgba(186, 26, 26, 0.82);
+}
+
+.hud-action {
+  pointer-events: auto;
+  background: rgba(0, 90, 193, 0.85);
+}
+
+.cursor {
+  position: absolute;
+  z-index: 5;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  margin-top: -8px;
+  border: 2px solid #ffffff;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.45);
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.8);
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.cursor-trackpad {
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  margin-top: -9px;
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.25);
+}
+
+/* ---------------- Collapsible Drawers ---------------- */
+
+.drawer {
+  margin-top: 6px;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--oih-surface-variant, #e8edf5);
+}
+
+.input-drawer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.input-field {
+  flex: 1 1 auto;
+  height: 34px;
+  margin-bottom: 0;
+}
+
+.chip-btn {
+  margin: 0;
+  padding: 0 12px;
+  height: 34px;
+  line-height: 34px;
+  font-size: 14px;
+  border-radius: 10px;
+  background: var(--oih-surface, #ffffff);
+  color: var(--oih-on-surface, #1a1c1e);
+}
+
+.tab-row {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.tab-btn {
+  flex: 1 1 0;
+  margin: 0;
+  padding: 0 8px;
+  height: 26px;
+  line-height: 26px;
+  font-size: 12px;
+  border-radius: 8px;
+  background: var(--oih-surface, #ffffff);
+  color: var(--oih-on-surface-variant, #44474e);
+}
+
+.key-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.key-btn {
+  margin: 0;
+  padding: 0 10px;
+  min-width: 44px;
+  height: 30px;
+  line-height: 30px;
+  font-size: 12px;
+  border-radius: 8px;
+  background: var(--oih-surface, #ffffff);
+  color: var(--oih-on-surface, #1a1c1e);
+}
+
+.key-warn {
+  color: var(--oih-error, #ba1a1a);
+}
+
+.more-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hint-text {
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--oih-on-surface-variant, #44474e);
+}
+
+.more-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.more-label {
+  font-size: 12px;
+  color: var(--oih-on-surface-variant, #44474e);
+}
+
+/* ---------------- Compact Bottom Toolbar ---------------- */
+
+.toolbar {
+  width: 100%;
+  margin-top: 6px;
+  white-space: nowrap;
+}
+
+.toolbar-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+
+.tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0 11px;
+  height: 32px;
+  line-height: 32px;
+  font-size: 12px;
+  border-radius: 14px;
+  background: var(--oih-surface-variant, #e8edf5);
+  color: var(--oih-primary, #005ac1);
+}
+
+.on {
+  background: var(--oih-primary, #005ac1);
+  color: var(--oih-on-primary, #ffffff);
+}
+
+/* ---------------- RDP additions ---------------- */
+
+.host {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 13px;
+  color: var(--oih-on-surface-variant, #44474e);
+}
+
+.login-wrap .field {
+  margin-bottom: 10px;
+}
+
+.chevron {
+  font-size: 14px;
+  color: var(--oih-on-surface-variant, #44474e);
+}
+
+.cursor-img {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+}

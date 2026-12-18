@@ -9,7 +9,6 @@
     "com.iotserv.services.OnvifCameraManager",
     "com.iotserv.services.gateway",
     "com.iotserv.services.mdnsResponser",
-    "com.iotserv.services.rdp",
     "com.iotserv.services.vlc.player",
     "com.iotserv.services.web",
     "matter.alarm",

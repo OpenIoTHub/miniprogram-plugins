@@ -1,0 +1,201 @@
+<view class="page {{phase === 'live' ? 'page-live' : ''}}" style="{{style}}">
+  <view wx:if="{{error}}" class="card error-card">
+    <text class="error-text">{{error}}</text>
+  </view>
+
+  <view wx:if="{{phase === 'login'}}" class="login-wrap">
+    <view class="card">
+      <text class="host">{{host}}</text>
+      <input class="field" placeholder="{{t.username}}" value="{{username}}" data-field="username" bindinput="onField" />
+      <input class="field" password="{{true}}" placeholder="{{t.password}}" value="{{password}}" data-field="password"
+        bindinput="onField" bindconfirm="onConnect" confirm-type="go" />
+      <view class="row-between pref-row" bindtap="onToggleRemember">
+        <text class="label">{{t.remember}}</text>
+        <view class="pill-toggle {{remember ? 'on' : ''}}">{{remember ? '✓' : ''}}</view>
+      </view>
+
+      <view class="pref-block">
+        <text class="sub-label">{{t.resolution}}</text>
+        <view class="seg-row">
+          <button class="seg-btn {{resolution === 'fit' ? 'on' : ''}}" data-name="resolution" data-value="fit" bindtap="onPick">{{t.resFit}}</button>
+          <button class="seg-btn {{resolution === '1280x720' ? 'on' : ''}}" data-name="resolution" data-value="1280x720" bindtap="onPick">720p</button>
+          <button class="seg-btn {{resolution === '1600x900' ? 'on' : ''}}" data-name="resolution" data-value="1600x900" bindtap="onPick">900p</button>
+          <button class="seg-btn {{resolution === '1920x1080' ? 'on' : ''}}" data-name="resolution" data-value="1920x1080" bindtap="onPick">1080p</button>
+        </view>
+      </view>
+
+      <view class="pref-block">
+        <text class="sub-label">{{t.quality}}</text>
+        <view class="seg-row">
+          <button class="seg-btn {{quality === 'fast' ? 'on' : ''}}" data-name="quality" data-value="fast" bindtap="onPick">{{t.qualityFast}}</button>
+          <button class="seg-btn {{quality === 'balanced' ? 'on' : ''}}" data-name="quality" data-value="balanced" bindtap="onPick">{{t.qualityBalanced}}</button>
+          <button class="seg-btn {{quality === 'high' ? 'on' : ''}}" data-name="quality" data-value="high" bindtap="onPick">{{t.qualityHigh}}</button>
+        </view>
+      </view>
+
+      <view class="pref-block">
+        <text class="sub-label">{{t.inputMode}}</text>
+        <view class="seg-row">
+          <button class="seg-btn {{touchMode === 'direct' ? 'on' : ''}}" data-name="touchMode" data-value="direct" bindtap="onPick">{{t.touch}}</button>
+          <button class="seg-btn {{touchMode === 'trackpad' ? 'on' : ''}}" data-name="touchMode" data-value="trackpad" bindtap="onPick">{{t.trackpad}}</button>
+        </view>
+      </view>
+
+      <view class="row-between pref-row" bindtap="onToggleAdvanced">
+        <text class="label">{{t.advanced}}</text>
+        <text class="chevron">{{advanced ? '▾' : '▸'}}</text>
+      </view>
+      <block wx:if="{{advanced}}">
+        <input class="field" placeholder="{{t.domain}}" value="{{domain}}" data-field="domain" bindinput="onField" />
+        <view class="pref-block">
+          <text class="sub-label">{{t.security}}</text>
+          <view class="seg-row">
+            <button class="seg-btn {{security === 'auto' ? 'on' : ''}}" data-name="security" data-value="auto" bindtap="onPick">{{t.secAuto}}</button>
+            <button class="seg-btn {{security === 'nla' ? 'on' : ''}}" data-name="security" data-value="nla" bindtap="onPick">{{t.secNla}}</button>
+            <button class="seg-btn {{security === 'tls' ? 'on' : ''}}" data-name="security" data-value="tls" bindtap="onPick">{{t.secTls}}</button>
+            <button class="seg-btn {{security === 'rdp' ? 'on' : ''}}" data-name="security" data-value="rdp" bindtap="onPick">{{t.secRdp}}</button>
+          </view>
+        </view>
+        <view class="pref-block">
+          <text class="sub-label">{{t.audio}}</text>
+          <view class="seg-row">
+            <button class="seg-btn {{audio === 'off' ? 'on' : ''}}" data-name="audio" data-value="off" bindtap="onPick">{{t.audioOff}}</button>
+            <button class="seg-btn {{audio === 'remote' ? 'on' : ''}}" data-name="audio" data-value="remote" bindtap="onPick">{{t.audioRemote}}</button>
+          </view>
+        </view>
+      </block>
+
+      <button class="primary" loading="{{busy}}" disabled="{{busy}}" bindtap="onConnect">
+        {{busy ? (status || t.connecting) : t.connect}}
+      </button>
+    </view>
+  </view>
+
+  <block wx:if="{{phase === 'live'}}">
+    <view class="stage" id="stage" bindtouchstart="onDown" catchtouchmove="onMove" bindtouchend="onUp" bindtouchcancel="onUp">
+      <canvas wx:if="{{renderMode === 'webgl'}}" type="webgl" id="screen" class="screen" style="{{boxStyle}}"></canvas>
+      <canvas wx:elif="{{renderMode === '2d'}}" type="2d" id="screen" class="screen" style="{{boxStyle}}"></canvas>
+      <scroll-view wx:else scroll-x scroll-y class="scroll">
+        <canvas canvas-id="legacy" id="legacy" style="width: {{fbWidth}}px; height: {{fbHeight}}px;"></canvas>
+      </scroll-view>
+
+      <view wx:if="{{loadingFrame || reconnecting}}" class="stage-overlay">
+        <text class="overlay-text">{{reconnecting ? t.reconnecting : t.loadingScreen}}</text>
+      </view>
+
+      <view class="hud-bar">
+        <text wx:if="{{resText}}" class="hud-chip">{{resText}}{{showStats && statsText ? ' · ' + statsText : ''}}</text>
+        <text wx:if="{{viewOnly}}" class="hud-chip hud-warn">{{t.viewOnly}}</text>
+        <text wx:if="{{zoomText}}" class="hud-chip hud-action" catchtap="onResetZoom">{{zoomText}} · {{t.resetZoom}}</text>
+      </view>
+
+      <image wx:if="{{cursorOn && cursorImage}}" class="cursor-img" src="{{cursorImage}}" style="{{cursorStyle}}"></image>
+      <view wx:elif="{{cursorOn}}" class="cursor {{touchMode === 'trackpad' ? 'cursor-trackpad' : ''}}" style="{{cursorStyle}}"></view>
+    </view>
+
+    <view wx:if="{{drawer === 'input'}}" class="drawer input-drawer">
+      <input class="field input-field" placeholder="{{t.type}}" value="{{typed}}" focus="{{inputFocus}}"
+        adjust-position="{{true}}" confirm-type="send" confirm-hold="{{true}}"
+        bindinput="onType" bindconfirm="onEnter" bindblur="onInputBlur" />
+      <button class="chip-btn" bindtap="onBackspace">{{t.bksp}}</button>
+      <button class="chip-btn on" bindtap="onEnter">{{t.enter}}</button>
+    </view>
+
+    <view wx:if="{{drawer === 'keys'}}" class="drawer">
+      <view class="tab-row">
+        <button class="tab-btn {{keysTab === 'nav' ? 'on' : ''}}" data-tab="nav" bindtap="onKeysTab">Nav</button>
+        <button class="tab-btn {{keysTab === 'combos' ? 'on' : ''}}" data-tab="combos" bindtap="onKeysTab">Win</button>
+        <button class="tab-btn {{keysTab === 'fn' ? 'on' : ''}}" data-tab="fn" bindtap="onKeysTab">F1-F12</button>
+      </view>
+
+      <view wx:if="{{keysTab === 'nav'}}" class="key-grid">
+        <button class="key-btn" data-key="esc" bindtap="onTapKey">{{t.esc}}</button>
+        <button class="key-btn" data-key="tab" bindtap="onTapKey">{{t.tab}}</button>
+        <button class="key-btn {{winOn ? 'on' : ''}}" data-key="win" bindtap="onMod">{{t.win}}</button>
+        <button class="key-btn" data-key="up" bindtap="onTapKey">↑</button>
+        <button class="key-btn" data-key="backspace" bindtap="onTapKey">{{t.bksp}}</button>
+        <button class="key-btn" data-key="del" bindtap="onTapKey">{{t.del}}</button>
+        <button class="key-btn" data-key="home" bindtap="onTapKey">{{t.home}}</button>
+        <button class="key-btn" data-key="end" bindtap="onTapKey">{{t.end}}</button>
+        <button class="key-btn" data-key="left" bindtap="onTapKey">←</button>
+        <button class="key-btn" data-key="down" bindtap="onTapKey">↓</button>
+        <button class="key-btn" data-key="right" bindtap="onTapKey">→</button>
+        <button class="key-btn" data-key="enter" bindtap="onTapKey">{{t.enter}}</button>
+        <button class="key-btn" data-key="pageUp" bindtap="onTapKey">{{t.pgUp}}</button>
+        <button class="key-btn" data-key="pageDown" bindtap="onTapKey">{{t.pgDn}}</button>
+        <button class="key-btn" data-key="insert" bindtap="onTapKey">{{t.ins}}</button>
+        <button class="key-btn" data-key="space" bindtap="onTapKey">{{t.space}}</button>
+        <button class="key-btn" data-key="printScreen" bindtap="onTapKey">{{t.prtsc}}</button>
+        <button class="key-btn" data-key="menu" bindtap="onTapKey">☰</button>
+      </view>
+
+      <view wx:if="{{keysTab === 'combos'}}" class="key-grid">
+        <button class="key-btn key-warn" data-shortcut="cad" bindtap="onShortcut">{{t.cad}}</button>
+        <button class="key-btn" data-shortcut="start" bindtap="onShortcut">{{t.start}}</button>
+        <button class="key-btn" data-shortcut="taskManager" bindtap="onShortcut">{{t.taskManager}}</button>
+        <button class="key-btn" data-shortcut="winD" bindtap="onShortcut">{{t.desktop}}</button>
+        <button class="key-btn" data-shortcut="winE" bindtap="onShortcut">{{t.explorer}}</button>
+        <button class="key-btn" data-shortcut="winR" bindtap="onShortcut">{{t.run}}</button>
+        <button class="key-btn" data-shortcut="winL" bindtap="onShortcut">{{t.lock}}</button>
+        <button class="key-btn" data-shortcut="altTab" bindtap="onShortcut">Alt+Tab</button>
+        <button class="key-btn" data-shortcut="altF4" bindtap="onShortcut">Alt+F4</button>
+        <button class="key-btn" data-shortcut="copy" bindtap="onShortcut">Ctrl+C</button>
+        <button class="key-btn" data-shortcut="paste" bindtap="onShortcut">Ctrl+V</button>
+        <button class="key-btn" data-shortcut="cut" bindtap="onShortcut">Ctrl+X</button>
+        <button class="key-btn" data-shortcut="selectAll" bindtap="onShortcut">Ctrl+A</button>
+        <button class="key-btn" data-shortcut="undo" bindtap="onShortcut">Ctrl+Z</button>
+        <button class="key-btn" data-shortcut="save" bindtap="onShortcut">Ctrl+S</button>
+        <button class="key-btn" data-shortcut="find" bindtap="onShortcut">Ctrl+F</button>
+      </view>
+
+      <view wx:if="{{keysTab === 'fn'}}" class="key-grid">
+        <button class="key-btn" data-key="f1" bindtap="onTapKey">F1</button>
+        <button class="key-btn" data-key="f2" bindtap="onTapKey">F2</button>
+        <button class="key-btn" data-key="f3" bindtap="onTapKey">F3</button>
+        <button class="key-btn" data-key="f4" bindtap="onTapKey">F4</button>
+        <button class="key-btn" data-key="f5" bindtap="onTapKey">F5</button>
+        <button class="key-btn" data-key="f6" bindtap="onTapKey">F6</button>
+        <button class="key-btn" data-key="f7" bindtap="onTapKey">F7</button>
+        <button class="key-btn" data-key="f8" bindtap="onTapKey">F8</button>
+        <button class="key-btn" data-key="f9" bindtap="onTapKey">F9</button>
+        <button class="key-btn" data-key="f10" bindtap="onTapKey">F10</button>
+        <button class="key-btn" data-key="f11" bindtap="onTapKey">F11</button>
+        <button class="key-btn" data-key="f12" bindtap="onTapKey">F12</button>
+      </view>
+    </view>
+
+    <view wx:if="{{drawer === 'more'}}" class="drawer more-drawer">
+      <text class="hint-text">{{touchMode === 'trackpad' ? t.hintTrackpad : t.hintTouch}}</text>
+      <view class="key-grid">
+        <button class="key-btn" bindtap="onFitDesktop">{{t.fitDesktop}}</button>
+        <button class="key-btn" data-delta="0.5" bindtap="onZoomStep">Zoom +</button>
+        <button class="key-btn" data-delta="-0.5" bindtap="onZoomStep">Zoom -</button>
+        <button class="key-btn" bindtap="onResetZoom">{{t.resetZoom}}</button>
+        <button class="key-btn" bindtap="onRefresh">{{t.refresh}}</button>
+        <button class="key-btn" bindtap="onPasteClipboard">{{t.paste}}</button>
+        <button class="key-btn" bindtap="onTypeClipboard">{{t.typeClip}}</button>
+        <button class="key-btn {{viewOnly ? 'on' : ''}}" bindtap="onToggleViewOnly">{{t.viewOnly}}</button>
+        <button class="key-btn {{showStats ? 'on' : ''}}" bindtap="onToggleStats">{{t.stats}}</button>
+        <button class="key-btn key-warn" bindtap="onDisconnect">{{t.disconnect}}</button>
+      </view>
+    </view>
+
+    <scroll-view class="toolbar" scroll-x="{{true}}" show-scrollbar="{{false}}">
+      <view class="toolbar-inner">
+        <button class="tool-btn {{touchMode === 'trackpad' ? 'on' : ''}}" bindtap="onToggleTouchMode">
+          {{touchMode === 'trackpad' ? t.trackpad : t.touch}}
+        </button>
+        <button class="tool-btn {{drawer === 'input' ? 'on' : ''}}" data-drawer="input" bindtap="onToggleDrawer">{{t.keyboard}}</button>
+        <button class="tool-btn {{mouse === 'left' && touchMode === 'direct' ? 'on' : ''}}" data-mouse="left" bindtap="onMouse">{{t.left}}</button>
+        <button class="tool-btn {{mouse === 'right' && touchMode === 'direct' ? 'on' : ''}}" data-mouse="right" bindtap="onMouse">{{t.right}}</button>
+        <button class="tool-btn {{mouse === 'middle' && touchMode === 'direct' ? 'on' : ''}}" data-mouse="middle" bindtap="onMouse">{{t.middle}}</button>
+        <button wx:if="{{touchMode === 'direct'}}" class="tool-btn {{mouse === 'move' ? 'on' : ''}}" data-mouse="move" bindtap="onMouse">{{t.move}}</button>
+        <button class="tool-btn {{ctrlOn ? 'on' : ''}}" data-key="ctrl" bindtap="onMod">{{t.ctrl}}</button>
+        <button class="tool-btn {{altOn ? 'on' : ''}}" data-key="alt" bindtap="onMod">{{t.alt}}</button>
+        <button class="tool-btn {{shiftOn ? 'on' : ''}}" data-key="shift" bindtap="onMod">{{t.shift}}</button>
+        <button class="tool-btn {{drawer === 'keys' ? 'on' : ''}}" data-drawer="keys" bindtap="onToggleDrawer">{{t.extra}}</button>
+        <button class="tool-btn {{drawer === 'more' ? 'on' : ''}}" data-drawer="more" bindtap="onToggleDrawer">{{t.more}}</button>
+      </view>
+    </scroll-view>
+  </block>
+</view>

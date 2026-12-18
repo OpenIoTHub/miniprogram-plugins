@@ -1,0 +1,142 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.iotserv.services.rdp",
+  "version": "1.0.0",
+  "name": {
+    "en": "Remote Desktop (RDP)",
+    "zh": "远程桌面 (RDP)",
+    "ar": "سطح المكتب البعيد (RDP)",
+    "bg": "Отдалечен работен плот (RDP)",
+    "bn": "রিমোট ডেস্কটপ (RDP)",
+    "ca": "Escriptori remot (RDP)",
+    "cs": "Vzdálená plocha (RDP)",
+    "da": "Fjernskrivebord (RDP)",
+    "de": "Remotedesktop (RDP)",
+    "el": "Απομακρυσμένη επιφάνεια εργασίας (RDP)",
+    "es": "Escritorio remoto (RDP)",
+    "fi": "Etätyöpöytä (RDP)",
+    "fil": "Remote Desktop (RDP)",
+    "fr": "Bureau à distance (RDP)",
+    "he": "שולחן עבודה מרוחק (RDP)",
+    "hi": "रिमोट डेस्कटॉप (RDP)",
+    "hr": "Udaljena radna površina (RDP)",
+    "hu": "Távoli asztal (RDP)",
+    "id": "Desktop Jarak Jauh (RDP)",
+    "it": "Desktop remoto (RDP)",
+    "ja": "リモートデスクトップ (RDP)",
+    "ko": "원격 데스크톱 (RDP)",
+    "ms": "Desktop Jauh (RDP)",
+    "nb": "Eksternt skrivebord (RDP)",
+    "nl": "Extern bureaublad (RDP)",
+    "pl": "Pulpit zdalny (RDP)",
+    "pt": "Área de trabalho remota (RDP)",
+    "ro": "Desktop la distanță (RDP)",
+    "ru": "Удалённый рабочий стол (RDP)",
+    "sk": "Vzdialená plocha (RDP)",
+    "sv": "Fjärrskrivbord (RDP)",
+    "th": "เดสก์ท็อประยะไกล (RDP)",
+    "tr": "Uzak Masaüstü (RDP)",
+    "uk": "Віддалений робочий стіл (RDP)",
+    "vi": "Màn hình từ xa (RDP)",
+    "zh-Hant": "遠端桌面 (RDP)"
+  },
+  "description": {
+    "en": "A full Remote Desktop (RDP) client for Windows and xrdp: NLA (CredSSP/NTLMv2), TLS 1.2 and Standard RDP Security, 15/16/24/32-bit bitmaps, remote cursor, touch and trackpad control, Unicode keyboard, two-way clipboard, dynamic resolution and automatic reconnect.",
+    "zh": "完整的 RDP 远程桌面客户端，支持 Windows 与 xrdp：NLA（CredSSP/NTLMv2）、TLS 1.2 与标准 RDP 加密，15/16/24/32 位画面，远程光标，触屏与触控板操控，Unicode 键盘，双向剪贴板，动态分辨率与断线自动重连。",
+    "ar": "عميل كامل لسطح المكتب البعيد (RDP) لنظامي Windows وxrdp: مصادقة NLA وTLS 1.2، ومؤشر بعيد، وتحكم باللمس ولوحة اللمس، ولوحة مفاتيح Unicode، وحافظة في الاتجاهين، ودقة ديناميكية وإعادة اتصال تلقائية.",
+    "bg": "Пълен RDP клиент за Windows и xrdp: NLA и TLS 1.2, отдалечен курсор, управление с докосване и тъчпад, Unicode клавиатура, двупосочен клипборд, динамична резолюция и автоматично повторно свързване.",
+    "bn": "Windows ও xrdp-এর জন্য সম্পূর্ণ RDP ক্লায়েন্ট: NLA ও TLS 1.2, রিমোট কার্সর, টাচ ও ট্র্যাকপ্যাড নিয়ন্ত্রণ, Unicode কীবোর্ড, দ্বিমুখী ক্লিপবোর্ড, ডায়নামিক রেজোলিউশন ও স্বয়ংক্রিয় পুনঃসংযোগ।",
+    "ca": "Un client RDP complet per a Windows i xrdp: NLA i TLS 1.2, cursor remot, control tàctil i amb ratolí tàctil, teclat Unicode, porta-retalls bidireccional, resolució dinàmica i reconnexió automàtica.",
+    "cs": "Plnohodnotný klient RDP pro Windows a xrdp: NLA a TLS 1.2, vzdálený kurzor, ovládání dotykem a touchpadem, klávesnice Unicode, obousměrná schránka, dynamické rozlišení a automatické znovupřipojení.",
+    "da": "En komplet RDP-klient til Windows og xrdp: NLA og TLS 1.2, fjernmarkør, berørings- og pegefeltstyring, Unicode-tastatur, tovejs udklipsholder, dynamisk opløsning og automatisk genforbindelse.",
+    "de": "Ein vollständiger Remotedesktop-Client (RDP) für Windows und xrdp: NLA und TLS 1.2, entfernter Mauszeiger, Touch- und Trackpad-Steuerung, Unicode-Tastatur, Zwischenablage in beide Richtungen, dynamische Auflösung und automatische Wiederverbindung.",
+    "el": "Πλήρες πρόγραμμα-πελάτης RDP για Windows και xrdp: NLA και TLS 1.2, απομακρυσμένος δείκτης, έλεγχος αφής και επιφάνειας αφής, πληκτρολόγιο Unicode, πρόχειρο διπλής κατεύθυνσης, δυναμική ανάλυση και αυτόματη επανασύνδεση.",
+    "es": "Un cliente completo de Escritorio remoto (RDP) para Windows y xrdp: NLA y TLS 1.2, cursor remoto, control táctil y de panel táctil, teclado Unicode, portapapeles bidireccional, resolución dinámica y reconexión automática.",
+    "fi": "Täydellinen RDP-asiakas Windowsille ja xrdp:lle: NLA ja TLS 1.2, etäosoitin, kosketus- ja kosketuslevyohjaus, Unicode-näppäimistö, kaksisuuntainen leikepöytä, dynaaminen tarkkuus ja automaattinen uudelleenyhdistys.",
+    "fil": "Buong RDP client para sa Windows at xrdp: NLA at TLS 1.2, remote cursor, kontrol sa touch at trackpad, Unicode keyboard, dalawang-direksyong clipboard, dynamic na resolusyon at awtomatikong muling pagkonekta.",
+    "fr": "Un client Bureau à distance (RDP) complet pour Windows et xrdp : NLA et TLS 1.2, curseur distant, contrôle tactile et pavé tactile, clavier Unicode, presse-papiers bidirectionnel, résolution dynamique et reconnexion automatique.",
+    "he": "לקוח RDP מלא ל-Windows ול-xrdp: ‏NLA ו-TLS 1.2, סמן מרוחק, שליטה במגע ובמשטח מגע, מקלדת Unicode, לוח דו-כיווני, רזולוציה דינמית וחיבור מחדש אוטומטי.",
+    "hi": "Windows और xrdp के लिए पूर्ण RDP क्लाइंट: NLA और TLS 1.2, रिमोट कर्सर, टच और ट्रैकपैड नियंत्रण, Unicode कीबोर्ड, दोतरफ़ा क्लिपबोर्ड, डायनामिक रिज़ॉल्यूशन और स्वचालित पुनः कनेक्शन।",
+    "hr": "Potpuni RDP klijent za Windows i xrdp: NLA i TLS 1.2, udaljeni pokazivač, upravljanje dodirom i dodirnom pločicom, Unicode tipkovnica, dvosmjerni međuspremnik, dinamička razlučivost i automatsko ponovno povezivanje.",
+    "hu": "Teljes értékű RDP-kliens Windowshoz és xrdp-hez: NLA és TLS 1.2, távoli kurzor, érintéses és touchpados vezérlés, Unicode billentyűzet, kétirányú vágólap, dinamikus felbontás és automatikus újracsatlakozás.",
+    "id": "Klien Desktop Jarak Jauh (RDP) lengkap untuk Windows dan xrdp: NLA dan TLS 1.2, kursor jarak jauh, kontrol sentuh dan trackpad, papan ketik Unicode, papan klip dua arah, resolusi dinamis, dan sambung ulang otomatis.",
+    "it": "Un client Desktop remoto (RDP) completo per Windows e xrdp: NLA e TLS 1.2, cursore remoto, controllo touch e trackpad, tastiera Unicode, appunti bidirezionali, risoluzione dinamica e riconnessione automatica.",
+    "ja": "Windows と xrdp に対応した本格的なリモートデスクトップ (RDP) クライアント。NLA と TLS 1.2、リモートカーソル、タッチ・トラックパッド操作、Unicode キーボード、双方向クリップボード、動的解像度、自動再接続。",
+    "ko": "Windows와 xrdp를 위한 완전한 원격 데스크톱(RDP) 클라이언트: NLA와 TLS 1.2, 원격 커서, 터치·트랙패드 조작, Unicode 키보드, 양방향 클립보드, 동적 해상도, 자동 재연결.",
+    "ms": "Klien RDP lengkap untuk Windows dan xrdp: NLA dan TLS 1.2, kursor jauh, kawalan sentuh dan pad sentuh, papan kekunci Unicode, papan keratan dua hala, resolusi dinamik dan sambung semula automatik.",
+    "nb": "En komplett RDP-klient for Windows og xrdp: NLA og TLS 1.2, ekstern markør, berørings- og styreflatekontroll, Unicode-tastatur, toveis utklippstavle, dynamisk oppløsning og automatisk gjentilkobling.",
+    "nl": "Een volledige Extern bureaublad-client (RDP) voor Windows en xrdp: NLA en TLS 1.2, externe cursor, aanraak- en trackpadbediening, Unicode-toetsenbord, klembord in twee richtingen, dynamische resolutie en automatisch opnieuw verbinden.",
+    "pl": "Pełny klient Pulpitu zdalnego (RDP) dla Windows i xrdp: NLA i TLS 1.2, zdalny kursor, sterowanie dotykiem i gładzikiem, klawiatura Unicode, dwukierunkowy schowek, dynamiczna rozdzielczość i automatyczne ponowne łączenie.",
+    "pt": "Um cliente completo de Área de trabalho remota (RDP) para Windows e xrdp: NLA e TLS 1.2, cursor remoto, controle por toque e trackpad, teclado Unicode, área de transferência bidirecional, resolução dinâmica e reconexão automática.",
+    "ro": "Un client RDP complet pentru Windows și xrdp: NLA și TLS 1.2, cursor la distanță, control tactil și cu touchpad, tastatură Unicode, clipboard bidirecțional, rezoluție dinamică și reconectare automată.",
+    "ru": "Полноценный клиент удалённого рабочего стола (RDP) для Windows и xrdp: NLA и TLS 1.2, удалённый курсор, управление касанием и тачпадом, клавиатура Unicode, двусторонний буфер обмена, динамическое разрешение и автоматическое переподключение.",
+    "sk": "Plnohodnotný klient RDP pre Windows a xrdp: NLA a TLS 1.2, vzdialený kurzor, ovládanie dotykom a touchpadom, klávesnica Unicode, obojsmerná schránka, dynamické rozlíšenie a automatické opätovné pripojenie.",
+    "sv": "En komplett RDP-klient för Windows och xrdp: NLA och TLS 1.2, fjärrmarkör, pek- och styrplattestyrning, Unicode-tangentbord, tvåvägs urklipp, dynamisk upplösning och automatisk återanslutning.",
+    "th": "ไคลเอนต์เดสก์ท็อประยะไกล (RDP) ครบถ้วนสำหรับ Windows และ xrdp: NLA และ TLS 1.2 เคอร์เซอร์ระยะไกล ควบคุมด้วยการแตะและทัชแพด แป้นพิมพ์ Unicode คลิปบอร์ดสองทาง ความละเอียดแบบไดนามิก และเชื่อมต่อใหม่อัตโนมัติ",
+    "tr": "Windows ve xrdp için eksiksiz bir Uzak Masaüstü (RDP) istemcisi: NLA ve TLS 1.2, uzak imleç, dokunma ve dokunmatik yüzey denetimi, Unicode klavye, çift yönlü pano, dinamik çözünürlük ve otomatik yeniden bağlanma.",
+    "uk": "Повноцінний клієнт віддаленого робочого столу (RDP) для Windows і xrdp: NLA і TLS 1.2, віддалений курсор, керування дотиком і тачпадом, клавіатура Unicode, двобічний буфер обміну, динамічна роздільна здатність і автоматичне перепідключення.",
+    "vi": "Ứng dụng khách Màn hình từ xa (RDP) đầy đủ cho Windows và xrdp: NLA và TLS 1.2, con trỏ từ xa, điều khiển cảm ứng và bàn di chuột, bàn phím Unicode, bảng tạm hai chiều, độ phân giải động và tự động kết nối lại.",
+    "zh-Hant": "完整的 RDP 遠端桌面用戶端，支援 Windows 與 xrdp：NLA（CredSSP/NTLMv2）、TLS 1.2 與標準 RDP 加密，15/16/24/32 位元畫面，遠端游標，觸控與觸控板操作，Unicode 鍵盤，雙向剪貼簿，動態解析度與斷線自動重連。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "service",
+  "icon": "icon.png",
+  "match": {
+    "mdnsTypes": [
+      "_rdp._tcp"
+    ],
+    "openWith": {
+      "ports": [
+        3389,
+        3390
+      ],
+      "order": 40
+    }
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "rdp",
+    "summary": "Windows / xrdp Remote Desktop (RDP) server",
+    "tools": [
+      {
+        "name": "get_info",
+        "description": "Connect to the RDP server and report the security it negotiates (NLA, TLS or Standard RDP Security), the TLS cipher suite and the server certificate (name, issuer, SHA-256 fingerprint). Does not sign in.",
+        "readOnly": true
+      },
+      {
+        "name": "check_credentials",
+        "description": "Check a Windows user name and password with Network Level Authentication (CredSSP) and close the connection before any desktop session starts, so no one is signed out.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "username",
+            "type": "string",
+            "description": "User name, optionally DOMAIN\\user.",
+            "required": true,
+            "maxLength": 120
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "Password of the account.",
+            "required": true,
+            "maxLength": 200
+          },
+          {
+            "name": "domain",
+            "type": "string",
+            "description": "Optional Windows domain.",
+            "required": false,
+            "maxLength": 120
+          }
+        ]
+      }
+    ]
+  }
+}
