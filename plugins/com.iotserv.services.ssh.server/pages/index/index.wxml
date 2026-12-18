@@ -86,241 +86,461 @@
     </view>
   </view>
 
-  <!-- Live / Closed Terminal Phase -->
+  <!-- Live / Closed Session Phase -->
   <block wx:if="{{phase === 'live' || phase === 'closed'}}">
-    <view class="term-stage" id="term-stage">
-      <scroll-view
-        id="term-screen"
-        scroll-y="{{scrollable}}"
-        enable-flex
-        class="screen"
-        scroll-into-view="{{scrollInto}}"
-        bindscroll="onScreenScroll"
-        bindtouchstart="onTouchStart"
-        bindtouchmove="onTouchMove"
-        bindtouchend="onTouchEnd"
-        bindtouchcancel="onTouchEnd"
-      >
-        <view class="screen-body">
-          <view
-            wx:for="{{lines}}"
-            wx:for-item="line"
-            wx:for-index="row"
-            wx:key="row"
-            id="line-{{row}}"
-            class="row"
-            style="{{rowStyle}}"
-            data-index="{{row}}"
-            bindtap="onRowTap"
-            bindlongpress="onRowLong"
-          >
-            <text
-              wx:for="{{line.runs}}"
-              wx:for-item="run"
-              wx:for-index="runIndex"
-              wx:key="runIndex"
-              class="term"
-              style="{{termFontStyle}}{{run.style}}"
-            >{{run.text}}</text>
-          </view>
-        </view>
-      </scroll-view>
-
-      <!-- Floating HUD chips -->
-      <view class="hud-bar">
-        <text wx:if="{{sizeText}}" class="hud-chip">{{sizeText}}</text>
-        <text wx:if="{{alt}}" class="hud-chip hud-accent">ALT</text>
-        <text wx:if="{{ctrlMode === 1}}" class="hud-chip hud-mod">CTRL</text>
-        <text wx:if="{{ctrlMode === 2}}" class="hud-chip hud-lock">CTRL●</text>
-        <text wx:if="{{altMode === 1}}" class="hud-chip hud-mod">ALT</text>
-        <text wx:if="{{altMode === 2}}" class="hud-chip hud-lock">ALT●</text>
-        <text wx:if="{{shiftMode === 1}}" class="hud-chip hud-mod">SHIFT</text>
-        <text wx:if="{{shiftMode === 2}}" class="hud-chip hud-lock">SHIFT●</text>
-        <text wx:if="{{showJumpBottom}}" class="hud-chip hud-action" catchtap="onJumpBottom">↓ {{t.jumpBottom}}</text>
+    <!-- Top Mode Switcher: Terminal / SFTP -->
+    <view wx:if="{{phase === 'live'}}" class="mode-bar">
+      <view class="mode-tabs">
+        <view class="mode-tab {{viewMode === 'term' ? 'on' : ''}}" data-mode="term" bindtap="onViewMode">{{t.modeTerm}}</view>
+        <view class="mode-tab {{viewMode === 'sftp' ? 'on' : ''}}" data-mode="sftp" bindtap="onViewMode">{{t.modeSftp}}</view>
       </view>
-
-      <!-- Single persistent direct-input host so mobile keyboard never drops when cursor moves -->
-      <view wx:if="{{phase === 'live'}}" class="direct-input-host">
-        <input
-          class="direct-input"
-          value="{{typed}}"
-          focus="{{inputFocus}}"
-          maxlength="-1"
-          confirm-type="send"
-          confirm-hold="{{true}}"
-          adjust-position="{{false}}"
-          hold-keyboard="{{true}}"
-          cursor-spacing="{{16}}"
-          bindinput="onType"
-          bindconfirm="onEnter"
-          bindfocus="onInputFocus"
-          bindblur="onInputBlur"
-          bindkeyboardheightchange="onKeyboard"
-        />
-      </view>
+      <text wx:if="{{viewMode === 'term' && sizeText}}" class="mode-meta">{{sizeText}}</text>
+      <text wx:elif="{{viewMode === 'sftp'}}" class="mode-meta">{{sftpPath}}</text>
     </view>
 
-    <!-- Closed Session Footer -->
-    <view wx:if="{{phase === 'closed'}}" class="closed-bar">
-      <text class="closed-msg">{{t.closed}}</text>
-      <view class="closed-actions">
-        <button class="chip-btn on" bindtap="onReconnect">{{t.reconnect}}</button>
-        <button class="chip-btn" bindtap="onAgain">{{t.back}}</button>
-      </view>
-    </view>
+    <!-- ===================== TERMINAL VIEW ===================== -->
+    <block wx:if="{{viewMode === 'term' || phase === 'closed'}}">
+      <view class="term-stage" id="term-stage">
+        <scroll-view
+          id="term-screen"
+          scroll-y="{{scrollable}}"
+          enable-flex
+          class="screen"
+          scroll-into-view="{{scrollInto}}"
+          bindscroll="onScreenScroll"
+          bindtouchstart="onTouchStart"
+          bindtouchmove="onTouchMove"
+          bindtouchend="onTouchEnd"
+          bindtouchcancel="onTouchEnd"
+        >
+          <view class="screen-body">
+            <view
+              wx:for="{{lines}}"
+              wx:for-item="line"
+              wx:for-index="row"
+              wx:key="k"
+              id="line-{{row}}"
+              class="row"
+              style="{{rowStyle}}"
+              data-index="{{row}}"
+              bindtap="onRowTap"
+              bindlongpress="onRowLong"
+            >
+              <text
+                wx:for="{{line.runs}}"
+                wx:for-item="run"
+                wx:for-index="runIndex"
+                wx:key="k"
+                class="term"
+                style="{{run.style}}"
+              >{{run.text}}</text>
+            </view>
+          </view>
+        </scroll-view>
 
-    <!-- Live Terminal Controls -->
-    <block wx:else>
-      <!-- Collapsible Line / Command Input Drawer (great for CJK / long commands) -->
-      <view wx:if="{{drawer === 'line'}}" class="drawer line-drawer">
-        <input
-          class="field line-field"
-          placeholder="{{t.linePlaceholder}}"
-          value="{{lineDraft}}"
-          focus="{{lineFocus}}"
-          maxlength="-1"
-          confirm-type="send"
-          confirm-hold="{{true}}"
-          adjust-position="{{false}}"
-          bindinput="onLineInput"
-          bindconfirm="onSendLineEnter"
-          bindfocus="onLineFocus"
-          bindblur="onLineBlur"
-          bindkeyboardheightchange="onKeyboard"
-        />
-        <view class="chip-btn" hover-class="key-down" catchtouchstart="onSendLine" bindtap="onSendLine">{{t.send}}</view>
-        <view class="chip-btn on" hover-class="key-down" catchtouchstart="onSendLineEnter" bindtap="onSendLineEnter">{{t.sendEnter}}</view>
-      </view>
-
-      <!-- Collapsible Extra Keys Drawer (Nav / Ctrl-Alt Combos / F1-F12) -->
-      <view wx:if="{{drawer === 'keys'}}" class="drawer">
-        <view class="tab-row">
-          <view class="tab-btn {{keysTab === 'nav' ? 'on' : ''}}" data-tab="nav" catchtouchstart="onKeysTab" bindtap="onKeysTab">{{t.tabNav}}</view>
-          <view class="tab-btn {{keysTab === 'combos' ? 'on' : ''}}" data-tab="combos" catchtouchstart="onKeysTab" bindtap="onKeysTab">{{t.tabCombos}}</view>
-          <view class="tab-btn {{keysTab === 'fn' ? 'on' : ''}}" data-tab="fn" catchtouchstart="onKeysTab" bindtap="onKeysTab">{{t.tabFn}}</view>
+        <!-- Floating HUD chips -->
+        <view class="hud-bar">
+          <text wx:if="{{alt}}" class="hud-chip hud-accent">ALT</text>
+          <text wx:if="{{ctrlMode === 1}}" class="hud-chip hud-mod">CTRL</text>
+          <text wx:if="{{ctrlMode === 2}}" class="hud-chip hud-lock">CTRL●</text>
+          <text wx:if="{{altMode === 1}}" class="hud-chip hud-mod">ALT</text>
+          <text wx:if="{{altMode === 2}}" class="hud-chip hud-lock">ALT●</text>
+          <text wx:if="{{shiftMode === 1}}" class="hud-chip hud-mod">SHIFT</text>
+          <text wx:if="{{shiftMode === 2}}" class="hud-chip hud-lock">SHIFT●</text>
+          <text wx:if="{{showJumpBottom}}" class="hud-chip hud-action" catchtap="onJumpBottom">↓ {{t.jumpBottom}}</text>
         </view>
 
-        <view wx:if="{{keysTab === 'nav'}}" class="key-grid">
-          <view class="key-btn" data-key="esc" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">{{t.esc}}</view>
-          <view class="key-btn" data-key="tab" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">{{t.tab}}</view>
-          <view class="key-btn" data-combo="shiftTab" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">S-Tab</view>
-          <view class="key-btn" data-key="backspace" data-repeat="1" hover-class="key-down" catchtouchstart="onKey" catchtouchend="onKeyEnd" catchtouchcancel="onKeyEnd" bindtap="onKey">{{t.bs}}</view>
-          <view class="key-btn" data-key="del" data-repeat="1" hover-class="key-down" catchtouchstart="onKey" catchtouchend="onKeyEnd" catchtouchcancel="onKeyEnd" bindtap="onKey">{{t.del}}</view>
-          <view class="key-btn" data-key="insert" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">{{t.ins}}</view>
-
-          <view class="key-btn" data-key="home" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">Home</view>
-          <view class="key-btn" data-key="end" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">End</view>
-          <view class="key-btn" data-key="pgup" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">PgUp</view>
-          <view class="key-btn" data-key="pgdn" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">PgDn</view>
-          <view class="key-btn" data-key="space" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">{{t.space}}</view>
-          <view class="key-btn" data-key="enter" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">{{t.enter}}</view>
-        </view>
-
-        <view wx:if="{{keysTab === 'combos'}}" class="key-grid">
-          <view class="key-btn key-warn" data-combo="ctrlC" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+C</view>
-          <view class="key-btn" data-combo="ctrlD" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+D</view>
-          <view class="key-btn" data-combo="ctrlZ" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+Z</view>
-          <view class="key-btn" data-combo="ctrlL" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+L</view>
-          <view class="key-btn" data-combo="ctrlA" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+A</view>
-          <view class="key-btn" data-combo="ctrlE" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+E</view>
-          <view class="key-btn" data-combo="ctrlR" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+R</view>
-          <view class="key-btn" data-combo="ctrlW" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+W</view>
-          <view class="key-btn" data-combo="ctrlU" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+U</view>
-          <view class="key-btn" data-combo="ctrlK" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+K</view>
-          <view class="key-btn" data-combo="ctrlB" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+B</view>
-          <view class="key-btn" data-combo="ctrlX" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+X</view>
-          <view class="key-btn" data-combo="ctrlO" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+O</view>
-          <view class="key-btn" data-combo="ctrlBackslash" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+\</view>
-          <view class="key-btn" data-combo="ctrlBracket" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+]</view>
-          <view class="key-btn" data-combo="ctrlSpace" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+Spc</view>
-          <view class="key-btn" data-combo="altB" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Alt+B</view>
-          <view class="key-btn" data-combo="altF" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Alt+F</view>
-          <view class="key-btn" data-combo="altD" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Alt+D</view>
-        </view>
-
-        <view wx:if="{{keysTab === 'fn'}}" class="key-grid">
-          <view class="key-btn" data-key="f1" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">F1</view>
-          <view class="key-btn" data-key="f2" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">F2</view>
-          <view class="key-btn" data-key="f3" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">F3</view>
-          <view class="key-btn" data-key="f4" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">F4</view>
-          <view class="key-btn" data-key="f5" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">F5</view>
-          <view class="key-btn" data-key="f6" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">F6</view>
-          <view class="key-btn" data-key="f7" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">F7</view>
-          <view class="key-btn" data-key="f8" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">F8</view>
-          <view class="key-btn" data-key="f9" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">F9</view>
-          <view class="key-btn" data-key="f10" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">F10</view>
-          <view class="key-btn" data-key="f11" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">F11</view>
-          <view class="key-btn" data-key="f12" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">F12</view>
+        <!-- Persistent direct-input host with multi-NBSP sentinel & cursor-at-end -->
+        <view wx:if="{{phase === 'live'}}" class="direct-input-host">
+          <input
+            class="direct-input"
+            value="{{typed}}"
+            cursor="{{inputCursor}}"
+            focus="{{inputFocus}}"
+            maxlength="-1"
+            confirm-type="send"
+            confirm-hold="{{true}}"
+            adjust-position="{{false}}"
+            hold-keyboard="{{true}}"
+            cursor-spacing="{{16}}"
+            bindinput="onType"
+            bindconfirm="onEnter"
+            bindfocus="onInputFocus"
+            bindblur="onInputBlur"
+            bindkeyboardheightchange="onKeyboard"
+          />
         </view>
       </view>
 
-      <!-- Collapsible ASCII Shell Symbols Drawer -->
-      <view wx:if="{{drawer === 'sym'}}" class="drawer">
-        <view class="sym-grid">
-          <view
-            wx:for="{{symbols}}"
-            wx:for-item="sym"
-            wx:key="*this"
-            class="sym-btn"
-            data-sym="{{sym}}"
-            hover-class="key-down"
-            catchtouchstart="onSymbol"
-            bindtap="onSymbol"
-          >{{sym}}</view>
+      <!-- Closed Session Footer -->
+      <view wx:if="{{phase === 'closed'}}" class="closed-bar">
+        <text class="closed-msg">{{t.closed}}</text>
+        <view class="closed-actions">
+          <button class="chip-btn on" bindtap="onReconnect">{{t.reconnect}}</button>
+          <button class="chip-btn" bindtap="onAgain">{{t.back}}</button>
         </view>
       </view>
 
-      <!-- Collapsible Settings / More Drawer -->
-      <view wx:if="{{drawer === 'more'}}" class="drawer more-drawer">
-        <text class="hint-text">{{t.hintMods}}</text>
-        <view class="more-row-inline">
-          <text class="more-label">{{t.fontSize}}: {{fontSize}}px ({{sizeText}})</text>
-          <view class="font-controls">
-            <view class="key-btn" data-step="-1" hover-class="key-down" catchtouchstart="onFontStep" bindtap="onFontStep">A-</view>
-            <view class="key-btn" data-step="1" hover-class="key-down" catchtouchstart="onFontStep" bindtap="onFontStep">A+</view>
+      <!-- Live Terminal Controls -->
+      <block wx:else>
+        <!-- Collapsible Line / Command Input Drawer -->
+        <view wx:if="{{drawer === 'line'}}" class="drawer line-drawer">
+          <input
+            class="field line-field"
+            placeholder="{{t.linePlaceholder}}"
+            value="{{lineDraft}}"
+            focus="{{lineFocus}}"
+            maxlength="-1"
+            confirm-type="send"
+            confirm-hold="{{true}}"
+            adjust-position="{{false}}"
+            bindinput="onLineInput"
+            bindconfirm="onSendLineEnter"
+            bindfocus="onLineFocus"
+            bindblur="onLineBlur"
+            bindkeyboardheightchange="onKeyboard"
+          />
+          <view class="chip-btn" hover-class="key-down" catchtouchstart="onSendLine" bindtap="onSendLine">{{t.send}}</view>
+          <view class="chip-btn on" hover-class="key-down" catchtouchstart="onSendLineEnter" bindtap="onSendLineEnter">{{t.sendEnter}}</view>
+        </view>
+
+        <!-- Collapsible Extra Keys Drawer (Nav / Ctrl-Alt Combos / F1-F12) -->
+        <view wx:if="{{drawer === 'keys'}}" class="drawer">
+          <view class="tab-row">
+            <view class="tab-btn {{keysTab === 'nav' ? 'on' : ''}}" data-tab="nav" catchtouchstart="onKeysTab" bindtap="onKeysTab">{{t.tabNav}}</view>
+            <view class="tab-btn {{keysTab === 'combos' ? 'on' : ''}}" data-tab="combos" catchtouchstart="onKeysTab" bindtap="onKeysTab">{{t.tabCombos}}</view>
+            <view class="tab-btn {{keysTab === 'fn' ? 'on' : ''}}" data-tab="fn" catchtouchstart="onKeysTab" bindtap="onKeysTab">{{t.tabFn}}</view>
+          </view>
+
+          <view wx:if="{{keysTab === 'nav'}}" class="key-grid">
+            <view class="key-btn" data-key="esc" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">{{t.esc}}</view>
+            <view class="key-btn" data-key="tab" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">{{t.tab}}</view>
+            <view class="key-btn" data-combo="shiftTab" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">S-Tab</view>
+            <view class="key-btn" data-key="backspace" data-repeat="1" hover-class="key-down" catchtouchstart="onKey" catchtouchend="onKeyEnd" catchtouchcancel="onKeyEnd" bindtap="onKey">{{t.bs}}</view>
+            <view class="key-btn" data-key="del" data-repeat="1" hover-class="key-down" catchtouchstart="onKey" catchtouchend="onKeyEnd" catchtouchcancel="onKeyEnd" bindtap="onKey">{{t.del}}</view>
+            <view class="key-btn" data-key="insert" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">{{t.ins}}</view>
+
+            <view class="key-btn" data-key="home" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">Home</view>
+            <view class="key-btn" data-key="end" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">End</view>
+            <view class="key-btn" data-key="pgup" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">PgUp</view>
+            <view class="key-btn" data-key="pgdn" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">PgDn</view>
+            <view class="key-btn" data-key="space" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">{{t.space}}</view>
+            <view class="key-btn" data-key="enter" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">{{t.enter}}</view>
+          </view>
+
+          <view wx:if="{{keysTab === 'combos'}}" class="key-grid">
+            <view class="key-btn key-warn" data-combo="ctrlC" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+C</view>
+            <view class="key-btn" data-combo="ctrlD" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+D</view>
+            <view class="key-btn" data-combo="ctrlZ" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+Z</view>
+            <view class="key-btn" data-combo="ctrlL" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+L</view>
+            <view class="key-btn" data-combo="ctrlA" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+A</view>
+            <view class="key-btn" data-combo="ctrlE" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+E</view>
+            <view class="key-btn" data-combo="ctrlR" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+R</view>
+            <view class="key-btn" data-combo="ctrlW" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+W</view>
+            <view class="key-btn" data-combo="ctrlU" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+U</view>
+            <view class="key-btn" data-combo="ctrlK" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+K</view>
+            <view class="key-btn" data-combo="ctrlB" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+B</view>
+            <view class="key-btn" data-combo="ctrlX" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+X</view>
+            <view class="key-btn" data-combo="ctrlO" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+O</view>
+            <view class="key-btn" data-combo="ctrlBackslash" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+\</view>
+            <view class="key-btn" data-combo="ctrlBracket" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+]</view>
+            <view class="key-btn" data-combo="ctrlSpace" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Ctrl+Spc</view>
+            <view class="key-btn" data-combo="altB" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Alt+B</view>
+            <view class="key-btn" data-combo="altF" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Alt+F</view>
+            <view class="key-btn" data-combo="altD" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">Alt+D</view>
+          </view>
+
+          <view wx:if="{{keysTab === 'fn'}}" class="key-grid">
+            <view class="key-btn" data-key="f1" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">F1</view>
+            <view class="key-btn" data-key="f2" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">F2</view>
+            <view class="key-btn" data-key="f3" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">F3</view>
+            <view class="key-btn" data-key="f4" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">F4</view>
+            <view class="key-btn" data-key="f5" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">F5</view>
+            <view class="key-btn" data-key="f6" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">F6</view>
+            <view class="key-btn" data-key="f7" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">F7</view>
+            <view class="key-btn" data-key="f8" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">F8</view>
+            <view class="key-btn" data-key="f9" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">F9</view>
+            <view class="key-btn" data-key="f10" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">F10</view>
+            <view class="key-btn" data-key="f11" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">F11</view>
+            <view class="key-btn" data-key="f12" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">F12</view>
           </view>
         </view>
-        <view class="key-grid">
-          <view class="key-btn" hover-class="key-down" catchtouchstart="onCopyAll" bindtap="onCopyAll">{{t.copyAll}}</view>
-          <view class="key-btn" hover-class="key-down" catchtouchstart="onPaste" bindtap="onPaste">{{t.paste}}</view>
-          <view class="key-btn {{mouseTap ? 'on' : ''}}" hover-class="key-down" catchtouchstart="onToggleMouseTap" bindtap="onToggleMouseTap">{{t.mouseMode}}</view>
-          <view class="key-btn {{bellHaptic ? 'on' : ''}}" hover-class="key-down" catchtouchstart="onToggleBell" bindtap="onToggleBell">{{t.bellHaptic}}</view>
-          <view class="key-btn" hover-class="key-down" catchtouchstart="onClearTerm" bindtap="onClearTerm">{{t.clear}}</view>
-          <view class="key-btn" hover-class="key-down" catchtouchstart="onResetTerm" bindtap="onResetTerm">{{t.resetTerm}}</view>
-          <view class="key-btn" hover-class="key-down" catchtouchstart="onReconnect" bindtap="onReconnect">{{t.reconnect}}</view>
-          <view class="key-btn key-warn" hover-class="key-down" catchtouchstart="onDisconnect" bindtap="onDisconnect">{{t.disconnect}}</view>
-        </view>
-      </view>
 
-      <!-- Row 1: Always-Visible Core Terminal Keys (fit 360px cleanly) -->
-      <view class="quick-bar">
-        <view class="qkey" data-key="esc" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">{{t.esc}}</view>
-        <view class="qkey" data-key="tab" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">{{t.tab}}</view>
-        <view class="qkey {{ctrlMode === 1 ? 'on' : ''}} {{ctrlMode === 2 ? 'locked' : ''}}" data-key="ctrl" hover-class="key-down" catchtouchstart="onMod" bindtap="onMod">{{ctrlMode === 2 ? t.ctrl + '●' : t.ctrl}}</view>
-        <view class="qkey {{altMode === 1 ? 'on' : ''}} {{altMode === 2 ? 'locked' : ''}}" data-key="alt" hover-class="key-down" catchtouchstart="onMod" bindtap="onMod">{{altMode === 2 ? t.alt + '●' : t.alt}}</view>
-        <view class="qkey {{shiftMode === 1 ? 'on' : ''}} {{shiftMode === 2 ? 'locked' : ''}}" data-key="shift" hover-class="key-down" catchtouchstart="onMod" bindtap="onMod">{{shiftMode === 2 ? t.shift + '●' : t.shift}}</view>
-        <view class="qkey qarrow" data-key="left" data-repeat="1" hover-class="key-down" catchtouchstart="onKey" catchtouchend="onKeyEnd" catchtouchcancel="onKeyEnd" bindtap="onKey">←</view>
-        <view class="qkey qarrow" data-key="down" data-repeat="1" hover-class="key-down" catchtouchstart="onKey" catchtouchend="onKeyEnd" catchtouchcancel="onKeyEnd" bindtap="onKey">↓</view>
-        <view class="qkey qarrow" data-key="up" data-repeat="1" hover-class="key-down" catchtouchstart="onKey" catchtouchend="onKeyEnd" catchtouchcancel="onKeyEnd" bindtap="onKey">↑</view>
-        <view class="qkey qarrow" data-key="right" data-repeat="1" hover-class="key-down" catchtouchstart="onKey" catchtouchend="onKeyEnd" catchtouchcancel="onKeyEnd" bindtap="onKey">→</view>
-      </view>
-
-      <!-- Row 2: Scrollable Action & Drawer Toolbar -->
-      <scroll-view class="toolbar" scroll-x="{{true}}" show-scrollbar="{{false}}">
-        <view class="toolbar-inner">
-          <view class="tool-btn {{inputFocus ? 'on' : ''}}" hover-class="key-down" catchtouchstart="onToggleKeyboard" bindtap="onToggleKeyboard">{{t.keyboard}}</view>
-          <view class="tool-btn tool-warn" data-combo="ctrlC" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">^C</view>
-          <view class="tool-btn" data-combo="ctrlD" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">^D</view>
-          <view class="tool-btn" data-combo="ctrlZ" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">^Z</view>
-          <view class="tool-btn" data-key="backspace" data-repeat="1" hover-class="key-down" catchtouchstart="onKey" catchtouchend="onKeyEnd" catchtouchcancel="onKeyEnd" bindtap="onKey">{{t.bs}}</view>
-          <view wx:if="{{hasSelection}}" class="tool-btn on" hover-class="key-down" catchtouchstart="onCopy" bindtap="onCopy">{{t.copy}}</view>
-          <view class="tool-btn" hover-class="key-down" catchtouchstart="onPaste" bindtap="onPaste">{{t.paste}}</view>
-          <view class="tool-btn {{drawer === 'keys' ? 'on' : ''}}" data-drawer="keys" hover-class="key-down" catchtouchstart="onToggleDrawer" bindtap="onToggleDrawer">{{t.keys}}</view>
-          <view class="tool-btn {{drawer === 'sym' ? 'on' : ''}}" data-drawer="sym" hover-class="key-down" catchtouchstart="onToggleDrawer" bindtap="onToggleDrawer">{{t.symbols}}</view>
-          <view class="tool-btn {{drawer === 'line' ? 'on' : ''}}" data-drawer="line" hover-class="key-down" catchtouchstart="onToggleDrawer" bindtap="onToggleDrawer">{{t.lineInput}}</view>
-          <view class="tool-btn {{drawer === 'more' ? 'on' : ''}}" data-drawer="more" hover-class="key-down" catchtouchstart="onToggleDrawer" bindtap="onToggleDrawer">{{t.more}}</view>
+        <!-- Collapsible ASCII Shell Symbols Drawer -->
+        <view wx:if="{{drawer === 'sym'}}" class="drawer">
+          <view class="sym-grid">
+            <view
+              wx:for="{{symbols}}"
+              wx:for-item="sym"
+              wx:key="*this"
+              class="sym-btn"
+              data-sym="{{sym}}"
+              hover-class="key-down"
+              catchtouchstart="onSymbol"
+              bindtap="onSymbol"
+            >{{sym}}</view>
+          </view>
         </view>
-      </scroll-view>
+
+        <!-- Collapsible Settings / More Drawer -->
+        <view wx:if="{{drawer === 'more'}}" class="drawer more-drawer">
+          <text class="hint-text">{{t.hintMods}}</text>
+          <view class="more-row-inline">
+            <text class="more-label">{{t.fontSize}}: {{fontSize}}px ({{sizeText}})</text>
+            <view class="font-controls">
+              <view class="key-btn" data-step="-1" hover-class="key-down" catchtouchstart="onFontStep" bindtap="onFontStep">A-</view>
+              <view class="key-btn" data-step="1" hover-class="key-down" catchtouchstart="onFontStep" bindtap="onFontStep">A+</view>
+            </view>
+          </view>
+          <view class="key-grid">
+            <view class="key-btn" hover-class="key-down" catchtouchstart="onCopyAll" bindtap="onCopyAll">{{t.copyAll}}</view>
+            <view class="key-btn" hover-class="key-down" catchtouchstart="onPaste" bindtap="onPaste">{{t.paste}}</view>
+            <view class="key-btn {{mouseTap ? 'on' : ''}}" hover-class="key-down" catchtouchstart="onToggleMouseTap" bindtap="onToggleMouseTap">{{t.mouseMode}}</view>
+            <view class="key-btn {{bellHaptic ? 'on' : ''}}" hover-class="key-down" catchtouchstart="onToggleBell" bindtap="onToggleBell">{{t.bellHaptic}}</view>
+            <view class="key-btn" hover-class="key-down" catchtouchstart="onClearTerm" bindtap="onClearTerm">{{t.clear}}</view>
+            <view class="key-btn" hover-class="key-down" catchtouchstart="onResetTerm" bindtap="onResetTerm">{{t.resetTerm}}</view>
+            <view class="key-btn" hover-class="key-down" catchtouchstart="onReconnect" bindtap="onReconnect">{{t.reconnect}}</view>
+            <view class="key-btn key-warn" hover-class="key-down" catchtouchstart="onDisconnect" bindtap="onDisconnect">{{t.disconnect}}</view>
+          </view>
+        </view>
+
+        <!-- Row 1: Always-Visible Core Terminal Keys -->
+        <view class="quick-bar">
+          <view class="qkey" data-key="esc" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">{{t.esc}}</view>
+          <view class="qkey" data-key="tab" hover-class="key-down" catchtouchstart="onKey" bindtap="onKey">{{t.tab}}</view>
+          <view class="qkey {{ctrlMode === 1 ? 'on' : ''}} {{ctrlMode === 2 ? 'locked' : ''}}" data-key="ctrl" hover-class="key-down" catchtouchstart="onMod" bindtap="onMod">{{ctrlMode === 2 ? t.ctrl + '●' : t.ctrl}}</view>
+          <view class="qkey {{altMode === 1 ? 'on' : ''}} {{altMode === 2 ? 'locked' : ''}}" data-key="alt" hover-class="key-down" catchtouchstart="onMod" bindtap="onMod">{{altMode === 2 ? t.alt + '●' : t.alt}}</view>
+          <view class="qkey {{shiftMode === 1 ? 'on' : ''}} {{shiftMode === 2 ? 'locked' : ''}}" data-key="shift" hover-class="key-down" catchtouchstart="onMod" bindtap="onMod">{{shiftMode === 2 ? t.shift + '●' : t.shift}}</view>
+          <view class="qkey qarrow" data-key="left" data-repeat="1" hover-class="key-down" catchtouchstart="onKey" catchtouchend="onKeyEnd" catchtouchcancel="onKeyEnd" bindtap="onKey">←</view>
+          <view class="qkey qarrow" data-key="down" data-repeat="1" hover-class="key-down" catchtouchstart="onKey" catchtouchend="onKeyEnd" catchtouchcancel="onKeyEnd" bindtap="onKey">↓</view>
+          <view class="qkey qarrow" data-key="up" data-repeat="1" hover-class="key-down" catchtouchstart="onKey" catchtouchend="onKeyEnd" catchtouchcancel="onKeyEnd" bindtap="onKey">↑</view>
+          <view class="qkey qarrow" data-key="right" data-repeat="1" hover-class="key-down" catchtouchstart="onKey" catchtouchend="onKeyEnd" catchtouchcancel="onKeyEnd" bindtap="onKey">→</view>
+        </view>
+
+        <!-- Row 2: Scrollable Action & Drawer Toolbar -->
+        <scroll-view class="toolbar" scroll-x="{{true}}" show-scrollbar="{{false}}">
+          <view class="toolbar-inner">
+            <view class="tool-btn {{inputFocus ? 'on' : ''}}" hover-class="key-down" catchtouchstart="onToggleKeyboard" bindtap="onToggleKeyboard">{{t.keyboard}}</view>
+            <view class="tool-btn tool-warn" data-combo="ctrlC" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">^C</view>
+            <view class="tool-btn" data-combo="ctrlD" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">^D</view>
+            <view class="tool-btn" data-combo="ctrlZ" hover-class="key-down" catchtouchstart="onCombo" bindtap="onCombo">^Z</view>
+            <view class="tool-btn" data-key="backspace" data-repeat="1" hover-class="key-down" catchtouchstart="onKey" catchtouchend="onKeyEnd" catchtouchcancel="onKeyEnd" bindtap="onKey">{{t.bs}}</view>
+            <view wx:if="{{hasSelection}}" class="tool-btn on" hover-class="key-down" catchtouchstart="onCopy" bindtap="onCopy">{{t.copy}}</view>
+            <view class="tool-btn" hover-class="key-down" catchtouchstart="onPaste" bindtap="onPaste">{{t.paste}}</view>
+            <view class="tool-btn" data-mode="sftp" hover-class="key-down" bindtap="onViewMode">{{t.modeSftp}}</view>
+            <view class="tool-btn {{drawer === 'keys' ? 'on' : ''}}" data-drawer="keys" hover-class="key-down" catchtouchstart="onToggleDrawer" bindtap="onToggleDrawer">{{t.keys}}</view>
+            <view class="tool-btn {{drawer === 'sym' ? 'on' : ''}}" data-drawer="sym" hover-class="key-down" catchtouchstart="onToggleDrawer" bindtap="onToggleDrawer">{{t.symbols}}</view>
+            <view class="tool-btn {{drawer === 'line' ? 'on' : ''}}" data-drawer="line" hover-class="key-down" catchtouchstart="onToggleDrawer" bindtap="onToggleDrawer">{{t.lineInput}}</view>
+            <view class="tool-btn {{drawer === 'more' ? 'on' : ''}}" data-drawer="more" hover-class="key-down" catchtouchstart="onToggleDrawer" bindtap="onToggleDrawer">{{t.more}}</view>
+          </view>
+        </scroll-view>
+      </block>
     </block>
+
+    <!-- ===================== SFTP FILE BROWSER VIEW ===================== -->
+    <view wx:else class="sftp-stage">
+      <view wx:if="{{sftpError}}" class="sftp-banner sftp-banner-err">
+        <text class="error-text">{{sftpError}}</text>
+        <view class="sftp-mini-btn" bindtap="onSftpRefresh">{{t.sftpRefresh}}</view>
+      </view>
+
+      <view wx:if="{{sftpBusyText}}" class="sftp-banner sftp-banner-info">
+        <text class="sftp-info-text">{{sftpBusyText}}</text>
+      </view>
+
+      <!-- Path Breadcrumbs -->
+      <view class="sftp-nav-card">
+        <scroll-view class="sftp-crumbs-scroll" scroll-x="{{true}}" show-scrollbar="{{false}}">
+          <view class="sftp-crumbs">
+            <view
+              wx:for="{{sftpCrumbs}}"
+              wx:key="path"
+              class="sftp-crumb {{item.path === sftpPath ? 'on' : ''}}"
+              data-path="{{item.path}}"
+              bindtap="onSftpJumpPath"
+            >{{item.label}}</view>
+          </view>
+        </scroll-view>
+
+        <!-- Primary SFTP Toolbar -->
+        <scroll-view class="sftp-actions-scroll" scroll-x="{{true}}" show-scrollbar="{{false}}">
+          <view class="sftp-actions">
+            <view wx:if="{{sftpPath !== '/'}}" class="sftp-btn" hover-class="key-down" bindtap="onSftpGoUp">↑ {{t.sftpUp}}</view>
+            <view wx:if="{{sftpHome && sftpPath !== sftpHome}}" class="sftp-btn" hover-class="key-down" bindtap="onSftpGoHome">~ {{t.sftpHome}}</view>
+            <view class="sftp-btn on" hover-class="key-down" bindtap="onSftpUpload">+ {{t.sftpUpload}}</view>
+            <view class="sftp-btn" hover-class="key-down" bindtap="onSftpOpenMkdir">{{t.sftpNewFolder}}</view>
+            <view class="sftp-btn" hover-class="key-down" bindtap="onSftpOpenNewFile">{{t.sftpNewFile}}</view>
+            <view class="sftp-btn" hover-class="key-down" bindtap="onSftpOpenGoto">{{t.sftpGoto}}</view>
+            <view class="sftp-btn {{sftpShowHidden ? 'on' : ''}}" hover-class="key-down" bindtap="onSftpToggleHidden">{{sftpShowHidden ? t.sftpHiddenOn : t.sftpHiddenOff}}</view>
+            <view class="sftp-btn" hover-class="key-down" bindtap="onSftpRefresh">{{t.sftpRefresh}}</view>
+          </view>
+        </scroll-view>
+      </view>
+
+      <!-- Entries List -->
+      <scroll-view class="sftp-list" scroll-y="{{true}}">
+        <view class="sftp-list-body">
+          <view wx:if="{{sftpLoading}}" class="sftp-empty">
+            <text class="sftp-muted">{{sftpReady ? t.sftpLoading : t.sftpConnecting}}</text>
+          </view>
+          <view wx:elif="{{sftpEntries.length === 0}}" class="sftp-empty">
+            <text class="sftp-muted">{{t.sftpEmpty}}</text>
+          </view>
+
+          <view wx:for="{{sftpEntries}}" wx:key="path" class="sftp-entry">
+            <view
+              class="sftp-entry-main"
+              data-path="{{item.path}}"
+              data-name="{{item.name}}"
+              data-dir="{{item.isDir}}"
+              data-symlink="{{item.isSymlink}}"
+              data-kind="{{item.kind}}"
+              data-size="{{item.size}}"
+              bindtap="onSftpTapEntry"
+              bindlongpress="onSftpCopyPath"
+            >
+              <text class="sftp-badge sftp-badge-{{item.kind}}">{{item.badge}}</text>
+              <view class="sftp-entry-info">
+                <text class="sftp-entry-name">{{item.name}}</text>
+                <text wx:if="{{item.metaText}}" class="sftp-entry-meta">{{item.metaText}}</text>
+              </view>
+            </view>
+
+            <view class="sftp-entry-ops">
+              <view
+                wx:if="{{item.isDir}}"
+                class="sftp-op"
+                hover-class="key-down"
+                data-path="{{item.path}}"
+                bindtap="onSftpCdTerminal"
+              >{{t.sftpCdTerm}}</view>
+              <view
+                wx:if="{{!item.isDir && item.kind === 'text'}}"
+                class="sftp-op"
+                hover-class="key-down"
+                data-path="{{item.path}}"
+                data-name="{{item.name}}"
+                data-kind="text"
+                data-size="{{item.size}}"
+                bindtap="onSftpPreviewEntry"
+              >{{t.sftpEdit}}</view>
+              <view
+                wx:if="{{!item.isDir && item.kind === 'image'}}"
+                class="sftp-op"
+                hover-class="key-down"
+                data-path="{{item.path}}"
+                data-name="{{item.name}}"
+                data-kind="image"
+                data-size="{{item.size}}"
+                bindtap="onSftpPreviewEntry"
+              >{{t.sftpPreview}}</view>
+              <view
+                wx:if="{{!item.isDir}}"
+                class="sftp-op"
+                hover-class="key-down"
+                data-path="{{item.path}}"
+                data-name="{{item.name}}"
+                data-size="{{item.size}}"
+                bindtap="onSftpDownloadEntry"
+              >{{t.sftpDownload}}</view>
+              <view
+                class="sftp-op"
+                hover-class="key-down"
+                data-path="{{item.path}}"
+                data-name="{{item.name}}"
+                bindtap="onSftpOpenRename"
+              >{{t.sftpRename}}</view>
+              <view
+                class="sftp-op"
+                hover-class="key-down"
+                data-path="{{item.path}}"
+                data-name="{{item.name}}"
+                data-mode="{{item.permOctal}}"
+                bindtap="onSftpOpenChmod"
+              >{{t.sftpChmod}}</view>
+              <view
+                class="sftp-op"
+                hover-class="key-down"
+                data-path="{{item.path}}"
+                bindtap="onSftpCopyPath"
+              >{{t.sftpCopyPath}}</view>
+              <view
+                class="sftp-op sftp-op-danger"
+                hover-class="key-down"
+                data-path="{{item.path}}"
+                data-name="{{item.name}}"
+                data-dir="{{item.isDir}}"
+                data-symlink="{{item.isSymlink}}"
+                bindtap="onSftpDeleteEntry"
+              >{{t.sftpDelete}}</view>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+
+      <!-- SFTP Preview / Text Editor Modal -->
+      <view wx:if="{{sftpPreviewOpen}}" class="modal-mask">
+        <view class="modal-panel modal-panel-tall">
+          <view class="row-between modal-head">
+            <text class="modal-title">{{sftpPreviewName}}</text>
+            <view class="sftp-btn" bindtap="onSftpClosePreview">{{t.sftpClose}}</view>
+          </view>
+          <view wx:if="{{sftpPreviewLoading}}" class="sftp-empty">
+            <text class="sftp-muted">{{t.sftpDownloading}}</text>
+          </view>
+          <scroll-view wx:elif="{{sftpPreviewImgSrc}}" class="modal-scroll" scroll-y="{{true}}">
+            <image class="sftp-preview-img" src="{{sftpPreviewImgSrc}}" mode="widthFix" />
+          </scroll-view>
+          <textarea
+            wx:elif="{{sftpPreviewIsText}}"
+            class="sftp-editor"
+            value="{{sftpPreviewText}}"
+            maxlength="-1"
+            bindinput="onSftpPreviewInput"
+          />
+          <view class="modal-actions">
+            <view wx:if="{{sftpPreviewIsText}}" class="sftp-btn on" hover-class="key-down" bindtap="onSftpSavePreviewText">{{sftpPreviewSaving ? t.sftpUploading : t.sftpSave}}</view>
+            <view wx:if="{{sftpPreviewIsText}}" class="sftp-btn" hover-class="key-down" bindtap="onSftpCopyPreviewText">{{t.copy}}</view>
+            <view wx:if="{{sftpPreviewImgSrc}}" class="sftp-btn on" hover-class="key-down" bindtap="onSftpSavePreviewImage">{{t.sftpSaveAlbum}}</view>
+            <view class="sftp-btn" hover-class="key-down" data-path="{{sftpPreviewPath}}" data-name="{{sftpPreviewName}}" data-size="{{sftpPreviewSize}}" bindtap="onSftpDownloadEntry">{{t.sftpDownload}}</view>
+          </view>
+        </view>
+      </view>
+
+      <!-- SFTP Dialog Modal: mkdir / newfile / rename / chmod / goto -->
+      <view wx:if="{{sftpDialogMode}}" class="modal-mask">
+        <view class="modal-panel">
+          <text class="modal-title">{{sftpDialogTitle}}</text>
+          <input
+            class="field modal-field"
+            value="{{sftpDialogValue}}"
+            placeholder="{{sftpDialogPh}}"
+            maxlength="-1"
+            focus="{{true}}"
+            bindinput="onSftpDialogValue"
+            bindconfirm="onSftpDialogConfirm"
+          />
+          <view wx:if="{{sftpDialogMode === 'chmod'}}" class="chmod-presets">
+            <view class="sftp-btn" data-mode="644" bindtap="onSftpModePreset">644</view>
+            <view class="sftp-btn" data-mode="755" bindtap="onSftpModePreset">755</view>
+            <view class="sftp-btn" data-mode="600" bindtap="onSftpModePreset">600</view>
+            <view class="sftp-btn" data-mode="700" bindtap="onSftpModePreset">700</view>
+            <view class="sftp-btn" data-mode="777" bindtap="onSftpModePreset">777</view>
+          </view>
+          <textarea
+            wx:if="{{sftpDialogMode === 'newfile'}}"
+            class="sftp-new-body"
+            value="{{sftpDialogBody}}"
+            placeholder="{{t.sftpContentPh}}"
+            maxlength="-1"
+            bindinput="onSftpDialogBody"
+          />
+          <view class="modal-actions">
+            <view class="sftp-btn" hover-class="key-down" bindtap="onSftpDialogCancel">{{t.cancel}}</view>
+            <view class="sftp-btn on" hover-class="key-down" bindtap="onSftpDialogConfirm">{{sftpDialogBusy ? t.sftpLoading : t.sftpSave}}</view>
+          </view>
+        </view>
+      </view>
+    </view>
   </block>
 </view>

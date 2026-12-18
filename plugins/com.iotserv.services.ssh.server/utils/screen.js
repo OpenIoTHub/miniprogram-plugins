@@ -294,6 +294,9 @@ function createScreen(cols, rows, hooks) {
   function runStyle(attr, selected, cursor) {
     let fg = attr.fg || '#e8eef2';
     let bg = attr.bg || '';
+    if (attr.bold && fg === ANSI_16[0]) {
+      fg = ANSI_16[8];
+    }
     if (attr.reverse || cursor) {
       const nextFg = bg || '#111111';
       const nextBg = attr.fg == null && !attr.reverse ? '#e8eef2' : fg;
@@ -307,14 +310,14 @@ function createScreen(cols, rows, hooks) {
     if (attr.hidden && !selected && !cursor) {
       fg = bg || '#0d1117';
     }
-    let style = 'color:' + fg;
-    if (bg) style += ';background-color:' + bg;
-    if (attr.bold) style += ';font-weight:700';
-    if (attr.dim) style += ';opacity:0.65';
-    if (attr.italic) style += ';font-style:italic';
-    if (attr.underline && attr.strike) style += ';text-decoration:underline line-through';
-    else if (attr.underline) style += ';text-decoration:underline';
-    else if (attr.strike) style += ';text-decoration:line-through';
+    let style = 'color:' + fg + ';';
+    if (bg) style += 'background-color:' + bg + ';';
+    if (attr.bold) style += 'font-weight:700;';
+    if (attr.dim) style += 'opacity:0.65;';
+    if (attr.italic) style += 'font-style:italic;';
+    if (attr.underline && attr.strike) style += 'text-decoration:underline line-through;';
+    else if (attr.underline) style += 'text-decoration:underline;';
+    else if (attr.strike) style += 'text-decoration:line-through;';
     return style;
   }
 

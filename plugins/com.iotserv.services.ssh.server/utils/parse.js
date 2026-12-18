@@ -29,6 +29,9 @@ function parseCsiParams(raw) {
       if ((head === 38 || head === 48) && sub[1] === '2' && sub.length >= 6) {
         // 38:2:colorspace:r:g:b -> 38, 2, r, g, b
         out.push(head, 2, Number(sub[3]) || 0, Number(sub[4]) || 0, Number(sub[5]) || 0);
+      } else if ((head === 38 || head === 48) && sub[1] === '2' && sub.length === 5) {
+        // 38:2:r:g:b (5-part colon format without colorspace) -> 38, 2, r, g, b
+        out.push(head, 2, Number(sub[2]) || 0, Number(sub[3]) || 0, Number(sub[4]) || 0);
       } else if ((head === 38 || head === 48) && sub[1] === '5' && sub.length >= 3) {
         // 38:5:idx -> 38, 5, idx
         out.push(head, 5, Number(sub[2]) || 0);

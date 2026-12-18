@@ -2,9 +2,15 @@
 
 const screen = require('./screen.js');
 
-// Zero-width sentinel kept in the direct input field so tapping Backspace on
-// an empty mobile keyboard still emits a bindinput change event.
-const INPUT_SENTINEL = '\u200b';
+// Multi-character NBSP sentinel buffer kept in the hidden direct-input field.
+// Unlike a single zero-width space (U+200B), U+00A0 is a real space-separator
+// character (Unicode category Zs) that iOS/Android/macOS WebViews and IMEs never
+// strip or collapse on Backspace, and keeping 16 of them lets rapid or held
+// Backspace presses fire continuously even before a bridge reset completes.
+const INPUT_SENTINEL_CHAR = '\u00a0';
+const INPUT_SENTINEL_LEN = 16;
+const INPUT_SENTINEL = INPUT_SENTINEL_CHAR.repeat(INPUT_SENTINEL_LEN);
+const INPUT_SENTINEL_ALT = INPUT_SENTINEL_CHAR.repeat(INPUT_SENTINEL_LEN - 1);
 
 const SYMBOLS = [
   '|', '/', '-', '_', '~', '`', '\\', '&', ';', ':',
@@ -82,34 +88,63 @@ function codePointsOf(text) {
   return out;
 }
 
+function splitSentinel(raw, markerChar) {
+  let leadCount = 0;
+  let totalCount = 0;
+  let inLead = true;
+  const textPts = [];
+  eachPoint(String(raw || ''), function (ch, code) {
+    if (markerChar && ch === markerChar) {
+      totalCount += 1;
+      if (inLead) leadCount += 1;
+    } else {
+      inLead = false;
+      textPts.push(code);
+    }
+  });
+  return {
+    leadCount: leadCount,
+    totalCount: totalCount,
+    misplaced: totalCount !== leadCount,
+    textPts: textPts,
+  };
+}
+
 /**
  * Computes backspaces and added text between two input values, handling
- * leading sentinel deletion (empty-field Backspace on mobile keyboards) and
- * multi-character IME commits.
+ * multi-character sentinel deletion (empty-field or rapid Backspace on mobile
+ * and desktop keyboards), caret-at-0 typing without leaking sentinel chars,
+ * and multi-character IME commits.
  */
 function diffInput(previous, current, sentinel) {
   const marker = sentinel || '';
-  const prevRaw = String(previous || '');
-  const currRaw = String(current || '');
-  if (marker && prevRaw === marker && currRaw === '') {
-    return { backspaces: 1, added: '', reset: true };
-  }
-  const prevClean = marker && prevRaw.indexOf(marker) === 0 ? prevRaw.slice(marker.length) : prevRaw;
-  const currClean = marker && currRaw.indexOf(marker) === 0 ? currRaw.slice(marker.length) : currRaw;
-  const prevPts = codePointsOf(prevClean);
-  const currPts = codePointsOf(currClean);
+  const markerChar = marker ? marker.charAt(0) : '';
+  const prev = splitSentinel(previous, markerChar);
+  const curr = splitSentinel(current, markerChar);
+
   let common = 0;
-  const limit = Math.min(prevPts.length, currPts.length);
-  while (common < limit && prevPts[common] === currPts[common]) common += 1;
-  const backspaces = prevPts.length - common;
+  const limit = Math.min(prev.textPts.length, curr.textPts.length);
+  while (common < limit && prev.textPts[common] === curr.textPts[common]) common += 1;
+
+  const textBackspaces = prev.textPts.length - common;
+  const sentinelBackspaces = markerChar ? Math.max(0, prev.totalCount - curr.totalCount) : 0;
+  const backspaces = textBackspaces + sentinelBackspaces;
+
   let added = '';
-  for (let i = common; i < currPts.length; i++) {
-    added += String.fromCodePoint(currPts[i]);
+  for (let i = common; i < curr.textPts.length; i++) {
+    added += String.fromCodePoint(curr.textPts[i]);
   }
+
+  const minThreshold = marker.length > 1 ? Math.min(4, marker.length - 1) : 1;
+  const reset = Boolean(
+    markerChar &&
+      (curr.totalCount < minThreshold || curr.misplaced || curr.totalCount > INPUT_SENTINEL_LEN + 8),
+  );
+
   return {
     backspaces: backspaces,
     added: added,
-    reset: Boolean(marker && currRaw.indexOf(marker) !== 0),
+    reset: reset,
   };
 }
 
@@ -223,6 +258,8 @@ function columns(text) {
 
 module.exports = {
   INPUT_SENTINEL: INPUT_SENTINEL,
+  INPUT_SENTINEL_ALT: INPUT_SENTINEL_ALT,
+  INPUT_SENTINEL_CHAR: INPUT_SENTINEL_CHAR,
   SYMBOLS: SYMBOLS,
   COMBOS: COMBOS,
   diffInput: diffInput,

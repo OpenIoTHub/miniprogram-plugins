@@ -27,6 +27,7 @@ function load(href) {
 }
 
 const ssh = load(new URL('../plugins/com.iotserv.services.ssh.server/utils/client.js', import.meta.url));
+const sftpMod = load(new URL('../plugins/com.iotserv.services.ssh.server/utils/sftp.js', import.meta.url));
 const term = load(new URL('../plugins/com.iotserv.services.ssh.server/utils/term.js', import.meta.url));
 const keys = load(new URL('../plugins/com.iotserv.services.ssh.server/utils/keys.js', import.meta.url));
 const select = load(new URL('../plugins/com.iotserv.services.ssh.server/utils/select.js', import.meta.url));
@@ -285,17 +286,19 @@ test('streaming UTF-8 decoder handles multi-byte CJK, box-drawing, and emoji spl
 });
 
 test('terminal supports 16-color bright, 256-color, truecolor, attributes, and colored space bars', () => {
-  const screen = term.createTerm(12, 3);
-  screen.write('\x1b[91mR\x1b[38;5;196mX\x1b[38;2;18;52;86mT\x1b[48:2::10:20:30;3;4;9m   \x1b[0m');
+  const screen = term.createTerm(20, 3);
+  screen.write('\x1b[91mR\x1b[38;5;196mX\x1b[38;2;18;52;86mT\x1b[38:2:17:34:51mC\x1b[1;30mB\x1b[0m\x1b[48:2::10:20:30;3;4;9m   \x1b[0m');
   const runs = screen.snapshot().rows[0].runs;
-  assert.ok(runs.some((r) => r.text === 'R' && r.style.includes('color:#ff7b86')));
-  assert.ok(runs.some((r) => r.text === 'X' && r.style.includes('color:#ff0000')));
-  assert.ok(runs.some((r) => r.text === 'T' && r.style.includes('color:#123456')));
+  assert.ok(runs.some((r) => r.text === 'R' && r.style.includes('color:#ff7b86;')));
+  assert.ok(runs.some((r) => r.text === 'X' && r.style.includes('color:#ff0000;')));
+  assert.ok(runs.some((r) => r.text === 'T' && r.style.includes('color:#123456;')));
+  assert.ok(runs.some((r) => r.text === 'C' && r.style.includes('color:#112233;')));
+  assert.ok(runs.some((r) => r.text === 'B' && r.style.includes('color:#5c6370;') && r.style.includes('font-weight:700;')));
   const bar = runs.find((r) => r.text === '   ');
   assert.ok(bar, 'trailing spaces with background color must be preserved');
-  assert.ok(bar.style.includes('background-color:#0a141e'));
-  assert.ok(bar.style.includes('font-style:italic'));
-  assert.ok(bar.style.includes('text-decoration:underline line-through'));
+  assert.ok(bar.style.includes('background-color:#0a141e;'));
+  assert.ok(bar.style.includes('font-style:italic;'));
+  assert.ok(bar.style.includes('text-decoration:underline line-through;'));
 });
 
 test('terminal responds to DSR/CPR/DA/size queries, ignores DCS/modifyOtherKeys, and renders DEC line drawing', () => {
@@ -349,8 +352,17 @@ test('snapshot maxHistory caps DOM rows and reports historyOffset', () => {
 
 test('mobile input sentinel diffing, function keys, combos, and shell symbols', () => {
   const S = keys.INPUT_SENTINEL;
-  // Backspace on empty field deletes sentinel and requests reset
-  assert.deepEqual(keys.diffInput(S, '', S), { backspaces: 1, added: '', reset: true });
+  // Multi-NBSP sentinel allows repeated rapid Backspaces without dropping events
+  assert.equal(S.length, 16);
+  assert.notEqual(keys.INPUT_SENTINEL, keys.INPUT_SENTINEL_ALT);
+  assert.deepEqual(keys.diffInput(S, S.slice(0, -1), S), { backspaces: 1, added: '', reset: false });
+  assert.deepEqual(keys.diffInput(S.slice(0, 4), S.slice(0, 3), S), { backspaces: 1, added: '', reset: true });
+  // Typing before sentinels (caret at index 0) never leaks sentinel chars and triggers reset
+  assert.deepEqual(keys.diffInput(S, 'a' + S, S), { backspaces: 0, added: 'a', reset: true });
+  // Deleting both typed text and sentinel counts all backspaces
+  assert.deepEqual(keys.diffInput(S + 'x', S.slice(0, -1), S), { backspaces: 2, added: '', reset: false });
+  // Legacy single-char sentinel still works
+  assert.deepEqual(keys.diffInput('\u200b', '', '\u200b'), { backspaces: 1, added: '', reset: true });
   // Normal typing keeps sentinel
   assert.deepEqual(keys.diffInput(S, S + 'ls', S), { backspaces: 0, added: 'ls', reset: false });
   // IME commit replacing pinyin with CJK emits backspaces + Chinese text
@@ -499,4 +511,297 @@ test('Ed25519 private key auth, xterm-256color PTY, resize, and keepalive work e
   client.close();
   socket.destroy();
   server.close();
+});
+
+test('SFTP v3 client works over a multiplexed SSH channel alongside a live shell', async () => {
+  const { privateKey } = generateKeyPairSync('rsa', {
+    modulusLength: 2048,
+    privateKeyEncoding: { type: 'pkcs1', format: 'pem' },
+    publicKeyEncoding: { type: 'pkcs1', format: 'pem' },
+  });
+
+  // In-memory virtual filesystem backing the ssh2 SFTP server
+  const nowSec = Math.floor(Date.now() / 1000);
+  const dirs = new Set(['/', '/home', '/home/demo']);
+  const files = new Map([
+    ['/home/demo/hello.txt', { data: Buffer.from('hello world', 'utf8'), mode: 0o100644, mtime: nowSec }],
+  ]);
+  const dirModes = new Map([
+    ['/', 0o040755],
+    ['/home', 0o040755],
+    ['/home/demo', 0o040755],
+  ]);
+  const handles = new Map();
+  let nextHandle = 1;
+  let ptySeen = false;
+  let envSeen = null;
+
+  function normPath(p) {
+    if (!p || p === '.') return '/home/demo';
+    const clean = p.replace(/\/+/g, '/').replace(/\/$/, '');
+    return clean || '/';
+  }
+
+  function attrsFor(p) {
+    if (dirs.has(p)) {
+      return { mode: dirModes.get(p) || 0o040755, uid: 1000, gid: 1000, size: 4096, atime: nowSec, mtime: nowSec };
+    }
+    const f = files.get(p);
+    if (f) {
+      return { mode: f.mode, uid: 1000, gid: 1000, size: f.data.length, atime: f.mtime, mtime: f.mtime };
+    }
+    return null;
+  }
+
+  const server = new Server({ hostKeys: [privateKey] }, (client) => {
+    client.on('authentication', (ctx) => {
+      if (ctx.method === 'password' && ctx.username === 'demo' && ctx.password === 'pass') ctx.accept();
+      else ctx.reject(['password']);
+    });
+    client.on('session', (accept) => {
+      const session = accept();
+      session.on('pty', (acceptPty) => {
+        ptySeen = true;
+        acceptPty();
+      });
+      session.on('env', (acceptEnv, _reject, info) => {
+        envSeen = { key: info.key, val: info.val };
+        if (acceptEnv) acceptEnv();
+      });
+      session.on('shell', (acceptShell) => {
+        const stream = acceptShell();
+        stream.write('shell-ready\r\n');
+        stream.on('data', (chunk) => stream.write(chunk));
+      });
+      session.on('sftp', (acceptSftp) => {
+        const sftpStream = acceptSftp();
+        const { STATUS_CODE } = ssh2.utils.sftp;
+
+        sftpStream.on('REALPATH', (reqid, reqPath) => {
+          const resolved = normPath(reqPath);
+          sftpStream.name(reqid, [{ filename: resolved, longname: resolved, attrs: attrsFor(resolved) || {} }]);
+        });
+        sftpStream.on('STAT', (reqid, reqPath) => {
+          const a = attrsFor(normPath(reqPath));
+          if (!a) return sftpStream.status(reqid, STATUS_CODE.NO_SUCH_FILE);
+          sftpStream.attrs(reqid, a);
+        });
+        sftpStream.on('LSTAT', (reqid, reqPath) => {
+          const a = attrsFor(normPath(reqPath));
+          if (!a) return sftpStream.status(reqid, STATUS_CODE.NO_SUCH_FILE);
+          sftpStream.attrs(reqid, a);
+        });
+        sftpStream.on('OPENDIR', (reqid, reqPath) => {
+          const p = normPath(reqPath);
+          if (!dirs.has(p)) return sftpStream.status(reqid, STATUS_CODE.NO_SUCH_FILE);
+          const id = Buffer.from('d' + nextHandle++);
+          const list = [];
+          const prefix = p === '/' ? '/' : p + '/';
+          for (const d of dirs) {
+            if (d !== p && d.startsWith(prefix)) {
+              const rest = d.slice(prefix.length);
+              if (rest && !rest.includes('/')) {
+                list.push({ filename: rest, longname: 'drwxr-xr-x 1 demo demo 4096 ' + rest, attrs: attrsFor(d) });
+              }
+            }
+          }
+          for (const [fp] of files) {
+            if (fp.startsWith(prefix)) {
+              const rest = fp.slice(prefix.length);
+              if (rest && !rest.includes('/')) {
+                list.push({ filename: rest, longname: '-rw-r--r-- 1 demo demo 0 ' + rest, attrs: attrsFor(fp) });
+              }
+            }
+          }
+          handles.set(id.toString(), { kind: 'dir', entries: list, sent: false });
+          sftpStream.handle(reqid, id);
+        });
+        sftpStream.on('READDIR', (reqid, handle) => {
+          const h = handles.get(handle.toString());
+          if (!h || h.sent) return sftpStream.status(reqid, STATUS_CODE.EOF);
+          h.sent = true;
+          if (!h.entries.length) return sftpStream.status(reqid, STATUS_CODE.EOF);
+          sftpStream.name(reqid, h.entries);
+        });
+        sftpStream.on('OPEN', (reqid, filename, flags) => {
+          const p = normPath(filename);
+          const { OPEN_MODE } = ssh2.utils.sftp;
+          if (flags & OPEN_MODE.WRITE) {
+            if ((flags & OPEN_MODE.TRUNC) || !files.has(p)) {
+              files.set(p, { data: Buffer.alloc(0), mode: 0o100644, mtime: nowSec });
+            }
+          } else if (!files.has(p)) {
+            return sftpStream.status(reqid, STATUS_CODE.NO_SUCH_FILE);
+          }
+          const id = Buffer.from('f' + nextHandle++);
+          handles.set(id.toString(), { kind: 'file', path: p });
+          sftpStream.handle(reqid, id);
+        });
+        sftpStream.on('READ', (reqid, handle, offset, len) => {
+          const h = handles.get(handle.toString());
+          const f = h && files.get(h.path);
+          if (!f) return sftpStream.status(reqid, STATUS_CODE.FAILURE);
+          if (offset >= f.data.length) return sftpStream.status(reqid, STATUS_CODE.EOF);
+          sftpStream.data(reqid, f.data.subarray(offset, offset + len));
+        });
+        sftpStream.on('WRITE', (reqid, handle, offset, data) => {
+          const h = handles.get(handle.toString());
+          const f = h && files.get(h.path);
+          if (!f) return sftpStream.status(reqid, STATUS_CODE.FAILURE);
+          const end = offset + data.length;
+          if (end > f.data.length) {
+            const grown = Buffer.alloc(end);
+            f.data.copy(grown);
+            f.data = grown;
+          }
+          data.copy(f.data, offset);
+          sftpStream.status(reqid, STATUS_CODE.OK);
+        });
+        sftpStream.on('CLOSE', (reqid, handle) => {
+          handles.delete(handle.toString());
+          sftpStream.status(reqid, STATUS_CODE.OK);
+        });
+        sftpStream.on('MKDIR', (reqid, reqPath) => {
+          const p = normPath(reqPath);
+          dirs.add(p);
+          dirModes.set(p, 0o040755);
+          sftpStream.status(reqid, STATUS_CODE.OK);
+        });
+        sftpStream.on('RMDIR', (reqid, reqPath) => {
+          const p = normPath(reqPath);
+          if (!dirs.has(p)) return sftpStream.status(reqid, STATUS_CODE.NO_SUCH_FILE);
+          dirs.delete(p);
+          sftpStream.status(reqid, STATUS_CODE.OK);
+        });
+        sftpStream.on('REMOVE', (reqid, reqPath) => {
+          const p = normPath(reqPath);
+          if (!files.delete(p)) return sftpStream.status(reqid, STATUS_CODE.NO_SUCH_FILE);
+          sftpStream.status(reqid, STATUS_CODE.OK);
+        });
+        sftpStream.on('RENAME', (reqid, oldP, newP) => {
+          const from = normPath(oldP);
+          const to = normPath(newP);
+          if (files.has(from)) {
+            files.set(to, files.get(from));
+            files.delete(from);
+            return sftpStream.status(reqid, STATUS_CODE.OK);
+          }
+          if (dirs.has(from)) {
+            dirs.delete(from);
+            dirs.add(to);
+            return sftpStream.status(reqid, STATUS_CODE.OK);
+          }
+          sftpStream.status(reqid, STATUS_CODE.NO_SUCH_FILE);
+        });
+        sftpStream.on('SETSTAT', (reqid, reqPath, attrs) => {
+          const p = normPath(reqPath);
+          if (files.has(p) && attrs.mode != null) {
+            files.get(p).mode = 0o100000 | (attrs.mode & 0o7777);
+            return sftpStream.status(reqid, STATUS_CODE.OK);
+          }
+          if (dirs.has(p) && attrs.mode != null) {
+            dirModes.set(p, 0o040000 | (attrs.mode & 0o7777));
+            return sftpStream.status(reqid, STATUS_CODE.OK);
+          }
+          sftpStream.status(reqid, STATUS_CODE.NO_SUCH_FILE);
+        });
+      });
+    });
+  });
+
+  const port = await listen(server);
+  const socket = net.connect(port, '127.0.0.1');
+  const shellOutput = [];
+  let ready;
+  const readyDone = new Promise((resolve) => { ready = resolve; });
+  const client = ssh.createClient({
+    username: 'demo',
+    password: 'pass',
+    cols: 80,
+    rows: 24,
+    write: (bytes) => socket.write(bytes),
+    onHostKey: () => true,
+    onData: (text) => shellOutput.push(text),
+    onReady: () => ready(),
+    onError: (error) => ready(error),
+  });
+  socket.on('data', (chunk) => client.receive(chunk));
+  await new Promise((resolve, reject) => {
+    socket.once('connect', resolve);
+    socket.once('error', reject);
+  });
+  try {
+    client.start();
+    assert.equal(await readyDone, undefined);
+    assert.equal(ptySeen, true);
+
+    // Open SFTP on a multiplexed SSH channel while shell remains active
+    const ch = await client.openSubsystem('sftp');
+    const sftp = sftpMod.createSftp(ch);
+    const info = await sftp.init();
+    assert.equal(info.version, 3);
+    assert.deepEqual(envSeen, { key: 'COLORTERM', val: 'truecolor' });
+
+    const home = await sftp.realpath('.');
+    assert.equal(home, '/home/demo');
+
+    // Create nested directories & UTF-8 Chinese filename
+    await sftp.mkdir('/home/demo/测试目录');
+    await sftp.mkdir('/home/demo/测试目录/sub');
+
+    // Multi-chunk binary upload (> 32KB chunk size) & download with progress
+    const bigPayload = new Uint8Array(96 * 1024);
+    for (let i = 0; i < bigPayload.length; i++) bigPayload[i] = (i * 31 + 7) & 0xff;
+    let uploadProgressCalls = 0;
+    await sftp.writeFile('/home/demo/测试目录/sub/数据.bin', bigPayload, {
+      onProgress: () => { uploadProgressCalls += 1; },
+    });
+    assert.ok(uploadProgressCalls >= 3, 'multi-chunk upload should report progress per chunk');
+
+    let downloadProgressCalls = 0;
+    const downloaded = await sftp.readFile('/home/demo/测试目录/sub/数据.bin', {
+      onProgress: () => { downloadProgressCalls += 1; },
+    });
+    assert.ok(downloadProgressCalls >= 3);
+    assert.equal(downloaded.length, bigPayload.length);
+    assert.deepEqual(Array.from(downloaded.subarray(0, 64)), Array.from(bigPayload.subarray(0, 64)));
+    assert.deepEqual(Array.from(downloaded.subarray(-64)), Array.from(bigPayload.subarray(-64)));
+
+    // List directory & verify UTF-8 entry names and sorting (dirs before files)
+    const listed = await sftp.list('/home/demo');
+    assert.equal(listed[0].name, '测试目录');
+    assert.equal(listed[0].isDir, true);
+    assert.equal(listed[1].name, 'hello.txt');
+    assert.equal(listed[1].isDir, false);
+
+    // Chmod & stat
+    await sftp.chmod('/home/demo/hello.txt', 0o755);
+    const st = await sftp.stat('/home/demo/hello.txt');
+    assert.equal(sftpMod.permOctal(st.permissions), '755');
+    assert.equal(sftpMod.formatPerm(st.permissions), 'rwxr-xr-x');
+
+    // Rename & read text
+    await sftp.rename('/home/demo/hello.txt', '/home/demo/renamed.txt');
+    const txt = sftpMod.decodeUtf8(await sftp.readFile('/home/demo/renamed.txt'));
+    assert.equal(txt, 'hello world');
+
+    // Recursive delete of non-empty folder & single file delete
+    await sftp.removeRecursive('/home/demo/测试目录');
+    await sftp.remove('/home/demo/renamed.txt');
+    const emptyList = await sftp.list('/home/demo');
+    assert.equal(emptyList.length, 0);
+
+    // Closing SFTP must leave the interactive shell channel alive
+    sftp.close();
+    client.send('still-alive\r');
+    const deadline = Date.now() + 1500;
+    while (!shellOutput.join('').includes('still-alive')) {
+      if (Date.now() > deadline) throw new Error('shell did not echo after SFTP close: ' + JSON.stringify(shellOutput));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+  } finally {
+    client.close();
+    socket.destroy();
+    server.close();
+  }
 });

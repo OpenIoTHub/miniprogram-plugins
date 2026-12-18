@@ -299,12 +299,14 @@ page {
   overflow: hidden;
   white-space: pre;
   word-break: keep-all;
+  color: #e8eef2;
   font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
 
 .term {
-  color: #e8eef2;
   font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
   white-space: pre;
   word-break: keep-all;
 }
@@ -599,4 +601,384 @@ page {
 .locked {
   background: #d97706;
   color: #ffffff;
+}
+
+/* ---------------- Mode Switcher (Terminal / SFTP) ---------------- */
+
+.mode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+  flex-shrink: 0;
+}
+
+.mode-tabs {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--oih-surface-variant, #e8edf5);
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.mode-tab {
+  padding: 0 12px;
+  height: 26px;
+  line-height: 26px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 8px;
+  color: var(--oih-on-surface-variant, #44474e);
+}
+
+.mode-tab.on {
+  background: var(--oih-primary, #005ac1);
+  color: var(--oih-on-primary, #ffffff);
+}
+
+.mode-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: right;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: var(--oih-on-surface-variant, #44474e);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------------- SFTP File Browser ---------------- */
+
+.sftp-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.sftp-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+
+.sftp-banner-err {
+  background: rgba(186, 26, 26, 0.12);
+}
+
+.sftp-banner-info {
+  background: rgba(0, 90, 193, 0.12);
+}
+
+.sftp-info-text {
+  font-size: 12px;
+  color: var(--oih-primary, #005ac1);
+  word-break: break-all;
+}
+
+.sftp-mini-btn {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 8px;
+  background: var(--oih-surface, #ffffff);
+  color: var(--oih-on-surface, #1a1c1e);
+}
+
+.sftp-nav-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--oih-surface-variant, #e8edf5);
+  flex-shrink: 0;
+}
+
+.sftp-crumbs-scroll,
+.sftp-actions-scroll {
+  width: 100%;
+  white-space: nowrap;
+}
+
+.sftp-crumbs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sftp-crumb {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  height: 24px;
+  line-height: 24px;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 12px;
+  border-radius: 8px;
+  background: var(--oih-surface, #ffffff);
+  color: var(--oih-on-surface-variant, #44474e);
+}
+
+.sftp-crumb.on {
+  background: var(--oih-primary, #005ac1);
+  color: var(--oih-on-primary, #ffffff);
+}
+
+.sftp-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sftp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0 11px;
+  height: 28px;
+  line-height: 28px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 9px;
+  background: var(--oih-surface, #ffffff);
+  color: var(--oih-on-surface, #1a1c1e);
+}
+
+.sftp-btn.on {
+  background: var(--oih-primary, #005ac1);
+  color: var(--oih-on-primary, #ffffff);
+}
+
+.sftp-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  border-radius: 12px;
+  background: var(--oih-surface-variant, #e8edf5);
+  box-sizing: border-box;
+}
+
+.sftp-list-body {
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  gap: 6px;
+}
+
+.sftp-empty {
+  padding: 28px 12px;
+  text-align: center;
+}
+
+.sftp-muted {
+  font-size: 13px;
+  color: var(--oih-on-surface-variant, #44474e);
+}
+
+.sftp-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: var(--oih-surface, #ffffff);
+}
+
+.sftp-entry-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.sftp-badge {
+  flex-shrink: 0;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  background: var(--oih-surface-variant, #e8edf5);
+  color: var(--oih-on-surface-variant, #44474e);
+}
+
+.sftp-badge-dir {
+  background: rgba(0, 90, 193, 0.14);
+  color: var(--oih-primary, #005ac1);
+}
+
+.sftp-badge-link {
+  background: rgba(139, 92, 246, 0.16);
+  color: #7c3aed;
+}
+
+.sftp-badge-image {
+  background: rgba(16, 185, 129, 0.16);
+  color: #059669;
+}
+
+.sftp-badge-text {
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+}
+
+.sftp-badge-archive {
+  background: rgba(236, 72, 153, 0.15);
+  color: #be185d;
+}
+
+.sftp-entry-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sftp-entry-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--oih-on-surface, #1a1c1e);
+  word-break: break-all;
+}
+
+.sftp-entry-meta {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: var(--oih-on-surface-variant, #44474e);
+}
+
+.sftp-entry-ops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.sftp-op {
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 500;
+  border-radius: 7px;
+  background: var(--oih-surface-variant, #e8edf5);
+  color: var(--oih-on-surface, #1a1c1e);
+}
+
+.sftp-op-danger {
+  color: var(--oih-error, #ba1a1a);
+}
+
+/* ---------------- SFTP Modals ---------------- */
+
+.modal-mask {
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  background: rgba(0, 0, 0, 0.52);
+  box-sizing: border-box;
+}
+
+.modal-panel {
+  width: 100%;
+  max-width: 520px;
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--oih-surface-variant, #e8edf5);
+  color: var(--oih-on-surface, #1a1c1e);
+  box-sizing: border-box;
+}
+
+.modal-panel-tall {
+  height: 80vh;
+}
+
+.modal-head {
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.modal-title {
+  font-size: 15px;
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.modal-field {
+  margin-bottom: 0;
+}
+
+.modal-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  border-radius: 10px;
+  background: var(--oih-surface, #ffffff);
+}
+
+.sftp-preview-img {
+  width: 100%;
+  display: block;
+}
+
+.sftp-editor {
+  flex: 1 1 auto;
+  min-height: 160px;
+  width: 100%;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--oih-surface, #ffffff);
+  color: var(--oih-on-surface, #1a1c1e);
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 18px;
+  box-sizing: border-box;
+}
+
+.sftp-new-body {
+  width: 100%;
+  height: 140px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--oih-surface, #ffffff);
+  color: var(--oih-on-surface, #1a1c1e);
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 17px;
+  box-sizing: border-box;
+}
+
+.chmod-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-shrink: 0;
 }

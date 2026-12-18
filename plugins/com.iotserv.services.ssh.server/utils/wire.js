@@ -34,6 +34,51 @@ function latin1(bytes) {
   return text;
 }
 
+function decodeUtf8(bytes) {
+  if (!bytes || !bytes.length) return '';
+  let out = '';
+  let i = 0;
+  const len = bytes.length;
+  while (i < len) {
+    const b0 = bytes[i++];
+    if (b0 < 0x80) {
+      out += String.fromCharCode(b0);
+    } else if (b0 >= 0xc2 && b0 <= 0xdf && i < len) {
+      const b1 = bytes[i++];
+      if ((b1 & 0xc0) === 0x80) {
+        out += String.fromCharCode(((b0 & 0x1f) << 6) | (b1 & 0x3f));
+      } else {
+        out += '\ufffd';
+        i -= 1;
+      }
+    } else if (b0 >= 0xe0 && b0 <= 0xef && i + 1 < len) {
+      const b1 = bytes[i++];
+      const b2 = bytes[i++];
+      if ((b1 & 0xc0) === 0x80 && (b2 & 0xc0) === 0x80) {
+        out += String.fromCharCode(((b0 & 0x0f) << 12) | ((b1 & 0x3f) << 6) | (b2 & 0x3f));
+      } else {
+        out += '\ufffd';
+        i -= 2;
+      }
+    } else if (b0 >= 0xf0 && b0 <= 0xf4 && i + 2 < len) {
+      const b1 = bytes[i++];
+      const b2 = bytes[i++];
+      const b3 = bytes[i++];
+      if ((b1 & 0xc0) === 0x80 && (b2 & 0xc0) === 0x80 && (b3 & 0xc0) === 0x80) {
+        const cp = ((b0 & 0x07) << 18) | ((b1 & 0x3f) << 12) | ((b2 & 0x3f) << 6) | (b3 & 0x3f);
+        const offset = cp - 0x10000;
+        out += String.fromCharCode(0xd800 + (offset >> 10), 0xdc00 + (offset & 0x3ff));
+      } else {
+        out += '\ufffd';
+        i -= 3;
+      }
+    } else {
+      out += '\ufffd';
+    }
+  }
+  return out;
+}
+
 function u32bytes(value) {
   const out = new Uint8Array(4);
   const view = new DataView(out.buffer);
@@ -65,6 +110,15 @@ Writer.prototype.raw = function (bytes) {
 
 Writer.prototype.u32 = function (value) {
   this.parts.push(u32bytes(value));
+  return this;
+};
+
+Writer.prototype.u64 = function (value) {
+  const v = Math.max(0, Math.floor(Number(value) || 0));
+  const hi = Math.floor(v / 4294967296);
+  const lo = v >>> 0;
+  this.u32(hi);
+  this.u32(lo);
   return this;
 };
 
@@ -110,6 +164,12 @@ Reader.prototype.u32 = function () {
   return value;
 };
 
+Reader.prototype.u64 = function () {
+  const hi = this.u32();
+  const lo = this.u32();
+  return hi * 4294967296 + lo;
+};
+
 Reader.prototype.string = function () {
   const length = this.u32();
   const out = this.bytes.subarray(this.offset, this.offset + length);
@@ -118,7 +178,7 @@ Reader.prototype.string = function () {
 };
 
 Reader.prototype.utf8 = function () {
-  return latin1(this.string());
+  return decodeUtf8(this.string());
 };
 
 Reader.prototype.mpint = function () {
@@ -150,6 +210,7 @@ module.exports = {
   Reader,
   concat,
   utf8,
+  decodeUtf8,
   latin1,
   u32bytes,
   readU32,

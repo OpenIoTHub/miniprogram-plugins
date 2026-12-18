@@ -1,5 +1,6 @@
 const oih = require('../../utils/oih.js');
 const ssh = require('../../utils/client.js');
+const sftp = require('../../utils/sftp.js');
 const term = require('../../utils/term.js');
 const keys = require('../../utils/keys.js');
 const select = require('../../utils/select.js');
@@ -11,6 +12,9 @@ const KEEPALIVE_MS = 30000;
 const REPEAT_DELAY_MS = 380;
 const REPEAT_STEP_MS = 85;
 const MOD_DOUBLE_TAP_MS = 380;
+const MAX_TEXT_PREVIEW = 512 * 1024;
+const MAX_IMAGE_PREVIEW = 4 * 1024 * 1024;
+const MAX_DOWNLOAD_BYTES = 32 * 1024 * 1024;
 
 function t(key) {
   return oih.localize(text.texts[key]);
@@ -58,7 +62,14 @@ function touchPoint(event) {
 
 function showRuns(runs) {
   const out = [];
-  for (let i = 0; i < runs.length; i++) out.push({ text: runs[i].text, style: runs[i].style });
+  for (let i = 0; i < runs.length; i++) {
+    const style = runs[i].style || '';
+    out.push({
+      k: i + '|' + style,
+      text: runs[i].text,
+      style: style,
+    });
+  }
   return out;
 }
 
@@ -79,8 +90,27 @@ function fontStyles(fontSize) {
   return {
     fm: fm,
     rowStyle: 'height:' + fm.cellH + 'px;line-height:' + fm.cellH + 'px;font-size:' + fm.fontSize + 'px;',
-    termFontStyle: 'font-size:' + fm.fontSize + 'px;line-height:' + fm.cellH + 'px;',
   };
+}
+
+function badgeForKind(kind, labels) {
+  if (kind === 'dir') return labels.sftpKindDir || 'DIR';
+  if (kind === 'link') return labels.sftpKindLink || 'LNK';
+  if (kind === 'image') return labels.sftpKindImg || 'IMG';
+  if (kind === 'text') return labels.sftpKindTxt || 'TXT';
+  if (kind === 'archive') return labels.sftpKindArc || 'ZIP';
+  if (kind === 'audio') return labels.sftpKindAud || 'AUD';
+  if (kind === 'video') return labels.sftpKindVid || 'VID';
+  return labels.sftpKindFile || 'FILE';
+}
+
+function shellQuote(path) {
+  return "'" + String(path || '').replace(/'/g, "'\\''") + "'";
+}
+
+function safeLocalName(name) {
+  const clean = String(name || 'file').replace(/[\\/:*?"<>|\0]/g, '_').trim();
+  return clean || ('file_' + Date.now());
 }
 
 Page({
@@ -88,6 +118,7 @@ Page({
     pageStyle: '',
     t: {},
     phase: 'login',
+    viewMode: 'term', // 'term' | 'sftp'
     error: '',
     endpointText: '',
     authMode: 'password',
@@ -109,8 +140,8 @@ Page({
     sizeText: '',
     fontSize: term.DEFAULT_FONT_SIZE,
     rowStyle: '',
-    termFontStyle: '',
     typed: keys.INPUT_SENTINEL,
+    inputCursor: keys.INPUT_SENTINEL.length,
     inputFocus: false,
     drawer: '', // '', 'keys', 'sym', 'line', 'more'
     keysTab: 'nav', // 'nav', 'combos', 'fn'
@@ -122,16 +153,53 @@ Page({
     mouseTap: true,
     bellHaptic: true,
     symbols: keys.SYMBOLS,
+
+    // SFTP state
+    sftpReady: false,
+    sftpLoading: false,
+    sftpError: '',
+    sftpBusyText: '',
+    sftpPath: '/',
+    sftpHome: '',
+    sftpCrumbs: [{ label: '/', path: '/' }],
+    sftpShowHidden: false,
+    sftpEntries: [],
+
+    // SFTP Preview / Editor modal
+    sftpPreviewOpen: false,
+    sftpPreviewLoading: false,
+    sftpPreviewSaving: false,
+    sftpPreviewName: '',
+    sftpPreviewPath: '',
+    sftpPreviewSize: 0,
+    sftpPreviewImgSrc: '',
+    sftpPreviewIsText: false,
+    sftpPreviewText: '',
+
+    // SFTP Dialog modal (mkdir | newfile | rename | chmod | goto)
+    sftpDialogMode: '',
+    sftpDialogTitle: '',
+    sftpDialogValue: '',
+    sftpDialogPh: '',
+    sftpDialogBody: '',
+    sftpDialogBusy: false,
   },
 
   onLoad(query) {
     const page = this;
     this._socket = null;
     this._client = null;
+    this._sftp = null;
+    this._sftpOpening = null;
+    this._sftpAllEntries = [];
+    this._sftpPreviewBytes = null;
+    this._sftpDialogTarget = '';
     this._term = null;
     this._modState = { ctrl: 0, alt: 0, shift: 0 };
     this._lastModTap = { ctrl: 0, alt: 0, shift: 0 };
     this._typed = keys.INPUT_SENTINEL;
+    this._sentinelToggle = false;
+    this._lastTouch = null;
     this._trust = null;
     this._focused = false;
     this._lineFocused = false;
@@ -194,7 +262,6 @@ Page({
           username: txt.username || '',
           fontSize: page._fontSize,
           rowStyle: fs.rowStyle,
-          termFontStyle: fs.termFontStyle,
         });
         return page._loadPrefs(txt.username || '');
       })
@@ -242,7 +309,6 @@ Page({
         page._fm = fs.fm;
         patch.fontSize = res[4];
         patch.rowStyle = fs.rowStyle;
-        patch.termFontStyle = fs.termFontStyle;
       }
       if (typeof res[5] === 'boolean') {
         page._mouseTap = res[5];
@@ -254,6 +320,21 @@ Page({
       }
       if (Object.keys(patch).length > 0) page.setData(patch);
     });
+  },
+
+  // ---------------- Input Sentinel Sync ----------------
+
+  _nextSentinel() {
+    this._sentinelToggle = !this._sentinelToggle;
+    return this._sentinelToggle ? keys.INPUT_SENTINEL_ALT : keys.INPUT_SENTINEL;
+  },
+
+  _resetInput(extra) {
+    const next = this._nextSentinel();
+    this._typed = next;
+    const patch = Object.assign({ typed: next, inputCursor: next.length }, extra || {});
+    this.setData(patch);
+    return next;
   },
 
   // ---------------- Login & Host Key Trust ----------------
@@ -316,7 +397,6 @@ Page({
       return;
     }
 
-    // Persist username & auth mode; optionally persist password/key per device.
     oih.storage.device.set('username', username).catch(function () {});
     oih.storage.device.set('authMode', authMode).catch(function () {});
     if (this.data.remember) {
@@ -350,7 +430,7 @@ Page({
     } else {
       const metrics = this._metrics();
       availW = metrics.width - 28;
-      availH = metrics.height - inset - 110;
+      availH = metrics.height - inset - 140;
     }
     return {
       cols: Math.max(20, Math.floor(availW / fm.cellW)),
@@ -366,6 +446,7 @@ Page({
     this._atBottom = true;
     this._historyOffset = 0;
     this._typed = keys.INPUT_SENTINEL;
+    this._sentinelToggle = false;
     this._resetMods(false);
 
     const size = this._size(0, this._viewportWidth, this._viewportHeight);
@@ -428,11 +509,19 @@ Page({
         page._typed = keys.INPUT_SENTINEL;
         page.setData({
           phase: 'live',
+          viewMode: 'term',
           busy: false,
           typed: keys.INPUT_SENTINEL,
+          inputCursor: keys.INPUT_SENTINEL.length,
           drawer: '',
           showJumpBottom: false,
           sizeText: page._cols + '×' + page._rows,
+          sftpReady: false,
+          sftpError: '',
+          sftpBusyText: '',
+          sftpEntries: [],
+          sftpPreviewOpen: false,
+          sftpDialogMode: '',
         });
         page._startKeepalive();
         page._paintNow();
@@ -518,6 +607,7 @@ Page({
     oih.ui.setTitle(this._defaultTitle).catch(function () {});
     this.setData({
       phase: 'login',
+      viewMode: 'term',
       busy: false,
       error: message || '',
       drawer: '',
@@ -529,6 +619,9 @@ Page({
       ctrlMode: 0,
       altMode: 0,
       shiftMode: 0,
+      sftpReady: false,
+      sftpPreviewOpen: false,
+      sftpDialogMode: '',
       pageStyle: this._pageStyle(0),
     });
   },
@@ -538,6 +631,7 @@ Page({
     this._paintNow();
     clearInterval(this._keepaliveTimer);
     this._keepaliveTimer = null;
+    this._closeSftp();
     this._focused = false;
     this._lineFocused = false;
     this._sawKeyboard = false;
@@ -546,13 +640,27 @@ Page({
     this._sel = null;
     this.setData({
       phase: 'closed',
+      viewMode: 'term',
       drawer: '',
       inputFocus: false,
       lineFocus: false,
       hasSelection: false,
       showJumpBottom: false,
+      sftpReady: false,
+      sftpPreviewOpen: false,
+      sftpDialogMode: '',
       pageStyle: this._pageStyle(0),
     });
+  },
+
+  _closeSftp() {
+    this._sftpOpening = null;
+    this._sftpPreviewBytes = null;
+    const sftpClient = this._sftp;
+    this._sftp = null;
+    if (sftpClient) {
+      try { sftpClient.close(); } catch (error) { /* already closed */ }
+    }
   },
 
   _close() {
@@ -560,6 +668,7 @@ Page({
     clearInterval(this._keepaliveTimer);
     this._keepaliveTimer = null;
     this._trust = null;
+    this._closeSftp();
     const client = this._client;
     this._client = null;
     if (client) {
@@ -572,8 +681,8 @@ Page({
     }
   },
 
-  onReconnect() {
-    if (!this._fresh('reconnect')) return;
+  onReconnect(event) {
+    if (!this._fresh('reconnect', event)) return;
     if (!this._lastCreds) {
       this.onAgain();
       return;
@@ -583,18 +692,22 @@ Page({
     this._phase = 'login';
     this.setData({
       phase: 'login',
+      viewMode: 'term',
       busy: true,
       error: '',
       drawer: '',
       inputFocus: false,
       lineFocus: false,
+      sftpReady: false,
+      sftpPreviewOpen: false,
+      sftpDialogMode: '',
       pageStyle: this._pageStyle(0),
     });
     this._open(this._lastCreds);
   },
 
-  onDisconnect() {
-    if (!this._fresh('disconnect')) return;
+  onDisconnect(event) {
+    if (!this._fresh('disconnect', event)) return;
     this._stopRepeat();
     this._close();
     this.onAgain();
@@ -615,10 +728,12 @@ Page({
     oih.ui.setTitle(this._defaultTitle).catch(function () {});
     this.setData({
       phase: 'login',
+      viewMode: 'term',
       error: '',
       busy: false,
       lines: [],
       typed: keys.INPUT_SENTINEL,
+      inputCursor: keys.INPUT_SENTINEL.length,
       drawer: '',
       inputFocus: false,
       lineFocus: false,
@@ -627,8 +742,42 @@ Page({
       ctrlMode: 0,
       altMode: 0,
       shiftMode: 0,
+      sftpReady: false,
+      sftpEntries: [],
+      sftpPreviewOpen: false,
+      sftpDialogMode: '',
       pageStyle: this._pageStyle(0),
     });
+  },
+
+  // ---------------- Mode Switch (Terminal <-> SFTP) ----------------
+
+  onViewMode(event) {
+    const mode = this._dataset(event, 'mode');
+    if (mode !== 'term' && mode !== 'sftp') return;
+    if (this._phase !== 'live' || this.data.viewMode === mode) return;
+    this._stopRepeat();
+    if (mode === 'sftp') {
+      this._keyHold = false;
+      this._focused = false;
+      this._lineFocused = false;
+      this._inset = 0;
+      this.setData({
+        viewMode: 'sftp',
+        drawer: '',
+        inputFocus: false,
+        lineFocus: false,
+        pageStyle: this._pageStyle(0),
+      });
+      this._openSftpView();
+    } else {
+      this.setData({
+        viewMode: 'term',
+        sftpPreviewOpen: false,
+        sftpDialogMode: '',
+      });
+      this._scheduleMeasure(60);
+    }
   },
 
   // ---------------- Layout, Viewport & Keyboard Inset ----------------
@@ -667,13 +816,13 @@ Page({
   },
 
   _measureAndSyncSize() {
-    if (this._stopped || this._phase !== 'live' || !this._term) return;
+    if (this._stopped || this._phase !== 'live' || this.data.viewMode !== 'term' || !this._term) return;
     const page = this;
     try {
       if (typeof wx !== 'undefined' && wx.createSelectorQuery) {
         const query = wx.createSelectorQuery();
         query.select('#term-screen').boundingClientRect(function (rect) {
-          if (page._stopped || page._phase !== 'live' || !page._term) return;
+          if (page._stopped || page._phase !== 'live' || page.data.viewMode !== 'term' || !page._term) return;
           if (rect && rect.width > 40 && rect.height > 40) {
             page._viewportWidth = rect.width;
             page._viewportHeight = rect.height;
@@ -703,7 +852,7 @@ Page({
   },
 
   _applyKeyboard(reported) {
-    if (this._phase !== 'live') return;
+    if (this._phase !== 'live' || this.data.viewMode !== 'term') return;
     const height = Math.max(0, Math.round(Number(reported) || 0));
     this._lastKeyboard = height;
     const anyFocused = this._focused || this._lineFocused;
@@ -727,21 +876,20 @@ Page({
   },
 
   onCompose() {
-    if (this._phase !== 'live') return;
+    if (this._phase !== 'live' || this.data.viewMode !== 'term') return;
     if (this.data.drawer === 'line') {
       this.setData({ lineFocus: true });
       return;
     }
     if (!this._focused) {
-      this._typed = keys.INPUT_SENTINEL;
-      this.setData({ typed: keys.INPUT_SENTINEL, inputFocus: true });
+      this._resetInput({ inputFocus: true });
     }
   },
 
-  onToggleKeyboard() {
-    if (!this._fresh('toggle-kbd')) return;
+  onToggleKeyboard(event) {
+    if (!this._fresh('toggle-kbd', event)) return;
     this._armKey();
-    if (this._phase !== 'live') return;
+    if (this._phase !== 'live' || this.data.viewMode !== 'term') return;
     if (this.data.drawer === 'line') {
       const nextLine = !this._lineFocused;
       this._lineFocused = nextLine;
@@ -754,14 +902,13 @@ Page({
       this.setData({ inputFocus: false });
       this._applyKeyboard(0);
     } else {
-      this._typed = keys.INPUT_SENTINEL;
-      this.setData({ typed: keys.INPUT_SENTINEL, inputFocus: true });
+      this._resetInput({ inputFocus: true });
     }
   },
 
   onInputFocus() {
     this._focused = true;
-    this.setData({ inputFocus: true });
+    this.setData({ inputFocus: true, inputCursor: this._typed.length });
     this._applyKeyboard(this._lastKeyboard || 0);
   },
 
@@ -796,9 +943,24 @@ Page({
     }, 420);
   },
 
-  _fresh(name) {
+  /**
+   * Deduplicates the synthetic `tap` that follows `touchstart` on the same
+   * control without throttling rapid repeated taps or desktop mouse clicks.
+   */
+  _fresh(name, event) {
     const now = Date.now();
-    if (this._lastPress && this._lastPress.name === name && now - this._lastPress.time < 320) return false;
+    const type = event && event.type ? event.type : '';
+    if (type === 'touchstart') {
+      this._lastTouch = { name: name, time: now };
+      return true;
+    }
+    if (type === 'tap') {
+      if (this._lastTouch && this._lastTouch.name === name && now - this._lastTouch.time < 480) {
+        return false;
+      }
+      return true;
+    }
+    if (this._lastPress && this._lastPress.name === name && now - this._lastPress.time < 120) return false;
     this._lastPress = { name: name, time: now };
     return true;
   },
@@ -810,12 +972,12 @@ Page({
   },
 
   _keepFocus() {
-    if (this._phase !== 'live' || this.data.drawer === 'line') return;
+    if (this._phase !== 'live' || this.data.viewMode !== 'term' || this.data.drawer === 'line') return;
     if (!this._focused && !this._keyHold) return;
     const page = this;
     setTimeout(function () {
-      if (page._focused || page._phase !== 'live' || page.data.drawer === 'line') return;
-      page.setData({ inputFocus: true });
+      if (page._focused || page._phase !== 'live' || page.data.viewMode !== 'term' || page.data.drawer === 'line') return;
+      page.setData({ inputFocus: true, inputCursor: page._typed.length });
     }, 40);
   },
 
@@ -861,10 +1023,10 @@ Page({
     this._historyOffset = snap.historyOffset || 0;
     const lines = [];
     for (let i = 0; i < snap.history.length; i++) {
-      lines.push({ runs: showRuns(snap.history[i].runs) });
+      lines.push({ k: lines.length, runs: showRuns(snap.history[i].runs) });
     }
     for (let y = 0; y < snap.rows.length; y++) {
-      lines.push({ runs: showRuns(snap.rows[y].runs) });
+      lines.push({ k: lines.length, runs: showRuns(snap.rows[y].runs) });
     }
     this._cursorId = 'line-' + (snap.history.length + snap.cursor.y);
     const patch = {
@@ -875,7 +1037,7 @@ Page({
     };
     if (snap.alt && this.data.showJumpBottom) patch.showJumpBottom = false;
     this.setData(patch);
-    if (!snap.alt && !this._selecting && this._atBottom) this._follow();
+    if (!snap.alt && !this._selecting && this._atBottom && this.data.viewMode === 'term') this._follow();
   },
 
   _follow() {
@@ -883,7 +1045,7 @@ Page({
     if (page._followTimer) return;
     page._followTimer = setTimeout(function () {
       page._followTimer = null;
-      if (page._stopped) return;
+      if (page._stopped || page.data.viewMode !== 'term') return;
       page.setData({ scrollInto: page._cursorId || '' });
       setTimeout(function () {
         if (!page._stopped && page.data.scrollInto) page.setData({ scrollInto: '' });
@@ -1042,8 +1204,8 @@ Page({
 
   // ---------------- Clipboard Actions ----------------
 
-  onCopy() {
-    if (!this._fresh('copy')) return;
+  onCopy(event) {
+    if (!this._fresh('copy', event)) return;
     this._armKey();
     if (!this._sel || !this._term) return;
     const value = this._term.copy(this._sel.start, this._sel.end);
@@ -1060,8 +1222,8 @@ Page({
     } catch (error) { /* clipboard unavailable */ }
   },
 
-  onCopyAll() {
-    if (!this._fresh('copy-all')) return;
+  onCopyAll(event) {
+    if (!this._fresh('copy-all', event)) return;
     this._armKey();
     if (!this._term) return;
     const value = this._term.visibleText();
@@ -1076,8 +1238,8 @@ Page({
     } catch (error) { /* clipboard unavailable */ }
   },
 
-  onPaste() {
-    if (!this._fresh('paste')) return;
+  onPaste(event) {
+    if (!this._fresh('paste', event)) return;
     this._armKey();
     const page = this;
     if (typeof wx === 'undefined' || !wx.getClipboardData) return;
@@ -1130,7 +1292,7 @@ Page({
   onMod(event) {
     const name = this._dataset(event, 'key');
     if (!name || !Object.prototype.hasOwnProperty.call(this._modState, name)) return;
-    if (!this._fresh('mod-' + name)) return;
+    if (!this._fresh('mod-' + name, event)) return;
     this._armKey();
     const now = Date.now();
     const current = this._modState[name];
@@ -1155,9 +1317,8 @@ Page({
     const seq = keys.encodeKey(name, this._activeMods(), this._term.state().appCursor);
     if (seq) this._sendRaw(seq);
     this._consumeOneShotMods();
-    if (this._typed !== keys.INPUT_SENTINEL) {
-      this._typed = keys.INPUT_SENTINEL;
-      this.setData({ typed: keys.INPUT_SENTINEL });
+    if (this._typed !== keys.INPUT_SENTINEL && this._typed !== keys.INPUT_SENTINEL_ALT) {
+      this._resetInput();
     }
   },
 
@@ -1171,7 +1332,7 @@ Page({
   onKey(event) {
     const name = this._dataset(event, 'key');
     if (!name || !this._term) return;
-    if (!this._fresh('key-' + name)) return;
+    if (!this._fresh('key-' + name, event)) return;
     this._armKey();
     this._emitKey(name);
     if (event && event.type === 'touchstart' && this._dataset(event, 'repeat') === '1') {
@@ -1180,7 +1341,7 @@ Page({
       this._repeatDelay = setTimeout(function () {
         page._repeatDelay = null;
         page._repeatInterval = setInterval(function () {
-          if (page._phase !== 'live') {
+          if (page._phase !== 'live' || page.data.viewMode !== 'term') {
             page._stopRepeat();
             return;
           }
@@ -1198,14 +1359,13 @@ Page({
   onCombo(event) {
     const name = this._dataset(event, 'combo');
     if (!name || !this._term) return;
-    if (!this._fresh('combo-' + name)) return;
+    if (!this._fresh('combo-' + name, event)) return;
     this._armKey();
     const seq = keys.encodeCombo(name);
     if (seq) this._sendRaw(seq);
     this._consumeOneShotMods();
-    if (this._typed !== keys.INPUT_SENTINEL) {
-      this._typed = keys.INPUT_SENTINEL;
-      this.setData({ typed: keys.INPUT_SENTINEL });
+    if (this._typed !== keys.INPUT_SENTINEL && this._typed !== keys.INPUT_SENTINEL_ALT) {
+      this._resetInput();
     }
     this._keepFocus();
   },
@@ -1213,13 +1373,12 @@ Page({
   onSymbol(event) {
     const sym = this._dataset(event, 'sym');
     if (!sym || !this._term) return;
-    if (!this._fresh('sym-' + sym)) return;
+    if (!this._fresh('sym-' + sym, event)) return;
     this._armKey();
     this._sendRaw(keys.encodeText(sym, this._activeMods()));
     this._consumeOneShotMods();
-    if (this._typed !== keys.INPUT_SENTINEL) {
-      this._typed = keys.INPUT_SENTINEL;
-      this.setData({ typed: keys.INPUT_SENTINEL });
+    if (this._typed !== keys.INPUT_SENTINEL && this._typed !== keys.INPUT_SENTINEL_ALT) {
+      this._resetInput();
     }
     this._keepFocus();
   },
@@ -1227,32 +1386,39 @@ Page({
   // ---------------- Direct Input & Line Input Drawer ----------------
 
   onType(event) {
-    const raw = (event && event.detail && event.detail.value) || '';
+    const detail = (event && event.detail) || {};
+    const raw = detail.value != null ? String(detail.value) : '';
+    const keyCode = Number(detail.keyCode) || 0;
     const diff = keys.diffInput(this._typed, raw, keys.INPUT_SENTINEL);
     const mods = this._activeMods();
     const hadMods = this._hasActiveMods();
 
-    if (diff.backspaces > 0) {
-      this._sendRaw(repeatBackspace(diff.backspaces));
+    let backspaces = diff.backspaces;
+    let needReset = diff.reset || hadMods || raw.length > 80;
+    if (backspaces === 0 && !diff.added && raw === '' && keyCode === 8) {
+      backspaces = 1;
+      needReset = true;
+    }
+
+    if (backspaces > 0) {
+      this._sendRaw(repeatBackspace(backspaces));
     }
     if (diff.added) {
       this._sendRaw(keys.encodeText(diff.added, mods));
       if (hadMods) this._consumeOneShotMods();
     }
 
-    if (diff.reset || hadMods || raw.length > 64) {
-      this._typed = keys.INPUT_SENTINEL;
-      this.setData({ typed: keys.INPUT_SENTINEL });
-    } else {
-      this._typed = raw;
+    if (needReset) {
+      const next = this._resetInput();
+      return { value: next, cursor: next.length };
     }
+    this._typed = raw;
   },
 
   onEnter() {
     this._sendRaw(keys.encodeKey('enter', this._activeMods(), false));
     this._consumeOneShotMods();
-    this._typed = keys.INPUT_SENTINEL;
-    this.setData({ typed: keys.INPUT_SENTINEL });
+    this._resetInput();
     this._schedulePaint();
   },
 
@@ -1260,8 +1426,8 @@ Page({
     this.setData({ lineDraft: (event && event.detail && event.detail.value) || '' });
   },
 
-  onSendLine() {
-    if (!this._fresh('send-line')) return;
+  onSendLine(event) {
+    if (!this._fresh('send-line', event)) return;
     const draft = this.data.lineDraft || '';
     if (draft) {
       this._sendRaw(keys.encodeText(draft, this._activeMods()));
@@ -1270,8 +1436,8 @@ Page({
     }
   },
 
-  onSendLineEnter() {
-    if (!this._fresh('send-line-enter')) return;
+  onSendLineEnter(event) {
+    if (!this._fresh('send-line-enter', event)) return;
     const draft = this.data.lineDraft || '';
     const mods = this._activeMods();
     let payload = '';
@@ -1286,7 +1452,7 @@ Page({
 
   onToggleDrawer(event) {
     const name = this._dataset(event, 'drawer');
-    if (!name || !this._fresh('drawer-' + name)) return;
+    if (!name || !this._fresh('drawer-' + name, event)) return;
     this._armKey();
     const next = this.data.drawer === name ? '' : name;
     const patch = { drawer: next };
@@ -1304,7 +1470,7 @@ Page({
 
   onKeysTab(event) {
     const tab = this._dataset(event, 'tab');
-    if (!tab || !this._fresh('ktab-' + tab)) return;
+    if (!tab || !this._fresh('ktab-' + tab, event)) return;
     this._armKey();
     this.setData({ keysTab: tab });
     this._scheduleMeasure(50);
@@ -1312,7 +1478,7 @@ Page({
 
   onFontStep(event) {
     const step = Number(this._dataset(event, 'step')) || 0;
-    if (!step || !this._fresh('font-' + step)) return;
+    if (!step || !this._fresh('font-' + step, event)) return;
     this._armKey();
     const sizes = term.FONT_SIZES;
     let idx = sizes.indexOf(this._fontSize);
@@ -1327,13 +1493,12 @@ Page({
     this.setData({
       fontSize: nextSize,
       rowStyle: fs.rowStyle,
-      termFontStyle: fs.termFontStyle,
     });
     this._scheduleMeasure(50);
   },
 
-  onToggleMouseTap() {
-    if (!this._fresh('toggle-mouse')) return;
+  onToggleMouseTap(event) {
+    if (!this._fresh('toggle-mouse', event)) return;
     this._armKey();
     const next = !this._mouseTap;
     this._mouseTap = next;
@@ -1341,8 +1506,8 @@ Page({
     this.setData({ mouseTap: next });
   },
 
-  onToggleBell() {
-    if (!this._fresh('toggle-bell')) return;
+  onToggleBell(event) {
+    if (!this._fresh('toggle-bell', event)) return;
     this._armKey();
     const next = !this._bellHaptic;
     this._bellHaptic = next;
@@ -1350,21 +1515,721 @@ Page({
     this.setData({ bellHaptic: next });
   },
 
-  onClearTerm() {
-    if (!this._fresh('clear-term')) return;
+  onClearTerm(event) {
+    if (!this._fresh('clear-term', event)) return;
     this._armKey();
     if (!this._term) return;
     this._term.clearScrollback();
-    this._sendRaw('\u000c'); // Ctrl+L to redraw prompt cleanly
+    this._sendRaw('\u000c');
     this._paintNow();
   },
 
-  onResetTerm() {
-    if (!this._fresh('reset-term')) return;
+  onResetTerm(event) {
+    if (!this._fresh('reset-term', event)) return;
     this._armKey();
     if (!this._term) return;
     this._term.reset();
     this._sendRaw('\u000c');
     this._paintNow();
+  },
+
+  // ---------------- SFTP File Browser & Operations ----------------
+
+  _ensureSftp() {
+    const page = this;
+    if (this._sftp && !this._sftp.isClosed()) {
+      return Promise.resolve(this._sftp);
+    }
+    if (this._sftpOpening) return this._sftpOpening;
+    if (!this._client || this._phase !== 'live') {
+      return Promise.reject(new Error(t('closed')));
+    }
+    this._sftpOpening = this._client
+      .openSubsystem('sftp')
+      .then(function (channel) {
+        if (page._stopped || page._phase !== 'live') {
+          channel.close();
+          throw new Error(t('closed'));
+        }
+        const client = sftp.createSftp(channel);
+        return client.init().then(function () {
+          page._sftp = client;
+          page._sftpOpening = null;
+          page.setData({ sftpReady: true });
+          return client;
+        });
+      })
+      .catch(function (error) {
+        page._sftpOpening = null;
+        throw error;
+      });
+    return this._sftpOpening;
+  },
+
+  _openSftpView() {
+    const page = this;
+    this.setData({ sftpLoading: true, sftpError: '' });
+    this._ensureSftp()
+      .then(function (client) {
+        if (page._stopped) return;
+        if (page.data.sftpHome) {
+          return page._loadSftpDir(page.data.sftpPath || page.data.sftpHome);
+        }
+        return client.realpath('.').then(function (home) {
+          if (page._stopped) return;
+          const resolved = home || '/';
+          page.setData({ sftpHome: resolved, sftpPath: resolved });
+          return page._loadSftpDir(resolved);
+        });
+      })
+      .catch(function (error) {
+        if (page._stopped) return;
+        page.setData({ sftpLoading: false, sftpError: messageOf(error) });
+      });
+  },
+
+  _renderSftpEntries() {
+    const labels = this.data.t || {};
+    const showHidden = this.data.sftpShowHidden;
+    const raw = this._sftpAllEntries || [];
+    const list = [];
+    for (let i = 0; i < raw.length; i++) {
+      const e = raw[i];
+      if (!showHidden && e.name.charAt(0) === '.') continue;
+      const parts = [];
+      if (!e.isDir) parts.push(sftp.formatBytes(e.size));
+      if (e.permText) parts.push(e.permText);
+      const dt = sftp.formatDate(e.mtime);
+      if (dt) parts.push(dt);
+      list.push({
+        name: e.name,
+        path: e.path,
+        isDir: e.isDir,
+        isSymlink: e.isSymlink,
+        size: e.size,
+        kind: e.kind,
+        permOctal: e.permOctal || '',
+        badge: badgeForKind(e.kind, labels),
+        metaText: parts.join(' · '),
+      });
+    }
+    this.setData({ sftpEntries: list });
+  },
+
+  _loadSftpDir(dirPath) {
+    const page = this;
+    const target = dirPath || '/';
+    this.setData({
+      sftpLoading: true,
+      sftpError: '',
+      sftpPath: target,
+      sftpCrumbs: sftp.breadcrumbs(target),
+    });
+    return this._ensureSftp()
+      .then(function (client) {
+        return client.list(target);
+      })
+      .then(function (entries) {
+        if (page._stopped) return;
+        page._sftpAllEntries = entries || [];
+        page.setData({
+          sftpLoading: false,
+          sftpError: '',
+          sftpPath: target,
+          sftpCrumbs: sftp.breadcrumbs(target),
+        });
+        page._renderSftpEntries();
+      })
+      .catch(function (error) {
+        if (page._stopped) return;
+        page.setData({ sftpLoading: false, sftpError: messageOf(error) });
+      });
+  },
+
+  onSftpRefresh() {
+    if (this.data.sftpLoading) return;
+    if (!this._sftp || this._sftp.isClosed()) {
+      this._openSftpView();
+    } else {
+      this._loadSftpDir(this.data.sftpPath || '/');
+    }
+  },
+
+  onSftpJumpPath(event) {
+    const path = this._dataset(event, 'path') || '/';
+    this._loadSftpDir(path);
+  },
+
+  onSftpGoUp() {
+    this._loadSftpDir(sftp.parentPath(this.data.sftpPath));
+  },
+
+  onSftpGoHome() {
+    this._loadSftpDir(this.data.sftpHome || '/');
+  },
+
+  onSftpToggleHidden() {
+    this.setData({ sftpShowHidden: !this.data.sftpShowHidden });
+    this._renderSftpEntries();
+  },
+
+  onSftpTapEntry(event) {
+    const ds = (event && event.currentTarget && event.currentTarget.dataset) || {};
+    const path = ds.path;
+    if (!path) return;
+    if (ds.dir) {
+      this._loadSftpDir(path);
+      return;
+    }
+    if (ds.symlink) {
+      const page = this;
+      this._ensureSftp()
+        .then(function (client) { return client.stat(path); })
+        .then(function (attrs) {
+          if (page._stopped) return;
+          if (attrs && attrs.isDir) {
+            page._loadSftpDir(path);
+          } else {
+            const kind = sftp.fileKind({ name: ds.name, isDir: false, isSymlink: false });
+            if (kind === 'text' || kind === 'image') {
+              page._openSftpPreview(path, ds.name, kind, (attrs && attrs.size) || Number(ds.size) || 0);
+            } else {
+              page._downloadSftpFile(path, ds.name, (attrs && attrs.size) || Number(ds.size) || 0);
+            }
+          }
+        })
+        .catch(function (error) {
+          if (!page._stopped) oih.ui.toast(messageOf(error), { error: true }).catch(function () {});
+        });
+      return;
+    }
+    const kind = ds.kind || 'file';
+    const size = Number(ds.size) || 0;
+    if (kind === 'text' || kind === 'image') {
+      this._openSftpPreview(path, ds.name, kind, size);
+    } else {
+      this._downloadSftpFile(path, ds.name, size);
+    }
+  },
+
+  onSftpPreviewEntry(event) {
+    const ds = (event && event.currentTarget && event.currentTarget.dataset) || {};
+    if (!ds.path) return;
+    this._openSftpPreview(ds.path, ds.name, ds.kind, Number(ds.size) || 0);
+  },
+
+  _openSftpPreview(path, name, kind, size) {
+    const limit = kind === 'image' ? MAX_IMAGE_PREVIEW : MAX_TEXT_PREVIEW;
+    if (size > limit) {
+      oih.ui.toast(t('sftpTooLargePreview'), { error: true }).catch(function () {});
+      return;
+    }
+    const page = this;
+    this._sftpPreviewBytes = null;
+    this.setData({
+      sftpPreviewOpen: true,
+      sftpPreviewLoading: true,
+      sftpPreviewSaving: false,
+      sftpPreviewName: name || path,
+      sftpPreviewPath: path,
+      sftpPreviewSize: size,
+      sftpPreviewImgSrc: '',
+      sftpPreviewIsText: false,
+      sftpPreviewText: '',
+    });
+    this._ensureSftp()
+      .then(function (client) {
+        return client.readFile(path, { maxBytes: limit, totalSize: size });
+      })
+      .then(function (bytes) {
+        if (page._stopped || !page.data.sftpPreviewOpen) return;
+        page._sftpPreviewBytes = bytes;
+        if (kind === 'image') {
+          page.setData({
+            sftpPreviewLoading: false,
+            sftpPreviewImgSrc: sftp.imageDataUrl(bytes, name),
+          });
+        } else {
+          page.setData({
+            sftpPreviewLoading: false,
+            sftpPreviewIsText: true,
+            sftpPreviewText: sftp.decodeUtf8(bytes),
+          });
+        }
+      })
+      .catch(function (error) {
+        if (page._stopped) return;
+        page.setData({ sftpPreviewLoading: false });
+        oih.ui.toast(messageOf(error), { error: true }).catch(function () {});
+      });
+  },
+
+  onSftpClosePreview() {
+    this._sftpPreviewBytes = null;
+    this.setData({
+      sftpPreviewOpen: false,
+      sftpPreviewLoading: false,
+      sftpPreviewSaving: false,
+      sftpPreviewImgSrc: '',
+      sftpPreviewIsText: false,
+      sftpPreviewText: '',
+    });
+  },
+
+  onSftpPreviewInput(event) {
+    this.setData({ sftpPreviewText: (event && event.detail && event.detail.value) || '' });
+  },
+
+  onSftpSavePreviewText() {
+    if (this.data.sftpPreviewSaving || !this.data.sftpPreviewPath) return;
+    const page = this;
+    const path = this.data.sftpPreviewPath;
+    const bytes = sftp.utf8(this.data.sftpPreviewText || '');
+    this.setData({ sftpPreviewSaving: true });
+    this._ensureSftp()
+      .then(function (client) {
+        return client.writeFile(path, bytes);
+      })
+      .then(function () {
+        if (page._stopped) return;
+        page.setData({ sftpPreviewSaving: false, sftpPreviewSize: bytes.length });
+        oih.ui.toast(t('sftpSaved')).catch(function () {});
+        page._loadSftpDir(page.data.sftpPath);
+      })
+      .catch(function (error) {
+        if (page._stopped) return;
+        page.setData({ sftpPreviewSaving: false });
+        oih.ui.toast(messageOf(error), { error: true }).catch(function () {});
+      });
+  },
+
+  onSftpCopyPreviewText() {
+    oih.ui.copy(this.data.sftpPreviewText || '').then(function () {
+      oih.ui.toast(t('copied')).catch(function () {});
+    }).catch(function () {});
+  },
+
+  onSftpSavePreviewImage() {
+    const bytes = this._sftpPreviewBytes;
+    const fsMgr = typeof wx !== 'undefined' && typeof wx.getFileSystemManager === 'function' ? wx.getFileSystemManager() : null;
+    const saveAlbum = typeof wx !== 'undefined' ? wx.saveImageToPhotosAlbum : null;
+    const userDir = typeof wx !== 'undefined' && wx.env && wx.env.USER_DATA_PATH;
+    if (!bytes || !fsMgr || typeof fsMgr.writeFile !== 'function' || typeof saveAlbum !== 'function' || !userDir) {
+      oih.ui.toast(t('sftpUnsupportedFileApi'), { error: true }).catch(function () {});
+      return;
+    }
+    const ext = sftp.extOf(this.data.sftpPreviewName) || 'png';
+    const filePath = userDir + '/sftp_' + Date.now() + '.' + ext;
+    const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    fsMgr.writeFile({
+      filePath: filePath,
+      data: buf,
+      success: function () {
+        saveAlbum({
+          filePath: filePath,
+          success: function () { oih.ui.toast(t('sftpSavedAlbum')).catch(function () {}); },
+          fail: function (err) { oih.ui.toast(messageOf(err), { error: true }).catch(function () {}); },
+        });
+      },
+      fail: function (err) { oih.ui.toast(messageOf(err), { error: true }).catch(function () {}); },
+    });
+  },
+
+  onSftpDownloadEntry(event) {
+    const ds = (event && event.currentTarget && event.currentTarget.dataset) || {};
+    if (!ds.path) return;
+    this._downloadSftpFile(ds.path, ds.name, Number(ds.size) || 0);
+  },
+
+  _downloadSftpFile(remotePath, name, size) {
+    if (this.data.sftpBusyText) return;
+    if (size > MAX_DOWNLOAD_BYTES) {
+      oih.ui.toast(t('sftpTooLargeDownload'), { error: true }).catch(function () {});
+      return;
+    }
+    const fsMgr = typeof wx !== 'undefined' && typeof wx.getFileSystemManager === 'function' ? wx.getFileSystemManager() : null;
+    const userDir = typeof wx !== 'undefined' && wx.env && wx.env.USER_DATA_PATH;
+    if (!fsMgr || typeof fsMgr.writeFile !== 'function' || !userDir) {
+      oih.ui.toast(t('sftpUnsupportedFileApi'), { error: true }).catch(function () {});
+      return;
+    }
+    const page = this;
+    const labelName = name || remotePath.split('/').pop() || 'file';
+    let lastPct = -1;
+    this.setData({ sftpBusyText: t('sftpDownloading') + ' ' + labelName });
+
+    this._ensureSftp()
+      .then(function (client) {
+        return client.readFile(remotePath, {
+          maxBytes: MAX_DOWNLOAD_BYTES,
+          totalSize: size,
+          onProgress: function (done, total) {
+            const pct = total > 0 ? Math.min(100, Math.round((done * 100) / total)) : 0;
+            if (pct !== lastPct && (pct === 100 || pct - lastPct >= 5)) {
+              lastPct = pct;
+              page.setData({
+                sftpBusyText: t('sftpDownloading') + ' ' + labelName + ' (' + pct + '%)',
+              });
+            }
+          },
+        });
+      })
+      .then(function (bytes) {
+        if (page._stopped) return;
+        const localPath = userDir + '/' + Date.now() + '_' + safeLocalName(labelName);
+        const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+        return new Promise(function (resolve, reject) {
+          fsMgr.writeFile({
+            filePath: localPath,
+            data: buf,
+            success: function () { resolve(localPath); },
+            fail: function (err) { reject(new Error(messageOf(err))); },
+          });
+        });
+      })
+      .then(function (localPath) {
+        if (page._stopped || !localPath) return;
+        page.setData({ sftpBusyText: '' });
+        if (typeof wx !== 'undefined' && typeof wx.openDocument === 'function') {
+          wx.openDocument({
+            filePath: localPath,
+            showMenu: true,
+            success: function () {},
+            fail: function () {
+              oih.ui.toast(t('sftpDownloaded') + ': ' + labelName).catch(function () {});
+            },
+          });
+        } else {
+          oih.ui.toast(t('sftpDownloaded') + ': ' + labelName).catch(function () {});
+        }
+      })
+      .catch(function (error) {
+        if (page._stopped) return;
+        page.setData({ sftpBusyText: '' });
+        oih.ui.toast(messageOf(error), { error: true }).catch(function () {});
+      });
+  },
+
+  onSftpUpload() {
+    if (this.data.sftpBusyText) return;
+    const choose = typeof wx !== 'undefined' ? wx.chooseMessageFile : null;
+    const fsMgr = typeof wx !== 'undefined' && typeof wx.getFileSystemManager === 'function' ? wx.getFileSystemManager() : null;
+    if (typeof choose !== 'function' || !fsMgr || typeof fsMgr.readFile !== 'function') {
+      oih.ui.toast(t('sftpUnsupportedFileApi'), { error: true }).catch(function () {});
+      return;
+    }
+    const page = this;
+    choose({
+      count: 5,
+      type: 'all',
+      success: function (picked) {
+        const files = picked && picked.tempFiles ? picked.tempFiles : [];
+        if (!files.length) return;
+        page._uploadPickedFiles(files, fsMgr);
+      },
+    });
+  },
+
+  _uploadPickedFiles(files, fsMgr) {
+    const page = this;
+    const targetDir = this.data.sftpPath || '/';
+    let index = 0;
+
+    function next() {
+      if (page._stopped) return Promise.resolve();
+      if (index >= files.length) {
+        page.setData({ sftpBusyText: '' });
+        oih.ui.toast(t('sftpUploaded')).catch(function () {});
+        return page._loadSftpDir(targetDir);
+      }
+      const file = files[index++];
+      if (!file || !file.path) return next();
+      const rawName = file.name || file.path.split('/').pop() || ('file_' + Date.now());
+      const cleanName = rawName.replace(/[\\/]/g, '_');
+      const destPath = sftp.joinPath(targetDir, cleanName);
+      const prefix = files.length > 1 ? '[' + index + '/' + files.length + '] ' : '';
+      let lastPct = -1;
+      page.setData({ sftpBusyText: t('sftpUploading') + ' ' + prefix + cleanName });
+
+      return new Promise(function (resolve, reject) {
+        fsMgr.readFile({
+          filePath: file.path,
+          success: function (res) { resolve(res.data); },
+          fail: function (err) { reject(new Error(messageOf(err))); },
+        });
+      })
+        .then(function (data) {
+          return page._ensureSftp().then(function (client) {
+            return client.writeFile(destPath, data, {
+              onProgress: function (done, total) {
+                const pct = total > 0 ? Math.min(100, Math.round((done * 100) / total)) : 100;
+                if (pct !== lastPct && (pct === 100 || pct - lastPct >= 5)) {
+                  lastPct = pct;
+                  page.setData({
+                    sftpBusyText: t('sftpUploading') + ' ' + prefix + cleanName + ' (' + pct + '%)',
+                  });
+                }
+              },
+            });
+          });
+        })
+        .then(next);
+    }
+
+    next().catch(function (error) {
+      if (page._stopped) return;
+      page.setData({ sftpBusyText: '' });
+      oih.ui.toast(messageOf(error), { error: true }).catch(function () {});
+    });
+  },
+
+  onSftpOpenMkdir() {
+    this._sftpDialogTarget = '';
+    this.setData({
+      sftpDialogMode: 'mkdir',
+      sftpDialogTitle: t('sftpNewFolder'),
+      sftpDialogValue: '',
+      sftpDialogPh: t('sftpFolderPh'),
+      sftpDialogBody: '',
+      sftpDialogBusy: false,
+    });
+  },
+
+  onSftpOpenNewFile() {
+    this._sftpDialogTarget = '';
+    this.setData({
+      sftpDialogMode: 'newfile',
+      sftpDialogTitle: t('sftpNewFile'),
+      sftpDialogValue: 'untitled.txt',
+      sftpDialogPh: t('sftpFilePh'),
+      sftpDialogBody: '',
+      sftpDialogBusy: false,
+    });
+  },
+
+  onSftpOpenRename(event) {
+    const ds = (event && event.currentTarget && event.currentTarget.dataset) || {};
+    if (!ds.path) return;
+    this._sftpDialogTarget = ds.path;
+    this.setData({
+      sftpDialogMode: 'rename',
+      sftpDialogTitle: t('sftpRename'),
+      sftpDialogValue: ds.name || '',
+      sftpDialogPh: t('sftpRenamePh'),
+      sftpDialogBody: '',
+      sftpDialogBusy: false,
+    });
+  },
+
+  onSftpOpenChmod(event) {
+    const ds = (event && event.currentTarget && event.currentTarget.dataset) || {};
+    if (!ds.path) return;
+    this._sftpDialogTarget = ds.path;
+    this.setData({
+      sftpDialogMode: 'chmod',
+      sftpDialogTitle: t('sftpChmod') + ': ' + (ds.name || ds.path),
+      sftpDialogValue: ds.mode || '644',
+      sftpDialogPh: t('sftpModePh'),
+      sftpDialogBody: '',
+      sftpDialogBusy: false,
+    });
+  },
+
+  onSftpOpenGoto() {
+    this._sftpDialogTarget = '';
+    this.setData({
+      sftpDialogMode: 'goto',
+      sftpDialogTitle: t('sftpGoto'),
+      sftpDialogValue: this.data.sftpPath || '/',
+      sftpDialogPh: t('sftpGotoPh'),
+      sftpDialogBody: '',
+      sftpDialogBusy: false,
+    });
+  },
+
+  onSftpDialogValue(event) {
+    this.setData({ sftpDialogValue: (event && event.detail && event.detail.value) || '' });
+  },
+
+  onSftpDialogBody(event) {
+    this.setData({ sftpDialogBody: (event && event.detail && event.detail.value) || '' });
+  },
+
+  onSftpModePreset(event) {
+    const mode = this._dataset(event, 'mode');
+    if (mode) this.setData({ sftpDialogValue: mode });
+  },
+
+  onSftpDialogCancel() {
+    this.setData({ sftpDialogMode: '', sftpDialogBusy: false });
+  },
+
+  onSftpDialogConfirm() {
+    if (this.data.sftpDialogBusy) return;
+    const page = this;
+    const mode = this.data.sftpDialogMode;
+    const value = String(this.data.sftpDialogValue || '').trim();
+
+    if (mode === 'mkdir' || mode === 'newfile') {
+      if (!sftp.isValidSegment(value)) {
+        oih.ui.toast(t('sftpInvalidName'), { error: true }).catch(function () {});
+        return;
+      }
+      const dest = sftp.joinPath(this.data.sftpPath, value);
+      this.setData({ sftpDialogBusy: true });
+      this._ensureSftp()
+        .then(function (client) {
+          if (mode === 'mkdir') return client.mkdir(dest);
+          return client.writeFile(dest, sftp.utf8(page.data.sftpDialogBody || ''));
+        })
+        .then(function () {
+          if (page._stopped) return;
+          page.setData({ sftpDialogMode: '', sftpDialogBusy: false });
+          return page._loadSftpDir(page.data.sftpPath);
+        })
+        .catch(function (error) {
+          if (page._stopped) return;
+          page.setData({ sftpDialogBusy: false });
+          oih.ui.toast(messageOf(error), { error: true }).catch(function () {});
+        });
+      return;
+    }
+
+    if (mode === 'rename') {
+      if (!value) {
+        oih.ui.toast(t('sftpInvalidName'), { error: true }).catch(function () {});
+        return;
+      }
+      const fromPath = this._sftpDialogTarget;
+      let toPath;
+      if (value.charAt(0) === '/') {
+        toPath = value;
+      } else {
+        if (!sftp.isValidSegment(value)) {
+          oih.ui.toast(t('sftpInvalidName'), { error: true }).catch(function () {});
+          return;
+        }
+        toPath = sftp.joinPath(sftp.parentPath(fromPath), value);
+      }
+      if (toPath === fromPath) {
+        this.setData({ sftpDialogMode: '', sftpDialogBusy: false });
+        return;
+      }
+      this.setData({ sftpDialogBusy: true });
+      this._ensureSftp()
+        .then(function (client) { return client.rename(fromPath, toPath); })
+        .then(function () {
+          if (page._stopped) return;
+          page.setData({ sftpDialogMode: '', sftpDialogBusy: false });
+          return page._loadSftpDir(page.data.sftpPath);
+        })
+        .catch(function (error) {
+          if (page._stopped) return;
+          page.setData({ sftpDialogBusy: false });
+          oih.ui.toast(messageOf(error), { error: true }).catch(function () {});
+        });
+      return;
+    }
+
+    if (mode === 'chmod') {
+      const octal = sftp.parseOctalMode(value);
+      if (octal == null) {
+        oih.ui.toast(t('sftpInvalidMode'), { error: true }).catch(function () {});
+        return;
+      }
+      const target = this._sftpDialogTarget;
+      this.setData({ sftpDialogBusy: true });
+      this._ensureSftp()
+        .then(function (client) { return client.chmod(target, octal); })
+        .then(function () {
+          if (page._stopped) return;
+          page.setData({ sftpDialogMode: '', sftpDialogBusy: false });
+          return page._loadSftpDir(page.data.sftpPath);
+        })
+        .catch(function (error) {
+          if (page._stopped) return;
+          page.setData({ sftpDialogBusy: false });
+          oih.ui.toast(messageOf(error), { error: true }).catch(function () {});
+        });
+      return;
+    }
+
+    if (mode === 'goto') {
+      if (!value) {
+        this.setData({ sftpDialogMode: '', sftpDialogBusy: false });
+        return;
+      }
+      let target = value;
+      if (target === '~') target = this.data.sftpHome || '/';
+      else if (target.indexOf('~/') === 0) target = sftp.joinPath(this.data.sftpHome || '/', target.slice(2));
+      else if (target.charAt(0) !== '/') target = sftp.joinPath(this.data.sftpPath || '/', target);
+      this.setData({ sftpDialogBusy: true });
+      this._ensureSftp()
+        .then(function (client) { return client.realpath(target); })
+        .then(function (resolved) {
+          if (page._stopped) return;
+          page.setData({ sftpDialogMode: '', sftpDialogBusy: false });
+          return page._loadSftpDir(resolved || target);
+        })
+        .catch(function (error) {
+          if (page._stopped) return;
+          page.setData({ sftpDialogBusy: false });
+          oih.ui.toast(messageOf(error), { error: true }).catch(function () {});
+        });
+    }
+  },
+
+  onSftpDeleteEntry(event) {
+    const ds = (event && event.currentTarget && event.currentTarget.dataset) || {};
+    if (!ds.path) return;
+    const isDir = Boolean(ds.dir) && !Boolean(ds.symlink);
+    const page = this;
+    const prompt = (isDir ? t('sftpConfirmDelDir') : t('sftpConfirmDelFile')) + '\n' + (ds.name || ds.path);
+
+    function performDelete() {
+      page.setData({ sftpBusyText: t('sftpDelete') + ' ' + (ds.name || ds.path) + '...' });
+      page._ensureSftp()
+        .then(function (client) {
+          return isDir ? client.removeRecursive(ds.path) : client.remove(ds.path);
+        })
+        .then(function () {
+          if (page._stopped) return;
+          page.setData({ sftpBusyText: '' });
+          return page._loadSftpDir(page.data.sftpPath);
+        })
+        .catch(function (error) {
+          if (page._stopped) return;
+          page.setData({ sftpBusyText: '' });
+          oih.ui.toast(messageOf(error), { error: true }).catch(function () {});
+        });
+    }
+
+    if (typeof wx !== 'undefined' && typeof wx.showModal === 'function') {
+      wx.showModal({
+        title: t('sftpConfirmDelTitle'),
+        content: prompt,
+        success: function (choice) {
+          if (choice && choice.confirm) performDelete();
+        },
+      });
+    } else {
+      performDelete();
+    }
+  },
+
+  onSftpCdTerminal(event) {
+    const path = this._dataset(event, 'path');
+    if (!path || this._phase !== 'live') return;
+    this._sendRaw('cd ' + shellQuote(path) + '\r');
+    this.setData({ viewMode: 'term' });
+    this._scheduleMeasure(60);
+  },
+
+  onSftpCopyPath(event) {
+    const path = this._dataset(event, 'path');
+    if (!path) return;
+    oih.ui.copy(path).then(function () {
+      oih.ui.toast(t('copied')).catch(function () {});
+    }).catch(function () {});
   },
 });

@@ -326,19 +326,32 @@ function createClient(options) {
   let passwordTried = false;
   let keyboardTried = false;
   let noneTried = false;
-  let remoteChannel = 0;
-  let sendWindow = 0;
-  let recvLeft = WINDOW;
+  let nextChannelId = 1;
+  const channels = {};
+  let shellChannel = null;
   let opened = false;
-  let channelReady = false;
   let closed = false;
-  const pending = [];
   const stdoutDecoder = createUtf8Decoder();
   const stderrDecoder = createUtf8Decoder();
+
+  function closeAllSubChannels(reason) {
+    const ids = Object.keys(channels);
+    for (let i = 0; i < ids.length; i++) {
+      const id = Number(ids[i]);
+      const ch = channels[id];
+      if (!ch || id === 0) continue;
+      delete channels[id];
+      if (!ch.closed) {
+        ch.closed = true;
+        if (ch.onClose) ch.onClose(reason || 'closed');
+      }
+    }
+  }
 
   function fail(message) {
     if (closed) return;
     closed = true;
+    closeAllSubChannels(message);
     onError(new Error(message));
     onClose(message);
   }
@@ -570,15 +583,14 @@ function createClient(options) {
     if (type === AUTH_INFO_REQUEST) return onInfo(payload);
     if (type === GLOBAL_REQUEST) return onGlobal(payload);
     if (type === CHANNEL_CONFIRM) return onConfirm(payload);
-    if (type === CHANNEL_FAILURE) return fail('channel rejected');
+    if (type === CHANNEL_FAILURE) return onChannelFailure(payload);
     if (type === CHANNEL_WINDOW) return onWindow(payload);
     if (type === CHANNEL_DATA || type === CHANNEL_EXTENDED) return onChannelData(payload, type === CHANNEL_EXTENDED);
     if (type === CHANNEL_REQUEST) return onChannelRequest(payload);
-    if (type === CHANNEL_EOF || type === CHANNEL_CLOSE) return finish('session closed');
-    if (type === CHANNEL_SUCCESS && !opened) {
-      opened = true;
-      onReady();
-    }
+    if (type === CHANNEL_EOF) return onChannelEof(payload);
+    if (type === CHANNEL_CLOSE) return onChannelClose(payload);
+    if (type === CHANNEL_SUCCESS) return onChannelSuccess(payload);
+    if (type === CHANNEL_REQUEST_FAILURE) return onChannelRequestFailure(payload);
   }
 
   function onKexInit(payload) {
@@ -770,8 +782,120 @@ function createClient(options) {
     sendPacket(writer.bytes());
   }
 
+  function createChannelEntry(localId, kind) {
+    const ch = {
+      localId: localId,
+      kind: kind,
+      remoteId: 0,
+      maxPacket: 16384,
+      sendWindow: 0,
+      recvLeft: WINDOW,
+      ready: false,
+      closed: false,
+      closeSent: false,
+      pending: [],
+      rxBuffer: [],
+      onConfirm: null,
+      onFailure: null,
+      onSuccess: null,
+      onRequestFailure: null,
+      onData: null,
+      onClose: null,
+    };
+    channels[localId] = ch;
+    return ch;
+  }
+
+  function flushChannel(ch) {
+    if (!ch || !ch.ready || ch.sendWindow <= 0 || ch.closed || closed) return;
+    const maxChunk = Math.max(1024, Math.min(ch.maxPacket || 16384, 32768));
+    while (ch.pending.length && ch.sendWindow > 0) {
+      const next = ch.pending[0];
+      const size = Math.min(ch.sendWindow, maxChunk, next.length);
+      const writer = new wire.Writer();
+      writer.u8(CHANNEL_DATA);
+      writer.u32(ch.remoteId);
+      writer.string(next.subarray(0, size));
+      sendPacket(writer.bytes());
+      ch.sendWindow -= size;
+      if (size === next.length) ch.pending.shift();
+      else ch.pending[0] = next.subarray(size);
+    }
+  }
+
+  function sendOnChannel(ch, bytes) {
+    if (!ch || ch.closed || closed || !bytes || !bytes.length) return;
+    ch.pending.push(bytes);
+    flushChannel(ch);
+  }
+
+  function closeChannel(ch, reason) {
+    if (!ch || ch.closed) return;
+    ch.closed = true;
+    delete channels[ch.localId];
+    if (ch.ready && !ch.closeSent && !closed) {
+      ch.closeSent = true;
+      try {
+        const writer = new wire.Writer();
+        writer.u8(CHANNEL_CLOSE);
+        writer.u32(ch.remoteId);
+        sendPacket(writer.bytes());
+      } catch (error) { /* socket gone */ }
+    }
+    if (ch.onClose) ch.onClose(reason || 'closed');
+  }
+
   function onAuthSuccess() {
     authed = true;
+    shellChannel = createChannelEntry(0, 'shell');
+    shellChannel.onConfirm = function (ch) {
+      // RFC 4254 Section 8: set VERASE (opcode 3) = 0x7f (DEL) + TTY_OP_END (0)
+      const ptyModes = new Uint8Array([3, 0, 0, 0, 127, 0]);
+      const pty = new wire.Writer();
+      pty.u8(CHANNEL_REQUEST);
+      pty.u32(ch.remoteId);
+      pty.string('pty-req');
+      pty.bool(true);
+      pty.string(termName);
+      pty.u32(cols);
+      pty.u32(rows);
+      pty.u32(cols * cellW);
+      pty.u32(rows * cellH);
+      pty.string(ptyModes);
+      sendPacket(pty.bytes());
+
+      // Hint truecolor support (ignored cleanly if server does not accept env)
+      const env = new wire.Writer();
+      env.u8(CHANNEL_REQUEST);
+      env.u32(ch.remoteId);
+      env.string('env');
+      env.bool(false);
+      env.string('COLORTERM');
+      env.string('truecolor');
+      sendPacket(env.bytes());
+
+      const shell = new wire.Writer();
+      shell.u8(CHANNEL_REQUEST);
+      shell.u32(ch.remoteId);
+      shell.string('shell');
+      shell.bool(true);
+      sendPacket(shell.bytes());
+      flushChannel(ch);
+    };
+    shellChannel.onFailure = function () {
+      fail('channel rejected');
+    };
+    shellChannel.onSuccess = function () {
+      if (!opened) {
+        opened = true;
+        onReady();
+      }
+    };
+    shellChannel.onData = function (data, extended) {
+      const text = extended ? stderrDecoder.decode(data) : stdoutDecoder.decode(data);
+      if (text) onData(text);
+    };
+
     const writer = new wire.Writer();
     writer.u8(CHANNEL_OPEN);
     writer.string('session');
@@ -783,67 +907,106 @@ function createClient(options) {
 
   function onConfirm(payload) {
     const reader = new wire.Reader(payload.subarray(1));
-    reader.u32();
-    remoteChannel = reader.u32();
-    sendWindow = reader.u32();
-    channelReady = true;
-    const pty = new wire.Writer();
-    pty.u8(CHANNEL_REQUEST);
-    pty.u32(remoteChannel);
-    pty.string('pty-req');
-    pty.bool(true);
-    pty.string(termName);
-    pty.u32(cols);
-    pty.u32(rows);
-    pty.u32(cols * cellW);
-    pty.u32(rows * cellH);
-    pty.string(new Uint8Array([0]));
-    sendPacket(pty.bytes());
-    const shell = new wire.Writer();
-    shell.u8(CHANNEL_REQUEST);
-    shell.u32(remoteChannel);
-    shell.string('shell');
-    shell.bool(true);
-    sendPacket(shell.bytes());
-    flush();
+    const localId = reader.u32();
+    const remoteId = reader.u32();
+    const initialWindow = reader.u32();
+    const remoteMaxPacket = reader.u32();
+    const ch = channels[localId];
+    if (!ch || ch.closed) return;
+    ch.remoteId = remoteId;
+    ch.sendWindow = initialWindow;
+    if (remoteMaxPacket >= 1024) ch.maxPacket = Math.min(remoteMaxPacket, 32768);
+    ch.ready = true;
+    if (ch.onConfirm) ch.onConfirm(ch);
+  }
+
+  function onChannelFailure(payload) {
+    const reader = new wire.Reader(payload.subarray(1));
+    const localId = reader.u32();
+    const ch = channels[localId];
+    if (!ch) return;
+    delete channels[localId];
+    ch.closed = true;
+    if (ch.onFailure) ch.onFailure('channel rejected');
   }
 
   function onWindow(payload) {
     const reader = new wire.Reader(payload.subarray(1));
-    reader.u32();
-    sendWindow += reader.u32();
-    flush();
+    const localId = reader.u32();
+    const add = reader.u32();
+    const ch = channels[localId];
+    if (!ch || ch.closed) return;
+    ch.sendWindow += add;
+    flushChannel(ch);
   }
 
   function onChannelData(payload, extended) {
     const reader = new wire.Reader(payload.subarray(1));
-    reader.u32();
+    const localId = reader.u32();
     if (extended) reader.u32();
     const data = reader.string();
-    recvLeft -= data.length;
-    if (recvLeft < WINDOW / 2) {
+    const ch = channels[localId];
+    if (!ch || ch.closed) return;
+    ch.recvLeft -= data.length;
+    if (ch.recvLeft < WINDOW / 2) {
       const writer = new wire.Writer();
       writer.u8(CHANNEL_WINDOW);
-      writer.u32(remoteChannel);
-      writer.u32(WINDOW - recvLeft);
-      recvLeft = WINDOW;
+      writer.u32(ch.remoteId);
+      writer.u32(WINDOW - ch.recvLeft);
+      ch.recvLeft = WINDOW;
       sendPacket(writer.bytes());
     }
-    const text = extended ? stderrDecoder.decode(data) : stdoutDecoder.decode(data);
-    if (text) onData(text);
+    if (ch.onData) {
+      ch.onData(data, extended);
+    } else if (!extended) {
+      ch.rxBuffer.push(data.slice());
+    }
   }
 
   function onChannelRequest(payload) {
     const reader = new wire.Reader(payload.subarray(1));
-    const recipient = reader.u32();
+    const localId = reader.u32();
     reader.string();
     const wantReply = reader.bool();
-    if (wantReply) {
+    const ch = channels[localId];
+    if (wantReply && ch && ch.ready) {
       const writer = new wire.Writer();
       writer.u8(CHANNEL_REQUEST_FAILURE);
-      writer.u32(recipient);
+      writer.u32(ch.remoteId);
       sendPacket(writer.bytes());
     }
+  }
+
+  function onChannelSuccess(payload) {
+    const reader = new wire.Reader(payload.subarray(1));
+    const localId = reader.u32();
+    const ch = channels[localId];
+    if (!ch || ch.closed) return;
+    if (ch.onSuccess) ch.onSuccess(ch);
+  }
+
+  function onChannelRequestFailure(payload) {
+    const reader = new wire.Reader(payload.subarray(1));
+    const localId = reader.u32();
+    const ch = channels[localId];
+    if (!ch || ch.closed) return;
+    if (ch.onRequestFailure) ch.onRequestFailure(ch);
+  }
+
+  function onChannelEof(payload) {
+    const reader = new wire.Reader(payload.subarray(1));
+    const localId = reader.u32();
+    if (localId === 0) return finish('session closed');
+    const ch = channels[localId];
+    if (ch) closeChannel(ch, 'eof');
+  }
+
+  function onChannelClose(payload) {
+    const reader = new wire.Reader(payload.subarray(1));
+    const localId = reader.u32();
+    if (localId === 0) return finish('session closed');
+    const ch = channels[localId];
+    if (ch) closeChannel(ch, 'closed');
   }
 
   function onGlobal(payload) {
@@ -852,26 +1015,87 @@ function createClient(options) {
     if (reader.bool()) sendPacket(new Uint8Array([REQUEST_FAILURE]));
   }
 
-  function sendChannel(bytes) {
-    if (closed) return;
-    pending.push(bytes);
-    flush();
-  }
-
-  function flush() {
-    if (!channelReady || sendWindow <= 0 || closed) return;
-    while (pending.length && sendWindow > 0) {
-      const next = pending[0];
-      const size = Math.min(sendWindow, 16384, next.length);
-      const writer = new wire.Writer();
-      writer.u8(CHANNEL_DATA);
-      writer.u32(remoteChannel);
-      writer.string(next.subarray(0, size));
-      sendPacket(writer.bytes());
-      sendWindow -= size;
-      if (size === next.length) pending.shift();
-      else pending[0] = next.subarray(size);
+  function openSubsystem(name) {
+    if (closed || !authed) {
+      return Promise.reject(new Error('SSH session is not connected'));
     }
+    const localId = nextChannelId++;
+    const ch = createChannelEntry(localId, 'subsystem:' + name);
+    return new Promise(function (resolve, reject) {
+      let settled = false;
+      function rejectOnce(err) {
+        if (settled) return;
+        settled = true;
+        closeChannel(ch, err.message);
+        reject(err);
+      }
+
+      ch.onConfirm = function () {
+        const req = new wire.Writer();
+        req.u8(CHANNEL_REQUEST);
+        req.u32(ch.remoteId);
+        req.string('subsystem');
+        req.bool(true);
+        req.string(name);
+        sendPacket(req.bytes());
+      };
+      ch.onFailure = function (msg) {
+        rejectOnce(new Error(msg || 'channel rejected'));
+      };
+      ch.onRequestFailure = function () {
+        rejectOnce(new Error('subsystem "' + name + '" is not available on this server'));
+      };
+      ch.onClose = function (reason) {
+        if (!settled) {
+          settled = true;
+          reject(new Error(reason || 'channel closed'));
+        }
+      };
+      ch.onSuccess = function () {
+        if (settled) return;
+        settled = true;
+        let dataHandler = null;
+        let closeHandler = null;
+        ch.onData = function (bytes, extended) {
+          if (extended) return;
+          if (dataHandler) dataHandler(bytes);
+          else ch.rxBuffer.push(bytes.slice());
+        };
+        ch.onClose = function (reason) {
+          if (closeHandler) closeHandler(reason);
+        };
+        const handle = {
+          id: localId,
+          send: function (bytes) {
+            sendOnChannel(ch, bytes);
+          },
+          close: function () {
+            closeChannel(ch, 'closed');
+          },
+          onData: function (fn) {
+            dataHandler = fn;
+            if (dataHandler && ch.rxBuffer.length) {
+              const queued = ch.rxBuffer.splice(0, ch.rxBuffer.length);
+              for (let i = 0; i < queued.length; i++) dataHandler(queued[i]);
+            }
+          },
+          onClose: function (fn) {
+            closeHandler = fn;
+            if (ch.closed && closeHandler) closeHandler('closed');
+          },
+        };
+        flushChannel(ch);
+        resolve(handle);
+      };
+
+      const open = new wire.Writer();
+      open.u8(CHANNEL_OPEN);
+      open.string('session');
+      open.u32(localId);
+      open.u32(WINDOW);
+      open.u32(32768);
+      sendPacket(open.bytes());
+    });
   }
 
   function finish(message) {
@@ -881,6 +1105,8 @@ function createClient(options) {
     if (tailOut) onData(tailOut);
     if (tailErr) onData(tailErr);
     closed = true;
+    closeAllSubChannels(message);
+    delete channels[0];
     onClose(message);
   }
 
@@ -892,16 +1118,19 @@ function createClient(options) {
   return {
     start: start,
     receive: receive,
-    send: function (text) { sendChannel(wire.utf8(text)); },
+    send: function (text) {
+      if (shellChannel) sendOnChannel(shellChannel, wire.utf8(text));
+    },
+    openSubsystem: openSubsystem,
     resize: function (nextCols, nextRows, nextCellW, nextCellH) {
       cols = nextCols;
       rows = nextRows;
       if (nextCellW) cellW = nextCellW;
       if (nextCellH) cellH = nextCellH;
-      if (!channelReady || closed) return;
+      if (!shellChannel || !shellChannel.ready || closed) return;
       const writer = new wire.Writer();
       writer.u8(CHANNEL_REQUEST);
-      writer.u32(remoteChannel);
+      writer.u32(shellChannel.remoteId);
       writer.string('window-change');
       writer.bool(false);
       writer.u32(cols);

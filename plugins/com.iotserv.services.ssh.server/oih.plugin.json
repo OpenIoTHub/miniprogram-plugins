@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.iotserv.services.ssh.server",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "name": {
     "en": "SSH",
     "zh": "SSH",
@@ -42,8 +42,8 @@
     "zh-Hant": "SSH"
   },
   "description": {
-    "en": "Opens a password SSH shell on the device: modern key exchange, a host-key check, and an interactive terminal.",
-    "zh": "用密码打开设备上的 SSH 终端：现代密钥交换、主机密钥确认，以及交互式终端。",
+    "en": "Opens an SSH terminal and SFTP file browser on the device: modern key exchange, host-key verification, full ANSI color terminal, and SFTP upload, download, edit, rename, chmod, and delete.",
+    "zh": "在设备上打开 SSH 终端与 SFTP 文件管理器：现代密钥交换、主机密钥确认、彩色交互式终端，以及 SFTP 文件浏览、上传、下载、编辑、重命名、改权限与删除。",
     "ar": "يفتح طرفية SSH بكلمة مرور على الجهاز: تبادل مفاتيح حديث، والتحقق من مفتاح المضيف، وطرفية تفاعلية.",
     "bg": "Отваря SSH терминал с парола на устройството: модерен обмен на ключове, проверка на ключа на хоста и интерактивен терминал.",
     "bn": "ডিভাইসে পাসওয়ার্ড দিয়ে SSH টার্মিনাল খোলে: আধুনিক কী বিনিময়, হোস্ট কী যাচাই এবং ইন্টারঅ্যাকটিভ টার্মিনাল।",
