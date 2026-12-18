@@ -52,7 +52,8 @@
       bindtouchend="onUp"
       bindtouchcancel="onUp"
     >
-      <canvas wx:if="{{!legacy}}" type="2d" id="screen" class="screen" style="{{boxStyle}}"></canvas>
+      <canvas wx:if="{{renderMode === 'webgl'}}" type="webgl" id="screen" class="screen" style="{{boxStyle}}"></canvas>
+      <canvas wx:elif="{{renderMode === '2d'}}" type="2d" id="screen" class="screen" style="{{boxStyle}}"></canvas>
       <scroll-view wx:else scroll-x scroll-y class="scroll">
         <canvas canvas-id="legacy" id="legacy" style="width: {{fbWidth}}px; height: {{fbHeight}}px;"></canvas>
       </scroll-view>

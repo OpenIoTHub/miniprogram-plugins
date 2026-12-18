@@ -32,6 +32,7 @@ function load(path) {
 const des = load('../plugins/com.iotserv.services.vnc/utils/des.js');
 const rfb = load('../plugins/com.iotserv.services.vnc/utils/rfb.js');
 const png = load('../plugins/com.iotserv.services.vnc/utils/png.js');
+const webgl = load('../plugins/com.iotserv.services.vnc/utils/webgl.js');
 const screen = load('../plugins/com.iotserv.services.vnc/utils/screen.js');
 const touch = load('../plugins/com.iotserv.services.vnc/utils/touch.js');
 const keys = load('../plugins/com.iotserv.services.vnc/utils/keys.js');
@@ -590,4 +591,61 @@ test('Keyboard diffInput handles sentinel backspace, IME replacement, control ch
   assert.deepEqual(copy[0], [keys.KEY.ctrl, true]);
   assert.deepEqual(copy[1], [0x63, true]);
   assert.deepEqual(copy[copy.length - 1], [keys.KEY.ctrl, true]);
+});
+
+test('Apple Screen Sharing security types negotiate 16-bit RGB565 and WebGL renderer uploads RGBA Uint8Array', () => {
+  // Server offers ARD security type 30 alongside VNC auth 2
+  const s = rfb.createSession({ password: 'secret', quality: 'balanced', bandScan: false });
+  s.push(bytes(
+    'RFB 003.008\n',
+    [2, 30, 2],
+    new Uint8Array(16),
+    [0, 0, 0, 0],
+    u16(100), u16(100), new Uint8Array(16), u32(0),
+  ));
+  assert.equal(s.bpp, 16);
+  const req = s.takeOutput();
+  // FramebufferUpdateRequest (incremental=0, x=0, y=0, w=100, h=100)
+  const last10 = req.subarray(req.length - 10);
+  assert.equal(last10[0], 3);
+  assert.equal(last10[1], 0);
+  assert.equal((last10[8] << 8) | last10[9], 100);
+
+  // Explicit high quality keeps 32bpp even on Apple server
+  const sHigh = rfb.createSession({ password: 'secret', quality: 'high' });
+  sHigh.push(bytes('RFB 003.008\n', [2, 30, 2], new Uint8Array(16), [0, 0, 0, 0], u16(100), u16(100), new Uint8Array(16), u32(0)));
+  assert.equal(sHigh.bpp, 32);
+
+  // WebGL renderer smoke test with mock GL context
+  const calls = [];
+  const glMock = {
+    VERTEX_SHADER: 1, FRAGMENT_SHADER: 2, ARRAY_BUFFER: 3, STATIC_DRAW: 4,
+    FLOAT: 5, TEXTURE_2D: 6, TEXTURE0: 7, TEXTURE_MIN_FILTER: 8, TEXTURE_MAG_FILTER: 9,
+    TEXTURE_WRAP_S: 10, TEXTURE_WRAP_T: 11, LINEAR: 12, CLAMP_TO_EDGE: 13,
+    RGBA: 14, UNSIGNED_BYTE: 15, TRIANGLE_STRIP: 16, FRAMEBUFFER: 17, COLOR_ATTACHMENT0: 18,
+    createShader: () => ({}), shaderSource: () => {}, compileShader: () => {},
+    createProgram: () => ({}), attachShader: () => {}, bindAttribLocation: () => {},
+    linkProgram: () => {}, deleteShader: () => {}, deleteProgram: () => {},
+    createBuffer: () => ({}), bindBuffer: () => {}, bufferData: () => {}, deleteBuffer: () => {},
+    enableVertexAttribArray: () => {}, vertexAttribPointer: () => {},
+    createTexture: () => ({}), bindTexture: () => {}, texParameteri: () => {}, deleteTexture: () => {},
+    createFramebuffer: () => ({}), bindFramebuffer: () => {}, framebufferTexture2D: () => {}, deleteFramebuffer: () => {},
+    getUniformLocation: (_p, n) => n, useProgram: () => {}, uniform1i: () => {},
+    uniform4f: (...a) => calls.push(['u4f', ...a]),
+    activeTexture: () => {}, viewport: () => {},
+    texImage2D: (...a) => calls.push(['texImage2D', a[3], a[4], a[8] ? a[8].constructor.name : null]),
+    texSubImage2D: (...a) => calls.push(['texSubImage2D', a[2], a[3], a[4], a[5], a[8].constructor.name]),
+    drawArrays: () => calls.push(['draw']),
+  };
+  const node = { width: 0, height: 0, getContext: (type) => (type === 'webgl' ? glMock : null) };
+  const renderer = webgl.createRenderer(node);
+  assert.ok(renderer);
+  renderer.resize(10, 10);
+  const rgba = screen.sampleRgba(new Uint8Array(10 * 10 * 4), 10, 10, { width: 10, height: 10 }, { x: 2, y: 3, w: 4, h: 5 });
+  assert.equal(rgba.constructor, Uint8Array);
+  renderer.uploadRect(2, 3, 4, 5, rgba);
+  assert.ok(calls.some((c) => c[0] === 'texSubImage2D' && c[1] === 2 && c[2] === 3 && c[3] === 4 && c[4] === 5 && c[5] === 'Uint8Array'));
+  renderer.setUv(0.25, 0.25, 0.5, 0.5);
+  assert.ok(calls.some((c) => c[0] === 'u4f' && c[2] === 0.25 && c[4] === 0.5));
+  renderer.dispose();
 });

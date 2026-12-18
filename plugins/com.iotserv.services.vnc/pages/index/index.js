@@ -2,14 +2,15 @@ const oih = require('../../utils/oih.js');
 const rfb = require('../../utils/rfb.js');
 const screen = require('../../utils/screen.js');
 const png = require('../../utils/png.js');
+const webgl = require('../../utils/webgl.js');
 const touch = require('../../utils/touch.js');
 const keys = require('../../utils/keys.js');
 const text = require('../../utils/text.js');
 
 const IMG_POOL_SIZE = 4;
-const DRAW_PACE_MS = 28;
-const CURSOR_PACE_MS = 30;
-const ZOOM_SETTLE_MS = 160;
+const DRAW_PACE_MS = 16;
+const CURSOR_PACE_MS = 25;
+const ZOOM_SETTLE_MS = 140;
 const SMALL_PUT_PIXELS = 2048;
 
 function t(key) {
@@ -43,6 +44,17 @@ function haptic() {
   }
 }
 
+function hasNativeCanvasBinary() {
+  try {
+    return typeof DiminaServiceBridge !== 'undefined'
+      && DiminaServiceBridge
+      && DiminaServiceBridge.canvasSyncSupported === true
+      && typeof DiminaServiceBridge.encodeCanvasArrayBuffer === 'function';
+  } catch (error) {
+    return false;
+  }
+}
+
 Page({
   data: {
     style: '',
@@ -53,7 +65,7 @@ Page({
     remember: true,
     busy: false,
     loadingFrame: false,
-    legacy: false,
+    renderMode: 'webgl', // 'webgl', '2d', 'legacy'
     fbWidth: 1,
     fbHeight: 1,
     resText: '',
@@ -81,6 +93,7 @@ Page({
     this._socket = null;
     this._session = null;
     this._ctx = null;
+    this._gl = null;
     this._node = null;
     this._canImage = false;
     this._imgPool = [];
@@ -195,7 +208,7 @@ Page({
   },
 
   _viewOptions() {
-    if (this._canImage) {
+    if (this._gl || this._canImage) {
       return { maxSide: screen.HIGH_MAX_SIDE, maxPixels: screen.HIGH_MAX_PIXELS };
     }
     return null;
@@ -215,16 +228,22 @@ Page({
     this._drawTries = 0;
     this._bindTries = 0;
     this._ctx = null;
+    if (this._gl) {
+      this._gl.dispose();
+      this._gl = null;
+    }
     this._node = null;
     this._canImage = false;
     this._imgPool = [];
     this._lastZoomText = '';
     this._lastEncText = '';
 
+    const preferWebGL = hasNativeCanvasBinary();
     const session = rfb.createSession({
       password: this.data.password,
       quality: this._quality,
       cooperative: true,
+      bandScan: !preferWebGL,
       onResize(w, h) {
         page._view = screen.fitSize(w, h, page._viewOptions());
         page._touch = touch.createTouch({
@@ -236,12 +255,16 @@ Page({
         page._viewport = page._touch.viewport;
         page._box = null;
         page._imgQueue = [];
-        page._mark(0, 0, w, h);
-        if (page._node && page._canvasReady) {
+        page._glUvActive = true;
+        if (page._gl && page._canvasReady) {
+          page._gl.resize(page._view.width, page._view.height);
+          page._layout();
+        } else if (page._node && page._canvasReady) {
           page._node.width = page._view.width;
           page._node.height = page._view.height;
           page._layout();
         }
+        page._mark(0, 0, w, h);
         page.setData({
           resText: w + '×' + h,
           zoomText: '',
@@ -338,6 +361,10 @@ Page({
     this._boxInFlight = false;
     this._imgQueue = [];
     this._imgPool = [];
+    if (this._gl) {
+      this._gl.dispose();
+      this._gl = null;
+    }
     const socket = this._socket;
     this._socket = null;
     if (socket) {
@@ -389,11 +416,12 @@ Page({
   _show() {
     const page = this;
     const view = this._view || { width: 1, height: 1 };
+    const initialMode = hasNativeCanvasBinary() ? 'webgl' : '2d';
     this.setData({
       phase: 'live',
       busy: false,
       loadingFrame: !this._hasFrame,
-      legacy: false,
+      renderMode: initialMode,
       fbWidth: view.width,
       fbHeight: view.height,
       drawer: '',
@@ -402,38 +430,84 @@ Page({
     }, () => page._bindCanvas());
   },
 
+  _fallback2d() {
+    const page = this;
+    this._bindTries = 0;
+    this.setData({ renderMode: '2d' }, () => page._bindCanvas());
+  },
+
   _bindCanvas() {
     const page = this;
     const session = this._session;
     if (!session) return;
+    const mode = this.data.renderMode;
     const query = wx.createSelectorQuery();
     query.select('#screen').fields({ node: true, size: true }).exec((res) => {
       if (page._session !== session) return;
       const hit = res && res[0];
       const node = hit && hit.node;
-      const ctx = node && typeof node.getContext === 'function' ? node.getContext('2d') : null;
       const laidOut = hit && hit.width > 0 && hit.height > 0;
-      if (!ctx || !laidOut) {
+      if (!node || !laidOut) {
         if (page._bindTries < 20) {
           page._bindTries += 1;
           setTimeout(() => page._bindCanvas(), 25);
           return;
         }
-        if (!ctx) {
-          page.setData({ legacy: true }, () => {
-            page._canvasReady = true;
-            page._paintAll();
-            page._layout(() => page._drain());
-          });
+        if (mode === 'webgl') {
+          page._fallback2d();
           return;
         }
+        page.setData({ renderMode: 'legacy' }, () => {
+          page._canvasReady = true;
+          page._paintAll();
+          page._layout(() => page._drain());
+        });
+        return;
+      }
+
+      if (mode === 'webgl') {
+        const gl = webgl.createRenderer(node);
+        if (!gl) {
+          page._fallback2d();
+          return;
+        }
+        page._node = node;
+        page._gl = gl;
+        page._ctx = null;
+        page._canImage = typeof node.createImage === 'function';
+        page._imgPool = [];
+        if (page._canImage) {
+          for (let i = 0; i < IMG_POOL_SIZE; i++) {
+            page._imgPool.push({ img: node.createImage(), busy: false });
+          }
+        }
+        page._view = screen.fitSize(session.width, session.height, page._viewOptions());
+        gl.resize(page._view.width, page._view.height);
+        page._canvasReady = true;
+        page._layout(() => {
+          page._drain();
+          page._syncCursor(true);
+        });
+        if (page._hasFrame) page._paintAll();
+        page._pumpImageQueue();
+        return;
+      }
+
+      const ctx = typeof node.getContext === 'function' ? node.getContext('2d') : null;
+      if (!ctx) {
+        page.setData({ renderMode: 'legacy' }, () => {
+          page._canvasReady = true;
+          page._paintAll();
+          page._layout(() => page._drain());
+        });
+        return;
       }
       page._node = node;
       page._ctx = ctx;
+      page._gl = null;
       page._canImage = typeof node.createImage === 'function';
       page._imgPool = [];
       if (page._canImage) {
-        // Re-size canvas to crisp high-res bitmap when compressed image upload is supported.
         page._view = screen.fitSize(session.width, session.height, page._viewOptions());
         for (let i = 0; i < IMG_POOL_SIZE; i++) {
           page._imgPool.push({ img: node.createImage(), busy: false });
@@ -456,14 +530,14 @@ Page({
     const page = this;
     const query = wx.createSelectorQuery();
     query.select('#stage').boundingClientRect();
-    query.select(this.data.legacy ? '#legacy' : '#screen').boundingClientRect();
+    query.select(this.data.renderMode === 'legacy' ? '#legacy' : '#screen').boundingClientRect();
     query.exec((res) => {
       const stage = res && res[0];
       const canvas = res && res[1];
       if (stage && stage.width) page._stage = stage;
       if (canvas && canvas.width) page._rect = canvas;
       const session = page._session;
-      if (!page.data.legacy && stage && stage.width > 0 && stage.height > 0 && session && session.width) {
+      if (page.data.renderMode !== 'legacy' && stage && stage.width > 0 && stage.height > 0 && session && session.width) {
         const box = touch.letterbox(stage.width, stage.height, session.width, session.height);
         page._image = box;
         const style = 'left:' + box.x + 'px;top:' + box.y + 'px;width:' + box.width + 'px;height:' + box.height + 'px;';
@@ -474,7 +548,7 @@ Page({
   },
 
   _frame() {
-    if (!this.data.legacy && this._stage && this._image) {
+    if (this.data.renderMode !== 'legacy' && this._stage && this._image) {
       return { left: this._stage.left, top: this._stage.top, image: this._image };
     }
     const rect = this._rect;
@@ -500,6 +574,7 @@ Page({
   },
 
   _viewportForDraw() {
+    if (this._gl) return null;
     const session = this._session;
     const viewport = this._viewport;
     if (!session || !viewport || viewport.zoom <= 1) return null;
@@ -563,7 +638,6 @@ Page({
   },
 
   _enqueueImageDraw(job) {
-    // Cap queued JPEG/PNG rects so a slow link never builds unbounded backlog.
     if (!job.isBox && this._imgQueue.length >= 24) {
       this._imgQueue.shift();
     }
@@ -572,9 +646,10 @@ Page({
   },
 
   _pumpImageQueue() {
-    if (!this._canvasReady || !this._canImage || !this._ctx || !this._imgQueue.length) return;
+    if (!this._canvasReady || !this._canImage || (!this._ctx && !this._gl) || !this._imgQueue.length) return;
     const page = this;
     const ctx = this._ctx;
+    const gl = this._gl;
     for (let i = 0; i < this._imgPool.length && this._imgQueue.length > 0; i++) {
       const slot = this._imgPool[i];
       if (slot.busy) continue;
@@ -583,16 +658,30 @@ Page({
       const img = slot.img;
       img.onload = () => {
         slot.busy = false;
-        if (page._ctx === ctx) {
-          try {
+        try {
+          if (gl && page._gl === gl) {
+            gl.drawImageRect(
+              img,
+              job.cropped ? job.sx : 0,
+              job.cropped ? job.sy : 0,
+              job.cropped ? job.sw : img.width,
+              job.cropped ? job.sh : img.height,
+              img.width,
+              img.height,
+              job.dx,
+              job.dy,
+              job.dw,
+              job.dh,
+            );
+          } else if (ctx && page._ctx === ctx) {
             if (job.cropped) {
               ctx.drawImage(img, job.sx, job.sy, job.sw, job.sh, job.dx, job.dy, job.dw, job.dh);
             } else {
               ctx.drawImage(img, job.dx, job.dy, job.dw, job.dh);
             }
-          } catch (error) {
-            // ignore draw race during resize/teardown
           }
+        } catch (error) {
+          // ignore draw race during resize/teardown
         }
         if (job.isBox) {
           page._boxInFlight = false;
@@ -616,13 +705,28 @@ Page({
     const view = this._view;
     const box = this._box;
     if (!this._canvasReady || !session || !session.fb || !view || !box) return;
-    const ctx = this._ctx;
 
+    // Fast path: WebGL binary rle32-v1 texture upload (zero PNG, zero Base64, zero JSON pixel arrays).
+    if (this._gl) {
+      this._box = null;
+      if (this._viewport && this._viewport.zoom > 1) {
+        const pixels = screen.sampleRgba(session.fb, session.width, session.height, view, { x: 0, y: 0, w: view.width, h: view.height }, this._viewport);
+        this._gl.uploadFull(pixels, view.width, view.height);
+        this._gl.setUv(0, 0, 1, 1);
+        this._glUvActive = false;
+      } else {
+        const pixels = screen.sampleRgba(session.fb, session.width, session.height, view, box, null);
+        this._gl.uploadRect(box.x, box.y, box.w, box.h, pixels);
+        this._glUvActive = true;
+      }
+      return;
+    }
+
+    const ctx = this._ctx;
     if (ctx && this._canImage) {
       if (this._boxInFlight) return;
       this._box = null;
       const pixels = box.w * box.h;
-      // Fast synchronous putImageData for tiny dirty areas (e.g. cursor blink).
       if (pixels <= SMALL_PUT_PIXELS && typeof ctx.createImageData === 'function') {
         try {
           this._put(ctx, session, view, box);
@@ -704,15 +808,22 @@ Page({
 
   _scheduleZoomRefresh() {
     clearTimeout(this._zoomTimer);
-    if (!this._hasImageEncoding) return;
     const page = this;
     this._zoomTimer = setTimeout(() => {
       page._zoomTimer = null;
       const session = page._session;
       const vp = page._viewport;
       if (!session || !session.ready || !vp) return;
-      session.requestRect(vp.x, vp.y, vp.w, vp.h, false);
-      page._flush();
+      if (page._gl && page._view) {
+        const pixels = screen.sampleRgba(session.fb, session.width, session.height, page._view, { x: 0, y: 0, w: page._view.width, h: page._view.height }, vp);
+        page._gl.uploadFull(pixels, page._view.width, page._view.height);
+        page._gl.setUv(0, 0, 1, 1);
+        page._glUvActive = false;
+      }
+      if (page._hasImageEncoding) {
+        session.requestRect(vp.x, vp.y, vp.w, vp.h, false);
+        page._flush();
+      }
     }, ZOOM_SETTLE_MS);
   },
 
@@ -740,13 +851,28 @@ Page({
     }
     this._flush();
     if (viewportChanged) {
-      const zoom = this._viewport ? this._viewport.zoom : 1;
+      const vp = this._viewport;
+      const zoom = vp ? vp.zoom : 1;
       const zoomText = zoom > 1.03 ? zoom.toFixed(1) + 'x' : '';
       if (zoomText !== this._lastZoomText) {
         this._lastZoomText = zoomText;
         this.setData({ zoomText: zoomText });
       }
-      if (this._view) {
+      if (this._gl && vp && session.width > 0 && session.height > 0 && this._view) {
+        if (this._glUvActive !== true) {
+          // Ensure mainTex currently holds full desktop before live GPU UV zooming
+          const full = screen.sampleRgba(session.fb, session.width, session.height, this._view, { x: 0, y: 0, w: this._view.width, h: this._view.height }, null);
+          this._gl.uploadFull(full, this._view.width, this._view.height);
+          this._glUvActive = true;
+        }
+        // 60fps GPU UV pan/zoom without re-uploading any pixels!
+        this._gl.setUv(
+          vp.x / session.width,
+          vp.y / session.height,
+          vp.w / session.width,
+          vp.h / session.height,
+        );
+      } else if (this._view) {
         this._box = { x: 0, y: 0, w: this._view.width, h: this._view.height };
         this._scheduleDraw();
       }
@@ -895,7 +1021,6 @@ Page({
     this._button = name;
     if (this._touch) {
       this._touch.setButton(name);
-      // In trackpad mode, tapping Left/Mid/Right immediately clicks that button!
       if (this._touchMode === 'trackpad' && name !== 'move') {
         this._apply(this._touch.click(name));
       }
@@ -915,7 +1040,6 @@ Page({
       patch.typed = keys.INPUT_SENTINEL;
     }
     this.setData(patch, () => {
-      // Re-measure stage after drawer opens/closes so coordinates stay exact.
       setTimeout(() => this._layout(() => this._syncCursor(true)), 60);
     });
   },

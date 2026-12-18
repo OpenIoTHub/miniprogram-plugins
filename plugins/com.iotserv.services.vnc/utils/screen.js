@@ -178,6 +178,11 @@ function sample(fb, remoteWidth, remoteHeight, view, rect, viewport) {
   return packed;
 }
 
+function sampleRgba(fb, remoteWidth, remoteHeight, view, rect, viewport) {
+  const clamped = sample(fb, remoteWidth, remoteHeight, view, rect, viewport);
+  return new Uint8Array(clamped.buffer, clamped.byteOffset, clamped.byteLength);
+}
+
 /**
  * Samples one shown rectangle directly into either a solid fill colour (when
  * every sampled pixel matches) or a compressed PNG data URL for fast canvas
@@ -255,5 +260,6 @@ module.exports = {
   imageDrawRect: imageDrawRect,
   tiles: tiles,
   sample: sample,
+  sampleRgba: sampleRgba,
   sampleForDraw: sampleForDraw,
 };

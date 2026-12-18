@@ -113,12 +113,15 @@ function createSession(options) {
   const onCursor = typeof opts.onCursor === 'function' ? opts.onCursor : null;
   const fail = opts.onError || function (error) { throw error; };
   const cooperative = opts.cooperative === true;
+  const bandScan = opts.bandScan !== false;
+  const explicitColorDepth = opts.colorDepth === 16 || opts.colorDepth === 32 ? opts.colorDepth : 0;
   const allowJpeg = Boolean(onImage) || opts.jpeg === true;
 
   let qualityMode = QUALITY_PRESETS[opts.quality] ? opts.quality : 'balanced';
-  let bpp = opts.colorDepth === 16 ? 16 : QUALITY_PRESETS[qualityMode].bpp;
+  let bpp = explicitColorDepth || QUALITY_PRESETS[qualityMode].bpp;
   let bytesPerPixel = bpp === 16 ? 2 : 4;
   let tpixelSize = bpp === 16 ? 2 : 3;
+  let isAppleVnc = false;
 
   // Growable receive buffer: O(N) amortized instead of O(N^2) per-chunk concat.
   let buf = new Uint8Array(65536);
@@ -170,7 +173,7 @@ function createSession(options) {
     if (offset >= end) {
       offset = 0;
       end = 0;
-      if (buf.length > 2 * 1024 * 1024) buf = new Uint8Array(65536);
+      if (buf.length > 262144) buf = new Uint8Array(65536);
       return;
     }
     if (offset > (buf.length >>> 1) && offset > 65536) {
@@ -224,7 +227,7 @@ function createSession(options) {
     fb32 = new Uint32Array(fb.buffer, fb.byteOffset, fb.byteLength >>> 2);
     fb32.fill(0xff000000);
     scanY = 0;
-    scanning = true;
+    scanning = bandScan;
     continuousActive = false;
     if (ready) scanReset = true;
     onResize(w, h);
@@ -773,19 +776,43 @@ function createSession(options) {
         const count = tw * th;
         const baseX = x + tx;
         const baseY = y + ty;
+        const inside = baseX >= 0 && baseY >= 0 && baseX + tw <= width && baseY + th <= height;
 
         if (mode === 0) {
-          // Raw tile
-          for (let row = 0; row < th; row++) {
-            const py = baseY + row;
-            if (py >= 0 && py < height) {
-              const rowStart = py * width + baseX;
-              for (let col = 0; col < tw; col++) {
-                const px = readCpixel();
-                if (baseX + col >= 0 && baseX + col < width) fb32[rowStart + col] = px;
+          // Raw tile (hot path: inlined with zero per-pixel function calls or bounds checks)
+          if (at + count * cpBytes > len) throw new Error('truncated ZRLE');
+          if (inside) {
+            if (is16) {
+              for (let row = 0; row < th; row++) {
+                let dst = (baseY + row) * width + baseX;
+                const dstEnd = dst + tw;
+                while (dst < dstEnd) {
+                  fb32[dst++] = lut[plain[at] | (plain[at + 1] << 8)];
+                  at += 2;
+                }
               }
             } else {
-              at += tw * cpBytes;
+              for (let row = 0; row < th; row++) {
+                let dst = (baseY + row) * width + baseX;
+                const dstEnd = dst + tw;
+                while (dst < dstEnd) {
+                  fb32[dst++] = (plain[at] | (plain[at + 1] << 8) | (plain[at + 2] << 16) | 0xff000000) >>> 0;
+                  at += 3;
+                }
+              }
+            }
+          } else {
+            for (let row = 0; row < th; row++) {
+              const py = baseY + row;
+              if (py >= 0 && py < height) {
+                const rowStart = py * width + baseX;
+                for (let col = 0; col < tw; col++) {
+                  const px = readCpixel();
+                  if (baseX + col >= 0 && baseX + col < width) fb32[rowStart + col] = px;
+                }
+              } else {
+                at += tw * cpBytes;
+              }
             }
           }
         } else if (mode === 1) {
@@ -796,22 +823,39 @@ function createSession(options) {
           for (let i = 0; i < mode; i++) palette[i] = readCpixel();
           const bits = mode === 2 ? 1 : mode <= 4 ? 2 : 4;
           const mask = (1 << bits) - 1;
-          for (let row = 0; row < th; row++) {
-            let left = 0;
-            let current = 0;
-            const py = baseY + row;
-            const inY = py >= 0 && py < height;
-            const rowStart = py * width + baseX;
-            for (let col = 0; col < tw; col++) {
-              if (left === 0) {
-                if (at >= len) throw new Error('truncated ZRLE');
-                current = plain[at++];
-                left = 8;
+          if (inside) {
+            for (let row = 0; row < th; row++) {
+              let left = 0;
+              let current = 0;
+              let dst = (baseY + row) * width + baseX;
+              for (let col = 0; col < tw; col++) {
+                if (left === 0) {
+                  if (at >= len) throw new Error('truncated ZRLE');
+                  current = plain[at++];
+                  left = 8;
+                }
+                left -= bits;
+                fb32[dst++] = palette[(current >>> left) & mask];
               }
-              left -= bits;
-              const idx = (current >>> left) & mask;
-              if (inY && baseX + col >= 0 && baseX + col < width) {
-                fb32[rowStart + col] = palette[idx];
+            }
+          } else {
+            for (let row = 0; row < th; row++) {
+              let left = 0;
+              let current = 0;
+              const py = baseY + row;
+              const inY = py >= 0 && py < height;
+              const rowStart = py * width + baseX;
+              for (let col = 0; col < tw; col++) {
+                if (left === 0) {
+                  if (at >= len) throw new Error('truncated ZRLE');
+                  current = plain[at++];
+                  left = 8;
+                }
+                left -= bits;
+                const idx = (current >>> left) & mask;
+                if (inY && baseX + col >= 0 && baseX + col < width) {
+                  fb32[rowStart + col] = palette[idx];
+                }
               }
             }
           }
@@ -831,23 +875,32 @@ function createSession(options) {
             } while (extra === 255);
             let rem = Math.min(run, count - produced);
             produced += rem;
-            while (rem > 0) {
-              const span = Math.min(rem, tw - col);
-              const py = baseY + row;
-              if (py >= 0 && py < height) {
-                const leftC = Math.max(0, baseX + col);
-                const rightC = Math.min(width, baseX + col + span);
-                if (rightC > leftC) {
-                  const rowOff = py * width;
-                  fb32.fill(px, rowOff + leftC, rowOff + rightC);
+            if (inside) {
+              while (rem > 0) {
+                const span = Math.min(rem, tw - col);
+                const start = (baseY + row) * width + baseX + col;
+                if (span === 1) fb32[start] = px;
+                else fb32.fill(px, start, start + span);
+                col += span;
+                if (col >= tw) { col = 0; row += 1; }
+                rem -= span;
+              }
+            } else {
+              while (rem > 0) {
+                const span = Math.min(rem, tw - col);
+                const py = baseY + row;
+                if (py >= 0 && py < height) {
+                  const leftC = Math.max(0, baseX + col);
+                  const rightC = Math.min(width, baseX + col + span);
+                  if (rightC > leftC) {
+                    const rowOff = py * width;
+                    fb32.fill(px, rowOff + leftC, rowOff + rightC);
+                  }
                 }
+                col += span;
+                if (col >= tw) { col = 0; row += 1; }
+                rem -= span;
               }
-              col += span;
-              if (col >= tw) {
-                col = 0;
-                row += 1;
-              }
-              rem -= span;
             }
           }
         } else if (mode >= 130) {
@@ -872,30 +925,39 @@ function createSession(options) {
             }
             let rem = Math.min(run, count - produced);
             produced += rem;
-            while (rem > 0) {
-              const span = Math.min(rem, tw - col);
-              const py = baseY + row;
-              if (py >= 0 && py < height) {
-                const leftC = Math.max(0, baseX + col);
-                const rightC = Math.min(width, baseX + col + span);
-                if (rightC > leftC) {
-                  const rowOff = py * width;
-                  fb32.fill(px, rowOff + leftC, rowOff + rightC);
+            if (inside) {
+              while (rem > 0) {
+                const span = Math.min(rem, tw - col);
+                const start = (baseY + row) * width + baseX + col;
+                if (span === 1) fb32[start] = px;
+                else fb32.fill(px, start, start + span);
+                col += span;
+                if (col >= tw) { col = 0; row += 1; }
+                rem -= span;
+              }
+            } else {
+              while (rem > 0) {
+                const span = Math.min(rem, tw - col);
+                const py = baseY + row;
+                if (py >= 0 && py < height) {
+                  const leftC = Math.max(0, baseX + col);
+                  const rightC = Math.min(width, baseX + col + span);
+                  if (rightC > leftC) {
+                    const rowOff = py * width;
+                    fb32.fill(px, rowOff + leftC, rowOff + rightC);
+                  }
                 }
+                col += span;
+                if (col >= tw) { col = 0; row += 1; }
+                rem -= span;
               }
-              col += span;
-              if (col >= tw) {
-                col = 0;
-                row += 1;
-              }
-              rem -= span;
             }
           }
         } else {
           throw new Error('unsupported ZRLE tile ' + mode);
         }
         tiles += 1;
-        if (cooperative && tiles >= 16 && Date.now() - started > 20) return pause(tx, ty);
+        if (cooperative && tiles >= 32 && Date.now() - started > 50) return pause(tx, ty);
       }
     }
     return { done: true, at: at, tx: 0, ty: h };
@@ -1177,6 +1239,17 @@ function createSession(options) {
       const types = take(count);
       const offered = [];
       for (let i = 0; i < types.length; i++) offered.push(types[i]);
+      // Apple Screen Sharing (macOS) advertises ARD/Apple security types 30/33/35/36
+      // and does not support Tight JPEG (falls back to ZRLE). Using 16-bit RGB565
+      // cuts Retina ZRLE payloads by ~3x unless the user explicitly asked for High.
+      if (offered.indexOf(30) >= 0 || offered.indexOf(33) >= 0 || offered.indexOf(35) >= 0 || offered.indexOf(36) >= 0) {
+        isAppleVnc = true;
+        if (!explicitColorDepth && qualityMode !== 'high') {
+          bpp = 16;
+          bytesPerPixel = 2;
+          tpixelSize = 2;
+        }
+      }
       const wanted = password ? 2 : 1;
       security = offered.indexOf(wanted) >= 0 ? wanted : offered.indexOf(1) >= 0 ? 1 : offered.indexOf(2) >= 0 ? 2 : 0;
       if (!security) {
@@ -1264,7 +1337,7 @@ function createSession(options) {
     const started = Date.now();
     try {
       while (step()) {
-        if (cooperative && Date.now() - started > 20) {
+        if (cooperative && Date.now() - started > 50) {
           yielded = true;
           break;
         }
@@ -1304,7 +1377,8 @@ function createSession(options) {
     setQuality(mode) {
       if (!QUALITY_PRESETS[mode]) return;
       qualityMode = mode;
-      const nextBpp = QUALITY_PRESETS[mode].bpp;
+      let nextBpp = QUALITY_PRESETS[mode].bpp;
+      if (isAppleVnc && mode !== 'high') nextBpp = 16;
       const bppChanged = nextBpp !== bpp;
       bpp = nextBpp;
       bytesPerPixel = bpp === 16 ? 2 : 4;
@@ -1313,13 +1387,13 @@ function createSession(options) {
       if (bppChanged) setFormat();
       setEncodings();
       scanY = 0;
-      scanning = true;
+      scanning = bandScan;
       request(false);
     },
     refresh() {
       if (!ready || width <= 0 || height <= 0) return;
       scanY = 0;
-      scanning = true;
+      scanning = bandScan;
       request(false);
     },
     requestRect(x, y, w, h, incremental) {
