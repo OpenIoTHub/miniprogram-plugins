@@ -1,25 +1,126 @@
 'use strict';
 
-const PLAIN = { bold: false, reverse: false, fg: null, bg: null };
+const PLAIN = {
+  bold: false,
+  dim: false,
+  italic: false,
+  underline: false,
+  reverse: false,
+  hidden: false,
+  strike: false,
+  fg: null,
+  bg: null,
+};
+
 const SCROLLBACK_LIMIT = 500;
 
-const COLORS = [
-  '#1c1c1c',
-  '#cc4444',
-  '#44aa44',
-  '#cccc44',
-  '#4488cc',
-  '#cc44cc',
-  '#44cccc',
-  '#e8eef2',
+// Modern high-contrast dark terminal ANSI 16-color palette (standard 0-7 + bright 8-15).
+const ANSI_16 = [
+  '#1e232a', // 0 black
+  '#e06c75', // 1 red
+  '#98c379', // 2 green
+  '#e5c07b', // 3 yellow
+  '#61afef', // 4 blue
+  '#c678dd', // 5 magenta
+  '#56b6c2', // 6 cyan
+  '#dcdfe4', // 7 white
+  '#5c6370', // 8 bright black
+  '#ff7b86', // 9 bright red
+  '#a9dc76', // 10 bright green
+  '#ffd866', // 11 bright yellow
+  '#78c5ff', // 12 bright blue
+  '#df92f6', // 13 bright magenta
+  '#70d6e3', // 14 bright cyan
+  '#ffffff', // 15 bright white
 ];
 
+const CUBE_LEVELS = [0, 95, 135, 175, 215, 255];
+
+function hex2(n) {
+  const v = Math.max(0, Math.min(255, Math.round(Number(n) || 0)));
+  return (v < 16 ? '0' : '') + v.toString(16);
+}
+
+function rgbHex(r, g, b) {
+  return '#' + hex2(r) + hex2(g) + hex2(b);
+}
+
+const PALETTE_256 = (function () {
+  const table = ANSI_16.slice();
+  for (let i = 16; i < 232; i++) {
+    const idx = i - 16;
+    const r = CUBE_LEVELS[Math.floor(idx / 36)];
+    const g = CUBE_LEVELS[Math.floor((idx % 36) / 6)];
+    const b = CUBE_LEVELS[idx % 6];
+    table.push(rgbHex(r, g, b));
+  }
+  for (let i = 232; i < 256; i++) {
+    const gray = 8 + 10 * (i - 232);
+    table.push(rgbHex(gray, gray, gray));
+  }
+  return table;
+})();
+
+function color256(index) {
+  const n = Math.max(0, Math.min(255, Number(index) || 0));
+  return PALETTE_256[n];
+}
+
+// DEC Special Graphics line drawing charset (used by raspi-config, nmtui, dialog, mc, htop).
+const DEC_GRAPHICS = {
+  '`': '◆',
+  a: '▒',
+  f: '°',
+  g: '±',
+  j: '┘',
+  k: '┐',
+  l: '┌',
+  m: '└',
+  n: '┼',
+  o: '⎺',
+  p: '⎻',
+  q: '─',
+  r: '⎼',
+  s: '⎽',
+  t: '├',
+  u: '┤',
+  v: '┴',
+  w: '┬',
+  x: '│',
+  y: '≤',
+  z: '≥',
+  '{': 'π',
+  '|': '≠',
+  '}': '£',
+  '~': '·',
+};
+
 function cloneAttr(attr) {
-  return { bold: attr.bold, reverse: attr.reverse, fg: attr.fg, bg: attr.bg };
+  return {
+    bold: attr.bold,
+    dim: attr.dim,
+    italic: attr.italic,
+    underline: attr.underline,
+    reverse: attr.reverse,
+    hidden: attr.hidden,
+    strike: attr.strike,
+    fg: attr.fg,
+    bg: attr.bg,
+  };
 }
 
 function sameAttr(a, b) {
-  return a.bold === b.bold && a.reverse === b.reverse && a.fg === b.fg && a.bg === b.bg;
+  return (
+    a.bold === b.bold &&
+    a.dim === b.dim &&
+    a.italic === b.italic &&
+    a.underline === b.underline &&
+    a.reverse === b.reverse &&
+    a.hidden === b.hidden &&
+    a.strike === b.strike &&
+    a.fg === b.fg &&
+    a.bg === b.bg
+  );
 }
 
 function widthOf(code) {
@@ -49,6 +150,7 @@ function blankLine(width, attr) {
   const style = attr || PLAIN;
   const line = new Array(width);
   for (let i = 0; i < width; i++) line[i] = { ch: ' ', w: 1, attr: style };
+  line._runs = null;
   return line;
 }
 
@@ -64,13 +166,18 @@ function createScreen(cols, rows, hooks) {
   const notify = hooks || {};
   let currentAttr = PLAIN;
   let wrap = true;
+  let originMode = false;
+  let insertMode = false;
   let cursorVisible = true;
   let appCursor = false;
   let bracketed = false;
   let usingAlt = false;
   let regionTop = 0;
   let regionBottom = height - 1;
-  const mouseModes = { 1000: false, 1002: false, 1006: false };
+  const mouseModes = { 1000: false, 1002: false, 1003: false, 1006: false };
+  const charsets = ['B', 'B'];
+  let activeCharset = 0;
+  let lastChar = null;
   const scrollback = [];
   let altSaved = null;
   let saved = null;
@@ -80,6 +187,10 @@ function createScreen(cols, rows, hooks) {
 
   function active() {
     return usingAlt ? alt : primary;
+  }
+
+  function respond(text) {
+    if (text && notify.onResponse) notify.onResponse(text);
   }
 
   function clampCursor(buf) {
@@ -95,9 +206,11 @@ function createScreen(cols, rows, hooks) {
     if (cell.w === 0 && x > 0) {
       line[x - 1] = { ch: ' ', w: 1, attr: line[x - 1].attr };
       line[x] = { ch: ' ', w: 1, attr: cell.attr };
+      line._runs = null;
     } else if (cell.w === 2 && x + 1 < line.length) {
       line[x] = { ch: ' ', w: 1, attr: cell.attr };
       line[x + 1] = { ch: ' ', w: 1, attr: line[x + 1].attr };
+      line._runs = null;
     }
   }
 
@@ -107,6 +220,7 @@ function createScreen(cols, rows, hooks) {
       breakWide(line, x);
       line[x] = { ch: ' ', w: 1, attr: style };
     }
+    line._runs = null;
   }
 
   function scrollUp(count) {
@@ -160,7 +274,7 @@ function createScreen(cols, rows, hooks) {
   }
 
   function mouseOn() {
-    return mouseModes[1000] || mouseModes[1002] || mouseModes[1006];
+    return mouseModes[1000] || mouseModes[1002] || mouseModes[1003] || mouseModes[1006];
   }
 
   function lineText(cells) {
@@ -178,8 +292,8 @@ function createScreen(cols, rows, hooks) {
   }
 
   function runStyle(attr, selected, cursor) {
-    let fg = attr.fg == null ? '#e8eef2' : COLORS[attr.fg];
-    let bg = attr.bg == null ? '' : COLORS[attr.bg];
+    let fg = attr.fg || '#e8eef2';
+    let bg = attr.bg || '';
     if (attr.reverse || cursor) {
       const nextFg = bg || '#111111';
       const nextBg = attr.fg == null && !attr.reverse ? '#e8eef2' : fg;
@@ -188,37 +302,63 @@ function createScreen(cols, rows, hooks) {
     }
     if (selected) {
       fg = '#ffffff';
-      bg = '#3d5a80';
+      bg = '#2b5b84';
+    }
+    if (attr.hidden && !selected && !cursor) {
+      fg = bg || '#0d1117';
     }
     let style = 'color:' + fg;
     if (bg) style += ';background-color:' + bg;
     if (attr.bold) style += ';font-weight:700';
+    if (attr.dim) style += ';opacity:0.65';
+    if (attr.italic) style += ';font-style:italic';
+    if (attr.underline && attr.strike) style += ';text-decoration:underline line-through';
+    else if (attr.underline) style += ';text-decoration:underline';
+    else if (attr.strike) style += ';text-decoration:line-through';
     return style;
   }
 
+  function hasVisibleCell(cell) {
+    if (cell.w === 0) return false;
+    if (cell.ch && cell.ch !== ' ') return true;
+    const attr = cell.attr;
+    return Boolean(attr.bg || attr.reverse || attr.underline || attr.strike);
+  }
+
   function runsFor(cells, cursorX, row, range) {
+    const rowSelected = Boolean(range && row >= range.start.row && row <= range.end.row);
+    const cacheable = cursorX < 0 && !rowSelected;
+    if (cacheable && cells._runs) return cells._runs;
+
     let last = -1;
     for (let x = cells.length - 1; x >= 0; x--) {
-      if (cells[x].w !== 0 && cells[x].ch && cells[x].ch !== ' ') {
+      if (hasVisibleCell(cells[x])) {
         last = x;
         break;
       }
     }
+    if (rowSelected) {
+      const selEnd = row === range.end.row ? Math.min(cells.length - 1, range.end.col - 1) : cells.length - 1;
+      if (selEnd > last) last = selEnd;
+    }
     if (cursorX > last && cursorX < cells.length) last = cursorX;
-    if (last < 0) return [{ text: ' ', style: runStyle(PLAIN, false, false), cursor: false }];
+    if (last < 0) {
+      const empty = [{ text: ' ', style: runStyle(PLAIN, false, false), cursor: false }];
+      if (cacheable) cells._runs = empty;
+      return empty;
+    }
     const runs = [];
     let run = null;
     for (let x = 0; x <= last && x < cells.length; x++) {
       const cell = cells[x];
       if (cell.w === 0) continue;
-      const selected = range ? covers(range, row, x) : false;
+      const selected = rowSelected ? covers(range, row, x) : false;
       const cursor = cursorX === x;
       if (
         run &&
         !cursor &&
         !run.cursor &&
-        !selected &&
-        !run.selected &&
+        selected === run.selected &&
         sameAttr(run.attr, cell.attr)
       ) {
         run.text += cell.ch || ' ';
@@ -233,6 +373,7 @@ function createScreen(cols, rows, hooks) {
         runs.push(run);
       }
     }
+    if (cacheable) cells._runs = runs;
     return runs;
   }
 
@@ -254,10 +395,45 @@ function createScreen(cols, rows, hooks) {
     return { start: b, end: a };
   }
 
+  function softReset() {
+    currentAttr = PLAIN;
+    wrap = true;
+    originMode = false;
+    insertMode = false;
+    cursorVisible = true;
+    appCursor = false;
+    bracketed = false;
+    mouseModes[1000] = false;
+    mouseModes[1002] = false;
+    mouseModes[1003] = false;
+    mouseModes[1006] = false;
+    charsets[0] = 'B';
+    charsets[1] = 'B';
+    activeCharset = 0;
+    saved = null;
+    resetRegion();
+  }
+
+  function reset() {
+    softReset();
+    usingAlt = false;
+    altSaved = null;
+    scrollback.length = 0;
+    clearBuffer(primary);
+    clearBuffer(alt);
+  }
+
   return {
     put: function (ch, code) {
-      const w = widthOf(code);
+      let mapped = ch;
+      let mappedCode = code;
+      if (charsets[activeCharset] === '0' && DEC_GRAPHICS[ch]) {
+        mapped = DEC_GRAPHICS[ch];
+        mappedCode = mapped.charCodeAt(0);
+      }
+      const w = widthOf(mappedCode);
       if (!w) return;
+      lastChar = { ch: mapped, code: mappedCode };
       const buf = active();
       if (buf.cx >= width || (w === 2 && buf.cx + w > width)) {
         if (wrap) {
@@ -268,11 +444,33 @@ function createScreen(cols, rows, hooks) {
         }
       }
       const line = buf.lines[buf.cy];
+      if (insertMode && buf.cx + w < width) {
+        for (let x = width - 1; x >= buf.cx + w; x--) line[x] = line[x - w];
+      }
       breakWide(line, buf.cx);
       if (w === 2) breakWide(line, buf.cx + 1);
-      line[buf.cx] = { ch: ch, w: w, attr: currentAttr };
+      line[buf.cx] = { ch: mapped, w: w, attr: currentAttr };
       if (w === 2) line[buf.cx + 1] = { ch: '', w: 0, attr: currentAttr };
+      line._runs = null;
       buf.cx += w;
+    },
+
+    repeatLast: function (n) {
+      if (!lastChar) return;
+      const count = Math.max(0, Math.min(n, width * height));
+      for (let i = 0; i < count; i++) this.put(lastChar.ch, lastChar.code);
+    },
+
+    setCharset: function (slot, kind) {
+      if (slot === 0 || slot === 1) charsets[slot] = kind;
+    },
+
+    shiftOut: function (out) {
+      activeCharset = out ? 1 : 0;
+    },
+
+    bell: function () {
+      if (notify.onBell) notify.onBell();
     },
 
     cr: function () {
@@ -318,7 +516,9 @@ function createScreen(cols, rows, hooks) {
 
     cup: function (row, col) {
       const buf = active();
-      buf.cy = Math.max(0, Math.min(height - 1, row - 1));
+      const top = originMode ? regionTop : 0;
+      const bottom = originMode ? regionBottom : height - 1;
+      buf.cy = Math.max(top, Math.min(bottom, top + row - 1));
       buf.cx = Math.max(0, Math.min(width - 1, col - 1));
     },
 
@@ -327,12 +527,19 @@ function createScreen(cols, rows, hooks) {
     },
 
     row: function (line) {
-      active().cy = Math.max(0, Math.min(height - 1, line - 1));
+      const top = originMode ? regionTop : 0;
+      const bottom = originMode ? regionBottom : height - 1;
+      active().cy = Math.max(top, Math.min(bottom, top + line - 1));
     },
 
     eraseDisplay: function (mode) {
       const buf = active();
-      if (mode === 2 || mode === 3) {
+      if (mode === 3) {
+        scrollback.length = 0;
+        buf.lines = blank(height, width, currentAttr);
+        return;
+      }
+      if (mode === 2) {
         buf.lines = blank(height, width, currentAttr);
         return;
       }
@@ -407,47 +614,84 @@ function createScreen(cols, rows, hooks) {
       regionBottom = nextBottom;
       const buf = active();
       buf.cx = 0;
-      buf.cy = 0;
+      buf.cy = originMode ? regionTop : 0;
     },
 
     sgr: function (params) {
       const list = params.length ? params : [0];
+      let next = cloneAttr(currentAttr);
       for (let i = 0; i < list.length; i++) {
         const value = list[i];
-        if (value === 0) currentAttr = PLAIN;
-        else if (value === 1) currentAttr = Object.assign(cloneAttr(currentAttr), { bold: true });
-        else if (value === 22) currentAttr = Object.assign(cloneAttr(currentAttr), { bold: false });
-        else if (value === 7) currentAttr = Object.assign(cloneAttr(currentAttr), { reverse: true });
-        else if (value === 27) currentAttr = Object.assign(cloneAttr(currentAttr), { reverse: false });
-        else if (value >= 30 && value <= 37) currentAttr = Object.assign(cloneAttr(currentAttr), { fg: value - 30 });
-        else if (value === 39) currentAttr = Object.assign(cloneAttr(currentAttr), { fg: null });
-        else if (value >= 40 && value <= 47) currentAttr = Object.assign(cloneAttr(currentAttr), { bg: value - 40 });
-        else if (value === 49) currentAttr = Object.assign(cloneAttr(currentAttr), { bg: null });
+        if (value === 0) next = cloneAttr(PLAIN);
+        else if (value === 1) next.bold = true;
+        else if (value === 2) next.dim = true;
+        else if (value === 3) next.italic = true;
+        else if (value === 4) next.underline = true;
+        else if (value === 7) next.reverse = true;
+        else if (value === 8) next.hidden = true;
+        else if (value === 9) next.strike = true;
+        else if (value === 22) {
+          next.bold = false;
+          next.dim = false;
+        } else if (value === 23) next.italic = false;
+        else if (value === 24) next.underline = false;
+        else if (value === 27) next.reverse = false;
+        else if (value === 28) next.hidden = false;
+        else if (value === 29) next.strike = false;
+        else if (value >= 30 && value <= 37) next.fg = ANSI_16[value - 30];
+        else if (value === 39) next.fg = null;
+        else if (value >= 40 && value <= 47) next.bg = ANSI_16[value - 40];
+        else if (value === 49) next.bg = null;
+        else if (value >= 90 && value <= 97) next.fg = ANSI_16[value - 90 + 8];
+        else if (value >= 100 && value <= 107) next.bg = ANSI_16[value - 100 + 8];
         else if (value === 38 || value === 48) {
+          const isFg = value === 38;
           const mode = list[i + 1];
-          if (mode === 5) i += 2;
-          else if (mode === 2) i += 4;
+          if (mode === 5 && i + 2 < list.length) {
+            const c = color256(list[i + 2]);
+            if (isFg) next.fg = c;
+            else next.bg = c;
+            i += 2;
+          } else if (mode === 2 && i + 4 < list.length) {
+            const c = rgbHex(list[i + 2], list[i + 3], list[i + 4]);
+            if (isFg) next.fg = c;
+            else next.bg = c;
+            i += 4;
+          }
         }
       }
+      currentAttr = next;
     },
 
     setModes: function (priv, params, enable) {
       for (let i = 0; i < params.length; i++) {
         const code = params[i];
-        if (!priv) continue;
+        if (!priv) {
+          if (code === 4) insertMode = enable;
+          continue;
+        }
         if (code === 1) appCursor = enable;
-        else if (code === 7) wrap = enable;
+        else if (code === 6) {
+          originMode = enable;
+          const buf = active();
+          buf.cx = 0;
+          buf.cy = originMode ? regionTop : 0;
+        } else if (code === 7) wrap = enable;
         else if (code === 25) cursorVisible = enable;
         else if (code === 2004) bracketed = enable;
-        else if (code === 1000 || code === 1002 || code === 1006) mouseModes[code] = enable;
-        else if (code === 47 || code === 1047) useAlt(enable, false, enable);
+        else if (code === 1000 || code === 1002 || code === 1003 || code === 1006) {
+          mouseModes[code] = enable;
+        } else if (code === 1048) {
+          if (enable) this.saveCursor();
+          else this.restoreCursor();
+        } else if (code === 47 || code === 1047) useAlt(enable, false, enable);
         else if (code === 1049) useAlt(enable, true, enable);
       }
     },
 
     saveCursor: function () {
       const buf = active();
-      saved = { cx: buf.cx, cy: buf.cy, attr: currentAttr };
+      saved = { cx: buf.cx, cy: buf.cy, attr: currentAttr, originMode: originMode };
     },
 
     restoreCursor: function () {
@@ -456,6 +700,7 @@ function createScreen(cols, rows, hooks) {
       buf.cx = saved.cx;
       buf.cy = saved.cy;
       currentAttr = saved.attr;
+      originMode = Boolean(saved.originMode);
       clampCursor(buf);
     },
 
@@ -464,6 +709,36 @@ function createScreen(cols, rows, hooks) {
       if (split < 0) return;
       const code = body.slice(0, split);
       if ((code === '0' || code === '2') && notify.onTitle) notify.onTitle(body.slice(split + 1));
+    },
+
+    reportStatus: function () {
+      respond('\x1b[0n');
+    },
+
+    reportCursor: function (decPrivate) {
+      const buf = active();
+      const row = (originMode ? buf.cy - regionTop : buf.cy) + 1;
+      const col = Math.min(buf.cx, width - 1) + 1;
+      respond((decPrivate ? '\x1b[?' : '\x1b[') + row + ';' + col + 'R');
+    },
+
+    reportDa1: function () {
+      respond('\x1b[?62;c');
+    },
+
+    reportDa2: function () {
+      respond('\x1b[>0;276;0c');
+    },
+
+    reportSize: function () {
+      respond('\x1b[8;' + height + ';' + width + 't');
+    },
+
+    softReset: softReset,
+    reset: reset,
+
+    clearScrollback: function () {
+      scrollback.length = 0;
     },
 
     resize: function (nextCols, nextRows) {
@@ -487,6 +762,14 @@ function createScreen(cols, rows, hooks) {
       const buf = active();
       for (let y = 0; y < height; y++) out.push(lineText(buf.lines[y]));
       return out;
+    },
+
+    visibleText: function () {
+      const buf = active();
+      const out = [];
+      for (let y = 0; y < height; y++) out.push(lineText(buf.lines[y]));
+      while (out.length > 0 && out[out.length - 1] === '') out.pop();
+      return out.join('\n');
     },
 
     lineCount: function () {
@@ -544,12 +827,14 @@ function createScreen(cols, rows, hooks) {
       return '\x1b[M' + String.fromCharCode(32 + button, 32 + x, 32 + y);
     },
 
-    snapshot: function (range) {
+    snapshot: function (range, options) {
       const selected = normalizeRange(range);
       const buf = active();
+      const maxHistory = options && options.maxHistory > 0 ? options.maxHistory : scrollback.length;
+      const historyStart = usingAlt ? 0 : Math.max(0, scrollback.length - maxHistory);
       const history = [];
       if (!usingAlt) {
-        for (let i = 0; i < scrollback.length; i++) {
+        for (let i = historyStart; i < scrollback.length; i++) {
           history.push({ runs: runsFor(scrollback[i], -1, i, selected) });
         }
       }
@@ -565,6 +850,7 @@ function createScreen(cols, rows, hooks) {
       }
       return {
         history: history,
+        historyOffset: historyStart,
         rows: view,
         cursor: { x: Math.max(0, Math.min(buf.cx, width)), y: buf.cy },
         cursorVisible: cursorVisible,
@@ -580,6 +866,8 @@ function createScreen(cols, rows, hooks) {
         bracketed: bracketed,
         mouse: mouseOn(),
         mouseSgr: !!mouseModes[1006],
+        cols: width,
+        rows: height,
       };
     },
   };
@@ -590,6 +878,7 @@ function createScreen(cols, rows, hooks) {
     for (let x = 0; x < count; x++) next[x] = line[x];
     if (next[cols - 1] && next[cols - 1].w === 2) next[cols - 1] = { ch: ' ', w: 1, attr: PLAIN };
     if (next[0] && next[0].w === 0) next[0] = { ch: ' ', w: 1, attr: PLAIN };
+    next._runs = null;
     return next;
   }
 
@@ -605,4 +894,6 @@ function createScreen(cols, rows, hooks) {
 module.exports = {
   createScreen: createScreen,
   widthOf: widthOf,
+  color256: color256,
+  ANSI_16: ANSI_16,
 };

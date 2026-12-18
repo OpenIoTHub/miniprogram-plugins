@@ -7,6 +7,22 @@ const CELL_W = 8;
 const CELL_H = 16;
 const PAD_X = 40;
 
+const FONT_SIZES = [9, 10, 11, 12, 13, 14, 16, 18];
+const DEFAULT_FONT_SIZE = 12;
+
+/** Returns approximate monospace cell width and line height for a given font size. */
+function fontMetrics(fontSize) {
+  const size = Math.max(9, Math.min(20, Math.round(Number(fontSize) || DEFAULT_FONT_SIZE)));
+  // Standard monospace aspect ratio ~0.60-0.63; slightly conservative width prevents wrap clipping.
+  const cellW = Math.round(size * 0.62 * 10) / 10;
+  const cellH = Math.round(size * 1.35);
+  return {
+    fontSize: size,
+    cellW: cellW,
+    cellH: cellH,
+  };
+}
+
 function createTerm(cols, rows, hooks) {
   const view = screenApi.createScreen(cols, rows, hooks);
   const parser = parse.createParser(view);
@@ -17,11 +33,23 @@ function createTerm(cols, rows, hooks) {
     lines: function () {
       return view.lines();
     },
-    snapshot: function (range) {
-      return view.snapshot(range);
+    visibleText: function () {
+      return view.visibleText();
+    },
+    snapshot: function (range, options) {
+      return view.snapshot(range, options);
     },
     resize: function (nextCols, nextRows) {
       view.resize(nextCols, nextRows);
+    },
+    reset: function () {
+      view.reset();
+    },
+    softReset: function () {
+      view.softReset();
+    },
+    clearScrollback: function () {
+      view.clearScrollback();
     },
     state: function () {
       return view.state();
@@ -64,9 +92,12 @@ function reserveFor(windowHeight, platform) {
 
 module.exports = {
   createTerm: createTerm,
+  fontMetrics: fontMetrics,
   keyboardInset: keyboardInset,
   reserveFor: reserveFor,
   CELL_W: CELL_W,
   CELL_H: CELL_H,
   PAD_X: PAD_X,
+  FONT_SIZES: FONT_SIZES,
+  DEFAULT_FONT_SIZE: DEFAULT_FONT_SIZE,
 };

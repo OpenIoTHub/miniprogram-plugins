@@ -2,6 +2,61 @@
 
 const screen = require('./screen.js');
 
+// Zero-width sentinel kept in the direct input field so tapping Backspace on
+// an empty mobile keyboard still emits a bindinput change event.
+const INPUT_SENTINEL = '\u200b';
+
+const SYMBOLS = [
+  '|', '/', '-', '_', '~', '`', '\\', '&', ';', ':',
+  '>', '<', '$', '*', '?', '!', '@', '#', '=', '+',
+  '"', "'", '(', ')', '[', ']', '{', '}', '^', '%',
+];
+
+const COMBOS = {
+  ctrlC: '\u0003',
+  ctrlD: '\u0004',
+  ctrlZ: '\u001a',
+  ctrlL: '\u000c',
+  ctrlA: '\u0001',
+  ctrlE: '\u0005',
+  ctrlR: '\u0012',
+  ctrlW: '\u0017',
+  ctrlU: '\u0015',
+  ctrlK: '\u000b',
+  ctrlB: '\u0002',
+  ctrlX: '\u0018',
+  ctrlO: '\u000f',
+  ctrlBackslash: '\u001c',
+  ctrlBracket: '\u001d',
+  ctrlSpace: '\u0000',
+  altB: '\u001bb',
+  altF: '\u001bf',
+  altD: '\u001bd',
+  shiftTab: '\u001b[Z',
+};
+
+const TILDE_KEYS = {
+  insert: '2',
+  del: '3',
+  pgup: '5',
+  pgdn: '6',
+  f5: '15',
+  f6: '17',
+  f7: '18',
+  f8: '19',
+  f9: '20',
+  f10: '21',
+  f11: '23',
+  f12: '24',
+};
+
+const FN_SS3 = {
+  f1: 'P',
+  f2: 'Q',
+  f3: 'R',
+  f4: 'S',
+};
+
 function eachPoint(text, visit) {
   let i = 0;
   while (i < text.length) {
@@ -19,14 +74,68 @@ function eachPoint(text, visit) {
   }
 }
 
-/** Turn committed text into terminal bytes, honoring latched Ctrl and Alt. */
+function codePointsOf(text) {
+  const out = [];
+  eachPoint(String(text || ''), function (_ch, code) {
+    out.push(code);
+  });
+  return out;
+}
+
+/**
+ * Computes backspaces and added text between two input values, handling
+ * leading sentinel deletion (empty-field Backspace on mobile keyboards) and
+ * multi-character IME commits.
+ */
+function diffInput(previous, current, sentinel) {
+  const marker = sentinel || '';
+  const prevRaw = String(previous || '');
+  const currRaw = String(current || '');
+  if (marker && prevRaw === marker && currRaw === '') {
+    return { backspaces: 1, added: '', reset: true };
+  }
+  const prevClean = marker && prevRaw.indexOf(marker) === 0 ? prevRaw.slice(marker.length) : prevRaw;
+  const currClean = marker && currRaw.indexOf(marker) === 0 ? currRaw.slice(marker.length) : currRaw;
+  const prevPts = codePointsOf(prevClean);
+  const currPts = codePointsOf(currClean);
+  let common = 0;
+  const limit = Math.min(prevPts.length, currPts.length);
+  while (common < limit && prevPts[common] === currPts[common]) common += 1;
+  const backspaces = prevPts.length - common;
+  let added = '';
+  for (let i = common; i < currPts.length; i++) {
+    added += String.fromCodePoint(currPts[i]);
+  }
+  return {
+    backspaces: backspaces,
+    added: added,
+    reset: Boolean(marker && currRaw.indexOf(marker) !== 0),
+  };
+}
+
+/** Turn committed text into terminal bytes, honoring active Ctrl, Alt, and Shift. */
 function encodeText(text, mods) {
   const ctrl = !!(mods && mods.ctrl);
   const alt = !!(mods && mods.alt);
+  const shift = !!(mods && mods.shift);
   let out = '';
   eachPoint(text || '', function (ch, code) {
     let piece = ch;
-    if (ctrl && code >= 64 && code < 128) piece = String.fromCharCode(code & 31);
+    let c = code;
+    if (shift && !ctrl && c >= 97 && c <= 122) {
+      c -= 32;
+      piece = String.fromCharCode(c);
+    }
+    if (ctrl) {
+      if (c >= 64 && c < 128) piece = String.fromCharCode(c & 31);
+      else if (c === 32 || c === 50) piece = '\u0000';
+      else if (c === 51) piece = '\u001b';
+      else if (c === 52) piece = '\u001c';
+      else if (c === 53) piece = '\u001d';
+      else if (c === 54) piece = '\u001e';
+      else if (c === 47 || c === 45 || c === 55) piece = '\u001f';
+      else if (c === 63 || c === 56) piece = '\u007f';
+    }
     if (alt) piece = '\u001b' + piece;
     out += piece;
   });
@@ -41,12 +150,27 @@ function modifier(mods) {
   return code;
 }
 
-/** Named keys that a phone keyboard does not emit. */
+/** Named keys that a phone keyboard does not emit (or emits inconsistently). */
 function encodeKey(name, mods, appCursor) {
-  if (name === 'enter') return '\r';
-  if (name === 'backspace') return '\u007f';
-  if (name === 'tab') return mods && mods.shift ? '\u001b[Z' : '\t';
-  if (name === 'esc') return '\u001b';
+  const ctrl = !!(mods && mods.ctrl);
+  const alt = !!(mods && mods.alt);
+  const shift = !!(mods && mods.shift);
+
+  if (name === 'enter') return alt ? '\u001b\r' : '\r';
+  if (name === 'backspace') {
+    if (ctrl) return '\u0008';
+    return alt ? '\u001b\u007f' : '\u007f';
+  }
+  if (name === 'tab') {
+    if (shift) return '\u001b[Z';
+    return alt ? '\u001b\t' : '\t';
+  }
+  if (name === 'esc') return alt ? '\u001b\u001b' : '\u001b';
+  if (name === 'space') {
+    if (ctrl) return '\u0000';
+    return alt ? '\u001b ' : ' ';
+  }
+
   const arrows = { up: 'A', down: 'B', right: 'C', left: 'D' };
   if (arrows[name]) {
     const letter = arrows[name];
@@ -55,6 +179,7 @@ function encodeKey(name, mods, appCursor) {
     if (appCursor) return '\u001bO' + letter;
     return '\u001b[' + letter;
   }
+
   if (name === 'home' || name === 'end') {
     const letter = name === 'home' ? 'H' : 'F';
     const code = modifier(mods);
@@ -62,13 +187,26 @@ function encodeKey(name, mods, appCursor) {
     if (appCursor) return '\u001bO' + letter;
     return '\u001b[' + letter;
   }
-  if (name === 'pgup' || name === 'pgdn') {
-    const num = name === 'pgup' ? '5' : '6';
+
+  if (FN_SS3[name]) {
+    const letter = FN_SS3[name];
+    const code = modifier(mods);
+    if (code !== 1) return '\u001b[1;' + code + letter;
+    return '\u001bO' + letter;
+  }
+
+  if (TILDE_KEYS[name]) {
+    const num = TILDE_KEYS[name];
     const code = modifier(mods);
     if (code !== 1) return '\u001b[' + num + ';' + code + '~';
     return '\u001b[' + num + '~';
   }
+
   return '';
+}
+
+function encodeCombo(name) {
+  return COMBOS[name] || '';
 }
 
 function bracketPaste(text) {
@@ -84,8 +222,13 @@ function columns(text) {
 }
 
 module.exports = {
+  INPUT_SENTINEL: INPUT_SENTINEL,
+  SYMBOLS: SYMBOLS,
+  COMBOS: COMBOS,
+  diffInput: diffInput,
   encodeText: encodeText,
   encodeKey: encodeKey,
+  encodeCombo: encodeCombo,
   bracketPaste: bracketPaste,
   columns: columns,
 };

@@ -4,10 +4,15 @@ const noble = require('./noble.js');
 const rsa = require('./rsa.js');
 const wire = require('./wire.js');
 
-const VERSION = 'SSH-2.0-OpenIoTHub_1.0';
+const VERSION = 'SSH-2.0-OpenIoTHub_1.1';
 const KEX = ['curve25519-sha256', 'curve25519-sha256@libssh.org'];
 const HOST = ['ssh-ed25519', 'rsa-sha2-256'];
-const CIPHER = ['aes128-gcm@openssh.com', 'aes128-ctr'];
+const CIPHER = [
+  'aes128-gcm@openssh.com',
+  'aes256-gcm@openssh.com',
+  'aes128-ctr',
+  'aes256-ctr',
+];
 const MAC = ['hmac-sha2-256'];
 const COMP = ['none'];
 
@@ -24,6 +29,7 @@ const AUTH_BANNER = 53;
 const AUTH_INFO_REQUEST = 60;
 const AUTH_INFO_RESPONSE = 61;
 const GLOBAL_REQUEST = 80;
+const REQUEST_SUCCESS = 81;
 const REQUEST_FAILURE = 82;
 const CHANNEL_OPEN = 90;
 const CHANNEL_CONFIRM = 91;
@@ -35,8 +41,10 @@ const CHANNEL_EOF = 96;
 const CHANNEL_CLOSE = 97;
 const CHANNEL_REQUEST = 98;
 const CHANNEL_SUCCESS = 99;
+const CHANNEL_REQUEST_FAILURE = 100;
 
 const WINDOW = 1024 * 1024;
+const MAX_PACKET = 65536;
 
 function randomBytes(size) {
   const out = new Uint8Array(size);
@@ -54,6 +62,14 @@ function pick(local, remoteText) {
     if (remote.indexOf(local[i]) >= 0) return local[i];
   }
   return '';
+}
+
+function cipherKeySize(name) {
+  return name && name.indexOf('aes256') === 0 ? 32 : 16;
+}
+
+function isAead(name) {
+  return Boolean(name && name.indexOf('gcm@openssh.com') >= 0);
 }
 
 function frame(payload, block, random, lengthIncluded) {
@@ -77,11 +93,210 @@ function bumpIv(iv) {
   }
 }
 
+/**
+ * Pure-JS streaming UTF-8 decoder. Preserves trailing incomplete multi-byte
+ * sequences across TCP/SSH packet boundaries so CJK, emoji, and box-drawing
+ * characters never corrupt mid-stream, even without TextDecoder.
+ */
+function createUtf8Decoder() {
+  let pending = new Uint8Array(0);
+
+  function decode(input) {
+    if (!input || !input.length) return '';
+    let bytes = input;
+    if (pending.length) {
+      bytes = wire.concat([pending, input]);
+      pending = new Uint8Array(0);
+    }
+    let out = '';
+    let i = 0;
+    const len = bytes.length;
+    while (i < len) {
+      const b0 = bytes[i];
+      if (b0 < 0x80) {
+        out += String.fromCharCode(b0);
+        i += 1;
+        continue;
+      }
+      if (b0 >= 0xc2 && b0 <= 0xdf) {
+        if (i + 1 >= len) {
+          pending = bytes.slice(i);
+          break;
+        }
+        const b1 = bytes[i + 1];
+        if ((b1 & 0xc0) !== 0x80) {
+          out += '\ufffd';
+          i += 1;
+          continue;
+        }
+        out += String.fromCharCode(((b0 & 0x1f) << 6) | (b1 & 0x3f));
+        i += 2;
+        continue;
+      }
+      if (b0 >= 0xe0 && b0 <= 0xef) {
+        if (i + 2 >= len) {
+          if (i + 1 < len && (bytes[i + 1] & 0xc0) !== 0x80) {
+            out += '\ufffd';
+            i += 1;
+            continue;
+          }
+          pending = bytes.slice(i);
+          break;
+        }
+        const b1 = bytes[i + 1];
+        const b2 = bytes[i + 2];
+        if (
+          (b1 & 0xc0) !== 0x80 ||
+          (b2 & 0xc0) !== 0x80 ||
+          (b0 === 0xe0 && b1 < 0xa0) ||
+          (b0 === 0xed && b1 >= 0xa0)
+        ) {
+          out += '\ufffd';
+          i += 1;
+          continue;
+        }
+        out += String.fromCharCode(((b0 & 0x0f) << 12) | ((b1 & 0x3f) << 6) | (b2 & 0x3f));
+        i += 3;
+        continue;
+      }
+      if (b0 >= 0xf0 && b0 <= 0xf4) {
+        if (i + 3 >= len) {
+          if (i + 1 < len && (bytes[i + 1] & 0xc0) !== 0x80) {
+            out += '\ufffd';
+            i += 1;
+            continue;
+          }
+          if (i + 2 < len && (bytes[i + 2] & 0xc0) !== 0x80) {
+            out += '\ufffd';
+            i += 1;
+            continue;
+          }
+          pending = bytes.slice(i);
+          break;
+        }
+        const b1 = bytes[i + 1];
+        const b2 = bytes[i + 2];
+        const b3 = bytes[i + 3];
+        if (
+          (b1 & 0xc0) !== 0x80 ||
+          (b2 & 0xc0) !== 0x80 ||
+          (b3 & 0xc0) !== 0x80 ||
+          (b0 === 0xf0 && b1 < 0x90) ||
+          (b0 === 0xf4 && b1 >= 0x90)
+        ) {
+          out += '\ufffd';
+          i += 1;
+          continue;
+        }
+        const cp =
+          ((b0 & 0x07) << 18) |
+          ((b1 & 0x3f) << 12) |
+          ((b2 & 0x3f) << 6) |
+          (b3 & 0x3f);
+        const offset = cp - 0x10000;
+        out += String.fromCharCode(0xd800 + (offset >> 10), 0xdc00 + (offset & 0x3ff));
+        i += 4;
+        continue;
+      }
+      out += '\ufffd';
+      i += 1;
+    }
+    return out;
+  }
+
+  function flush() {
+    if (!pending.length) return '';
+    pending = new Uint8Array(0);
+    return '\ufffd';
+  }
+
+  return { decode: decode, flush: flush };
+}
+
+function decodeBase64(text) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const clean = String(text || '').replace(/\s+/g, '');
+  const out = [];
+  let buffer = 0;
+  let bits = 0;
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean.charAt(i);
+    if (ch === '=') break;
+    const val = alphabet.indexOf(ch);
+    if (val < 0) throw new Error('invalid base64 in key');
+    buffer = (buffer << 6) | val;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      out.push((buffer >>> bits) & 0xff);
+    }
+  }
+  return Uint8Array.from(out);
+}
+
+/**
+ * Parses an unencrypted OpenSSH Ed25519 private key PEM block
+ * (`-----BEGIN OPENSSH PRIVATE KEY-----`).
+ */
+function parsePrivateKey(pem) {
+  const source = String(pem || '').trim();
+  const match = /-----BEGIN OPENSSH PRIVATE KEY-----([\s\S]+?)-----END OPENSSH PRIVATE KEY-----/.exec(source);
+  if (!match) {
+    throw new Error('unsupported private key format (expected OpenSSH Ed25519 key)');
+  }
+  const raw = decodeBase64(match[1]);
+  const magic = 'openssh-key-v1\0';
+  if (raw.length < magic.length || wire.latin1(raw.subarray(0, magic.length)) !== magic) {
+    throw new Error('invalid OpenSSH private key header');
+  }
+  const reader = new wire.Reader(raw.subarray(magic.length));
+  const cipherName = wire.latin1(reader.string());
+  const kdfName = wire.latin1(reader.string());
+  reader.string(); // kdfoptions
+  const keyCount = reader.u32();
+  if (cipherName !== 'none' || kdfName !== 'none') {
+    throw new Error('encrypted private keys are not supported');
+  }
+  if (keyCount < 1) throw new Error('private key contains no keys');
+  const publicBlob = reader.string();
+  const privateSection = reader.string();
+  const privReader = new wire.Reader(privateSection);
+  const check1 = privReader.u32();
+  const check2 = privReader.u32();
+  if (check1 !== check2) throw new Error('private key checksum mismatch');
+  const keyType = wire.latin1(privReader.string());
+  if (keyType !== 'ssh-ed25519') {
+    throw new Error('only ssh-ed25519 private keys are supported');
+  }
+  const pubKey = privReader.string();
+  const privKey = privReader.string();
+  if (pubKey.length !== 32 || privKey.length < 32) {
+    throw new Error('invalid Ed25519 key length');
+  }
+  const seed = privKey.slice(0, 32);
+  const derivedPub = noble.ed25519.getPublicKey(seed);
+  if (!wire.equal(derivedPub, pubKey)) {
+    throw new Error('Ed25519 public/private key mismatch');
+  }
+  const blobWriter = new wire.Writer();
+  blobWriter.string('ssh-ed25519');
+  blobWriter.string(pubKey);
+  return {
+    type: 'ssh-ed25519',
+    publicKey: pubKey,
+    publicBlob: publicBlob.length ? publicBlob : blobWriter.bytes(),
+    seed: seed,
+  };
+}
+
 function createClient(options) {
   const username = options.username;
-  const password = options.password;
+  const password = options.password != null ? String(options.password) : '';
+  const privateKeyPem = options.privateKey ? String(options.privateKey) : '';
+  const termName = options.term || 'xterm-256color';
   const writeOut = options.write;
   const onData = options.onData || function () {};
+  const onBanner = options.onBanner || null;
   const onReady = options.onReady || function () {};
   const onClose = options.onClose || function () {};
   const onHostKey = options.onHostKey || function () { return true; };
@@ -89,7 +304,10 @@ function createClient(options) {
   const random = options.random || randomBytes;
   let cols = options.cols || 80;
   let rows = options.rows || 24;
+  let cellW = options.cellW || 8;
+  let cellH = options.cellH || 16;
 
+  let parsedKey = null;
   let buffer = new Uint8Array(0);
   let identified = false;
   let serverVersion = '';
@@ -99,11 +317,15 @@ function createClient(options) {
   let inCipher = null;
   let ctrPeek = null;
   let ctrLength = 0;
+  let sessionId = null;
   let kex = null;
   let hostBlob = null;
   let trusted = false;
   let authed = false;
+  let pubkeyTried = false;
+  let passwordTried = false;
   let keyboardTried = false;
+  let noneTried = false;
   let remoteChannel = 0;
   let sendWindow = 0;
   let recvLeft = WINDOW;
@@ -111,6 +333,8 @@ function createClient(options) {
   let channelReady = false;
   let closed = false;
   const pending = [];
+  const stdoutDecoder = createUtf8Decoder();
+  const stderrDecoder = createUtf8Decoder();
 
   function fail(message) {
     if (closed) return;
@@ -157,9 +381,12 @@ function createClient(options) {
   }
 
   function makeCipher(next, outbound) {
-    const iv = derive(next.secret, next.hash, next.session, outbound ? 'A' : 'B', next.aead ? 12 : 16);
-    const key = derive(next.secret, next.hash, next.session, outbound ? 'C' : 'D', 16);
-    if (next.aead) {
+    const cipherName = outbound ? next.cipherC2s : next.cipherS2c;
+    const aead = isAead(cipherName);
+    const keySize = cipherKeySize(cipherName);
+    const iv = derive(next.secret, next.hash, next.session, outbound ? 'A' : 'B', aead ? 12 : 16);
+    const key = derive(next.secret, next.hash, next.session, outbound ? 'C' : 'D', keySize);
+    if (aead) {
       const counter = iv.slice();
       return {
         aead: true,
@@ -209,6 +436,7 @@ function createClient(options) {
     writer.u32(0);
     const payload = writer.bytes();
     kex = {
+      inProgress: true,
       clientInit: payload,
       secretKey: noble.x25519.utils.randomSecretKey(),
     };
@@ -217,6 +445,14 @@ function createClient(options) {
   }
 
   function start() {
+    if (privateKeyPem) {
+      try {
+        parsedKey = parsePrivateKey(privateKeyPem);
+      } catch (error) {
+        fail(error.message || 'invalid private key');
+        return;
+      }
+    }
     sendRaw(wire.utf8(VERSION + '\r\n'));
     sendKex();
   }
@@ -252,7 +488,7 @@ function createClient(options) {
       identified = true;
     }
     let payload;
-    while ((payload = readPacket())) handle(payload);
+    while (!closed && (payload = readPacket())) handle(payload);
   }
 
   function readPacket() {
@@ -264,7 +500,7 @@ function createClient(options) {
   function readClear() {
     if (buffer.length < 4) return null;
     const length = wire.readU32(buffer, 0);
-    if (length < 5 || length > 35000) throw new Error('bad packet');
+    if (length < 5 || length > MAX_PACKET) throw new Error('bad packet');
     if (buffer.length < 4 + length) return null;
     const padding = buffer[4];
     const payload = buffer.subarray(5, 4 + length - padding);
@@ -276,7 +512,7 @@ function createClient(options) {
   function readAead() {
     if (buffer.length < 4) return null;
     const length = wire.readU32(buffer, 0);
-    if (length < 5 || length > 35000) throw new Error('bad packet');
+    if (length < 5 || length > MAX_PACKET) throw new Error('bad packet');
     if (buffer.length < 4 + length + 16) return null;
     const plain = inCipher.open(length, buffer.subarray(4, 4 + length + 16));
     const padding = plain[0];
@@ -291,7 +527,7 @@ function createClient(options) {
       if (buffer.length < 16) return null;
       ctrPeek = inCipher.xor(buffer.subarray(0, 16));
       ctrLength = wire.readU32(ctrPeek, 0);
-      if (ctrLength < 16 || ctrLength > 35000) throw new Error('bad packet');
+      if (ctrLength < 16 || ctrLength > MAX_PACKET) throw new Error('bad packet');
     }
     const total = 4 + ctrLength;
     if (buffer.length < total + 32) return null;
@@ -316,7 +552,15 @@ function createClient(options) {
       fail(wire.latin1(reader.string()) || 'disconnected');
       return;
     }
-    if (type === 2 || type === 3 || type === 4 || type === AUTH_BANNER) return;
+    if (type === 2 || type === 3 || type === 4 || type === REQUEST_SUCCESS || type === REQUEST_FAILURE) return;
+    if (type === AUTH_BANNER) {
+      if (onBanner) {
+        const reader = new wire.Reader(payload.subarray(1));
+        const msg = createUtf8Decoder().decode(reader.string());
+        if (msg) onBanner(msg);
+      }
+      return;
+    }
     if (type === KEXINIT) return onKexInit(payload);
     if (type === ECDH_REPLY) return onReply(payload);
     if (type === NEWKEYS) return onNewKeys();
@@ -329,6 +573,7 @@ function createClient(options) {
     if (type === CHANNEL_FAILURE) return fail('channel rejected');
     if (type === CHANNEL_WINDOW) return onWindow(payload);
     if (type === CHANNEL_DATA || type === CHANNEL_EXTENDED) return onChannelData(payload, type === CHANNEL_EXTENDED);
+    if (type === CHANNEL_REQUEST) return onChannelRequest(payload);
     if (type === CHANNEL_EOF || type === CHANNEL_CLOSE) return finish('session closed');
     if (type === CHANNEL_SUCCESS && !opened) {
       opened = true;
@@ -340,7 +585,7 @@ function createClient(options) {
     const reader = new wire.Reader(payload.subarray(17));
     const lists = [];
     for (let i = 0; i < 10; i++) lists.push(reader.string());
-    if (!kex || kex.clientInit === undefined) sendKex();
+    if (!kex || !kex.inProgress) sendKex();
     kex.serverInit = payload;
     kex.kexName = pick(KEX, lists[0]);
     kex.hostName = pick(HOST, lists[1]);
@@ -351,7 +596,8 @@ function createClient(options) {
     if (!kex.kexName || !kex.hostName || !kex.cipherC2s || !kex.cipherS2c) {
       throw new Error('no shared algorithm');
     }
-    if (!kex.cipherC2s.endsWith('gcm@openssh.com') && !kex.macC2s) throw new Error('no shared mac');
+    if (!isAead(kex.cipherC2s) && !kex.macC2s) throw new Error('no shared mac');
+    if (!isAead(kex.cipherS2c) && !kex.macS2c) throw new Error('no shared mac');
     const init = new wire.Writer();
     init.u8(ECDH_INIT);
     init.string(kex.clientPublic);
@@ -370,8 +616,8 @@ function createClient(options) {
     hostBlob = host;
     kex.secret = secret;
     kex.hash = hash;
-    kex.session = kex.session || hash;
-    kex.aead = kex.cipherC2s.indexOf('gcm@openssh.com') >= 0;
+    if (!sessionId) sessionId = hash;
+    kex.session = sessionId;
     sendPacket(new Uint8Array([NEWKEYS]));
     installOut(kex);
     kex.waitingKeys = true;
@@ -414,17 +660,13 @@ function createClient(options) {
 
   function onNewKeys() {
     if (!kex || !kex.waitingKeys) return;
-    installIn({
-      secret: kex.secret,
-      hash: kex.hash,
-      session: kex.session,
-      aead: kex.cipherS2c.indexOf('gcm@openssh.com') >= 0,
-      cipherC2s: kex.cipherS2c,
-    });
+    installIn(kex);
     kex.waitingKeys = false;
+    kex.inProgress = false;
     const fingerprint = fingerprintOf(hostBlob);
     if (trusted) return;
     Promise.resolve(onHostKey(fingerprint)).then(function (ok) {
+      if (closed) return;
       if (!ok) return fail('host key was not accepted');
       trusted = true;
       const writer = new wire.Writer();
@@ -432,12 +674,46 @@ function createClient(options) {
       writer.string('ssh-userauth');
       sendPacket(writer.bytes());
     }, function (error) {
-      fail(error.message || 'host key check failed');
+      fail((error && error.message) || 'host key check failed');
     });
   }
 
   function requestAuth() {
-    sendAuth(keyboardTried ? 'keyboard-interactive' : 'password');
+    if (parsedKey && !pubkeyTried) {
+      pubkeyTried = true;
+      sendPubkeyAuth();
+      return;
+    }
+    passwordTried = true;
+    sendAuth('password');
+  }
+
+  function sendPubkeyAuth() {
+    const toSign = new wire.Writer();
+    toSign.string(sessionId);
+    toSign.u8(AUTH_REQUEST);
+    toSign.string(username);
+    toSign.string('ssh-connection');
+    toSign.string('publickey');
+    toSign.bool(true);
+    toSign.string('ssh-ed25519');
+    toSign.string(parsedKey.publicBlob);
+
+    const rawSig = noble.ed25519.sign(toSign.bytes(), parsedKey.seed);
+    const sigBlob = new wire.Writer();
+    sigBlob.string('ssh-ed25519');
+    sigBlob.string(rawSig);
+
+    const writer = new wire.Writer();
+    writer.u8(AUTH_REQUEST);
+    writer.string(username);
+    writer.string('ssh-connection');
+    writer.string('publickey');
+    writer.bool(true);
+    writer.string('ssh-ed25519');
+    writer.string(parsedKey.publicBlob);
+    writer.string(sigBlob.bytes());
+    sendPacket(writer.bytes());
   }
 
   function sendAuth(method) {
@@ -449,7 +725,7 @@ function createClient(options) {
     if (method === 'password') {
       writer.bool(false);
       writer.string(password);
-    } else {
+    } else if (method === 'keyboard-interactive') {
       writer.string('');
       writer.string('');
     }
@@ -458,10 +734,20 @@ function createClient(options) {
 
   function onAuthFailure(payload) {
     const reader = new wire.Reader(payload.subarray(1));
-    const methods = wire.latin1(reader.string());
+    const methods = wire.latin1(reader.string()).split(',');
+    if (!passwordTried && password && methods.indexOf('password') >= 0) {
+      passwordTried = true;
+      sendAuth('password');
+      return;
+    }
     if (!keyboardTried && methods.indexOf('keyboard-interactive') >= 0) {
       keyboardTried = true;
       sendAuth('keyboard-interactive');
+      return;
+    }
+    if (!noneTried && !password && !parsedKey && methods.indexOf('none') >= 0) {
+      noneTried = true;
+      sendAuth('none');
       return;
     }
     fail('authentication failed');
@@ -469,15 +755,18 @@ function createClient(options) {
 
   function onInfo(payload) {
     const reader = new wire.Reader(payload.subarray(1));
-    reader.string();
-    reader.string();
-    reader.string();
+    reader.string(); // name
+    reader.string(); // instruction
+    reader.string(); // language
     const count = reader.u32();
-    if (count !== 1) throw new Error('unsupported keyboard prompt');
     const writer = new wire.Writer();
     writer.u8(AUTH_INFO_RESPONSE);
-    writer.u32(1);
-    writer.string(password);
+    writer.u32(count);
+    for (let i = 0; i < count; i++) {
+      reader.string(); // prompt
+      reader.bool(); // echo
+      writer.string(password);
+    }
     sendPacket(writer.bytes());
   }
 
@@ -503,11 +792,11 @@ function createClient(options) {
     pty.u32(remoteChannel);
     pty.string('pty-req');
     pty.bool(true);
-    pty.string('xterm');
+    pty.string(termName);
     pty.u32(cols);
     pty.u32(rows);
-    pty.u32(cols * 8);
-    pty.u32(rows * 16);
+    pty.u32(cols * cellW);
+    pty.u32(rows * cellH);
     pty.string(new Uint8Array([0]));
     sendPacket(pty.bytes());
     const shell = new wire.Writer();
@@ -540,7 +829,21 @@ function createClient(options) {
       recvLeft = WINDOW;
       sendPacket(writer.bytes());
     }
-    onData(decode(data));
+    const text = extended ? stderrDecoder.decode(data) : stdoutDecoder.decode(data);
+    if (text) onData(text);
+  }
+
+  function onChannelRequest(payload) {
+    const reader = new wire.Reader(payload.subarray(1));
+    const recipient = reader.u32();
+    reader.string();
+    const wantReply = reader.bool();
+    if (wantReply) {
+      const writer = new wire.Writer();
+      writer.u8(CHANNEL_REQUEST_FAILURE);
+      writer.u32(recipient);
+      sendPacket(writer.bytes());
+    }
   }
 
   function onGlobal(payload) {
@@ -550,12 +853,13 @@ function createClient(options) {
   }
 
   function sendChannel(bytes) {
+    if (closed) return;
     pending.push(bytes);
     flush();
   }
 
   function flush() {
-    if (!channelReady || sendWindow <= 0) return;
+    if (!channelReady || sendWindow <= 0 || closed) return;
     while (pending.length && sendWindow > 0) {
       const next = pending[0];
       const size = Math.min(sendWindow, 16384, next.length);
@@ -572,6 +876,10 @@ function createClient(options) {
 
   function finish(message) {
     if (closed) return;
+    const tailOut = stdoutDecoder.flush();
+    const tailErr = stderrDecoder.flush();
+    if (tailOut) onData(tailOut);
+    if (tailErr) onData(tailErr);
     closed = true;
     onClose(message);
   }
@@ -585,10 +893,12 @@ function createClient(options) {
     start: start,
     receive: receive,
     send: function (text) { sendChannel(wire.utf8(text)); },
-    resize: function (nextCols, nextRows) {
+    resize: function (nextCols, nextRows, nextCellW, nextCellH) {
       cols = nextCols;
       rows = nextRows;
-      if (!authed) return;
+      if (nextCellW) cellW = nextCellW;
+      if (nextCellH) cellH = nextCellH;
+      if (!channelReady || closed) return;
       const writer = new wire.Writer();
       writer.u8(CHANNEL_REQUEST);
       writer.u32(remoteChannel);
@@ -596,9 +906,19 @@ function createClient(options) {
       writer.bool(false);
       writer.u32(cols);
       writer.u32(rows);
-      writer.u32(cols * 8);
-      writer.u32(rows * 16);
+      writer.u32(cols * cellW);
+      writer.u32(rows * cellH);
       sendPacket(writer.bytes());
+    },
+    keepalive: function () {
+      if (!authed || closed) return;
+      try {
+        const writer = new wire.Writer();
+        writer.u8(GLOBAL_REQUEST);
+        writer.string('keepalive@openssh.com');
+        writer.bool(true);
+        sendPacket(writer.bytes());
+      } catch (error) { /* socket gone */ }
     },
     close: function () {
       if (closed) return;
@@ -613,11 +933,6 @@ function createClient(options) {
       finish('closed');
     },
   };
-}
-
-function decode(bytes) {
-  if (typeof TextDecoder !== 'undefined') return new TextDecoder('utf-8').decode(bytes);
-  return wire.latin1(bytes);
 }
 
 // The logic runtime has neither Node's Buffer nor the browser's btoa.
@@ -647,6 +962,8 @@ function b64(bytes) {
 
 module.exports = {
   createClient: createClient,
+  createUtf8Decoder: createUtf8Decoder,
+  parsePrivateKey: parsePrivateKey,
   VERSION: VERSION,
   base64: b64,
 };

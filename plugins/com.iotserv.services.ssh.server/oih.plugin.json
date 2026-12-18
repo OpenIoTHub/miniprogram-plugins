@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.iotserv.services.ssh.server",
-  "version": "1.0.9",
+  "version": "1.1.0",
   "name": {
     "en": "SSH",
     "zh": "SSH",

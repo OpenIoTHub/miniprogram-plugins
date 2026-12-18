@@ -5,8 +5,24 @@ const keys = require('../../utils/keys.js');
 const select = require('../../utils/select.js');
 const text = require('../../utils/text.js');
 
+const PAINT_INTERVAL_MS = 24;
+const MAX_DOM_HISTORY = 240;
+const KEEPALIVE_MS = 30000;
+const REPEAT_DELAY_MS = 380;
+const REPEAT_STEP_MS = 85;
+const MOD_DOUBLE_TAP_MS = 380;
+
 function t(key) {
   return oih.localize(text.texts[key]);
+}
+
+function buildLabels() {
+  const out = {};
+  const names = Object.keys(text.texts);
+  for (let i = 0; i < names.length; i++) {
+    out[names[i]] = t(names[i]);
+  }
+  return out;
 }
 
 function messageOf(error) {
@@ -15,6 +31,14 @@ function messageOf(error) {
     : '';
   if (!message || message === 'unreachable') return t('unreachable');
   return message;
+}
+
+function haptic() {
+  try {
+    if (typeof wx !== 'undefined' && typeof wx.vibrateShort === 'function') {
+      wx.vibrateShort({ type: 'light' });
+    }
+  } catch (error) { /* unsupported */ }
 }
 
 function repeatBackspace(count) {
@@ -42,41 +66,62 @@ function hasRange(range) {
   return !!range && (range.start.row !== range.end.row || range.start.col !== range.end.col);
 }
 
+function endpointLabel(ep) {
+  if (!ep) return '';
+  const host = ep.remoteHost || ep.host || '';
+  const port = ep.remotePort != null ? ep.remotePort : ep.port;
+  if (!host) return '';
+  return port ? host + ':' + port : host;
+}
+
+function fontStyles(fontSize) {
+  const fm = term.fontMetrics(fontSize);
+  return {
+    fm: fm,
+    rowStyle: 'height:' + fm.cellH + 'px;line-height:' + fm.cellH + 'px;font-size:' + fm.fontSize + 'px;',
+    termFontStyle: 'font-size:' + fm.fontSize + 'px;line-height:' + fm.cellH + 'px;',
+  };
+}
+
 Page({
   data: {
     pageStyle: '',
+    t: {},
     phase: 'login',
     error: '',
+    endpointText: '',
+    authMode: 'password',
     username: '',
     password: '',
+    privateKey: '',
+    showPassword: false,
+    remember: true,
     busy: false,
     fingerprint: '',
+    previousFingerprint: '',
+    hostKeyChanged: false,
     lines: [],
-    cursorLeft: 0,
     alt: false,
     scrollable: true,
     scrollInto: '',
+    showJumpBottom: false,
     hasSelection: false,
-    typed: '',
+    sizeText: '',
+    fontSize: term.DEFAULT_FONT_SIZE,
+    rowStyle: '',
+    termFontStyle: '',
+    typed: keys.INPUT_SENTINEL,
     inputFocus: false,
-    ctrlOn: false,
-    altOn: false,
-    shiftOn: false,
-    usernameLabel: '',
-    passwordLabel: '',
-    connectLabel: '',
-    trustTitle: '',
-    trustLabel: '',
-    closedLabel: '',
-    backLabel: '',
-    ctrlLabel: '',
-    altLabel: '',
-    shiftLabel: '',
-    escLabel: '',
-    tabLabel: '',
-    bsLabel: '',
-    copyLabel: '',
-    pasteLabel: '',
+    drawer: '', // '', 'keys', 'sym', 'line', 'more'
+    keysTab: 'nav', // 'nav', 'combos', 'fn'
+    lineDraft: '',
+    lineFocus: false,
+    ctrlMode: 0, // 0 off, 1 one-shot, 2 locked
+    altMode: 0,
+    shiftMode: 0,
+    mouseTap: true,
+    bellHaptic: true,
+    symbols: keys.SYMBOLS,
   },
 
   onLoad(query) {
@@ -84,22 +129,43 @@ Page({
     this._socket = null;
     this._client = null;
     this._term = null;
-    this._mods = { ctrl: false, alt: false, shift: false };
-    this._typed = '';
+    this._modState = { ctrl: 0, alt: 0, shift: 0 };
+    this._lastModTap = { ctrl: 0, alt: 0, shift: 0 };
+    this._typed = keys.INPUT_SENTINEL;
     this._trust = null;
     this._focused = false;
+    this._lineFocused = false;
     this._sawKeyboard = false;
     this._inset = 0;
     this._lastKeyboard = 0;
     this._theme = '';
+    this._defaultTitle = 'SSH';
     this._sel = null;
     this._word = null;
     this._press = null;
     this._selecting = false;
     this._ignoreTap = false;
+    this._historyOffset = 0;
+    this._atBottom = true;
+    this._viewportWidth = 0;
+    this._viewportHeight = 0;
+    this._fontSize = term.DEFAULT_FONT_SIZE;
+    this._fm = term.fontMetrics(this._fontSize);
     this._cols = 40;
     this._rows = 16;
     this._phase = 'login';
+    this._paintTimer = null;
+    this._paintDirty = false;
+    this._lastPaintAt = 0;
+    this._repeatDelay = null;
+    this._repeatInterval = null;
+    this._keepaliveTimer = null;
+    this._measureTimer = null;
+    this._stopped = false;
+    this._mouseTap = true;
+    this._bellHaptic = true;
+    this._lastCreds = null;
+
     this._onKeyboard = function (res) {
       page._applyKeyboard(res && res.height);
     };
@@ -108,44 +174,94 @@ Page({
         wx.onKeyboardHeightChange(this._onKeyboard);
       }
     } catch (error) { /* focus still reserves room */ }
+
+    const fs = fontStyles(this._fontSize);
     oih
       .ready(query)
       .then(function () {
-        const txt = oih.endpoint.txt || {};
-        oih.ui.setTitle(t('title')).catch(function () {});
+        if (page._stopped) return;
+        const labels = buildLabels();
+        const ep = oih.endpoint || {};
+        const txt = ep.txt || {};
+        const epLabel = endpointLabel(ep);
+        page._defaultTitle = epLabel || labels.title;
+        oih.ui.setTitle(page._defaultTitle).catch(function () {});
         page._theme = oih.themeStyle();
         page.setData({
           pageStyle: page._theme,
+          t: labels,
+          endpointText: epLabel,
           username: txt.username || '',
-          usernameLabel: t('username'),
-          passwordLabel: t('password'),
-          connectLabel: t('connect'),
-          trustTitle: t('trustTitle'),
-          trustLabel: t('trust'),
-          closedLabel: t('closed'),
-          backLabel: t('back'),
-          ctrlLabel: t('ctrl'),
-          altLabel: t('alt'),
-          shiftLabel: t('shift'),
-          escLabel: t('esc'),
-          tabLabel: t('tab'),
-          bsLabel: t('bs'),
-          copyLabel: t('copy'),
-          pasteLabel: t('paste'),
+          fontSize: page._fontSize,
+          rowStyle: fs.rowStyle,
+          termFontStyle: fs.termFontStyle,
         });
+        return page._loadPrefs(txt.username || '');
       })
-      .catch(function (error) { page.setData({ error: messageOf(error) }); });
+      .catch(function (error) {
+        page.setData({ t: buildLabels(), error: messageOf(error) });
+      });
   },
 
   onUnload() {
+    this._stopped = true;
     try {
       if (typeof wx !== 'undefined' && wx.offKeyboardHeightChange) {
         wx.offKeyboardHeightChange(this._onKeyboard);
       }
     } catch (error) { /* page is leaving */ }
+    this._stopRepeat();
     clearTimeout(this._followTimer);
     clearTimeout(this._keyHoldTimer);
+    clearTimeout(this._paintTimer);
+    clearTimeout(this._measureTimer);
     this._close();
+  },
+
+  _loadPrefs(txtUsername) {
+    const page = this;
+    return Promise.all([
+      oih.storage.device.get('username').catch(function () { return null; }),
+      oih.storage.device.get('password').catch(function () { return null; }),
+      oih.storage.device.get('privateKey').catch(function () { return null; }),
+      oih.storage.device.get('authMode').catch(function () { return null; }),
+      oih.storage.get('fontSize').catch(function () { return null; }),
+      oih.storage.get('mouseTap').catch(function () { return null; }),
+      oih.storage.get('bellHaptic').catch(function () { return null; }),
+    ]).then(function (res) {
+      if (page._stopped) return;
+      const patch = {};
+      if (typeof res[0] === 'string' && res[0]) patch.username = res[0];
+      else if (txtUsername) patch.username = txtUsername;
+      if (typeof res[1] === 'string' && res[1]) patch.password = res[1];
+      if (typeof res[2] === 'string' && res[2]) patch.privateKey = res[2];
+      if (res[3] === 'password' || res[3] === 'key') patch.authMode = res[3];
+      if (typeof res[4] === 'number' && res[4] >= 9 && res[4] <= 20) {
+        page._fontSize = res[4];
+        const fs = fontStyles(res[4]);
+        page._fm = fs.fm;
+        patch.fontSize = res[4];
+        patch.rowStyle = fs.rowStyle;
+        patch.termFontStyle = fs.termFontStyle;
+      }
+      if (typeof res[5] === 'boolean') {
+        page._mouseTap = res[5];
+        patch.mouseTap = res[5];
+      }
+      if (typeof res[6] === 'boolean') {
+        page._bellHaptic = res[6];
+        patch.bellHaptic = res[6];
+      }
+      if (Object.keys(patch).length > 0) page.setData(patch);
+    });
+  },
+
+  // ---------------- Login & Host Key Trust ----------------
+
+  onAuthMode(event) {
+    const mode = event.currentTarget.dataset.mode;
+    if (mode !== 'password' && mode !== 'key') return;
+    this.setData({ authMode: mode, error: '' });
   },
 
   onUsername(event) {
@@ -156,39 +272,126 @@ Page({
     this.setData({ password: event.detail.value });
   },
 
+  onPrivateKey(event) {
+    this.setData({ privateKey: event.detail.value });
+  },
+
+  onToggleShowPassword() {
+    this.setData({ showPassword: !this.data.showPassword });
+  },
+
+  onPasteKey() {
+    const page = this;
+    if (typeof wx === 'undefined' || !wx.getClipboardData) return;
+    wx.getClipboardData({
+      success: function (res) {
+        const value = res && res.data ? String(res.data) : '';
+        if (value) page.setData({ privateKey: value });
+      },
+    });
+  },
+
+  onToggleRemember() {
+    const next = !this.data.remember;
+    this.setData({ remember: next });
+    if (!next) {
+      oih.storage.device.remove('password').catch(function () {});
+      oih.storage.device.remove('privateKey').catch(function () {});
+    }
+  },
+
   onConnect() {
-    const username = this.data.username.trim();
-    if (!username || !this.data.password) {
+    if (this.data.busy) return;
+    const username = String(this.data.username || '').trim();
+    const authMode = this.data.authMode;
+    const password = String(this.data.password || '');
+    const privateKey = String(this.data.privateKey || '').trim();
+
+    if (!username) {
       this.setData({ error: t('failed') });
       return;
     }
+    if (authMode === 'key' && !privateKey) {
+      this.setData({ error: t('keyRequired') });
+      return;
+    }
+
+    // Persist username & auth mode; optionally persist password/key per device.
+    oih.storage.device.set('username', username).catch(function () {});
+    oih.storage.device.set('authMode', authMode).catch(function () {});
+    if (this.data.remember) {
+      if (authMode === 'password' && password) {
+        oih.storage.device.set('password', password).catch(function () {});
+      } else if (authMode === 'key' && privateKey) {
+        oih.storage.device.set('privateKey', privateKey).catch(function () {});
+      }
+    } else {
+      oih.storage.device.remove('password').catch(function () {});
+      oih.storage.device.remove('privateKey').catch(function () {});
+    }
+
+    const creds = {
+      username: username,
+      password: authMode === 'password' ? password : '',
+      privateKey: authMode === 'key' ? privateKey : '',
+    };
+    this._lastCreds = creds;
     this.setData({ busy: true, error: '' });
-    this._open(username, this.data.password);
+    this._open(creds);
   },
 
-  _size(inset) {
-    const metrics = this._metrics();
+  _size(inset, boxW, boxH) {
+    const fm = this._fm || term.fontMetrics(this._fontSize);
+    let availW;
+    let availH;
+    if (boxW > 40 && boxH > 40) {
+      availW = boxW - 16;
+      availH = boxH - 12;
+    } else {
+      const metrics = this._metrics();
+      availW = metrics.width - 28;
+      availH = metrics.height - inset - 110;
+    }
     return {
-      cols: Math.max(20, Math.floor((metrics.width - term.PAD_X) / term.CELL_W)),
-      rows: Math.max(8, Math.floor((metrics.height - inset - 132) / term.CELL_H)),
+      cols: Math.max(20, Math.floor(availW / fm.cellW)),
+      rows: Math.max(6, Math.floor(availH / fm.cellH)),
     };
   },
 
-  _open(username, password) {
+  _open(creds) {
     const page = this;
-    const size = this._size(0);
+    this._close();
+    this._sel = null;
+    this._word = null;
+    this._atBottom = true;
+    this._historyOffset = 0;
+    this._typed = keys.INPUT_SENTINEL;
+    this._resetMods(false);
+
+    const size = this._size(0, this._viewportWidth, this._viewportHeight);
     this._cols = size.cols;
     this._rows = size.rows;
     this._term = term.createTerm(size.cols, size.rows, {
       onTitle: function (title) {
-        oih.ui.setTitle(title).catch(function () {});
+        const clean = String(title || '').trim();
+        oih.ui.setTitle(clean || page._defaultTitle).catch(function () {});
+      },
+      onResponse: function (reply) {
+        if (reply && page._client) page._client.send(reply);
+      },
+      onBell: function () {
+        if (page._bellHaptic) haptic();
       },
     });
+
     const client = ssh.createClient({
-      username: username,
-      password: password,
+      username: creds.username,
+      password: creds.password,
+      privateKey: creds.privateKey,
       cols: size.cols,
       rows: size.rows,
+      cellW: Math.round(this._fm.cellW),
+      cellH: this._fm.cellH,
       write: function (bytes) {
         const copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
         if (page._socket) page._socket.write(copy);
@@ -196,31 +399,54 @@ Page({
       onHostKey: function (fingerprint) {
         return oih.storage.device.get('hostkey').then(function (saved) {
           if (saved === fingerprint) return true;
-          if (saved) return Promise.reject(new Error('host key changed'));
+          clearTimeout(page._timer);
           page._phase = 'trust';
-          page.setData({ phase: 'trust', fingerprint: fingerprint, busy: false });
+          page.setData({
+            phase: 'trust',
+            fingerprint: fingerprint,
+            previousFingerprint: saved || '',
+            hostKeyChanged: Boolean(saved),
+            busy: false,
+          });
           return new Promise(function (resolve) { page._trust = resolve; });
         });
       },
+      onBanner: function (banner) {
+        if (page._term && banner) {
+          page._term.write(banner.replace(/\r?\n/g, '\r\n'));
+          page._schedulePaint();
+        }
+      },
       onData: function (value) {
         if (page._term) page._term.write(value);
-        page._paint();
+        page._schedulePaint();
       },
       onReady: function () {
         clearTimeout(page._timer);
         page._phase = 'live';
-        page.setData({ phase: 'live', busy: false });
-        page._syncSize();
-        page._paint();
+        page._atBottom = true;
+        page._typed = keys.INPUT_SENTINEL;
+        page.setData({
+          phase: 'live',
+          busy: false,
+          typed: keys.INPUT_SENTINEL,
+          drawer: '',
+          showJumpBottom: false,
+          sizeText: page._cols + '×' + page._rows,
+        });
+        page._startKeepalive();
+        page._paintNow();
+        page._scheduleMeasure(80);
       },
       onClose: function () {
-        if (page.data.phase === 'live') page._showClosed();
+        if (page._phase === 'live') page._showClosed();
       },
       onError: function (error) {
         page._fail(messageOf(error));
       },
     });
     this._client = client;
+
     let socket;
     try {
       socket = oih.device.tcp();
@@ -230,14 +456,22 @@ Page({
     }
     this._socket = socket;
     this._timer = setTimeout(function () {
-      if (page.data.phase === 'login' || page.data.phase === 'trust') page._fail(t('unreachable'));
-    }, 10000);
-    socket.onConnect(function () { client.start(); });
-    socket.onMessage(function (result) { client.receive(result.message); });
-    socket.onError(function (result) { page._fail(messageOf(result)); });
+      if (page._phase === 'login') page._fail(t('unreachable'));
+    }, 12000);
+
+    socket.onConnect(function () {
+      if (page._client === client) client.start();
+    });
+    socket.onMessage(function (result) {
+      if (page._client === client) client.receive(result.message);
+    });
+    socket.onError(function (result) {
+      if (page._client === client) page._fail(messageOf(result));
+    });
     socket.onClose(function () {
-      if (page.data.phase === 'live') page._showClosed();
-      else if (page.data.busy) page._fail(t('unreachable'));
+      if (page._client !== client) return;
+      if (page._phase === 'live') page._showClosed();
+      else if (page.data.busy || page._phase === 'trust') page._fail(t('unreachable'));
     });
   },
 
@@ -246,44 +480,86 @@ Page({
     const resolve = this._trust;
     this._trust = null;
     oih.storage.device.set('hostkey', fingerprint).catch(function () {});
-    if (resolve) resolve(true);
     this.setData({ busy: true });
+    const page = this;
+    clearTimeout(this._timer);
+    this._timer = setTimeout(function () {
+      if (page._phase === 'trust') page._fail(t('unreachable'));
+    }, 12000);
+    if (resolve) resolve(true);
+  },
+
+  onCancelTrust() {
+    const resolve = this._trust;
+    this._trust = null;
+    if (resolve) resolve(false);
+    this._fail('');
+  },
+
+  _startKeepalive() {
+    clearInterval(this._keepaliveTimer);
+    const page = this;
+    this._keepaliveTimer = setInterval(function () {
+      if (page._phase === 'live' && page._client) page._client.keepalive();
+    }, KEEPALIVE_MS);
   },
 
   _fail(message) {
     clearTimeout(this._timer);
+    this._stopRepeat();
     this._close();
     this._focused = false;
+    this._lineFocused = false;
     this._sawKeyboard = false;
     this._inset = 0;
     this._phase = 'login';
     this._sel = null;
+    this._resetMods(false);
+    oih.ui.setTitle(this._defaultTitle).catch(function () {});
     this.setData({
       phase: 'login',
       busy: false,
-      error: message,
+      error: message || '',
+      drawer: '',
       inputFocus: false,
+      lineFocus: false,
       hasSelection: false,
+      hostKeyChanged: false,
+      previousFingerprint: '',
+      ctrlMode: 0,
+      altMode: 0,
+      shiftMode: 0,
       pageStyle: this._pageStyle(0),
     });
   },
 
   _showClosed() {
+    this._stopRepeat();
+    this._paintNow();
+    clearInterval(this._keepaliveTimer);
+    this._keepaliveTimer = null;
     this._focused = false;
+    this._lineFocused = false;
     this._sawKeyboard = false;
     this._inset = 0;
     this._phase = 'closed';
     this._sel = null;
     this.setData({
       phase: 'closed',
+      drawer: '',
       inputFocus: false,
+      lineFocus: false,
       hasSelection: false,
+      showJumpBottom: false,
       pageStyle: this._pageStyle(0),
     });
   },
 
   _close() {
     clearTimeout(this._timer);
+    clearInterval(this._keepaliveTimer);
+    this._keepaliveTimer = null;
+    this._trust = null;
     const client = this._client;
     this._client = null;
     if (client) {
@@ -296,25 +572,66 @@ Page({
     }
   },
 
+  onReconnect() {
+    if (!this._fresh('reconnect')) return;
+    if (!this._lastCreds) {
+      this.onAgain();
+      return;
+    }
+    this._stopRepeat();
+    this._close();
+    this._phase = 'login';
+    this.setData({
+      phase: 'login',
+      busy: true,
+      error: '',
+      drawer: '',
+      inputFocus: false,
+      lineFocus: false,
+      pageStyle: this._pageStyle(0),
+    });
+    this._open(this._lastCreds);
+  },
+
+  onDisconnect() {
+    if (!this._fresh('disconnect')) return;
+    this._stopRepeat();
+    this._close();
+    this.onAgain();
+  },
+
   onAgain() {
-    this._typed = '';
+    this._stopRepeat();
+    this._close();
+    this._typed = keys.INPUT_SENTINEL;
     this._focused = false;
+    this._lineFocused = false;
     this._sawKeyboard = false;
     this._inset = 0;
     this._phase = 'login';
     this._sel = null;
     this._term = null;
+    this._resetMods(false);
+    oih.ui.setTitle(this._defaultTitle).catch(function () {});
     this.setData({
       phase: 'login',
       error: '',
-      password: '',
+      busy: false,
       lines: [],
-      typed: '',
+      typed: keys.INPUT_SENTINEL,
+      drawer: '',
       inputFocus: false,
+      lineFocus: false,
       hasSelection: false,
+      showJumpBottom: false,
+      ctrlMode: 0,
+      altMode: 0,
+      shiftMode: 0,
       pageStyle: this._pageStyle(0),
     });
   },
+
+  // ---------------- Layout, Viewport & Keyboard Inset ----------------
 
   _pageStyle(inset) {
     const theme = this._theme || '';
@@ -341,32 +658,67 @@ Page({
     return this._metricsCache;
   },
 
-  _syncSize() {
+  _scheduleMeasure(delay) {
+    const page = this;
+    clearTimeout(this._measureTimer);
+    this._measureTimer = setTimeout(function () {
+      page._measureAndSyncSize();
+    }, delay || 50);
+  },
+
+  _measureAndSyncSize() {
+    if (this._stopped || this._phase !== 'live' || !this._term) return;
+    const page = this;
+    try {
+      if (typeof wx !== 'undefined' && wx.createSelectorQuery) {
+        const query = wx.createSelectorQuery();
+        query.select('#term-screen').boundingClientRect(function (rect) {
+          if (page._stopped || page._phase !== 'live' || !page._term) return;
+          if (rect && rect.width > 40 && rect.height > 40) {
+            page._viewportWidth = rect.width;
+            page._viewportHeight = rect.height;
+            page._applySize(page._size(page._inset, rect.width, rect.height));
+          } else {
+            page._applySize(page._size(page._inset, 0, 0));
+          }
+        });
+        query.exec();
+        return;
+      }
+    } catch (error) { /* fallback below */ }
+    this._applySize(this._size(this._inset, 0, 0));
+  },
+
+  _applySize(size) {
     if (!this._term || this._phase !== 'live') return;
-    const size = this._size(this._inset);
     if (size.cols === this._cols && size.rows === this._rows) return;
     this._cols = size.cols;
     this._rows = size.rows;
     this._term.resize(size.cols, size.rows);
-    if (this._client) this._client.resize(size.cols, size.rows);
+    if (this._client) {
+      this._client.resize(size.cols, size.rows, Math.round(this._fm.cellW), this._fm.cellH);
+    }
+    this.setData({ sizeText: size.cols + '×' + size.rows });
+    this._paintNow();
   },
 
   _applyKeyboard(reported) {
     if (this._phase !== 'live') return;
     const height = Math.max(0, Math.round(Number(reported) || 0));
     this._lastKeyboard = height;
+    const anyFocused = this._focused || this._lineFocused;
     if (height >= 80) this._sawKeyboard = true;
-    else if (!this._focused) this._sawKeyboard = false;
+    else if (!anyFocused) this._sawKeyboard = false;
     const metrics = this._metrics();
-    let inset = term.keyboardInset(height, this._focused, metrics.reserve, this._sawKeyboard);
+    let inset = term.keyboardInset(height, anyFocused, metrics.reserve, this._sawKeyboard);
     const cap = Math.round(metrics.height * 0.72);
     if (inset > cap) inset = cap;
     if (inset !== this._inset) {
       this._inset = inset;
       this.setData({ pageStyle: this._pageStyle(inset) });
-      this._syncSize();
+      this._scheduleMeasure(60);
     }
-    this._paint();
+    if (anyFocused && this._atBottom) this._follow();
   },
 
   onKeyboard(event) {
@@ -375,8 +727,36 @@ Page({
   },
 
   onCompose() {
-    if (this.data.phase !== 'live' || this._focused) return;
-    this.setData({ inputFocus: true });
+    if (this._phase !== 'live') return;
+    if (this.data.drawer === 'line') {
+      this.setData({ lineFocus: true });
+      return;
+    }
+    if (!this._focused) {
+      this._typed = keys.INPUT_SENTINEL;
+      this.setData({ typed: keys.INPUT_SENTINEL, inputFocus: true });
+    }
+  },
+
+  onToggleKeyboard() {
+    if (!this._fresh('toggle-kbd')) return;
+    this._armKey();
+    if (this._phase !== 'live') return;
+    if (this.data.drawer === 'line') {
+      const nextLine = !this._lineFocused;
+      this._lineFocused = nextLine;
+      this.setData({ lineFocus: nextLine });
+      return;
+    }
+    if (this._focused) {
+      this._keyHold = false;
+      this._focused = false;
+      this.setData({ inputFocus: false });
+      this._applyKeyboard(0);
+    } else {
+      this._typed = keys.INPUT_SENTINEL;
+      this.setData({ typed: keys.INPUT_SENTINEL, inputFocus: true });
+    }
   },
 
   onInputFocus() {
@@ -395,64 +775,107 @@ Page({
     this._applyKeyboard(this._lastKeyboard || 0);
   },
 
+  onLineFocus() {
+    this._lineFocused = true;
+    this.setData({ lineFocus: true });
+    this._applyKeyboard(this._lastKeyboard || 0);
+  },
+
+  onLineBlur() {
+    this._lineFocused = false;
+    this.setData({ lineFocus: false });
+    this._applyKeyboard(this._lastKeyboard || 0);
+  },
+
   _armKey() {
     const page = this;
     this._keyHold = true;
     clearTimeout(this._keyHoldTimer);
     this._keyHoldTimer = setTimeout(function () {
       page._keyHold = false;
-    }, 400);
+    }, 420);
   },
 
   _fresh(name) {
     const now = Date.now();
-    if (this._lastPress && this._lastPress.name === name && now - this._lastPress.time < 400) return false;
+    if (this._lastPress && this._lastPress.name === name && now - this._lastPress.time < 320) return false;
     this._lastPress = { name: name, time: now };
     return true;
   },
 
-  _datasetKey(event) {
+  _dataset(event, prop) {
     const current = event && event.currentTarget && event.currentTarget.dataset;
     const target = event && event.target && event.target.dataset;
-    return (current && current.key) || (target && target.key) || '';
+    return (current && current[prop]) || (target && target[prop]) || '';
   },
 
   _keepFocus() {
-    if (this.data.phase !== 'live') return;
+    if (this._phase !== 'live' || this.data.drawer === 'line') return;
+    if (!this._focused && !this._keyHold) return;
     const page = this;
     setTimeout(function () {
-      if (page._focused || page.data.phase !== 'live') return;
+      if (page._focused || page._phase !== 'live' || page.data.drawer === 'line') return;
       page.setData({ inputFocus: true });
     }, 40);
   },
 
-  _sendRaw(text) {
-    if (text && this._client) this._client.send(text);
+  _sendRaw(data) {
+    if (!data || !this._client) return;
+    this._client.send(data);
+    if (!this._atBottom && this._term && !this._term.state().alt) {
+      this._atBottom = true;
+      if (this.data.showJumpBottom) this.setData({ showJumpBottom: false });
+      this._follow();
+    }
   },
 
-  _paint() {
+  // ---------------- Coalesced Terminal Rendering ----------------
+
+  _schedulePaint() {
+    if (this._stopped || !this._term) return;
+    this._paintDirty = true;
+    if (this._paintTimer) return;
+    const now = Date.now();
+    const elapsed = now - this._lastPaintAt;
+    if (elapsed >= PAINT_INTERVAL_MS) {
+      this._paintNow();
+      return;
+    }
+    const page = this;
+    this._paintTimer = setTimeout(function () {
+      page._paintTimer = null;
+      if (page._paintDirty) page._paintNow();
+    }, PAINT_INTERVAL_MS - elapsed);
+  },
+
+  _paintNow() {
+    clearTimeout(this._paintTimer);
+    this._paintTimer = null;
+    this._paintDirty = false;
     const view = this._term;
-    if (!view) return;
-    const snap = view.snapshot(hasRange(this._sel) ? this._sel : null);
+    if (!view || this._stopped) return;
+    this._lastPaintAt = Date.now();
+    const snap = view.snapshot(hasRange(this._sel) ? this._sel : null, {
+      maxHistory: MAX_DOM_HISTORY,
+    });
+    this._historyOffset = snap.historyOffset || 0;
     const lines = [];
     for (let i = 0; i < snap.history.length; i++) {
-      lines.push({ runs: showRuns(snap.history[i].runs), cursor: false });
+      lines.push({ runs: showRuns(snap.history[i].runs) });
     }
     for (let y = 0; y < snap.rows.length; y++) {
-      lines.push({
-        runs: showRuns(snap.rows[y].runs),
-        cursor: snap.cursorVisible && y === snap.cursor.y,
-      });
+      lines.push({ runs: showRuns(snap.rows[y].runs) });
     }
     this._cursorId = 'line-' + (snap.history.length + snap.cursor.y);
-    this.setData({
+    const patch = {
       lines: lines,
-      cursorLeft: snap.cursor.x,
       alt: snap.alt,
       scrollable: !snap.alt && !this._selecting,
       hasSelection: hasRange(this._sel),
-    });
-    if (!snap.alt && !this._selecting) this._follow();
+    };
+    if (snap.alt && this.data.showJumpBottom) patch.showJumpBottom = false;
+    this.setData(patch);
+    if (!snap.alt && !this._selecting && this._atBottom) this._follow();
   },
 
   _follow() {
@@ -460,15 +883,46 @@ Page({
     if (page._followTimer) return;
     page._followTimer = setTimeout(function () {
       page._followTimer = null;
-      page.setData({ scrollInto: page._cursorId || 'cursor-line' });
+      if (page._stopped) return;
+      page.setData({ scrollInto: page._cursorId || '' });
       setTimeout(function () {
-        if (page.data.scrollInto) page.setData({ scrollInto: '' });
+        if (!page._stopped && page.data.scrollInto) page.setData({ scrollInto: '' });
       }, 60);
     }, 16);
   },
 
+  onScreenScroll(event) {
+    if (!this._term || this._term.state().alt) return;
+    const detail = event && event.detail ? event.detail : {};
+    const scrollHeight = detail.scrollHeight || 0;
+    const scrollTop = detail.scrollTop || 0;
+    const viewH = this._viewportHeight || (this._rows * this._fm.cellH);
+    if (!scrollHeight) return;
+    const dist = scrollHeight - scrollTop - viewH;
+    const atBottom = dist <= 48;
+    if (atBottom !== this._atBottom) {
+      this._atBottom = atBottom;
+      this.setData({ showJumpBottom: !atBottom });
+    }
+  },
+
+  onJumpBottom() {
+    this._atBottom = true;
+    this.setData({ showJumpBottom: false });
+    this._follow();
+  },
+
+  // ---------------- Terminal Touch, Selection & Mouse ----------------
+
   _column(x) {
-    return Math.max(0, Math.floor((x - 20) / term.CELL_W));
+    const fm = this._fm || term.fontMetrics(this._fontSize);
+    return Math.max(0, Math.floor((x - 14) / fm.cellW));
+  },
+
+  _absRow(domRow) {
+    if (!this._term) return domRow;
+    const offset = this._term.state().alt ? 0 : this._historyOffset;
+    return this._clampRow(domRow + offset);
   },
 
   _clampRow(row) {
@@ -483,43 +937,60 @@ Page({
       this._ignoreTap = false;
       return;
     }
-    if (this.data.phase !== 'live') return;
-    const row = Number(event.currentTarget.dataset.index);
-    if (!isFinite(row)) return;
+    if (this._phase !== 'live' || !this._term) return;
+    const domRow = Number(event.currentTarget.dataset.index);
+    if (!isFinite(domRow)) return;
+    const absRow = this._absRow(domRow);
     const now = Date.now();
     const col = this._column(touchPoint(event).x);
-    if (this._lastTap && now - this._lastTap.time < 300 && this._lastTap.row === row) {
-      this._selectWord(row, col);
+
+    if (this._lastTap && now - this._lastTap.time < 300 && this._lastTap.row === absRow) {
+      this._selectWord(absRow, col);
       this._lastTap = null;
       return;
     }
-    this._lastTap = { time: now, row: row };
+    this._lastTap = { time: now, row: absRow };
+
     if (this._sel) {
       this._sel = null;
       this._word = null;
-      this._paint();
+      this._paintNow();
       return;
     }
+
+    const state = this._term.state();
+    if (this._mouseTap && state.mouse) {
+      const total = this._term.lineCount();
+      const viewStart = Math.max(0, total - this._rows);
+      const viewRow = Math.max(0, Math.min(this._rows - 1, absRow - viewStart));
+      const downSeq = this._term.pointer(0, true, col, viewRow);
+      const upSeq = this._term.pointer(0, false, col, viewRow);
+      this._sendRaw(downSeq + upSeq);
+      return;
+    }
+
     this.onCompose();
   },
 
   onRowLong(event) {
-    if (this.data.phase !== 'live' || !this._term) return;
+    if (this._phase !== 'live' || !this._term) return;
     this._ignoreTap = true;
     this._selecting = true;
-    const row = Number(event.currentTarget.dataset.index);
-    if (!isFinite(row)) return;
+    const domRow = Number(event.currentTarget.dataset.index);
+    if (!isFinite(domRow)) return;
+    const absRow = this._absRow(domRow);
     const point = touchPoint(event);
     const col = this._column(point.x);
-    this._press = { x: point.x, y: point.y, row: row, col: col };
-    this._selectWord(row, col);
+    this._press = { x: point.x, y: point.y, row: absRow, col: col };
+    haptic();
+    this._selectWord(absRow, col);
   },
 
-  _selectWord(row, col) {
-    const word = this._term.wordAt(this._clampRow(row), col);
+  _selectWord(absRow, col) {
+    const word = this._term.wordAt(this._clampRow(absRow), col);
     this._word = word;
     this._sel = select.cover(word, { row: word.row, col: word.start });
-    this._paint();
+    this._paintNow();
   },
 
   onTouchStart(event) {
@@ -529,11 +1000,12 @@ Page({
 
   onTouchMove(event) {
     const point = touchPoint(event);
+    const fm = this._fm || term.fontMetrics(this._fontSize);
     if (this._selecting && this._press && this._word && this._term) {
-      const row = this._clampRow(this._press.row + Math.round((point.y - this._press.y) / term.CELL_H));
-      const col = Math.max(0, this._press.col + Math.round((point.x - this._press.x) / term.CELL_W));
+      const row = this._clampRow(this._press.row + Math.round((point.y - this._press.y) / fm.cellH));
+      const col = Math.max(0, this._press.col + Math.round((point.x - this._press.x) / fm.cellW));
       this._sel = select.cover(this._word, { row: row, col: col });
-      this._paint();
+      this._paintNow();
       return;
     }
     this._altDrag(point);
@@ -542,15 +1014,16 @@ Page({
   onTouchEnd() {
     this._selecting = false;
     this._drag = null;
-    if (this._term && this.data.phase === 'live') {
+    if (this._term && this._phase === 'live') {
       this.setData({ scrollable: !this._term.state().alt });
     }
   },
 
   _altDrag(point) {
     if (!this._term || !this._term.state().alt) return;
+    const fm = this._fm || term.fontMetrics(this._fontSize);
     if (!this._drag) this._drag = { y: point.y, sent: 0 };
-    const lines = Math.trunc((point.y - this._drag.y) / term.CELL_H);
+    const lines = Math.trunc((point.y - this._drag.y) / fm.cellH);
     while (this._drag.sent < lines) {
       this._wheel(true);
       this._drag.sent += 1;
@@ -564,17 +1037,43 @@ Page({
   _wheel(down) {
     const state = this._term.state();
     if (state.mouse) this._sendRaw(this._term.pointer(down ? 65 : 64, true, 0, 0));
-    else this._sendRaw(keys.encodeKey(down ? 'down' : 'up', this._mods, state.appCursor));
+    else this._sendRaw(keys.encodeKey(down ? 'down' : 'up', this._activeMods(), state.appCursor));
   },
+
+  // ---------------- Clipboard Actions ----------------
 
   onCopy() {
     if (!this._fresh('copy')) return;
     this._armKey();
     if (!this._sel || !this._term) return;
     const value = this._term.copy(this._sel.start, this._sel.end);
+    this._sel = null;
+    this._word = null;
+    this._paintNow();
     try {
-      if (typeof wx !== 'undefined' && wx.setClipboardData) wx.setClipboardData({ data: value });
-    } catch (error) { /* clipboard is unavailable */ }
+      if (typeof wx !== 'undefined' && wx.setClipboardData) {
+        wx.setClipboardData({
+          data: value,
+          success: function () { oih.ui.toast(t('copied')).catch(function () {}); },
+        });
+      }
+    } catch (error) { /* clipboard unavailable */ }
+  },
+
+  onCopyAll() {
+    if (!this._fresh('copy-all')) return;
+    this._armKey();
+    if (!this._term) return;
+    const value = this._term.visibleText();
+    if (!value) return;
+    try {
+      if (typeof wx !== 'undefined' && wx.setClipboardData) {
+        wx.setClipboardData({
+          data: value,
+          success: function () { oih.ui.toast(t('copied')).catch(function () {}); },
+        });
+      }
+    } catch (error) { /* clipboard unavailable */ }
   },
 
   onPaste() {
@@ -592,51 +1091,280 @@ Page({
     });
   },
 
+  // ---------------- Modifiers, Keys, Repeat, Combos & Symbols ----------------
+
+  _activeMods() {
+    return {
+      ctrl: this._modState.ctrl > 0,
+      alt: this._modState.alt > 0,
+      shift: this._modState.shift > 0,
+    };
+  },
+
+  _hasActiveMods() {
+    return this._modState.ctrl > 0 || this._modState.alt > 0 || this._modState.shift > 0;
+  },
+
+  _resetMods(updateUi) {
+    this._modState = { ctrl: 0, alt: 0, shift: 0 };
+    if (updateUi) {
+      this.setData({ ctrlMode: 0, altMode: 0, shiftMode: 0 });
+    }
+  },
+
+  _consumeOneShotMods() {
+    const patch = {};
+    let changed = false;
+    const names = ['ctrl', 'alt', 'shift'];
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i];
+      if (this._modState[name] === 1) {
+        this._modState[name] = 0;
+        patch[name + 'Mode'] = 0;
+        changed = true;
+      }
+    }
+    if (changed) this.setData(patch);
+  },
+
   onMod(event) {
-    const name = this._datasetKey(event);
-    if (!name || !Object.prototype.hasOwnProperty.call(this._mods, name)) return;
+    const name = this._dataset(event, 'key');
+    if (!name || !Object.prototype.hasOwnProperty.call(this._modState, name)) return;
     if (!this._fresh('mod-' + name)) return;
     this._armKey();
-    const down = !this._mods[name];
-    this._mods[name] = down;
+    const now = Date.now();
+    const current = this._modState[name];
+    let next;
+    if (current === 0) {
+      next = 1; // one-shot
+    } else if (current === 1 && now - (this._lastModTap[name] || 0) < MOD_DOUBLE_TAP_MS) {
+      next = 2; // double-tap lock
+    } else {
+      next = 0; // release
+    }
+    this._lastModTap[name] = now;
+    this._modState[name] = next;
     const patch = {};
-    patch[name + 'On'] = down;
+    patch[name + 'Mode'] = next;
     this.setData(patch);
     this._keepFocus();
   },
 
+  _emitKey(name) {
+    if (!this._term) return;
+    const seq = keys.encodeKey(name, this._activeMods(), this._term.state().appCursor);
+    if (seq) this._sendRaw(seq);
+    this._consumeOneShotMods();
+    if (this._typed !== keys.INPUT_SENTINEL) {
+      this._typed = keys.INPUT_SENTINEL;
+      this.setData({ typed: keys.INPUT_SENTINEL });
+    }
+  },
+
+  _stopRepeat() {
+    clearTimeout(this._repeatDelay);
+    clearInterval(this._repeatInterval);
+    this._repeatDelay = null;
+    this._repeatInterval = null;
+  },
+
   onKey(event) {
-    const name = this._datasetKey(event);
+    const name = this._dataset(event, 'key');
     if (!name || !this._term) return;
     if (!this._fresh('key-' + name)) return;
     this._armKey();
-    this._sendRaw(keys.encodeKey(name, this._mods, this._term.state().appCursor));
+    this._emitKey(name);
+    if (event && event.type === 'touchstart' && this._dataset(event, 'repeat') === '1') {
+      const page = this;
+      this._stopRepeat();
+      this._repeatDelay = setTimeout(function () {
+        page._repeatDelay = null;
+        page._repeatInterval = setInterval(function () {
+          if (page._phase !== 'live') {
+            page._stopRepeat();
+            return;
+          }
+          page._emitKey(name);
+        }, REPEAT_STEP_MS);
+      }, REPEAT_DELAY_MS);
+    }
     this._keepFocus();
   },
 
-  onType(event) {
-    const raw = event.detail.value || '';
-    let fresh = raw;
-    if (this._clearing) {
-      if (raw.startsWith(this._clearing)) fresh = raw.slice(this._clearing.length);
-      else if (this._clearing.startsWith(raw)) {
-        this._sendRaw(repeatBackspace(this._clearing.length - raw.length));
-        this._clearing = raw;
-        this._typed = '';
-        this.setData({ typed: '' });
-        return;
-      }
+  onKeyEnd() {
+    this._stopRepeat();
+  },
+
+  onCombo(event) {
+    const name = this._dataset(event, 'combo');
+    if (!name || !this._term) return;
+    if (!this._fresh('combo-' + name)) return;
+    this._armKey();
+    const seq = keys.encodeCombo(name);
+    if (seq) this._sendRaw(seq);
+    this._consumeOneShotMods();
+    if (this._typed !== keys.INPUT_SENTINEL) {
+      this._typed = keys.INPUT_SENTINEL;
+      this.setData({ typed: keys.INPUT_SENTINEL });
     }
-    if (fresh) this._sendRaw(keys.encodeText(fresh, this._mods));
-    this._clearing = raw;
-    this._typed = '';
-    this.setData({ typed: '' });
+    this._keepFocus();
+  },
+
+  onSymbol(event) {
+    const sym = this._dataset(event, 'sym');
+    if (!sym || !this._term) return;
+    if (!this._fresh('sym-' + sym)) return;
+    this._armKey();
+    this._sendRaw(keys.encodeText(sym, this._activeMods()));
+    this._consumeOneShotMods();
+    if (this._typed !== keys.INPUT_SENTINEL) {
+      this._typed = keys.INPUT_SENTINEL;
+      this.setData({ typed: keys.INPUT_SENTINEL });
+    }
+    this._keepFocus();
+  },
+
+  // ---------------- Direct Input & Line Input Drawer ----------------
+
+  onType(event) {
+    const raw = (event && event.detail && event.detail.value) || '';
+    const diff = keys.diffInput(this._typed, raw, keys.INPUT_SENTINEL);
+    const mods = this._activeMods();
+    const hadMods = this._hasActiveMods();
+
+    if (diff.backspaces > 0) {
+      this._sendRaw(repeatBackspace(diff.backspaces));
+    }
+    if (diff.added) {
+      this._sendRaw(keys.encodeText(diff.added, mods));
+      if (hadMods) this._consumeOneShotMods();
+    }
+
+    if (diff.reset || hadMods || raw.length > 64) {
+      this._typed = keys.INPUT_SENTINEL;
+      this.setData({ typed: keys.INPUT_SENTINEL });
+    } else {
+      this._typed = raw;
+    }
   },
 
   onEnter() {
-    this._sendRaw(keys.encodeKey('enter', this._mods, false));
-    this._typed = '';
-    this.setData({ typed: '' });
-    this._paint();
+    this._sendRaw(keys.encodeKey('enter', this._activeMods(), false));
+    this._consumeOneShotMods();
+    this._typed = keys.INPUT_SENTINEL;
+    this.setData({ typed: keys.INPUT_SENTINEL });
+    this._schedulePaint();
+  },
+
+  onLineInput(event) {
+    this.setData({ lineDraft: (event && event.detail && event.detail.value) || '' });
+  },
+
+  onSendLine() {
+    if (!this._fresh('send-line')) return;
+    const draft = this.data.lineDraft || '';
+    if (draft) {
+      this._sendRaw(keys.encodeText(draft, this._activeMods()));
+      this._consumeOneShotMods();
+      this.setData({ lineDraft: '' });
+    }
+  },
+
+  onSendLineEnter() {
+    if (!this._fresh('send-line-enter')) return;
+    const draft = this.data.lineDraft || '';
+    const mods = this._activeMods();
+    let payload = '';
+    if (draft) payload += keys.encodeText(draft, mods);
+    payload += '\r';
+    this._sendRaw(payload);
+    this._consumeOneShotMods();
+    this.setData({ lineDraft: '' });
+  },
+
+  // ---------------- Drawers & Terminal Settings ----------------
+
+  onToggleDrawer(event) {
+    const name = this._dataset(event, 'drawer');
+    if (!name || !this._fresh('drawer-' + name)) return;
+    this._armKey();
+    const next = this.data.drawer === name ? '' : name;
+    const patch = { drawer: next };
+    if (next === 'line') {
+      this._focused = false;
+      patch.inputFocus = false;
+      patch.lineFocus = true;
+    } else if (this.data.drawer === 'line') {
+      this._lineFocused = false;
+      patch.lineFocus = false;
+    }
+    this.setData(patch);
+    this._scheduleMeasure(70);
+  },
+
+  onKeysTab(event) {
+    const tab = this._dataset(event, 'tab');
+    if (!tab || !this._fresh('ktab-' + tab)) return;
+    this._armKey();
+    this.setData({ keysTab: tab });
+    this._scheduleMeasure(50);
+  },
+
+  onFontStep(event) {
+    const step = Number(this._dataset(event, 'step')) || 0;
+    if (!step || !this._fresh('font-' + step)) return;
+    this._armKey();
+    const sizes = term.FONT_SIZES;
+    let idx = sizes.indexOf(this._fontSize);
+    if (idx < 0) idx = sizes.indexOf(term.DEFAULT_FONT_SIZE);
+    const nextIdx = Math.max(0, Math.min(sizes.length - 1, idx + step));
+    const nextSize = sizes[nextIdx];
+    if (nextSize === this._fontSize) return;
+    this._fontSize = nextSize;
+    const fs = fontStyles(nextSize);
+    this._fm = fs.fm;
+    oih.storage.set('fontSize', nextSize).catch(function () {});
+    this.setData({
+      fontSize: nextSize,
+      rowStyle: fs.rowStyle,
+      termFontStyle: fs.termFontStyle,
+    });
+    this._scheduleMeasure(50);
+  },
+
+  onToggleMouseTap() {
+    if (!this._fresh('toggle-mouse')) return;
+    this._armKey();
+    const next = !this._mouseTap;
+    this._mouseTap = next;
+    oih.storage.set('mouseTap', next).catch(function () {});
+    this.setData({ mouseTap: next });
+  },
+
+  onToggleBell() {
+    if (!this._fresh('toggle-bell')) return;
+    this._armKey();
+    const next = !this._bellHaptic;
+    this._bellHaptic = next;
+    oih.storage.set('bellHaptic', next).catch(function () {});
+    this.setData({ bellHaptic: next });
+  },
+
+  onClearTerm() {
+    if (!this._fresh('clear-term')) return;
+    this._armKey();
+    if (!this._term) return;
+    this._term.clearScrollback();
+    this._sendRaw('\u000c'); // Ctrl+L to redraw prompt cleanly
+    this._paintNow();
+  },
+
+  onResetTerm() {
+    if (!this._fresh('reset-term')) return;
+    this._armKey();
+    if (!this._term) return;
+    this._term.reset();
+    this._sendRaw('\u000c');
+    this._paintNow();
   },
 });
