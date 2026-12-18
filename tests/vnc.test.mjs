@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 import zlib from 'node:zlib';
+import { PNG } from 'pngjs';
 
 const cache = new Map();
 
@@ -30,6 +31,7 @@ function load(path) {
 
 const des = load('../plugins/com.iotserv.services.vnc/utils/des.js');
 const rfb = load('../plugins/com.iotserv.services.vnc/utils/rfb.js');
+const png = load('../plugins/com.iotserv.services.vnc/utils/png.js');
 const screen = load('../plugins/com.iotserv.services.vnc/utils/screen.js');
 const touch = load('../plugins/com.iotserv.services.vnc/utils/touch.js');
 const keys = load('../plugins/com.iotserv.services.vnc/utils/keys.js');
@@ -329,4 +331,263 @@ test('typed characters use web keysyms and clipboard is utf-8', () => {
   assert.equal(reply[0], 6);
   assert.equal((reply[4] << 24) | (reply[5] << 16) | (reply[6] << 8) | reply[7], 4);
   assert.deepEqual(Array.from(reply.subarray(8)), [0x41, 0xe4, 0xbd, 0xa0]);
+});
+
+function handshakeBytes(w, h) {
+  return bytes(
+    'RFB 003.008\n',
+    [1, 1],
+    [0, 0, 0, 0],
+    u16(w), u16(h), new Uint8Array(16), u32(0),
+  );
+}
+
+test('PNG encoder compresses UI frames and decodes pixel-exact via pngjs', () => {
+  // 1) Solid + striped UI pattern (should compress heavily)
+  const w = 64;
+  const h = 32;
+  const rgba = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      rgba[i] = y < 16 ? 20 : 240;
+      rgba[i + 1] = x < 32 ? 100 : 180;
+      rgba[i + 2] = 60;
+      rgba[i + 3] = 255;
+    }
+  }
+  const encoded = png.encodeRgba(rgba, w, h);
+  assert.ok(encoded.length < w * h, `expected UI PNG (${encoded.length}B) < ${w * h}B`);
+  const decoded = PNG.sync.read(Buffer.from(encoded));
+  assert.equal(decoded.width, w);
+  assert.equal(decoded.height, h);
+  assert.deepEqual(Array.from(decoded.data), Array.from(rgba));
+
+  // 2) Random photographic noise (stored-block fallback)
+  const nw = 37;
+  const nh = 19;
+  const noise = new Uint8Array(nw * nh * 4);
+  let seed = 1234567;
+  for (let i = 0; i < nw * nh; i++) {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    noise[i * 4] = (seed >>> 16) & 0xff;
+    noise[i * 4 + 1] = (seed >>> 8) & 0xff;
+    noise[i * 4 + 2] = seed & 0xff;
+    noise[i * 4 + 3] = 255;
+  }
+  const noisePng = png.encodeRgba(noise, nw, nh);
+  const decodedNoise = PNG.sync.read(Buffer.from(noisePng));
+  assert.deepEqual(Array.from(decodedNoise.data), Array.from(noise));
+
+  // 3) sampleForDraw fast solid detection + PNG URL
+  const solidFb = new Uint8Array(4 * 4 * 4);
+  for (let i = 0; i < 16; i++) solidFb.set([12, 34, 56, 255], i * 4);
+  const solidRes = screen.sampleForDraw(solidFb, 4, 4, { width: 4, height: 4 }, { x: 0, y: 0, w: 4, h: 4 });
+  assert.deepEqual(solidRes, { solid: true, color: 'rgb(12,34,56)' });
+
+  solidFb.set([99, 88, 77, 255], 0);
+  const imgRes = screen.sampleForDraw(solidFb, 4, 4, { width: 4, height: 4 }, { x: 0, y: 0, w: 4, h: 4 });
+  assert.equal(imgRes.solid, false);
+  assert.ok(imgRes.url.startsWith('data:image/png;base64,'));
+  const roundTrip = PNG.sync.read(Buffer.from(imgRes.url.slice('data:image/png;base64,'.length), 'base64'));
+  assert.deepEqual(Array.from(roundTrip.data.subarray(0, 4)), [99, 88, 77, 255]);
+  assert.deepEqual(Array.from(roundTrip.data.subarray(4, 8)), [12, 34, 56, 255]);
+});
+
+test('Tight encoding: Fill, CopyFilter, PaletteFilter, GradientFilter, JPEG and LastRect', () => {
+  const images = [];
+  const session = rfb.createSession({
+    onImage(x, y, w, h, mime, data) {
+      images.push({ x, y, w, h, mime, len: data.length, first: data[0] });
+    },
+  });
+  session.push(handshakeBytes(4, 4));
+  session.takeOutput();
+
+  // 1) Tight Fill (0x80) + Tight CopyFilter raw (< 12 bytes, 0x00) + Tight JPEG (0x90) + LastRect (-224)
+  const jpegFake = Uint8Array.from([0xff, 0xd8, 0xff, 0xd9]);
+  const update1 = bytes(
+    [0, 0], u16(0xffff), // 0xFFFF rects terminated by LastRect
+    // Rect 1: Fill whole 4x4 with (10, 20, 30)
+    u16(0), u16(0), u16(4), u16(4), u32(7),
+    [0x80, 10, 20, 30],
+    // Rect 2: CopyFilter 2x1 at (1, 1) -> 6 bytes (< 12 -> uncompressed)
+    u16(1), u16(1), u16(2), u16(1), u32(7),
+    [0x00, 100, 110, 120, 200, 210, 220],
+    // Rect 3: Tight JPEG at (0, 2, 2, 2)
+    u16(0), u16(2), u16(2), u16(2), u32(7),
+    [0x90, jpegFake.length], jpegFake,
+    // Rect 4: LastRect (-224)
+    u16(0), u16(0), u16(0), u16(0), u32(-224),
+  );
+  // Push 1 byte at a time to test fragmented TCP handling!
+  for (let i = 0; i < update1.length; i++) {
+    session.push(update1.subarray(i, i + 1));
+  }
+  assert.deepEqual(Array.from(session.fb.subarray(0, 3)), [10, 20, 30]);
+  assert.deepEqual(Array.from(session.fb.subarray((1 * 4 + 1) * 4, (1 * 4 + 1) * 4 + 3)), [100, 110, 120]);
+  assert.deepEqual(Array.from(session.fb.subarray((1 * 4 + 2) * 4, (1 * 4 + 2) * 4 + 3)), [200, 210, 220]);
+  assert.equal(images.length, 1);
+  assert.deepEqual(images[0], { x: 0, y: 2, w: 2, h: 2, mime: 'image/jpeg', len: 4, first: 0xff });
+  // LastRect ended the update and triggered next FramebufferUpdateRequest
+  const nextReq = session.takeOutput();
+  assert.equal(nextReq[0], 3);
+
+  // 2) Tight PaletteFilter (2-color 1-bit packed) & zlib-compressed CopyFilter
+  const palRect = bytes(
+    [0, 0], u16(1),
+    u16(0), u16(0), u16(4), u16(1), u32(7),
+    // compControl: stream 0 + explicit filter (0x40), filterId = 1 (Palette), numColors-1 = 1 (2 colors)
+    [0x40, 1, 1, 1, 2, 3, 250, 240, 230, 0b10100000], // pixels: 1, 0, 1, 0
+  );
+  session.push(palRect);
+  assert.deepEqual(Array.from(session.fb.subarray(0, 3)), [250, 240, 230]);
+  assert.deepEqual(Array.from(session.fb.subarray(4, 7)), [1, 2, 3]);
+  assert.deepEqual(Array.from(session.fb.subarray(8, 11)), [250, 240, 230]);
+  assert.deepEqual(Array.from(session.fb.subarray(12, 15)), [1, 2, 3]);
+
+  // 3) Tight GradientFilter (4x2 = 24 bytes >= 12 -> zlib compressed)
+  const diffs = new Uint8Array(4 * 2 * 3);
+  diffs[0] = 50; diffs[1] = 60; diffs[2] = 70; // (0,0) = (50,60,70), rest 0 diff -> all (50,60,70)
+  const compGrad = zlib.deflateSync(diffs);
+  session.push(bytes(
+    [0, 0], u16(1),
+    u16(0), u16(0), u16(4), u16(2), u32(7),
+    [0x41, 2, compGrad.length], compGrad,
+  ));
+  assert.deepEqual(Array.from(session.fb.subarray((1 * 4 + 3) * 4, (1 * 4 + 3) * 4 + 3)), [50, 60, 70]);
+});
+
+test('ZRLE palette RLE handles both single pixels and run-length entries (RFC 6143)', () => {
+  // mode = 130 (palette size 2): color0=(10,20,30), color1=(200,210,220)
+  // data: index 0 (single, bit7=0), index 1 with run of 3 (0x81, 0x02 -> 1+2=3)
+  const plain = Buffer.from([130, 10, 20, 30, 200, 210, 220, 0x00, 0x81, 0x02]);
+  const compressed = zlib.deflateSync(plain);
+  const session = rfb.createSession({});
+  session.push(handshakeBytes(4, 1));
+  session.takeOutput();
+  session.push(bytes(
+    [0, 0], u16(1),
+    u16(0), u16(0), u16(4), u16(1), u32(16),
+    u32(compressed.length),
+    compressed,
+  ));
+  assert.deepEqual(Array.from(session.fb.subarray(0, 3)), [10, 20, 30]);
+  assert.deepEqual(Array.from(session.fb.subarray(4, 7)), [200, 210, 220]);
+  assert.deepEqual(Array.from(session.fb.subarray(8, 11)), [200, 210, 220]);
+  assert.deepEqual(Array.from(session.fb.subarray(12, 15)), [200, 210, 220]);
+});
+
+test('Zlib encoding, 16-bit RGB565, CopyRect overlap, Fence and ContinuousUpdates', () => {
+  const session = rfb.createSession({ quality: 'low' }); // 16-bit RGB565
+  session.push(handshakeBytes(2, 2));
+  session.takeOutput();
+  assert.equal(session.bpp, 16);
+
+  // Pure red in RGB565 = 0xf800 (little endian: 0x00, 0xf8), pure green = 0x07e0 (0xe0, 0x07)
+  const raw16 = Buffer.from([0x00, 0xf8, 0xe0, 0x07]);
+  const compZlib = zlib.deflateSync(raw16);
+  session.push(bytes(
+    [0, 0], u16(1),
+    u16(0), u16(0), u16(2), u16(1), u32(6), // Zlib encoding
+    u32(compZlib.length), compZlib,
+  ));
+  assert.deepEqual(Array.from(session.fb.subarray(0, 3)), [255, 0, 0]);
+  assert.deepEqual(Array.from(session.fb.subarray(4, 7)), [0, 255, 0]);
+
+  // CopyRect row 0 -> row 1
+  session.push(bytes(
+    [0, 0], u16(1),
+    u16(0), u16(1), u16(2), u16(1), u32(1),
+    u16(0), u16(0),
+  ));
+  assert.deepEqual(Array.from(session.fb.subarray(8, 11)), [255, 0, 0]);
+  assert.deepEqual(Array.from(session.fb.subarray(12, 15)), [0, 255, 0]);
+  session.takeOutput();
+
+  // Fence request (flags with bit 31 set + payload "ok") -> must echo with bit 31 cleared
+  session.push(bytes([248, 0, 0, 0], u32(0x80000007), [2], 'ok'));
+  const fenceReply = session.takeOutput();
+  assert.equal(fenceReply[0], 248);
+  assert.equal(((fenceReply[4] << 24) | (fenceReply[5] << 16) | (fenceReply[6] << 8) | fenceReply[7]) >>> 0, 7);
+  assert.equal(fenceReply[8], 2);
+  assert.equal(Buffer.from(fenceReply.subarray(9)).toString(), 'ok');
+
+  // EndOfContinuousUpdates (150) -> enables ContinuousUpdates (150, 1, ...)
+  session.push(bytes([150]));
+  const cuReply = session.takeOutput();
+  assert.equal(cuReply[0], 150);
+  assert.equal(cuReply[1], 1);
+  assert.equal(session.continuous, true);
+});
+
+test('Trackpad mode: relative move, tap left-click, double-tap-drag, long-press & 2-finger right-click', () => {
+  const frame = { left: 0, top: 0, image: { x: 0, y: 0, width: 200, height: 100 } };
+  const tp = touch.createTouch({ remoteWidth: 1000, remoteHeight: 500, mode: 'trackpad' });
+  assert.deepEqual(tp.cursor, { x: 500, y: 250 });
+
+  // 1-finger drag moves cursor relatively without pressing buttons
+  tp.down([{ identifier: 1, clientX: 50, clientY: 50 }], frame, 100, 1);
+  const moved = tp.move([{ identifier: 1, clientX: 70, clientY: 60 }], frame);
+  assert.equal(moved[0].type, 'pointer');
+  assert.equal(moved[0].mask, 0);
+  assert.ok(moved[0].x > 500 && moved[0].y > 250);
+  tp.up([], [{ identifier: 1, clientX: 70, clientY: 60 }], frame, 200);
+
+  // Quick 1-finger tap -> left click down + up at cursor
+  const cx = tp.cursor.x;
+  const cy = tp.cursor.y;
+  tp.down([{ identifier: 2, clientX: 80, clientY: 50 }], frame, 1000, 1);
+  const clicked = tp.up([], [{ identifier: 2, clientX: 80, clientY: 50 }], frame, 1080);
+  assert.deepEqual(clicked, [
+    { type: 'pointer', x: cx, y: cy, mask: touch.BUTTON.left },
+    { type: 'pointer', x: cx, y: cy, mask: 0 },
+  ]);
+
+  // Double-tap-and-drag within 350ms -> holds left button during drag, releases on up
+  tp.down([{ identifier: 3, clientX: 80, clientY: 50 }], frame, 1200, 1);
+  const dragged = tp.move([{ identifier: 3, clientX: 100, clientY: 50 }], frame);
+  assert.ok(dragged.some((a) => a.type === 'pointer' && a.mask === touch.BUTTON.left));
+  const released = tp.up([], [{ identifier: 3, clientX: 100, clientY: 50 }], frame, 1350);
+  assert.equal(released[0].mask, 0);
+
+  // Long press -> right click + haptic
+  tp.down([{ identifier: 4, clientX: 80, clientY: 50 }], frame, 2000, 1);
+  const lp = tp.longPress();
+  assert.equal(lp[0].type, 'haptic');
+  assert.equal(lp[1].mask, touch.BUTTON.right);
+  assert.equal(lp[2].mask, 0);
+  tp.up([], [{ identifier: 4, clientX: 80, clientY: 50 }], frame, 2500);
+
+  // 2-finger quick tap -> right click + haptic
+  tp.down([
+    { identifier: 5, clientX: 40, clientY: 40 },
+    { identifier: 6, clientX: 70, clientY: 40 },
+  ], frame, 3000, 1);
+  const twoTap = tp.up([], [], frame, 3100);
+  assert.equal(twoTap[0].type, 'haptic');
+  assert.equal(twoTap[1].mask, touch.BUTTON.right);
+  assert.equal(twoTap[2].mask, 0);
+});
+
+test('Keyboard diffInput handles sentinel backspace, IME replacement, control chars and shortcuts', () => {
+  // Empty field backspace via sentinel deletion
+  const bs = keys.diffInput(keys.INPUT_SENTINEL, '', keys.INPUT_SENTINEL);
+  assert.equal(bs.backspaces, 1);
+  assert.equal(bs.keysyms.length, 0);
+  assert.equal(bs.reset, true);
+
+  // IME replacement: "ni" -> "你"
+  const ime = keys.diffInput(keys.INPUT_SENTINEL + 'ni', keys.INPUT_SENTINEL + '你', keys.INPUT_SENTINEL);
+  assert.equal(ime.backspaces, 2);
+  assert.deepEqual(ime.keysyms, [0x01004f60]);
+
+  // Control characters & CRLF
+  assert.deepEqual(keys.keysymsOf('a\r\nb\tc'), [97, keys.KEY.enter, 98, keys.KEY.tab, 99]);
+
+  // Shortcuts preserve latched modifiers
+  const copy = keys.shortcut('copy', { ctrl: true });
+  assert.deepEqual(copy[0], [keys.KEY.ctrl, true]);
+  assert.deepEqual(copy[1], [0x63, true]);
+  assert.deepEqual(copy[copy.length - 1], [keys.KEY.ctrl, true]);
 });

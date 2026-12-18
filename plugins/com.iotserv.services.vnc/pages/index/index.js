@@ -1,12 +1,28 @@
 const oih = require('../../utils/oih.js');
 const rfb = require('../../utils/rfb.js');
 const screen = require('../../utils/screen.js');
+const png = require('../../utils/png.js');
 const touch = require('../../utils/touch.js');
 const keys = require('../../utils/keys.js');
 const text = require('../../utils/text.js');
 
+const IMG_POOL_SIZE = 4;
+const DRAW_PACE_MS = 28;
+const CURSOR_PACE_MS = 30;
+const ZOOM_SETTLE_MS = 160;
+const SMALL_PUT_PIXELS = 2048;
+
 function t(key) {
   return oih.localize(text.texts[key]);
+}
+
+function buildLabels() {
+  const out = {};
+  const names = Object.keys(text.texts);
+  for (let i = 0; i < names.length; i++) {
+    out[names[i]] = t(names[i]);
+  }
+  return out;
 }
 
 function messageOf(error) {
@@ -17,125 +33,237 @@ function messageOf(error) {
   return message;
 }
 
+function haptic() {
+  try {
+    if (typeof wx !== 'undefined' && typeof wx.vibrateShort === 'function') {
+      wx.vibrateShort({ type: 'light' });
+    }
+  } catch (error) {
+    // ignore on platforms without vibration
+  }
+}
+
 Page({
   data: {
     style: '',
+    t: {},
     phase: 'login',
     error: '',
     password: '',
+    remember: true,
     busy: false,
+    loadingFrame: false,
     legacy: false,
     fbWidth: 1,
     fbHeight: 1,
-    typed: '',
+    resText: '',
+    encText: '',
+    zoomText: '',
     boxStyle: '',
     cursorOn: false,
     cursorX: 0,
     cursorY: 0,
+    touchMode: 'direct',
     mouse: 'left',
-    extraOn: false,
+    viewOnly: false,
+    quality: 'balanced',
+    drawer: '', // '', 'input', 'keys', 'more'
+    keysTab: 'nav', // 'nav', 'fn', 'combos'
+    inputFocus: false,
+    typed: keys.INPUT_SENTINEL,
     ctrlOn: false,
     altOn: false,
     shiftOn: false,
     winOn: false,
-    passwordLabel: '',
-    connectLabel: '',
-    ctrlLabel: '',
-    altLabel: '',
-    shiftLabel: '',
-    winLabel: '',
-    moveLabel: '',
-    leftLabel: '',
-    middleLabel: '',
-    rightLabel: '',
-    tabLabel: '',
-    escLabel: '',
-    cadLabel: '',
-    extraLabel: '',
-    pasteLabel: '',
-    disconnectLabel: '',
-    typeLabel: '',
   },
 
   onLoad(query) {
     this._socket = null;
     this._session = null;
     this._ctx = null;
+    this._node = null;
+    this._canImage = false;
+    this._imgPool = [];
+    this._imgQueue = [];
+    this._boxInFlight = false;
+    this._hasFrame = false;
+    this._hasImageEncoding = false;
     this._mods = { ctrl: false, alt: false, shift: false, win: false };
     this._button = 'left';
-    this._typed = '';
+    this._touchMode = 'direct';
+    this._quality = 'balanced';
+    this._viewOnly = false;
+    this._typed = keys.INPUT_SENTINEL;
     this._queue = [];
     this._drawQueued = false;
+    this._drawTimer = null;
+    this._zoomTimer = null;
+    this._longPressTimer = null;
+    this._cursorTimer = null;
+    this._cursorPending = null;
+    this._lastZoomText = '';
+    this._lastEncText = '';
+    this._stopped = false;
+
     oih
       .ready(query)
       .then(() => {
-        oih.ui.setTitle(t('title')).catch(() => {});
+        if (this._stopped) return;
+        const labels = buildLabels();
+        oih.ui.setTitle(labels.title).catch(() => {});
         this.setData({
           style: oih.themeStyle(),
-          passwordLabel: t('password'),
-          connectLabel: t('connect'),
-          ctrlLabel: t('ctrl'),
-          altLabel: t('alt'),
-          shiftLabel: t('shift'),
-          winLabel: t('win'),
-          moveLabel: t('move'),
-          leftLabel: t('left'),
-          middleLabel: t('middle'),
-          rightLabel: t('right'),
-          tabLabel: t('tab'),
-          escLabel: t('esc'),
-          cadLabel: t('cad'),
-          extraLabel: t('extra'),
-          pasteLabel: t('paste'),
-          disconnectLabel: t('disconnect'),
-          typeLabel: t('type'),
+          t: labels,
         });
+        return this._loadPrefs();
       })
-      .catch((error) => this.setData({ error: messageOf(error) }));
+      .catch((error) => {
+        this.setData({ t: buildLabels(), error: messageOf(error) });
+      });
   },
 
   onUnload() {
+    this._stopped = true;
     this._close();
+  },
+
+  _loadPrefs() {
+    const page = this;
+    return Promise.all([
+      oih.storage.device.get('password').catch(() => null),
+      oih.storage.get('touchMode').catch(() => null),
+      oih.storage.get('quality').catch(() => null),
+    ]).then((res) => {
+      if (page._stopped) return;
+      const savedPass = res[0];
+      const savedMode = res[1];
+      const savedQuality = res[2];
+      const patch = {};
+      if (typeof savedPass === 'string' && savedPass.length > 0) {
+        patch.password = savedPass;
+        patch.remember = true;
+      }
+      if (savedMode === 'direct' || savedMode === 'trackpad') {
+        page._touchMode = savedMode;
+        patch.touchMode = savedMode;
+      }
+      if (savedQuality && rfb.QUALITY_PRESETS[savedQuality]) {
+        page._quality = savedQuality;
+        patch.quality = savedQuality;
+      }
+      if (Object.keys(patch).length > 0) page.setData(patch);
+    });
   },
 
   onPassword(event) {
     this.setData({ password: event.detail.value });
   },
 
+  onToggleRemember() {
+    const next = !this.data.remember;
+    this.setData({ remember: next });
+    if (!next) {
+      oih.storage.device.remove('password').catch(() => {});
+    }
+  },
+
+  onSelectQualityLogin(event) {
+    const mode = event.currentTarget.dataset.quality;
+    if (!rfb.QUALITY_PRESETS[mode]) return;
+    this._quality = mode;
+    this.setData({ quality: mode });
+    oih.storage.set('quality', mode).catch(() => {});
+  },
+
+  onSelectModeLogin(event) {
+    const mode = event.currentTarget.dataset.mode;
+    if (mode !== 'direct' && mode !== 'trackpad') return;
+    this._touchMode = mode;
+    this.setData({ touchMode: mode });
+    oih.storage.set('touchMode', mode).catch(() => {});
+  },
+
   onConnect() {
     if (this.data.busy) return;
+    if (this.data.remember && this.data.password) {
+      oih.storage.device.set('password', this.data.password).catch(() => {});
+    } else if (!this.data.remember) {
+      oih.storage.device.remove('password').catch(() => {});
+    }
     this.setData({ busy: true, error: '' });
     this._open();
+  },
+
+  _viewOptions() {
+    if (this._canImage) {
+      return { maxSide: screen.HIGH_MAX_SIDE, maxPixels: screen.HIGH_MAX_PIXELS };
+    }
+    return null;
   },
 
   _open() {
     const page = this;
     this._shown = false;
     this._canvasReady = false;
+    this._hasFrame = false;
+    this._hasImageEncoding = false;
     this._box = null;
     this._queue = [];
+    this._imgQueue = [];
+    this._boxInFlight = false;
     this._drawQueued = false;
     this._drawTries = 0;
     this._bindTries = 0;
     this._ctx = null;
+    this._node = null;
+    this._canImage = false;
+    this._imgPool = [];
+    this._lastZoomText = '';
+    this._lastEncText = '';
+
     const session = rfb.createSession({
       password: this.data.password,
+      quality: this._quality,
       cooperative: true,
       onResize(w, h) {
-        page._view = screen.fitSize(w, h);
+        page._view = screen.fitSize(w, h, page._viewOptions());
         page._touch = touch.createTouch({
           remoteWidth: w,
           remoteHeight: h,
           button: page._button || 'left',
+          mode: page._touchMode || 'direct',
         });
         page._viewport = page._touch.viewport;
+        page._box = null;
+        page._imgQueue = [];
         page._mark(0, 0, w, h);
+        if (page._node && page._canvasReady) {
+          page._node.width = page._view.width;
+          page._node.height = page._view.height;
+          page._layout();
+        }
+        page.setData({
+          resText: w + '×' + h,
+          zoomText: '',
+        });
       },
       onFrame(x, y, w, h) {
+        page._onFirstPixel();
         page._mark(x, y, w, h);
       },
+      onImage(x, y, w, h, mime, bytes) {
+        page._onFirstPixel();
+        page._hasImageEncoding = true;
+        page._drawEncodedRect(x, y, w, h, mime, bytes);
+      },
       onClipboard(value) {
-        wx.setClipboardData({ data: value });
+        wx.setClipboardData({
+          data: value,
+          success: () => oih.ui.toast(t('clipboardRecv')).catch(() => {}),
+        });
+      },
+      onBell() {
+        haptic();
       },
       onError(error) {
         page._fail(messageOf(error));
@@ -152,26 +280,64 @@ Page({
     this._socket = socket;
     this._timer = setTimeout(() => {
       if (!session.ready) page._fail(t('unreachable'));
-    }, 10000);
+    }, 12000);
     socket.onConnect(() => {});
     socket.onMessage((result) => {
+      if (page._session !== session) return;
       session.push(result.message);
       page._afterData();
     });
-    socket.onError((result) => page._fail(messageOf(result)));
+    socket.onError((result) => {
+      if (page._session !== session) return;
+      page._fail(messageOf(result));
+    });
     socket.onClose(() => {
-      if (!session.ready && page.data.busy) page._fail(t('unreachable'));
+      if (page._session !== session) return;
+      if (!session.ready && page.data.busy) {
+        page._fail(t('unreachable'));
+      } else if (page.data.phase === 'live') {
+        page._fail(t('disconnected'));
+      }
     });
   },
 
+  _onFirstPixel() {
+    if (!this._hasFrame) {
+      this._hasFrame = true;
+      if (this.data.loadingFrame) this.setData({ loadingFrame: false });
+    }
+    const enc = this._session && this._session.lastEncoding;
+    if (enc && enc !== this._lastEncText) {
+      this._lastEncText = enc;
+      this.setData({ encText: enc });
+    }
+  },
+
   _fail(message) {
-    clearTimeout(this._timer);
     this._close();
-    this.setData({ phase: 'login', busy: false, error: message });
+    this.setData({ phase: 'login', busy: false, loadingFrame: false, error: message });
+  },
+
+  _clearTimers() {
+    clearTimeout(this._timer);
+    clearTimeout(this._drawTimer);
+    clearTimeout(this._zoomTimer);
+    clearTimeout(this._longPressTimer);
+    clearTimeout(this._cursorTimer);
+    this._timer = null;
+    this._drawTimer = null;
+    this._zoomTimer = null;
+    this._longPressTimer = null;
+    this._cursorTimer = null;
   },
 
   _close() {
-    clearTimeout(this._timer);
+    this._clearTimers();
+    this._session = null;
+    this._drawQueued = false;
+    this._boxInFlight = false;
+    this._imgQueue = [];
+    this._imgPool = [];
     const socket = this._socket;
     this._socket = null;
     if (socket) {
@@ -187,6 +353,7 @@ Page({
     if (session.ready && !this._shown) {
       clearTimeout(this._timer);
       this._shown = true;
+      if (session.name) oih.ui.setTitle(session.name).catch(() => {});
       this._show();
     }
     if (!session.pending()) return;
@@ -199,13 +366,14 @@ Page({
   },
 
   _scheduleDraw() {
-    if (this._drawQueued) return;
+    if (this._drawQueued || !this._box) return;
     this._drawQueued = true;
     const page = this;
-    setTimeout(() => {
+    this._drawTimer = setTimeout(() => {
       page._drawQueued = false;
+      page._drawTimer = null;
       if (page._canvasReady) page._flushDraw();
-    }, 16);
+    }, DRAW_PACE_MS);
   },
 
   _flush() {
@@ -224,16 +392,23 @@ Page({
     this.setData({
       phase: 'live',
       busy: false,
+      loadingFrame: !this._hasFrame,
       legacy: false,
       fbWidth: view.width,
       fbHeight: view.height,
+      drawer: '',
+      inputFocus: false,
+      typed: keys.INPUT_SENTINEL,
     }, () => page._bindCanvas());
   },
 
   _bindCanvas() {
     const page = this;
+    const session = this._session;
+    if (!session) return;
     const query = wx.createSelectorQuery();
     query.select('#screen').fields({ node: true, size: true }).exec((res) => {
+      if (page._session !== session) return;
       const hit = res && res[0];
       const node = hit && hit.node;
       const ctx = node && typeof node.getContext === 'function' ? node.getContext('2d') : null;
@@ -241,7 +416,7 @@ Page({
       if (!ctx || !laidOut) {
         if (page._bindTries < 20) {
           page._bindTries += 1;
-          setTimeout(() => page._bindCanvas(), 32);
+          setTimeout(() => page._bindCanvas(), 25);
           return;
         }
         if (!ctx) {
@@ -253,21 +428,27 @@ Page({
           return;
         }
       }
+      page._node = node;
+      page._ctx = ctx;
+      page._canImage = typeof node.createImage === 'function';
+      page._imgPool = [];
+      if (page._canImage) {
+        // Re-size canvas to crisp high-res bitmap when compressed image upload is supported.
+        page._view = screen.fitSize(session.width, session.height, page._viewOptions());
+        for (let i = 0; i < IMG_POOL_SIZE; i++) {
+          page._imgPool.push({ img: node.createImage(), busy: false });
+        }
+      }
       const view = page._view;
       node.width = view.width;
       node.height = view.height;
-      page._ctx = ctx;
       page._canvasReady = true;
-      // The resize and the pixels share one canvas queue, so the clear from
-      // changing the bitmap size happens before the picture is stored.
-      // Copying an offscreen canvas instead races that queue: the visible
-      // canvas copies it while it is still empty, and a still desktop never
-      // sends another frame to try again.
-      page._paintAll();
-      page._layout(() => page._drain());
-      setTimeout(() => {
-        if (page._canvasReady) page._paintAll();
-      }, 80);
+      page._layout(() => {
+        page._drain();
+        page._syncCursor(true);
+      });
+      if (page._hasFrame) page._paintAll();
+      page._pumpImageQueue();
     });
   },
 
@@ -354,14 +535,125 @@ Page({
     this._flushDraw();
   },
 
+  _drawEncodedRect(x, y, w, h, mime, bytes) {
+    const session = this._session;
+    const view = this._view;
+    if (!session || !view || !bytes || !bytes.length) return;
+    const rect = screen.imageDrawRect(
+      { x: x, y: y, w: w, h: h, sw: session.width, sh: session.height },
+      view,
+      this._viewportForDraw(),
+    );
+    if (!rect) return;
+    const url = png.dataUrl(mime, bytes);
+    const cropped = rect.sx !== 0 || rect.sy !== 0 || rect.sw !== w || rect.sh !== h;
+    this._enqueueImageDraw({
+      url: url,
+      cropped: cropped,
+      sx: rect.sx,
+      sy: rect.sy,
+      sw: rect.sw,
+      sh: rect.sh,
+      dx: rect.dx,
+      dy: rect.dy,
+      dw: rect.dw,
+      dh: rect.dh,
+      isBox: false,
+    });
+  },
+
+  _enqueueImageDraw(job) {
+    // Cap queued JPEG/PNG rects so a slow link never builds unbounded backlog.
+    if (!job.isBox && this._imgQueue.length >= 24) {
+      this._imgQueue.shift();
+    }
+    this._imgQueue.push(job);
+    this._pumpImageQueue();
+  },
+
+  _pumpImageQueue() {
+    if (!this._canvasReady || !this._canImage || !this._ctx || !this._imgQueue.length) return;
+    const page = this;
+    const ctx = this._ctx;
+    for (let i = 0; i < this._imgPool.length && this._imgQueue.length > 0; i++) {
+      const slot = this._imgPool[i];
+      if (slot.busy) continue;
+      const job = this._imgQueue.shift();
+      slot.busy = true;
+      const img = slot.img;
+      img.onload = () => {
+        slot.busy = false;
+        if (page._ctx === ctx) {
+          try {
+            if (job.cropped) {
+              ctx.drawImage(img, job.sx, job.sy, job.sw, job.sh, job.dx, job.dy, job.dw, job.dh);
+            } else {
+              ctx.drawImage(img, job.dx, job.dy, job.dw, job.dh);
+            }
+          } catch (error) {
+            // ignore draw race during resize/teardown
+          }
+        }
+        if (job.isBox) {
+          page._boxInFlight = false;
+          if (page._box && page._canvasReady) page._flushDraw();
+        }
+        page._pumpImageQueue();
+      };
+      img.onerror = () => {
+        slot.busy = false;
+        if (job.isBox) {
+          page._boxInFlight = false;
+        }
+        page._pumpImageQueue();
+      };
+      img.src = job.url;
+    }
+  },
+
   _flushDraw() {
     const session = this._session;
     const view = this._view;
     const box = this._box;
     if (!this._canvasReady || !session || !session.fb || !view || !box) return;
+    const ctx = this._ctx;
+
+    if (ctx && this._canImage) {
+      if (this._boxInFlight) return;
+      this._box = null;
+      const pixels = box.w * box.h;
+      // Fast synchronous putImageData for tiny dirty areas (e.g. cursor blink).
+      if (pixels <= SMALL_PUT_PIXELS && typeof ctx.createImageData === 'function') {
+        try {
+          this._put(ctx, session, view, box);
+        } catch (error) {
+          this._box = this._box || box;
+        }
+        return;
+      }
+      const sampled = screen.sampleForDraw(
+        session.fb, session.width, session.height, view, box, this._viewportForDraw(),
+      );
+      if (sampled.solid) {
+        ctx.fillStyle = sampled.color;
+        ctx.fillRect(box.x, box.y, box.w, box.h);
+        return;
+      }
+      this._boxInFlight = true;
+      this._enqueueImageDraw({
+        url: sampled.url,
+        cropped: false,
+        dx: box.x,
+        dy: box.y,
+        dw: box.w,
+        dh: box.h,
+        isBox: true,
+      });
+      return;
+    }
+
     this._box = null;
     const parts = screen.tiles(box);
-    const ctx = this._ctx;
     if (ctx && typeof ctx.createImageData === 'function') {
       try {
         for (let i = 0; i < parts.length; i++) this._put(ctx, session, view, parts[i]);
@@ -410,24 +702,89 @@ Page({
     }
   },
 
+  _scheduleZoomRefresh() {
+    clearTimeout(this._zoomTimer);
+    if (!this._hasImageEncoding) return;
+    const page = this;
+    this._zoomTimer = setTimeout(() => {
+      page._zoomTimer = null;
+      const session = page._session;
+      const vp = page._viewport;
+      if (!session || !session.ready || !vp) return;
+      session.requestRect(vp.x, vp.y, vp.w, vp.h, false);
+      page._flush();
+    }, ZOOM_SETTLE_MS);
+  },
+
   _apply(actions) {
     const session = this._session;
     if (!session || !actions || !actions.length) return;
-    let paint = false;
+    let viewportChanged = false;
+    let pointerMoved = false;
     for (let i = 0; i < actions.length; i++) {
       const action = actions[i];
       if (action.type === 'pointer') {
-        session.pointer(action.x, action.y, action.mask);
+        if (!this._viewOnly) session.pointer(action.x, action.y, action.mask);
+        pointerMoved = true;
       } else if (action.type === 'wheel') {
-        session.pointer(action.x, action.y, action.mask);
-        session.pointer(action.x, action.y, 0);
+        if (!this._viewOnly) {
+          session.pointer(action.x, action.y, action.mask);
+          session.pointer(action.x, action.y, 0);
+        }
       } else if (action.type === 'viewport') {
         this._viewport = action.viewport;
-        paint = true;
+        viewportChanged = true;
+      } else if (action.type === 'haptic') {
+        if (!this._viewOnly) haptic();
       }
     }
     this._flush();
-    if (paint) this._paintAll();
+    if (viewportChanged) {
+      const zoom = this._viewport ? this._viewport.zoom : 1;
+      const zoomText = zoom > 1.03 ? zoom.toFixed(1) + 'x' : '';
+      if (zoomText !== this._lastZoomText) {
+        this._lastZoomText = zoomText;
+        this.setData({ zoomText: zoomText });
+      }
+      if (this._view) {
+        this._box = { x: 0, y: 0, w: this._view.width, h: this._view.height };
+        this._scheduleDraw();
+      }
+      this._scheduleZoomRefresh();
+      this._syncCursor(false);
+    } else if (pointerMoved) {
+      this._syncCursor(false);
+    }
+  },
+
+  _syncCursor(immediate) {
+    const pointer = this._touch;
+    const frame = this._frame();
+    if (!pointer || !frame || !this._viewport) return;
+    const pos = touch.remoteToStage(pointer.cursor, frame.image, this._viewport);
+    if (!pos) return;
+    const show = this._touchMode === 'trackpad' || this._cursorActive;
+    const next = {
+      cursorOn: show && pos.visible,
+      cursorX: Math.round(pos.x),
+      cursorY: Math.round(pos.y),
+    };
+    if (immediate) {
+      clearTimeout(this._cursorTimer);
+      this._cursorTimer = null;
+      this._cursorPending = null;
+      this.setData(next);
+      return;
+    }
+    this._cursorPending = next;
+    if (this._cursorTimer) return;
+    const page = this;
+    this._cursorTimer = setTimeout(() => {
+      page._cursorTimer = null;
+      const pending = page._cursorPending;
+      page._cursorPending = null;
+      if (pending) page.setData(pending);
+    }, CURSOR_PACE_MS);
   },
 
   _copyTouches(list) {
@@ -443,29 +800,45 @@ Page({
     return out;
   },
 
-  _placeCursor(list) {
-    const point = list && list[0];
-    if (!point || !this._stage) return;
-    this.setData({
-      cursorOn: true,
-      cursorX: point.clientX - this._stage.left,
-      cursorY: point.clientY - this._stage.top,
-    });
+  _cancelLongPress() {
+    if (this._longPressTimer) {
+      clearTimeout(this._longPressTimer);
+      this._longPressTimer = null;
+    }
   },
 
   _enqueue(kind, event) {
-    const point = (event.touches && event.touches[0]) || (event.changedTouches && event.changedTouches[0]) || {};
-    const mark = kind + ':' + (event.timeStamp || 0) + ':' + point.identifier + ':' + point.clientX + ':' + point.clientY;
+    const touches = this._copyTouches(event.touches);
+    const changed = this._copyTouches(event.changedTouches);
+    const point = touches[0] || changed[0] || {};
+    const mark = kind + ':' + (event.timeStamp || 0) + ':' + touches.length + ':' + point.identifier + ':' + point.clientX + ':' + point.clientY;
     if (this._lastTouch === mark) return;
     this._lastTouch = mark;
+
+    if (kind === 'down') {
+      this._cursorActive = true;
+      this._cancelLongPress();
+      if (this._touchMode === 'trackpad' && touches.length === 1 && !this._viewOnly) {
+        const page = this;
+        this._longPressTimer = setTimeout(() => {
+          page._longPressTimer = null;
+          if (page._touch) page._apply(page._touch.longPress());
+        }, touch.LONG_PRESS_MS);
+      }
+    } else if (kind === 'move') {
+      if (touches.length !== 1) this._cancelLongPress();
+    } else {
+      this._cancelLongPress();
+      if (touches.length === 0) this._cursorActive = false;
+    }
+
     this._queue.push({
       kind: kind,
-      touches: this._copyTouches(event.touches),
-      changed: this._copyTouches(event.changedTouches),
+      touches: touches,
+      changed: changed,
       now: Date.now(),
       ratio: this._ratio(),
     });
-    this._placeCursor(event.touches && event.touches.length ? event.touches : event.changedTouches);
     if (this._touch && this._frame()) {
       this._drain();
       return;
@@ -482,11 +855,15 @@ Page({
     for (let i = 0; i < queue.length; i++) {
       const item = queue[i];
       let actions = [];
-      if (item.kind === 'down') actions = pointer.down(item.touches, frame, item.now, item.ratio);
-      else if (item.kind === 'move') actions = pointer.move(item.touches, frame);
-      else actions = pointer.up(item.touches, item.changed, frame);
+      if (item.kind === 'down') {
+        actions = pointer.down(item.touches, frame, item.now, item.ratio);
+      } else if (item.kind === 'move') {
+        actions = pointer.move(item.touches, frame);
+        if (actions.length > 0) this._cancelLongPress();
+      } else {
+        actions = pointer.up(item.touches, item.changed, frame, item.now);
+      }
       this._apply(actions);
-      this._placeCursor(item.touches.length ? item.touches : item.changed);
     }
   },
 
@@ -502,19 +879,55 @@ Page({
     this._enqueue('up', event);
   },
 
+  // ---------------- Toolbar & Controls ----------------
+
+  onToggleTouchMode() {
+    const next = this._touchMode === 'trackpad' ? 'direct' : 'trackpad';
+    this._touchMode = next;
+    if (this._touch) this._touch.setMode(next);
+    oih.storage.set('touchMode', next).catch(() => {});
+    this.setData({ touchMode: next }, () => this._syncCursor(true));
+  },
+
   onMouse(event) {
     const name = event.currentTarget.dataset.mouse;
     if (touch.BUTTON[name] === undefined) return;
     this._button = name;
-    if (this._touch) this._touch.setButton(name);
+    if (this._touch) {
+      this._touch.setButton(name);
+      // In trackpad mode, tapping Left/Mid/Right immediately clicks that button!
+      if (this._touchMode === 'trackpad' && name !== 'move') {
+        this._apply(this._touch.click(name));
+      }
+    }
     this.setData({ mouse: name });
   },
 
-  onExtra() {
-    this.setData({ extraOn: !this.data.extraOn });
+  onToggleDrawer(event) {
+    const name = event.currentTarget.dataset.drawer;
+    const next = this.data.drawer === name ? '' : name;
+    const patch = {
+      drawer: next,
+      inputFocus: next === 'input',
+    };
+    if (next === 'input') {
+      this._typed = keys.INPUT_SENTINEL;
+      patch.typed = keys.INPUT_SENTINEL;
+    }
+    this.setData(patch, () => {
+      // Re-measure stage after drawer opens/closes so coordinates stay exact.
+      setTimeout(() => this._layout(() => this._syncCursor(true)), 60);
+    });
+  },
+
+  onKeysTab(event) {
+    const tab = event.currentTarget.dataset.tab;
+    if (!tab) return;
+    this.setData({ keysTab: tab });
   },
 
   onMod(event) {
+    if (this._viewOnly) return;
     const name = event.currentTarget.dataset.key;
     if (keys.KEY[name] === undefined || !this._session) return;
     const down = !this._mods[name];
@@ -527,46 +940,79 @@ Page({
   },
 
   onTapKey(event) {
+    if (this._viewOnly) return;
     const name = event.currentTarget.dataset.key;
     if (keys.KEY[name] === undefined) return;
     this._tap(keys.KEY[name]);
   },
 
+  onShortcut(event) {
+    if (this._viewOnly || !this._session) return;
+    const name = event.currentTarget.dataset.shortcut;
+    const events = keys.shortcut(name, this._mods);
+    if (!events.length) return;
+    for (let i = 0; i < events.length; i++) {
+      this._session.key(events[i][0], events[i][1]);
+    }
+    this._flush();
+  },
+
   onCad() {
-    if (!this._session) return;
+    if (this._viewOnly || !this._session) return;
     const events = keys.ctrlAltDel(this._mods);
     for (let i = 0; i < events.length; i++) this._session.key(events[i][0], events[i][1]);
     this._flush();
   },
 
   onType(event) {
+    if (this._viewOnly) return;
     const value = event.detail.value || '';
-    const previous = this._typed;
-    this._typed = value;
-    this.setData({ typed: value });
-    if (value.length < previous.length) {
-      const removed = previous.length - value.length;
-      for (let i = 0; i < removed; i++) this._tap(keys.KEY.backspace);
-      return;
+    const diff = keys.diffInput(this._typed, value, keys.INPUT_SENTINEL);
+    for (let i = 0; i < diff.backspaces; i++) this._tap(keys.KEY.backspace);
+    for (let i = 0; i < diff.keysyms.length; i++) this._tap(diff.keysyms[i]);
+    if (diff.reset) {
+      const next = keys.INPUT_SENTINEL + value;
+      this._typed = next;
+      this.setData({ typed: next });
+    } else {
+      this._typed = value;
     }
-    const symbols = keys.keysymsOf(value.slice(previous.length));
-    for (let i = 0; i < symbols.length; i++) this._tap(symbols[i]);
   },
 
   onEnter() {
+    if (this._viewOnly) return;
     this._tap(keys.KEY.enter);
-    this._typed = '';
-    this.setData({ typed: '' });
+    this._typed = keys.INPUT_SENTINEL;
+    this.setData({ typed: keys.INPUT_SENTINEL });
+  },
+
+  onInputBlur() {
+    this.setData({ inputFocus: false });
   },
 
   _tap(keysym) {
-    if (!this._session) return;
+    if (!this._session || this._viewOnly) return;
     this._session.key(keysym, true);
     this._session.key(keysym, false);
     this._flush();
   },
 
-  onPaste() {
+  onPasteClipboard() {
+    if (this._viewOnly || !this._session) return;
+    const page = this;
+    wx.getClipboardData({
+      success: (result) => {
+        const value = result.data || '';
+        if (!value || !page._session) return;
+        page._session.clipboard(value);
+        page._flush();
+        oih.ui.toast(t('clipboardSent')).catch(() => {});
+      },
+    });
+  },
+
+  onTypeClipboard() {
+    if (this._viewOnly || !this._session) return;
     const page = this;
     wx.getClipboardData({
       success: (result) => {
@@ -583,20 +1029,63 @@ Page({
     });
   },
 
+  onResetZoom() {
+    if (!this._touch) return;
+    this._apply(this._touch.resetZoom());
+  },
+
+  onZoomStep(event) {
+    if (!this._touch) return;
+    const delta = Number(event.currentTarget.dataset.delta) || 0;
+    const current = this._viewport ? this._viewport.zoom : 1;
+    const next = Math.max(touch.MIN_ZOOM, Math.min(touch.MAX_ZOOM, current + delta));
+    this._apply(this._touch.zoomTo(next));
+  },
+
+  onRefresh() {
+    if (!this._session) return;
+    this._session.refresh();
+    this._flush();
+  },
+
+  onQualityChange(event) {
+    const mode = event.currentTarget.dataset.quality;
+    if (!rfb.QUALITY_PRESETS[mode]) return;
+    this._quality = mode;
+    this.setData({ quality: mode });
+    oih.storage.set('quality', mode).catch(() => {});
+    if (this._session) {
+      this._session.setQuality(mode);
+      this._flush();
+    }
+  },
+
+  onToggleViewOnly() {
+    const next = !this._viewOnly;
+    this._viewOnly = next;
+    this.setData({ viewOnly: next });
+  },
+
   onDisconnect() {
     this._close();
     this._canvasReady = false;
     this._shown = false;
     this._touch = null;
     this._mods = { ctrl: false, alt: false, shift: false, win: false };
-    this._typed = '';
+    this._typed = keys.INPUT_SENTINEL;
+    oih.ui.setTitle(t('title')).catch(() => {});
     this.setData({
       phase: 'login',
       busy: false,
+      loadingFrame: false,
       error: '',
-      typed: '',
+      resText: '',
+      encText: '',
+      zoomText: '',
+      drawer: '',
+      inputFocus: false,
+      typed: keys.INPUT_SENTINEL,
       cursorOn: false,
-      extraOn: false,
       ctrlOn: false,
       altOn: false,
       shiftOn: false,
