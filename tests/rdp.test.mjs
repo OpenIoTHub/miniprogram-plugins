@@ -7,8 +7,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import nodeCrypto from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import tls from 'node:tls';
 import vm from 'node:vm';
@@ -42,9 +44,16 @@ const hex = (b) => Buffer.from(b).toString('hex');
 const fromHex = (s) => new Uint8Array(Buffer.from(s.replace(/\s+/g, ''), 'hex'));
 
 function selfSigned() {
-  const key = execFileSync('openssl', ['genrsa', '2048'], { stdio: ['ignore', 'pipe', 'ignore'] });
-  const cert = execFileSync('openssl', ['req', '-new', '-x509', '-key', '/dev/stdin', '-subj', '/CN=WIN-RDP-TEST', '-days', '1'], { input: key });
-  return { key, cert };
+  const dir = mkdtempSync(join(tmpdir(), 'rdp-test-'));
+  try {
+    const keyPath = join(dir, 'key.pem');
+    const key = execFileSync('openssl', ['genrsa', '2048'], { stdio: ['ignore', 'pipe', 'ignore'] });
+    writeFileSync(keyPath, key);
+    const cert = execFileSync('openssl', ['req', '-new', '-x509', '-key', keyPath, '-subj', '/CN=WIN-RDP-TEST', '-days', '1']);
+    return { key, cert };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 let pki = null;
