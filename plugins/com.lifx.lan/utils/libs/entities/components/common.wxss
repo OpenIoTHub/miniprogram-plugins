@@ -1,14 +1,16 @@
 /* Shared by the entity components (each imports it). Colours come from the
-   page's --oih-* variables (oih.themeStyle()), with fallbacks. */
+   page's --oih-* variables (oih.themeStyle()), with fallbacks matching the
+   host app's unified design system. */
 
 .entity {
   display: flex;
   flex-direction: column;
-  padding: 10px 0;
+  padding: 12px 0;
+  gap: 4px;
 }
 
 .entity.unavailable {
-  opacity: 0.5;
+  opacity: 0.48;
 }
 
 .head {
@@ -16,7 +18,8 @@
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  min-height: 40px;
+  min-height: 42px;
+  gap: 10px;
 }
 
 .title {
@@ -24,12 +27,13 @@
   flex-direction: column;
   flex: 1;
   min-width: 0;
-  margin-right: 8px;
 }
 
 .name {
   font-size: 15px;
-  color: var(--oih-on-surface, #1b1b1f);
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--oih-on-surface, #1d2129);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -38,19 +42,22 @@
 .state {
   margin-top: 2px;
   font-size: 12px;
-  color: var(--oih-on-surface-variant, #46464f);
+  line-height: 1.4;
+  color: var(--oih-on-surface-variant, #5c6675);
 }
 
 .value {
   font-size: 16px;
   font-weight: 600;
-  color: var(--oih-on-surface, #1b1b1f);
+  font-variant-numeric: tabular-nums;
+  color: var(--oih-on-surface, #1d2129);
 }
 
 .unit {
   margin-left: 4px;
-  font-size: 13px;
-  color: var(--oih-on-surface-variant, #46464f);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--oih-on-surface-variant, #5c6675);
 }
 
 .row {
@@ -58,96 +65,122 @@
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  min-height: 36px;
+  min-height: 38px;
+  gap: 8px;
 }
 
 .label {
   font-size: 13px;
-  color: var(--oih-on-surface-variant, #46464f);
+  font-variant-numeric: tabular-nums;
+  color: var(--oih-on-surface-variant, #5c6675);
 }
 
 .control {
   width: 100%;
-  margin: 0;
+  margin: 2px 0 4px;
 }
 
 .chips {
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
-  margin-top: 4px;
+  gap: 8px;
+  margin-top: 6px;
 }
 
 .chip {
-  margin: 6px 6px 0 0;
   padding: 0 14px;
   height: 32px;
-  line-height: 32px;
-  border-radius: 16px;
+  line-height: 30px;
+  border-radius: 999px;
   font-size: 13px;
+  font-weight: 500;
   text-align: center;
-  background: var(--oih-surface, #ffffff);
-  color: var(--oih-on-surface, #1b1b1f);
+  box-sizing: border-box;
+  background: var(--oih-card-subtle, var(--oih-surface-variant, #f1f4f8));
+  border: 1px solid var(--oih-outline, #e6eaf0);
+  color: var(--oih-on-surface, #1d2129);
 }
 
 .chip.active {
-  background: var(--oih-primary, #3b5ba9);
+  background: var(--oih-primary, #1677ff);
+  border-color: var(--oih-primary, #1677ff);
   color: var(--oih-on-primary, #ffffff);
+  font-weight: 600;
 }
 
 .chip.disabled {
-  opacity: 0.4;
+  opacity: 0.42;
 }
 
 .picker {
-  font-size: 14px;
-  color: var(--oih-primary, #3b5ba9);
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  background: var(--oih-info-bg, var(--oih-primary-container, #ebf3ff));
+  color: var(--oih-primary, #1677ff);
 }
 
 .swatch {
-  width: 22px;
-  height: 22px;
-  border-radius: 11px;
-  border: 1px solid var(--oih-outline, #777680);
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  flex-shrink: 0;
+  border: 2px solid var(--oih-surface, #ffffff);
+  box-shadow: 0 0 0 1px var(--oih-outline, #e6eaf0), 0 1px 4px rgba(0, 0, 0, 0.12);
 }
 
 .stepper {
   display: flex;
   flex-direction: row;
   align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--oih-card-subtle, var(--oih-surface-variant, #f1f4f8));
+  border: 1px solid var(--oih-outline, #e6eaf0);
 }
 
 .step {
-  width: 34px;
-  height: 34px;
-  line-height: 34px;
-  border-radius: 17px;
+  width: 32px;
+  height: 32px;
+  line-height: 30px;
+  border-radius: 16px;
   text-align: center;
   font-size: 18px;
+  font-weight: 600;
   background: var(--oih-surface, #ffffff);
-  color: var(--oih-on-surface, #1b1b1f);
+  color: var(--oih-on-surface, #1d2129);
+  box-shadow: 0 1px 3px rgba(29, 33, 41, 0.08);
 }
 
 .big {
-  min-width: 72px;
-  font-size: 20px;
-  font-weight: 600;
+  min-width: 68px;
+  font-size: 19px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   text-align: center;
-  color: var(--oih-on-surface, #1b1b1f);
+  color: var(--oih-on-surface, #1d2129);
 }
 
 .field {
   flex: 1;
-  height: 34px;
-  margin-right: 8px;
-  padding: 0 10px;
-  border-radius: 8px;
-  background: var(--oih-surface, #ffffff);
-  color: var(--oih-on-surface, #1b1b1f);
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  box-sizing: border-box;
+  background: var(--oih-card-subtle, var(--oih-surface-variant, #f1f4f8));
+  border: 1px solid var(--oih-outline, #e6eaf0);
+  color: var(--oih-on-surface, #1d2129);
 }
 
 .media-title {
   margin-top: 4px;
   font-size: 14px;
-  color: var(--oih-on-surface, #1b1b1f);
+  font-weight: 600;
+  color: var(--oih-on-surface, #1d2129);
 }

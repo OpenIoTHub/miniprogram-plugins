@@ -1,42 +1,54 @@
 /* The app's colours arrive as --oih-* variables (oih.themeStyle() on the page). */
 page {
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  background: var(--oih-background, #f8f9ff);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", system-ui, sans-serif;
+  background: var(--oih-background, #f4f6f9);
+  color: var(--oih-on-surface, #1d2129);
+  -webkit-font-smoothing: antialiased;
+}
+
+button::after {
+  border: none;
 }
 
 .page {
   min-height: 100vh;
-  padding: 16px;
+  padding: 14px 14px 28px;
   box-sizing: border-box;
-  background: var(--oih-background);
-  color: var(--oih-on-surface);
+  background: var(--oih-background, #f4f6f9);
+  color: var(--oih-on-surface, #1d2129);
 }
 
 .card {
   display: flex;
   flex-direction: column;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
   padding: 16px;
   border-radius: 16px;
-  background: var(--oih-surface-variant);
+  box-sizing: border-box;
+  background: var(--oih-surface, #ffffff);
+  border: 1px solid var(--oih-outline, #e6eaf0);
+  box-shadow: var(--oih-card-shadow, 0 3px 14px rgba(29, 33, 41, 0.05));
 }
 
 .title {
   margin-bottom: 4px;
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--oih-on-surface, #1d2129);
 }
 
 .section {
-  margin: 4px 4px 8px;
-  font-size: 14px;
+  margin: 8px 4px 8px;
+  font-size: 13px;
   font-weight: 600;
-  color: var(--oih-on-surface-variant);
+  color: var(--oih-on-surface-variant, #5c6675);
 }
 
 .muted {
-  color: var(--oih-on-surface-variant);
-  font-size: 14px;
+  color: var(--oih-on-surface-variant, #5c6675);
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 .row {
@@ -44,12 +56,14 @@ page {
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--oih-outline, #c4c6d0);
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--oih-outline, #e6eaf0);
 }
 
 .row:last-child {
   border-bottom: none;
+  padding-bottom: 2px;
 }
 
 .grow {
@@ -62,64 +76,94 @@ page {
 .label {
   margin-top: 12px;
   margin-bottom: 4px;
-  font-size: 14px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--oih-on-surface-variant, #5c6675);
 }
 
 .field {
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: var(--oih-surface, #ffffff);
-  color: var(--oih-on-surface);
-  font-size: 15px;
+  width: 100%;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  background: var(--oih-card-subtle, var(--oih-surface-variant, #f1f4f8));
+  border: 1px solid var(--oih-outline, #e6eaf0);
+  color: var(--oih-on-surface, #1d2129);
 }
 
 .mono {
-  font-family: ui-monospace, Menlo, monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 .buttons {
   display: flex;
   flex-direction: row;
+  gap: 10px;
   margin-top: 16px;
 }
 
 .buttons button {
   flex: 1;
-  margin: 0 4px;
+  margin: 0;
 }
 
 .primary {
-  background: var(--oih-primary);
-  color: var(--oih-on-primary);
-  border-radius: 20px;
+  height: 42px;
+  line-height: 42px;
+  border-radius: 12px;
   font-size: 15px;
+  font-weight: 600;
+  background: var(--oih-primary, #1677ff);
+  color: var(--oih-on-primary, #ffffff);
 }
 
 .secondary {
-  background: var(--oih-secondary-container);
-  color: var(--oih-on-secondary-container);
-  border-radius: 20px;
+  height: 42px;
+  line-height: 40px;
+  border-radius: 12px;
   font-size: 15px;
+  font-weight: 500;
+  box-sizing: border-box;
+  background: var(--oih-card-subtle, var(--oih-surface-variant, #f1f4f8));
+  border: 1px solid var(--oih-outline, #e6eaf0);
+  color: var(--oih-on-surface, #1d2129);
 }
 
 .danger {
-  background: var(--oih-error);
-  color: var(--oih-on-error);
-  border-radius: 20px;
+  height: 42px;
+  line-height: 42px;
+  border-radius: 12px;
   font-size: 15px;
+  font-weight: 600;
+  background: var(--oih-danger-bg, #ffece8);
+  color: var(--oih-error, #f53f3f);
 }
 
 .small {
   margin: 0;
   padding: 0 14px;
+  height: 32px;
   line-height: 32px;
-  font-size: 14px;
+  border-radius: 999px;
+  font-size: 13px;
 }
 
 .answer {
   margin-top: 12px;
-  font-family: ui-monospace, Menlo, monospace;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--oih-card-subtle, var(--oih-surface-variant, #f1f4f8));
+  border: 1px solid var(--oih-outline, #e6eaf0);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 13px;
   white-space: pre-wrap;
   word-break: break-all;
+}
+
+@media (min-width: 720px) {
+  .page {
+    padding: 20px max(24px, calc((100% - 860px) / 2)) 36px;
+  }
 }

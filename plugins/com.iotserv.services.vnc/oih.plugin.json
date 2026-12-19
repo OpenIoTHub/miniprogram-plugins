@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.iotserv.services.vnc",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "name": {
     "en": "VNC",
     "zh": "VNC",

@@ -1,14 +1,21 @@
+/* The app's colours arrive as --oih-* variables (oih.themeStyle() on the page). */
 page {
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  background: var(--oih-background, #f8f9ff);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", system-ui, sans-serif;
+  background: var(--oih-background, #f4f6f9);
+  color: var(--oih-on-surface, #1d2129);
+  -webkit-font-smoothing: antialiased;
+}
+
+button::after {
+  border: none;
 }
 
 .page {
   min-height: 100vh;
-  padding: 16px;
+  padding: 14px 14px 28px;
   box-sizing: border-box;
-  background: var(--oih-background);
-  color: var(--oih-on-surface);
+  background: var(--oih-background, #f4f6f9);
+  color: var(--oih-on-surface, #1d2129);
 }
 
 .card {
@@ -17,128 +24,215 @@ page {
   margin-bottom: 12px;
   padding: 16px;
   border-radius: 16px;
-  background: var(--oih-surface-variant);
+  box-sizing: border-box;
+  background: var(--oih-surface, #ffffff);
+  border: 1px solid var(--oih-outline, #e6eaf0);
+  box-shadow: var(--oih-card-shadow, 0 3px 14px rgba(29, 33, 41, 0.05));
 }
 
 .banner {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   margin-bottom: 12px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--oih-surface-variant);
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--oih-warning-bg, #fff3e6);
+  border: 1px solid var(--oih-outline, #e6eaf0);
+}
+
+.banner .muted {
+  color: var(--oih-warning, #ed7b2f);
+  font-weight: 500;
 }
 
 .muted {
-  color: var(--oih-on-surface-variant);
+  color: var(--oih-on-surface-variant, #5c6675);
   font-size: 13px;
+  line-height: 1.45;
 }
 
 .title {
-  margin-bottom: 8px;
-  font-size: 16px;
+  display: block;
+  margin: 8px 4px 8px;
+  font-size: 13px;
   font-weight: 600;
+  color: var(--oih-on-surface-variant, #5c6675);
+}
+
+.card .title {
+  margin: 0 0 8px;
+  font-size: 16px;
+  color: var(--oih-on-surface, #1d2129);
 }
 
 .line {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 44px;
+  min-height: 46px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--oih-outline, #e6eaf0);
+}
+
+.line:last-child {
+  border-bottom: none;
 }
 
 .metrics {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
 }
 
 .metric {
-  width: 50%;
   box-sizing: border-box;
-  margin-bottom: 12px;
-  padding-right: 8px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--oih-surface, #ffffff);
+  border: 1px solid var(--oih-outline, #e6eaf0);
+  box-shadow: var(--oih-card-shadow, 0 3px 14px rgba(29, 33, 41, 0.05));
 }
 
 .value {
   display: block;
-  margin-top: 4px;
-  font-size: 22px;
-  font-weight: 600;
+  margin-top: 6px;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--oih-on-surface, #1d2129);
 }
 
 .center {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 32px 0;
+  padding: 36px 0;
 }
 
 .power {
-  width: 160px;
-  height: 160px;
-  border-radius: 80px;
-  background: var(--oih-surface-variant);
-  color: var(--oih-on-surface-variant);
+  width: 156px;
+  height: 156px;
+  line-height: 152px;
+  border-radius: 78px;
   font-size: 22px;
+  font-weight: 600;
+  box-sizing: border-box;
+  background: var(--oih-surface, #ffffff);
+  color: var(--oih-on-surface-variant, #5c6675);
+  border: 2px solid var(--oih-outline, #e6eaf0);
+  box-shadow: var(--oih-card-shadow, 0 8px 24px rgba(29, 33, 41, 0.08));
 }
 
 .power-on {
-  background: var(--oih-primary);
-  color: var(--oih-on-primary);
+  background: var(--oih-primary, #1677ff);
+  border-color: var(--oih-primary, #1677ff);
+  color: var(--oih-on-primary, #ffffff);
+  box-shadow: 0 10px 26px rgba(22, 119, 255, 0.28);
 }
 
 .field {
-  height: 36px;
-  margin-bottom: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  height: 40px;
+  margin-bottom: 10px;
   padding: 0 12px;
-  border-radius: 8px;
-  background: var(--oih-surface);
-  color: var(--oih-on-surface);
+  border-radius: 10px;
   font-size: 14px;
+  background: var(--oih-card-subtle, var(--oih-surface-variant, #f1f4f8));
+  border: 1px solid var(--oih-outline, #e6eaf0);
+  color: var(--oih-on-surface, #1d2129);
 }
 
 .row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.page > .row {
+  margin-bottom: 12px;
 }
 
 .primary {
-  margin-right: 8px;
-  background: var(--oih-primary);
-  color: var(--oih-on-primary);
-  border-radius: 16px;
-  font-size: 14px;
+  margin: 0;
+  padding: 0 16px;
+  height: 34px;
+  line-height: 34px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--oih-primary, #1677ff);
+  color: var(--oih-on-primary, #ffffff);
 }
 
 .plain {
-  margin-right: 8px;
-  margin-top: 8px;
-  background: transparent;
-  color: var(--oih-primary);
-  font-size: 14px;
+  margin: 0;
+  padding: 0 14px;
+  height: 34px;
+  line-height: 32px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  box-sizing: border-box;
+  background: var(--oih-info-bg, var(--oih-primary-container, #ebf3ff));
+  color: var(--oih-primary, #1677ff);
 }
 
-.danger {
-  color: var(--oih-error);
+.danger,
+.plain.danger {
+  background: var(--oih-danger-bg, #ffece8);
+  color: var(--oih-error, #f53f3f);
 }
 
 .pad {
   display: flex;
   flex-direction: column;
   align-items: center;
+  gap: 8px;
 }
 
 .shot {
   width: 100%;
   min-height: 180px;
-  background: var(--oih-surface);
+  border-radius: 12px;
+  background: var(--oih-card-subtle, var(--oih-surface-variant, #f1f4f8));
+  border: 1px solid var(--oih-outline, #e6eaf0);
 }
 
 .log {
   min-height: 180px;
-  font-family: ui-monospace, Menlo, monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 13px;
   white-space: pre-wrap;
   word-break: break-all;
+}
+
+.log .line {
+  min-height: 24px;
+  padding: 2px 0;
+  border-bottom: none;
+  justify-content: flex-start;
+}
+
+.log .value {
+  margin-top: 0;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+@media (min-width: 720px) {
+  .page {
+    padding: 20px max(24px, calc((100% - 800px) / 2)) 36px;
+  }
+
+  .metrics {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+  }
 }

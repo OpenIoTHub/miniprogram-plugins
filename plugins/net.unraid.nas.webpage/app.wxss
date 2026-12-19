@@ -1,14 +1,21 @@
+/* The app's colours arrive as --oih-* variables (oih.themeStyle() on the page). */
 page {
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  background: var(--oih-background, #f8f9ff);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", system-ui, sans-serif;
+  background: var(--oih-background, #f4f6f9);
+  color: var(--oih-on-surface, #1d2129);
+  -webkit-font-smoothing: antialiased;
+}
+
+button::after {
+  border: none;
 }
 
 .page {
   min-height: 100vh;
-  padding: 16px;
+  padding: 14px 14px 28px;
   box-sizing: border-box;
-  background: var(--oih-background);
-  color: var(--oih-on-surface);
+  background: var(--oih-background, #f4f6f9);
+  color: var(--oih-on-surface, #1d2129);
 }
 
 .card {
@@ -17,32 +24,42 @@ page {
   margin-bottom: 12px;
   padding: 16px;
   border-radius: 16px;
-  background: var(--oih-surface-variant);
+  box-sizing: border-box;
+  background: var(--oih-surface, #ffffff);
+  border: 1px solid var(--oih-outline, #e6eaf0);
+  box-shadow: var(--oih-card-shadow, 0 3px 14px rgba(29, 33, 41, 0.05));
 }
 
 .title {
   font-size: 16px;
   font-weight: 600;
+  color: var(--oih-on-surface, #1d2129);
 }
 
 .row {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
 }
 
 .muted {
-  color: var(--oih-on-surface-variant);
-  font-size: 14px;
+  color: var(--oih-on-surface-variant, #5c6675);
+  font-size: 13px;
+  line-height: 1.45;
 }
 
 .field {
-  height: 36px;
-  margin-bottom: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  height: 40px;
+  margin-bottom: 10px;
   padding: 0 12px;
-  border-radius: 8px;
-  background: var(--oih-surface);
-  color: var(--oih-on-surface);
+  border-radius: 10px;
+  font-size: 14px;
+  background: var(--oih-card-subtle, var(--oih-surface-variant, #f1f4f8));
+  border: 1px solid var(--oih-outline, #e6eaf0);
+  color: var(--oih-on-surface, #1d2129);
 }
 
 .secret {
@@ -50,20 +67,32 @@ page {
 }
 
 .primary {
-  background: var(--oih-primary);
-  color: var(--oih-on-primary);
-  border-radius: 18px;
+  width: 100%;
+  height: 42px;
+  line-height: 42px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
+  background: var(--oih-primary, #1677ff);
+  color: var(--oih-on-primary, #ffffff);
 }
 
 .plain {
   margin: 8px 8px 0 0;
-  background: transparent;
-  color: var(--oih-primary);
+  padding: 0 14px;
+  height: 34px;
+  line-height: 34px;
+  border-radius: 999px;
   font-size: 13px;
+  font-weight: 500;
+  background: var(--oih-info-bg, var(--oih-primary-container, #ebf3ff));
+  color: var(--oih-primary, #1677ff);
 }
 
-.danger {
-  color: var(--oih-error);
+.danger,
+.plain.danger {
+  background: var(--oih-danger-bg, #ffece8);
+  color: var(--oih-error, #f53f3f);
 }
 
 .actions {
@@ -72,13 +101,22 @@ page {
 }
 
 .chip {
-  padding: 2px 8px;
-  border-radius: 10px;
-  background: var(--oih-surface);
+  padding: 3px 10px;
+  border-radius: 999px;
   font-size: 12px;
+  font-weight: 500;
+  background: var(--oih-neutral-bg, var(--oih-surface-variant, #f1f3f7));
+  color: var(--oih-on-surface-variant, #5c6675);
 }
 
 .chip.on {
-  background: var(--oih-secondary-container);
-  color: var(--oih-on-secondary-container);
+  background: var(--oih-success-bg, #e9f8ef);
+  color: var(--oih-success, #07c160);
+  font-weight: 600;
+}
+
+@media (min-width: 720px) {
+  .page {
+    padding: 20px max(24px, calc((100% - 860px) / 2)) 36px;
+  }
 }

@@ -1,6 +1,8 @@
 page {
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  background: var(--oih-background, #f8f9ff);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", system-ui, sans-serif;
+  background: var(--oih-background, #f4f6f9);
+  color: var(--oih-on-surface, #1d2129);
+  -webkit-font-smoothing: antialiased;
 }
 
 .page {
@@ -8,13 +10,13 @@ page {
   flex-direction: column;
   height: 100vh;
   box-sizing: border-box;
-  padding: 12px;
-  background: var(--oih-background, #f8f9ff);
-  color: var(--oih-on-surface, #1a1c1e);
+  padding: 14px;
+  background: var(--oih-background, #f4f6f9);
+  color: var(--oih-on-surface, #1d2129);
 }
 
 .page-live {
-  padding: 6px 6px 8px 6px;
+  padding: 8px;
 }
 
 .login-wrap {
@@ -27,27 +29,35 @@ page {
   display: flex;
   flex-direction: column;
   margin-bottom: 12px;
-  padding: 16px;
+  padding: 18px 16px;
   border-radius: 16px;
-  background: var(--oih-surface-variant, #e8edf5);
+  box-sizing: border-box;
+  background: var(--oih-surface, #ffffff);
+  border: 1px solid var(--oih-outline, #e6eaf0);
+  box-shadow: var(--oih-card-shadow, 0 3px 14px rgba(29, 33, 41, 0.05));
 }
 
 .error-card {
   padding: 10px 14px;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
+  border-color: var(--oih-error, #f53f3f);
+  background: var(--oih-danger-bg, #ffece8);
 }
 
 .error-text {
-  color: var(--oih-error, #ba1a1a);
+  color: var(--oih-error, #f53f3f);
   font-size: 13px;
+  line-height: 1.45;
 }
 
 .field {
-  height: 38px;
+  height: 40px;
   padding: 0 12px;
   border-radius: 10px;
-  background: var(--oih-surface, #ffffff);
-  color: var(--oih-on-surface, #1a1c1e);
+  box-sizing: border-box;
+  background: var(--oih-card-subtle, var(--oih-surface-variant, #f1f4f8));
+  border: 1px solid var(--oih-outline, #e6eaf0);
+  color: var(--oih-on-surface, #1d2129);
   font-size: 14px;
 }
 
@@ -67,12 +77,14 @@ page {
 
 .label {
   font-size: 14px;
-  color: var(--oih-on-surface, #1a1c1e);
+  font-weight: 500;
+  color: var(--oih-on-surface, #1d2129);
 }
 
 .sub-label {
   font-size: 12px;
-  color: var(--oih-on-surface-variant, #44474e);
+  font-weight: 500;
+  color: var(--oih-on-surface-variant, #5c6675);
   margin-bottom: 6px;
   display: block;
 }
@@ -85,7 +97,8 @@ page {
   width: 24px;
   height: 24px;
   border-radius: 12px;
-  border: 2px solid var(--oih-outline, #74777f);
+  border: 1.5px solid var(--oih-outline, #d0d5dd);
+  background: var(--oih-card-subtle, var(--oih-surface-variant, #f1f4f8));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -95,14 +108,19 @@ page {
 }
 
 .pill-toggle.on {
-  background: var(--oih-primary, #005ac1);
-  border-color: var(--oih-primary, #005ac1);
+  background: var(--oih-primary, #1677ff);
+  border-color: var(--oih-primary, #1677ff);
   color: var(--oih-on-primary, #ffffff);
 }
 
 .seg-row {
   display: flex;
-  gap: 6px;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 12px;
+  background: var(--oih-surface-variant, #edf0f5);
+  border: 1px solid var(--oih-outline, #e6eaf0);
+  box-sizing: border-box;
 }
 
 .seg-btn {
@@ -112,12 +130,21 @@ page {
   height: 30px;
   line-height: 30px;
   font-size: 12px;
-  border-radius: 10px;
+  font-weight: 500;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--oih-on-surface-variant, #5c6675);
+}
+
+.seg-btn.on {
   background: var(--oih-surface, #ffffff);
-  color: var(--oih-on-surface-variant, #44474e);
+  color: var(--oih-primary, #1677ff);
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(29, 33, 41, 0.08);
 }
 
 .seg-btn::after,
+.primary::after,
 .tool-btn::after,
 .key-btn::after,
 .tab-btn::after,
@@ -126,12 +153,14 @@ page {
 }
 
 .primary {
-  background: var(--oih-primary, #005ac1);
+  background: var(--oih-primary, #1677ff);
   color: var(--oih-on-primary, #ffffff);
-  border-radius: 18px;
-  margin-top: 4px;
+  border-radius: 12px;
+  margin-top: 6px;
   font-size: 15px;
-  line-height: 40px;
+  font-weight: 600;
+  height: 44px;
+  line-height: 44px;
 }
 
 /* ---------------- Live Desktop Stage ---------------- */
@@ -141,7 +170,8 @@ page {
   flex: 1 1 auto;
   min-height: 180px;
   overflow: hidden;
-  border-radius: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--oih-outline, #e6eaf0);
   background: #0d0e11;
 }
 
@@ -165,22 +195,23 @@ page {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(13, 14, 17, 0.72);
+  background: rgba(14, 17, 23, 0.72);
   pointer-events: none;
 }
 
 .overlay-text {
-  color: #e6e8ec;
+  color: #f0f3f8;
   font-size: 14px;
+  font-weight: 500;
   padding: 8px 16px;
-  border-radius: 16px;
-  background: rgba(0, 0, 0, 0.55);
+  border-radius: 999px;
+  background: rgba(14, 17, 23, 0.65);
 }
 
 .hud-bar {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 8px;
+  right: 8px;
   z-index: 4;
   display: flex;
   gap: 6px;
@@ -188,21 +219,22 @@ page {
 }
 
 .hud-chip {
-  padding: 2px 8px;
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.52);
-  color: rgba(255, 255, 255, 0.88);
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(14, 17, 23, 0.68);
+  color: rgba(240, 243, 248, 0.92);
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
   line-height: 18px;
 }
 
 .hud-warn {
-  background: rgba(186, 26, 26, 0.82);
+  background: rgba(245, 63, 63, 0.88);
 }
 
 .hud-action {
   pointer-events: auto;
-  background: rgba(0, 90, 193, 0.85);
+  background: rgba(22, 119, 255, 0.9);
 }
 
 .cursor {
@@ -225,17 +257,19 @@ page {
   height: 18px;
   margin-left: -9px;
   margin-top: -9px;
-  border-color: #38bdf8;
-  background: rgba(56, 189, 248, 0.25);
+  border-color: #4096ff;
+  background: rgba(64, 150, 255, 0.25);
 }
 
 /* ---------------- Collapsible Drawers ---------------- */
 
 .drawer {
-  margin-top: 6px;
-  padding: 8px;
-  border-radius: 12px;
-  background: var(--oih-surface-variant, #e8edf5);
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--oih-surface, #ffffff);
+  border: 1px solid var(--oih-outline, #e6eaf0);
+  box-shadow: var(--oih-card-shadow, 0 3px 14px rgba(29, 33, 41, 0.05));
 }
 
 .input-drawer {
@@ -246,25 +280,32 @@ page {
 
 .input-field {
   flex: 1 1 auto;
-  height: 34px;
+  height: 36px;
   margin-bottom: 0;
 }
 
 .chip-btn {
   margin: 0;
   padding: 0 12px;
-  height: 34px;
+  height: 36px;
   line-height: 34px;
-  font-size: 14px;
+  font-size: 13px;
+  font-weight: 500;
   border-radius: 10px;
-  background: var(--oih-surface, #ffffff);
-  color: var(--oih-on-surface, #1a1c1e);
+  box-sizing: border-box;
+  background: var(--oih-card-subtle, var(--oih-surface-variant, #f1f4f8));
+  border: 1px solid var(--oih-outline, #e6eaf0);
+  color: var(--oih-on-surface, #1d2129);
 }
 
 .tab-row {
   display: flex;
-  gap: 6px;
+  padding: 3px;
+  gap: 3px;
   margin-bottom: 8px;
+  border-radius: 10px;
+  background: var(--oih-surface-variant, #edf0f5);
+  border: 1px solid var(--oih-outline, #e6eaf0);
 }
 
 .tab-btn {
@@ -274,9 +315,17 @@ page {
   height: 26px;
   line-height: 26px;
   font-size: 12px;
-  border-radius: 8px;
+  font-weight: 500;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--oih-on-surface-variant, #5c6675);
+}
+
+.tab-btn.on {
   background: var(--oih-surface, #ffffff);
-  color: var(--oih-on-surface-variant, #44474e);
+  color: var(--oih-primary, #1677ff);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(29, 33, 41, 0.08);
 }
 
 .key-grid {
@@ -289,16 +338,21 @@ page {
   margin: 0;
   padding: 0 10px;
   min-width: 44px;
-  height: 30px;
+  height: 32px;
   line-height: 30px;
   font-size: 12px;
-  border-radius: 8px;
-  background: var(--oih-surface, #ffffff);
-  color: var(--oih-on-surface, #1a1c1e);
+  font-weight: 500;
+  border-radius: 9px;
+  box-sizing: border-box;
+  background: var(--oih-card-subtle, var(--oih-surface-variant, #f1f4f8));
+  border: 1px solid var(--oih-outline, #e6eaf0);
+  color: var(--oih-on-surface, #1d2129);
 }
 
 .key-warn {
-  color: var(--oih-error, #ba1a1a);
+  background: var(--oih-danger-bg, #ffece8);
+  border-color: transparent;
+  color: var(--oih-error, #f53f3f);
 }
 
 .more-drawer {
@@ -310,7 +364,7 @@ page {
 .hint-text {
   font-size: 11px;
   line-height: 16px;
-  color: var(--oih-on-surface-variant, #44474e);
+  color: var(--oih-on-surface-variant, #5c6675);
 }
 
 .more-row {
@@ -321,14 +375,15 @@ page {
 
 .more-label {
   font-size: 12px;
-  color: var(--oih-on-surface-variant, #44474e);
+  font-weight: 500;
+  color: var(--oih-on-surface-variant, #5c6675);
 }
 
 /* ---------------- Compact Bottom Toolbar ---------------- */
 
 .toolbar {
   width: 100%;
-  margin-top: 6px;
+  margin-top: 8px;
   white-space: nowrap;
 }
 
@@ -345,27 +400,37 @@ page {
   justify-content: center;
   flex-shrink: 0;
   margin: 0;
-  padding: 0 11px;
+  padding: 0 12px;
   height: 32px;
-  line-height: 32px;
+  line-height: 30px;
   font-size: 12px;
-  border-radius: 14px;
-  background: var(--oih-surface-variant, #e8edf5);
-  color: var(--oih-primary, #005ac1);
+  font-weight: 500;
+  border-radius: 999px;
+  box-sizing: border-box;
+  background: var(--oih-surface, #ffffff);
+  border: 1px solid var(--oih-outline, #e6eaf0);
+  color: var(--oih-on-surface, #1d2129);
 }
 
 .on {
-  background: var(--oih-primary, #005ac1);
+  background: var(--oih-primary, #1677ff);
+  border-color: var(--oih-primary, #1677ff);
   color: var(--oih-on-primary, #ffffff);
 }
 
 /* ---------------- RDP additions ---------------- */
 
 .host {
-  display: block;
-  margin-bottom: 10px;
-  font-size: 13px;
-  color: var(--oih-on-surface-variant, #44474e);
+  display: inline-block;
+  align-self: center;
+  margin-bottom: 12px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  background: var(--oih-card-subtle, var(--oih-surface-variant, #f1f4f8));
+  border: 1px solid var(--oih-outline, #e6eaf0);
+  color: var(--oih-on-surface-variant, #5c6675);
 }
 
 .login-wrap .field {
@@ -374,11 +439,21 @@ page {
 
 .chevron {
   font-size: 14px;
-  color: var(--oih-on-surface-variant, #44474e);
+  color: var(--oih-on-surface-variant, #5c6675);
 }
 
 .cursor-img {
   position: absolute;
   z-index: 5;
   pointer-events: none;
+}
+
+@media (min-width: 720px) {
+  .login-wrap {
+    margin-top: 28px;
+  }
+
+  .page-live {
+    padding: 10px 12px;
+  }
 }

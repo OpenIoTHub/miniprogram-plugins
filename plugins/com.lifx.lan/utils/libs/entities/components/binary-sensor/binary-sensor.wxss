@@ -1,5 +1,15 @@
 @import "../common.wxss";
 
+.value {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--oih-neutral-bg, var(--oih-surface-variant, #f1f3f7));
+  color: var(--oih-on-surface-variant, #5c6675);
+}
+
 .value.on {
-  color: var(--oih-primary, #3b5ba9);
+  background: var(--oih-success-bg, #e9f8ef);
+  color: var(--oih-success, #07c160);
 }

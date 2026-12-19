@@ -1,98 +1,143 @@
+/* The app's colours arrive as --oih-* variables (oih.themeStyle() on the page). */
 page {
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  background: var(--oih-background, #f8f9ff);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", system-ui, sans-serif;
+  background: var(--oih-background, #f4f6f9);
+  color: var(--oih-on-surface, #1d2129);
+  -webkit-font-smoothing: antialiased;
+}
+
+button::after {
+  border: none;
 }
 
 .page {
   min-height: 100vh;
-  padding: 16px;
+  padding: 14px 14px 28px;
   box-sizing: border-box;
-  background: var(--oih-background);
-  color: var(--oih-on-surface);
+  background: var(--oih-background, #f4f6f9);
+  color: var(--oih-on-surface, #1d2129);
 }
 
 .card {
   display: flex;
   flex-direction: column;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
   padding: 16px;
   border-radius: 16px;
-  background: var(--oih-surface-variant);
+  box-sizing: border-box;
+  background: var(--oih-surface, #ffffff);
+  border: 1px solid var(--oih-outline, #e6eaf0);
+  box-shadow: var(--oih-card-shadow, 0 3px 14px rgba(29, 33, 41, 0.05));
 }
 
 .power {
   align-items: center;
+  padding: 24px 16px;
 }
 
 .power-button {
   width: 96px;
   height: 96px;
-  line-height: 96px;
+  line-height: 92px;
   border-radius: 48px;
-  font-size: 40px;
-  background: var(--oih-surface);
-  color: var(--oih-on-surface-variant);
+  font-size: 38px;
+  box-sizing: border-box;
+  background: var(--oih-card-subtle, var(--oih-surface-variant, #f1f4f8));
+  border: 2px solid var(--oih-outline, #e6eaf0);
+  color: var(--oih-on-surface-variant, #5c6675);
 }
 
 .power-button.on {
-  background: var(--oih-primary);
-  color: var(--oih-on-primary);
+  background: var(--oih-primary, #1677ff);
+  border-color: var(--oih-primary, #1677ff);
+  color: var(--oih-on-primary, #ffffff);
+  box-shadow: 0 8px 22px rgba(22, 119, 255, 0.28);
 }
 
 .state {
-  margin-top: 8px;
+  margin-top: 10px;
   font-size: 16px;
+  font-weight: 600;
 }
 
 .row {
   display: flex;
   justify-content: space-between;
-  padding: 4px 0;
+  padding: 6px 0;
   font-size: 14px;
+  border-bottom: 1px solid var(--oih-outline, #e6eaf0);
+}
+
+.row:last-child {
+  border-bottom: none;
 }
 
 .muted {
-  color: var(--oih-on-surface-variant);
+  color: var(--oih-on-surface-variant, #5c6675);
 }
 
 .heading {
   margin-bottom: 8px;
   font-size: 16px;
   font-weight: 600;
+  color: var(--oih-on-surface, #1d2129);
 }
 
 .line {
   display: flex;
   align-items: center;
+  gap: 8px;
 }
 
 .field {
   flex: 1;
-  height: 36px;
-  margin-right: 8px;
+  height: 40px;
   padding: 0 12px;
-  border-radius: 8px;
-  background: var(--oih-surface);
-  color: var(--oih-on-surface);
+  border-radius: 10px;
+  box-sizing: border-box;
+  background: var(--oih-card-subtle, var(--oih-surface-variant, #f1f4f8));
+  border: 1px solid var(--oih-outline, #e6eaf0);
+  color: var(--oih-on-surface, #1d2129);
 }
 
 .primary {
-  background: var(--oih-primary);
-  color: var(--oih-on-primary);
-  border-radius: 18px;
+  margin: 0;
+  padding: 0 16px;
+  height: 38px;
+  line-height: 38px;
+  border-radius: 10px;
   font-size: 14px;
+  font-weight: 600;
+  background: var(--oih-primary, #1677ff);
+  color: var(--oih-on-primary, #ffffff);
 }
 
 .plain {
-  background: transparent;
-  color: var(--oih-primary);
-  font-size: 14px;
+  margin: 8px 0 0;
+  padding: 0 14px;
+  height: 34px;
+  line-height: 34px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  background: var(--oih-info-bg, var(--oih-primary-container, #ebf3ff));
+  color: var(--oih-primary, #1677ff);
 }
 
 .log {
   margin-top: 8px;
-  font-family: ui-monospace, Menlo, monospace;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--oih-card-subtle, var(--oih-surface-variant, #f1f4f8));
+  border: 1px solid var(--oih-outline, #e6eaf0);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
   white-space: pre-wrap;
   word-break: break-all;
+}
+
+@media (min-width: 720px) {
+  .page {
+    padding: 20px max(24px, calc((100% - 800px) / 2)) 36px;
+  }
 }
