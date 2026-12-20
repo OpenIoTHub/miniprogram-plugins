@@ -92,6 +92,35 @@ test('formatters and status helpers handle normal and edge inputs', () => {
   assert.equal(gw.translateServerMessage('已解绑', 'zh-CN'), '已解绑');
 });
 
+test('parseSupportedServices filters built-in services and OTA capability', () => {
+  const c3 = gw.parseSupportedServices({ target: 'esp32c3', psram_supported: false, ota: true, services: [] });
+  assert.deepEqual(c3.services, []);
+  assert.equal(c3.hasAny, false);
+  assert.equal(c3.hasCam, false);
+  assert.equal(c3.hasNas, false);
+  assert.equal(c3.hasZb, false);
+  assert.equal(c3.ota, true);
+
+  const c6 = gw.parseSupportedServices({ target: 'esp32c6', psram_supported: false, ota: true, services: ['zbthread'] });
+  assert.deepEqual(c6.services, ['zbthread']);
+  assert.equal(c6.hasAny, true);
+  assert.equal(c6.hasCam, false);
+  assert.equal(c6.hasNas, false);
+  assert.equal(c6.hasZb, true);
+
+  const fromStatus = gw.parseSupportedServices({ ota: false, supported_services: ['espcam', 'nas', 'zbthread'] });
+  assert.deepEqual(fromStatus.services, ['espcam', 'nas', 'zbthread']);
+  assert.equal(fromStatus.hasCam, true);
+  assert.equal(fromStatus.hasNas, true);
+  assert.equal(fromStatus.hasZb, true);
+  assert.equal(fromStatus.ota, false);
+
+  const legacy = gw.parseSupportedServices(null);
+  assert.deepEqual(legacy.services, ['espcam', 'nas', 'zbthread']);
+  assert.equal(legacy.hasAny, true);
+  assert.equal(legacy.ota, null);
+});
+
 test('MCP server exposes ESP32 gateway status, logs, Wi-Fi scan, firmware check and reboot', async () => {
   const calls = [];
   const mockOih = {

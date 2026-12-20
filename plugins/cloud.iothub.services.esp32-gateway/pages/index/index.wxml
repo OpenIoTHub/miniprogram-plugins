@@ -105,7 +105,7 @@
       <text class="muted">{{t.svcHelp}}</text>
     </view>
 
-    <view class="card">
+    <view wx:if="{{hasCamService}}" class="card">
       <view class="row-between">
         <text class="section-title">{{t.camTitle}}</text>
         <text class="chip {{camRunning ? 'chip-ok' : 'chip-bad'}}">{{camRunning ? t.camRunning : t.camStopped}}</text>
@@ -174,7 +174,7 @@
       </view>
     </view>
 
-    <view class="card">
+    <view wx:if="{{hasNasService}}" class="card">
       <view class="row-between">
         <text class="section-title">{{t.nasTitle}}</text>
         <text class="chip {{nasRunning ? 'chip-ok' : 'chip-bad'}}">{{nasRunning ? t.camRunning : t.camStopped}}</text>
@@ -252,7 +252,7 @@
       </view>
     </view>
 
-    <view class="card">
+    <view wx:if="{{hasZbService}}" class="card">
       <view class="row-between">
         <text class="section-title">{{t.zbTitle}}</text>
         <text class="chip {{zbRunning ? 'chip-ok' : 'chip-bad'}}">{{zbRunning ? t.camRunning : t.camStopped}}</text>
@@ -528,7 +528,7 @@
       </view>
     </view>
 
-    <view class="card">
+    <view wx:if="{{otaSupported}}" class="card">
       <text class="section-title">{{t.fwTitle}}</text>
       <text class="muted">{{fwSummary || t.fwChecking}}</text>
       <text class="warn-text">{{t.fwWarn}}</text>

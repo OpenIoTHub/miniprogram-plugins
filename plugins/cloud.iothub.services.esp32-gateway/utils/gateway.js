@@ -349,8 +349,55 @@ function translateServerMessage(raw, locale) {
   return text;
 }
 
+const ALL_BUILTIN_SERVICES = ['espcam', 'nas', 'zbthread'];
+
+/**
+ * Normalizes supported built-in service types & OTA flag from
+ * GET /api/services/supported, GET /api/services, or GET /status.
+ */
+function parseSupportedServices(info) {
+  let list = null;
+  let ota = null;
+  if (info && typeof info === 'object') {
+    if (typeof info.ota === 'boolean') {
+      ota = info.ota;
+    }
+    if (Array.isArray(info.supported_services)) {
+      list = info.supported_services;
+    } else if (Array.isArray(info.supported_types)) {
+      list = info.supported_types;
+    } else if (Array.isArray(info.services)) {
+      if (info.services.length === 0 || typeof info.services[0] === 'string') {
+        list = info.services;
+      } else {
+        list = info.services.filter((s) => s && s.supported && s.id).map((s) => s.id);
+      }
+    }
+  }
+  const normalized = [];
+  const src = Array.isArray(list) ? list : ALL_BUILTIN_SERVICES;
+  for (let i = 0; i < src.length; i += 1) {
+    const id = String(src[i] || '').trim();
+    if (id && normalized.indexOf(id) < 0) {
+      normalized.push(id);
+    }
+  }
+  const hasCam = normalized.indexOf('espcam') >= 0;
+  const hasNas = normalized.indexOf('nas') >= 0;
+  const hasZb = normalized.indexOf('zbthread') >= 0;
+  return {
+    services: normalized,
+    hasCam,
+    hasNas,
+    hasZb,
+    hasAny: hasCam || hasNas || hasZb,
+    ota,
+  };
+}
+
 module.exports = {
   QR_STD_HOST,
+  ALL_BUILTIN_SERVICES,
   utf8Bytes,
   bytesToBase64,
   basicAuthHeader,
@@ -364,5 +411,6 @@ module.exports = {
   isAnyOnline,
   isRunningOtaPhase,
   parseNdjsonLines,
+  parseSupportedServices,
   translateServerMessage,
 };

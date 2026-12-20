@@ -100,6 +100,7 @@ Page({
     sysMsg: '',
 
     // Firmware / OTA
+    otaSupported: true,
     fwChecking: false,
     fwUpdateAvailable: false,
     fwSummary: '',
@@ -117,6 +118,14 @@ Page({
     // Access Log
     logs: [],
     logsLoading: false,
+
+    // Supported built-in service types (discovered via /api/services/supported)
+    servicesProbed: false,
+    supportedServices: [],
+    hasAnyService: false,
+    hasCamService: false,
+    hasNasService: false,
+    hasZbService: false,
 
     // Built-in Services (ESPCAM)
     camLoaded: false,
@@ -239,9 +248,13 @@ Page({
           this.setData({ adminPass: savedPass });
         }
         this.refreshStatus();
-        this.refreshServices();
-        this.checkFirmware();
-        this.resumeOta();
+        this.refreshServices().finally(() => {
+          if (this._stopped) return;
+          if (this.data.otaSupported) {
+            this.checkFirmware();
+            this.resumeOta();
+          }
+        });
         this._armPoll();
       })
       .catch((error) => {
@@ -285,15 +298,38 @@ Page({
     );
   },
 
-  _buildTabs(active, t) {
+  _buildTabs(active, t, hasAnyService) {
     const labels = t || this._t || buildTexts();
-    return [
-      { id: 'overview', label: labels.tabOverview, selected: active === 'overview' },
-      { id: 'services', label: labels.tabServices, selected: active === 'services' },
+    const showServices = typeof hasAnyService === 'boolean' ? hasAnyService : Boolean(this.data.hasAnyService);
+    const tabs = [{ id: 'overview', label: labels.tabOverview, selected: active === 'overview' }];
+    if (showServices) {
+      tabs.push({ id: 'services', label: labels.tabServices, selected: active === 'services' });
+    }
+    tabs.push(
       { id: 'network', label: labels.tabNetwork, selected: active === 'network' },
       { id: 'system', label: labels.tabSystem, selected: active === 'system' },
       { id: 'logs', label: labels.tabLogs, selected: active === 'logs' },
-    ];
+    );
+    return tabs;
+  },
+
+  _applySupportedServices(parsed) {
+    if (!parsed) return;
+    const nextTab = !parsed.hasAny && this.data.tab === 'services' ? 'overview' : this.data.tab;
+    const patch = {
+      servicesProbed: true,
+      supportedServices: parsed.services,
+      hasAnyService: parsed.hasAny,
+      hasCamService: parsed.hasCam,
+      hasNasService: parsed.hasNas,
+      hasZbService: parsed.hasZb,
+      tab: nextTab,
+      tabs: this._buildTabs(nextTab, this._t, parsed.hasAny),
+    };
+    if (typeof parsed.ota === 'boolean') {
+      patch.otaSupported = parsed.ota;
+    }
+    this.setData(patch);
   },
 
   _armPoll() {
@@ -467,6 +503,12 @@ Page({
       threadsText,
       memGateText,
     });
+    if (typeof s.ota === 'boolean' && s.ota !== this.data.otaSupported) {
+      this.setData({ otaSupported: s.ota });
+    }
+    if (!this.data.servicesProbed && Array.isArray(s.supported_services)) {
+      this._applySupportedServices(gw.parseSupportedServices(s));
+    }
   },
 
   _loadMissingQrs(servers) {
@@ -761,7 +803,7 @@ Page({
   },
 
   checkFirmware() {
-    if (this.data.otaBusy || this.data.fwChecking) return;
+    if (!this.data.otaSupported || this.data.otaBusy || this.data.fwChecking) return;
     this.setData({ fwChecking: true });
     oih.device
       .json('/api/firmware', { timeout: 20000 })
@@ -870,7 +912,7 @@ Page({
   },
 
   resumeOta() {
-    if (this.data.otaBusy || this._stopped) return;
+    if (!this.data.otaSupported || this.data.otaBusy || this._stopped) return;
     oih.device
       .json('/ota/progress', { timeout: 6000 })
       .then((o) => {
@@ -1159,44 +1201,82 @@ Page({
   },
 
   refreshServices() {
-    return Promise.all([
-      oih.device
-        .json('/api/services/espcam', { timeout: 8000 })
-        .then((s) => {
-          if (this._stopped || !s || typeof s !== 'object') return;
-          this._applyCamState(s, true);
+    const probe = this.data.servicesProbed
+      ? Promise.resolve({
+          services: this.data.supportedServices,
+          hasCam: this.data.hasCamService,
+          hasNas: this.data.hasNasService,
+          hasZb: this.data.hasZbService,
+          hasAny: this.data.hasAnyService,
+          ota: this.data.otaSupported,
         })
-        .catch(() => {
-          if (this._stopped) return;
-          if (!this.data.camLoaded) {
-            this.setData({ camLoaded: true, camSupported: false });
-          }
-        }),
-      oih.device
-        .json('/api/services/nas', { timeout: 8000 })
-        .then((s) => {
-          if (this._stopped || !s || typeof s !== 'object') return;
-          this._applyNasState(s, true);
-        })
-        .catch(() => {
-          if (this._stopped) return;
-          if (!this.data.nasLoaded) {
-            this.setData({ nasLoaded: true, nasSupported: false });
-          }
-        }),
-      oih.device
-        .json('/api/services/zbthread', { timeout: 8000 })
-        .then((s) => {
-          if (this._stopped || !s || typeof s !== 'object') return;
-          this._applyZbState(s, true);
-        })
-        .catch(() => {
-          if (this._stopped) return;
-          if (!this.data.zbLoaded) {
-            this.setData({ zbLoaded: true, zbSupported: false });
-          }
-        }),
-    ]);
+      : oih.device
+          .json('/api/services/supported', { timeout: 6000 })
+          .then((info) => {
+            const parsed = gw.parseSupportedServices(info);
+            if (!this._stopped) this._applySupportedServices(parsed);
+            return parsed;
+          })
+          .catch(() => {
+            // Legacy firmware without /api/services/supported: fall back to probing all services.
+            const fallback = gw.parseSupportedServices(null);
+            if (!this._stopped) this._applySupportedServices(fallback);
+            return fallback;
+          });
+
+    return probe.then((cap) => {
+      if (this._stopped || !cap) return;
+      const tasks = [];
+      if (cap.hasCam) {
+        tasks.push(
+          oih.device
+            .json('/api/services/espcam', { timeout: 8000 })
+            .then((s) => {
+              if (this._stopped || !s || typeof s !== 'object') return;
+              this._applyCamState(s, true);
+            })
+            .catch(() => {
+              if (this._stopped) return;
+              if (!this.data.camLoaded) {
+                this.setData({ camLoaded: true, camSupported: false });
+              }
+            }),
+        );
+      }
+      if (cap.hasNas) {
+        tasks.push(
+          oih.device
+            .json('/api/services/nas', { timeout: 8000 })
+            .then((s) => {
+              if (this._stopped || !s || typeof s !== 'object') return;
+              this._applyNasState(s, true);
+            })
+            .catch(() => {
+              if (this._stopped) return;
+              if (!this.data.nasLoaded) {
+                this.setData({ nasLoaded: true, nasSupported: false });
+              }
+            }),
+        );
+      }
+      if (cap.hasZb) {
+        tasks.push(
+          oih.device
+            .json('/api/services/zbthread', { timeout: 8000 })
+            .then((s) => {
+              if (this._stopped || !s || typeof s !== 'object') return;
+              this._applyZbState(s, true);
+            })
+            .catch(() => {
+              if (this._stopped) return;
+              if (!this.data.zbLoaded) {
+                this.setData({ zbLoaded: true, zbSupported: false });
+              }
+            }),
+        );
+      }
+      return Promise.all(tasks);
+    });
   },
 
   _applyCamState(s, syncForm) {

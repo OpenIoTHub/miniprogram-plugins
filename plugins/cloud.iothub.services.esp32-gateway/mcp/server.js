@@ -104,7 +104,10 @@ async function call(name, args, endpoint) {
     if (!Array.isArray(data.services)) {
       throw new Error(NOT_GATEWAY);
     }
-    return { services: data.services };
+    const supported_types = Array.isArray(data.supported_types)
+      ? data.supported_types
+      : data.services.filter((s) => s && s.supported && s.id).map((s) => s.id);
+    return { supported_types, services: data.services };
   }
 
   if (name === 'reboot') {
