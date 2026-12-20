@@ -1,0 +1,272 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="error-banner">{{error}}</view>
+
+  <!-- Connected Server Header -->
+  <view wx:if="{{connectedInfo}}" class="card">
+    <view class="header-top">
+      <view class="header-info">
+        <view class="title">{{serverTitle}}</view>
+        <view class="muted mono">{{connectedInfo.host}}:{{connectedInfo.port}}{{connectedInfo.share ? ' · ' + connectedInfo.share : ''}}</view>
+        <view wx:if="{{connectedInfo.serverInfo}}" class="muted">{{connectedInfo.serverInfo}}</view>
+      </view>
+      <view class="status-pill">{{connectedInfo.protocolLabel}}</view>
+    </view>
+
+    <!-- Capacity Bar -->
+    <view wx:if="{{capacityText}}">
+      <view class="bar-track">
+        <view class="bar-fill" style="width: {{capacityPct}}%;"></view>
+      </view>
+      <view class="row-between">
+        <text class="muted">{{capacityText}}</text>
+        <text class="muted">{{t.freeSpace}}: {{capacityFreeText}}</text>
+      </view>
+    </view>
+
+    <!-- Share / Export / Bucket Switcher -->
+    <view wx:if="{{shares.length > 0}}" style="margin-top: 10px;">
+      <view class="field-label">{{t.sharesTitle}}</view>
+      <view class="badge-row">
+        <view
+          wx:for="{{shares}}"
+          wx:key="name"
+          class="badge {{item.name === connectedInfo.share ? 'badge-active' : ''}}"
+          data-share="{{item.name}}"
+          bindtap="onSelectShare"
+        >{{item.name}}</view>
+      </view>
+    </view>
+
+    <view class="quick-bar">
+      <button class="chip-btn" bindtap="onRefresh" disabled="{{busy}}">{{busy ? t.loading : t.refresh}}</button>
+      <button class="chip-btn" bindtap="onSaveDevice" disabled="{{busy}}">{{savedRecordId ? t.saved : t.saveDevice}}</button>
+      <button class="chip-btn chip-btn-danger" bindtap="onDisconnect">{{t.disconnect}}</button>
+    </view>
+  </view>
+
+  <!-- Navigation Tabs -->
+  <view class="tabs">
+    <view class="tab {{tab === 'browse' ? 'tab-active' : ''}}" data-tab="browse" bindtap="onSelectTab">{{t.tabBrowse}}</view>
+    <view class="tab {{tab === 'discover' ? 'tab-active' : ''}}" data-tab="discover" bindtap="onSelectTab">{{t.tabDiscover}}</view>
+    <view class="tab {{tab === 'connect' ? 'tab-active' : ''}}" data-tab="connect" bindtap="onSelectTab">{{t.tabConnect}}</view>
+  </view>
+
+  <!-- TAB 1: BROWSE -->
+  <view wx:if="{{tab === 'browse'}}">
+    <view wx:if="{{!connectedInfo}}" class="card">
+      <view class="empty-box">{{t.notConnectedYet}}</view>
+      <button class="primary" data-tab="discover" bindtap="onSelectTab">{{t.goDiscover}}</button>
+      <button class="secondary" data-tab="connect" bindtap="onSelectTab">{{t.goManual}}</button>
+    </view>
+
+    <view wx:if="{{connectedInfo}}" class="card">
+      <!-- Breadcrumbs -->
+      <view class="crumbs">
+        <view
+          wx:for="{{crumbs}}"
+          wx:key="path"
+          class="crumb"
+          data-path="{{item.path}}"
+          bindtap="onJumpPath"
+        >{{item.label}}</view>
+      </view>
+
+      <!-- Filter & Sort -->
+      <view class="form-grid">
+        <view class="form-col" style="flex: 2;">
+          <input class="field" value="{{filterText}}" data-field="filterText" bindinput="onFilterInput" placeholder="{{t.filterPlaceholder}}" />
+        </view>
+        <view class="form-col">
+          <picker mode="selector" range="{{sortLabels}}" value="{{sortIdx}}" bindchange="onSortChange">
+            <view class="picker-box">{{sortLabels[sortIdx]}}</view>
+          </picker>
+        </view>
+      </view>
+
+      <!-- Toolbar -->
+      <view class="quick-bar">
+        <button wx:if="{{currentPath !== '/'}}" class="chip-btn" bindtap="onGoUp" disabled="{{busy}}">{{t.upDir}}</button>
+        <button class="chip-btn chip-btn-primary" bindtap="onUploadPhoto" disabled="{{busy}}">{{t.uploadPhoto}}</button>
+        <button class="chip-btn" bindtap="onOpenMkdir" disabled="{{busy}}">{{t.newFolder}}</button>
+        <button class="chip-btn" bindtap="onOpenNewFile" disabled="{{busy}}">{{t.newFile}}</button>
+      </view>
+    </view>
+
+    <!-- File Entries -->
+    <view wx:if="{{connectedInfo}}" class="card">
+      <view wx:if="{{loadingList}}" class="empty-box">{{t.loading}}</view>
+      <view wx:elif="{{visibleEntries.length === 0}}" class="empty-box">{{t.emptyDir}}</view>
+
+      <view wx:for="{{visibleEntries}}" wx:key="path" class="entry">
+        <view
+          class="entry-main"
+          data-path="{{item.path}}"
+          data-name="{{item.name}}"
+          data-dir="{{item.isDir}}"
+          data-kind="{{item.kind}}"
+          data-size="{{item.size}}"
+          bindtap="onTapEntry"
+        >
+          <text class="badge {{item.badgeClass}}">{{item.badge}}</text>
+          <text class="entry-name">{{item.name}}</text>
+        </view>
+        <text wx:if="{{item.metaText}}" class="entry-meta mono">{{item.metaText}}</text>
+        <view class="quick-bar" style="margin-top: 6px;">
+          <button
+            wx:if="{{!item.isDir && (item.kind === 'text' || item.kind === 'image')}}"
+            class="chip-btn"
+            data-path="{{item.path}}"
+            data-name="{{item.name}}"
+            data-kind="{{item.kind}}"
+            data-size="{{item.size}}"
+            bindtap="onPreviewEntry"
+          >{{item.kind === 'text' ? t.editView : t.preview}}</button>
+          <button
+            class="chip-btn"
+            data-path="{{item.path}}"
+            data-name="{{item.name}}"
+            bindtap="onOpenRename"
+          >{{t.rename}}</button>
+          <button
+            class="chip-btn chip-btn-danger"
+            data-path="{{item.path}}"
+            data-name="{{item.name}}"
+            data-dir="{{item.isDir}}"
+            bindtap="onDeleteEntry"
+          >{{t.del}}</button>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- TAB 2: DISCOVER -->
+  <view wx:if="{{tab === 'discover'}}">
+    <view class="card">
+      <view class="section-title">{{t.discoverTitle}}</view>
+      <view class="muted">{{t.discoverHint}}</view>
+      <button class="primary" bindtap="onScanNetwork" disabled="{{scanning}}">{{scanning ? t.scanning : t.scanNetwork}}</button>
+
+      <view wx:if="{{scanDone && discovered.length === 0}}" class="empty-box">{{t.noDiscovered}}</view>
+
+      <view wx:for="{{discovered}}" wx:key="host" class="disc-card">
+        <view class="header-top">
+          <view class="header-info">
+            <view class="title" style="font-size: 15px;">{{item.name}}</view>
+            <view class="muted mono">{{item.host}}:{{item.port}} ({{item.sourcesText}})</view>
+            <view wx:if="{{item.sharesText}}" class="muted">{{t.sharesTitle}}: {{item.sharesText}}</view>
+          </view>
+          <button class="chip-btn chip-btn-primary" data-index="{{index}}" bindtap="onPickDiscovered">{{t.connect}}</button>
+        </view>
+        <view class="badge-row">
+          <view
+            wx:for="{{item.protocols}}"
+            wx:for-item="p"
+            wx:key="*this"
+            class="badge"
+            data-index="{{index}}"
+            data-protocol="{{p}}"
+            bindtap="onPickDiscoveredProtocol"
+          >{{protoLabels[p] || p}}</view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- TAB 3: MANUAL CONNECT -->
+  <view wx:if="{{tab === 'connect'}}">
+    <view class="card">
+      <view class="section-title">{{t.manualConnect}}</view>
+
+      <view class="field-label">{{t.protocol}}</view>
+      <picker mode="selector" range="{{protocolLabels}}" value="{{protocolIdx}}" bindchange="onProtocolChange">
+        <view class="picker-box">{{protocolLabels[protocolIdx]}}</view>
+      </picker>
+
+      <view class="form-grid">
+        <view class="form-col" style="flex: 2;">
+          <view class="field-label">{{t.host}}</view>
+          <input class="field" value="{{host}}" data-field="host" bindinput="onInput" placeholder="192.168.1.10" />
+        </view>
+        <view class="form-col">
+          <view class="field-label">{{t.port}}</view>
+          <input class="field" type="number" value="{{port}}" data-field="port" bindinput="onInput" placeholder="445" />
+        </view>
+      </view>
+
+      <view class="form-grid">
+        <view class="form-col">
+          <view class="field-label">{{t.shareOrBucket}}</view>
+          <input class="field" value="{{share}}" data-field="share" bindinput="onInput" placeholder="{{t.sharePlaceholder}}" />
+        </view>
+        <view class="form-col">
+          <view class="field-label">{{t.basePath}}</view>
+          <input class="field" value="{{basePath}}" data-field="basePath" bindinput="onInput" placeholder="/" />
+        </view>
+      </view>
+
+      <view class="form-grid">
+        <view class="form-col">
+          <view class="field-label">{{t.username}}</view>
+          <input class="field" value="{{username}}" data-field="username" bindinput="onInput" placeholder="{{t.usernamePlaceholder}}" />
+        </view>
+        <view class="form-col">
+          <view class="field-label">{{t.password}}</view>
+          <input class="field" password value="{{password}}" data-field="password" bindinput="onInput" placeholder="" />
+        </view>
+      </view>
+
+      <view class="field-label">{{t.domainOrRegion}}</view>
+      <input class="field" value="{{domain}}" data-field="domain" bindinput="onInput" placeholder="{{t.domainPlaceholder}}" />
+
+      <button class="primary" bindtap="onManualConnect" disabled="{{busy}}">{{busy ? t.connecting : t.connectNow}}</button>
+    </view>
+  </view>
+
+  <!-- Preview / Text Editor Modal -->
+  <view wx:if="{{previewOpen}}" class="modal-mask">
+    <view class="modal-panel">
+      <view class="row-between">
+        <text class="section-title" style="margin-bottom: 0;">{{previewName}}</text>
+        <button class="chip-btn" bindtap="onClosePreview">{{t.close}}</button>
+      </view>
+      <view wx:if="{{previewLoading}}" class="empty-box">{{t.loading}}</view>
+      <image wx:if="{{previewImgSrc}}" class="preview-img" src="{{previewImgSrc}}" mode="widthFix" />
+      <textarea
+        wx:if="{{previewIsText && !previewLoading}}"
+        class="textarea mono"
+        style="margin-top: 10px;"
+        value="{{previewText}}"
+        data-field="previewText"
+        bindinput="onInput"
+        maxlength="65535"
+      />
+      <view class="quick-bar">
+        <button wx:if="{{previewIsText && !previewLoading}}" class="chip-btn chip-btn-primary" bindtap="onSavePreviewText" disabled="{{busy}}">{{t.saveChanges}}</button>
+        <button wx:if="{{previewIsText && !previewLoading}}" class="chip-btn" bindtap="onCopyPreviewText">{{t.copyText}}</button>
+        <button wx:if="{{previewImgSrc}}" class="chip-btn chip-btn-primary" bindtap="onSavePreviewImage">{{t.saveAlbum}}</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- Dialog Modal: mkdir / newFile / rename -->
+  <view wx:if="{{dialogMode}}" class="modal-mask">
+    <view class="modal-panel">
+      <view class="section-title">{{dialogTitle}}</view>
+      <input class="field" value="{{dialogName}}" data-field="dialogName" bindinput="onInput" placeholder="{{dialogNamePh}}" />
+      <textarea
+        wx:if="{{dialogMode === 'newfile'}}"
+        class="textarea mono"
+        style="margin-top: 10px;"
+        value="{{dialogBody}}"
+        data-field="dialogBody"
+        bindinput="onInput"
+        maxlength="65535"
+        placeholder="{{t.fileContentPh}}"
+      />
+      <view class="quick-bar" style="margin-top: 12px;">
+        <button class="chip-btn chip-btn-primary" bindtap="onDialogConfirm" disabled="{{dialogBusy}}">{{t.confirm}}</button>
+        <button class="chip-btn" bindtap="onDialogCancel">{{t.cancel}}</button>
+      </view>
+    </view>
+  </view>
+</view>

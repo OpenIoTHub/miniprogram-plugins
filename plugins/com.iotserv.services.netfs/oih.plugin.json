@@ -1,0 +1,494 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.iotserv.services.netfs",
+  "version": "1.0.0",
+  "name": {
+    "en": "Remote Network Filesystem",
+    "zh": "远程网络文件系统",
+    "ar": "نظام ملفات الشبكة عن بُعد",
+    "bg": "Отдалечена мрежова файлова система",
+    "bn": "রিমোট নেটওয়ার্ক ফাইলসিস্টেম",
+    "ca": "Sistema de fitxers en xarxa remot",
+    "cs": "Vzdálený síťový souborový systém",
+    "da": "Eksternt netværksfilsystem",
+    "de": "Entferntes Netzwerkdateisystem",
+    "el": "Απομακρυσμένο δικτυακό σύστημα αρχείων",
+    "es": "Sistema de archivos de red remoto",
+    "fi": "Etäverkkotiedostojärjestelmä",
+    "fil": "Remote Network Filesystem",
+    "fr": "Système de fichiers réseau distant",
+    "he": "מערכת קבצי רשת מרוחקת",
+    "hi": "रिमोट नेटवर्क फ़ाइल सिस्टम",
+    "hr": "Udaljeni mrežni datotečni sustav",
+    "hu": "Távoli hálózati fájlrendszer",
+    "id": "Sistem File Jaringan Jarak Jauh",
+    "it": "Filesystem di rete remoto",
+    "ja": "リモートネットワークファイルシステム",
+    "ko": "원격 네트워크 파일 시스템",
+    "ms": "Sistem Fail Rangkaian Jauh",
+    "nb": "Eksternt nettverksfilsystem",
+    "nl": "Extern netwerkbestandssysteem",
+    "pl": "Zdalny sieciowy system plików",
+    "pt": "Sistema de arquivos de rede remoto",
+    "ro": "Sistem de fișiere în rețea la distanță",
+    "ru": "Удалённая сетевая файловая система",
+    "sk": "Vzdialený sieťový súborový systém",
+    "sv": "Fjärrnätverksfilsystem",
+    "th": "ระบบไฟล์เครือข่ายระยะไกล",
+    "tr": "Uzak Ağ Dosya Sistemi",
+    "uk": "Віддалена мережева файлова система",
+    "vi": "Hệ thống tệp mạng từ xa",
+    "zh-Hant": "遠端網路檔案系統"
+  },
+  "description": {
+    "en": "Discover and manage remote or local network filesystems over mainstream open protocols directly on the client: SMB2/3 (CIFS, NTLMv2, share enumeration), WebDAV/WebDAVS, FTP/FTPS, SFTP (SSH), NFSv3 (ONC-RPC/MOUNT), and S3/MinIO. Auto-discover via mDNS, WS-Discovery, NetBIOS, and ONC-RPC, browse shares, preview or edit files, upload, rename, and delete.",
+    "zh": "在客户端直接通过主流开放协议发现和控制远程或局域网网络文件系统：支持 SMB2/3（CIFS、NTLMv2、共享枚举）、WebDAV/WebDAVS、FTP/FTPS、SFTP（SSH）、NFSv3（ONC-RPC/MOUNT）与 S3/MinIO。支持 mDNS、WS-Discovery、NetBIOS 与 ONC-RPC 自动发现，支持浏览目录与共享、在线预览与编辑、上传、新建、重命名与删除。",
+    "ar": "اكتشاف وإدارة أنظمة ملفات الشبكة المحلية والبعيدة عبر البروتوكولات المفتوحة: SMB2/3 وWebDAV/WebDAVS وFTP/FTPS وSFTP وNFSv3 وS3/MinIO مع الاكتشاف التلقائي عبر mDNS وWS-Discovery وNetBIOS وONC-RPC.",
+    "bg": "Откриване и управление на отдалечени и локални мрежови файлови системи по отворени протоколи: SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3 и S3/MinIO чрез mDNS, WS-Discovery, NetBIOS и ONC-RPC.",
+    "bn": "SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3 এবং S3/MinIO ওপেন প্রোটোকলের মাধ্যমে দূরবর্তী বা লোকাল নেটওয়ার্ক ফাইলসিস্টেম খুঁজুন ও পরিচালনা করুন।",
+    "ca": "Descobreix i gestiona sistemes de fitxers en xarxa remots o locals mitjançant SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3 i S3/MinIO amb descobriment automàtic mDNS, WS-Discovery, NetBIOS i ONC-RPC.",
+    "cs": "Vyhledávejte a spravujte vzdálené či místní síťové souborové systémy přes SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3 a S3/MinIO s podporou mDNS, WS-Discovery, NetBIOS a ONC-RPC.",
+    "da": "Find og administrer eksterne eller lokale netværksfilsystemer via SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3 og S3/MinIO med automatisk opdagelse via mDNS, WS-Discovery, NetBIOS og ONC-RPC.",
+    "de": "Entdecken und verwalten Sie entfernte oder lokale Netzwerkdateisysteme über offene Protokolle: SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3 und S3/MinIO mit mDNS-, WS-Discovery-, NetBIOS- und ONC-RPC-Suche.",
+    "el": "Εντοπισμός και διαχείριση απομακρυσμένων ή τοπικών δικτυακών συστημάτων αρχείων μέσω SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3 και S3/MinIO με mDNS, WS-Discovery, NetBIOS και ONC-RPC.",
+    "es": "Descubre y administra sistemas de archivos de red remotos o locales mediante protocolos abiertos: SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3 y S3/MinIO, con detección por mDNS, WS-Discovery, NetBIOS y ONC-RPC.",
+    "fi": "Löydä ja hallitse etä- tai lähiverkkotiedostojärjestelmiä avoimilla protokollilla: SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3 ja S3/MinIO (mDNS, WS-Discovery, NetBIOS, ONC-RPC).",
+    "fil": "Tuklasin at pamahalaan ang remote o lokal na network filesystem gamit ang SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3, at S3/MinIO na may mDNS, WS-Discovery, NetBIOS, at ONC-RPC discovery.",
+    "fr": "Découvrez et gérez vos systèmes de fichiers réseau distants ou locaux via des protocoles ouverts : SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3 et S3/MinIO (découverte mDNS, WS-Discovery, NetBIOS, ONC-RPC).",
+    "he": "גילוי וניהול מערכות קבצי רשת מקומיות ומרוחקות בפרוטוקולים פתוחים: SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3 ו-S3/MinIO כולל גילוי אוטומטי ב-mDNS, WS-Discovery, NetBIOS ו-ONC-RPC.",
+    "hi": "SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3 और S3/MinIO ओपन प्रोटोकॉल से रिमोट या लोकल नेटवर्क फ़ाइल सिस्टम खोजें और प्रबंधित करें।",
+    "hr": "Otkrijte i upravljajte udaljenim ili lokalnim mrežnim datotečnim sustavima putem SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3 i S3/MinIO uz mDNS, WS-Discovery, NetBIOS i ONC-RPC.",
+    "hu": "Távoli vagy helyi hálózati fájlrendszerek felderítése és kezelése nyílt protokollokon: SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3 és S3/MinIO (mDNS, WS-Discovery, NetBIOS, ONC-RPC).",
+    "id": "Temukan dan kelola sistem file jaringan lokal atau jarak jauh melalui SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3, dan S3/MinIO dengan penemuan mDNS, WS-Discovery, NetBIOS, dan ONC-RPC.",
+    "it": "Scopri e gestisci filesystem di rete remoti o locali con protocolli aperti: SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3 e S3/MinIO con rilevamento mDNS, WS-Discovery, NetBIOS e ONC-RPC.",
+    "ja": "SMB2/3、WebDAV/WebDAVS、FTP/FTPS、SFTP、NFSv3、S3/MinIO などのオープンプロトコルでリモート・ローカルのネットワークファイルシステムを検出・管理します（mDNS/WS-Discovery/NetBIOS/ONC-RPC 対応）。",
+    "ko": "SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3, S3/MinIO 등 주요 개방형 프로토콜로 원격 및 로컬 네트워크 파일 시스템을 검색하고 관리합니다(mDNS, WS-Discovery, NetBIOS, ONC-RPC 지원).",
+    "ms": "Temui dan urus sistem fail rangkaian jauh atau setempat melalui SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3 dan S3/MinIO dengan penemuan mDNS, WS-Discovery, NetBIOS dan ONC-RPC.",
+    "nb": "Finn og administrer eksterne eller lokale nettverksfilsystemer over SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3 og S3/MinIO med mDNS, WS-Discovery, NetBIOS og ONC-RPC.",
+    "nl": "Ontdek en beheer externe of lokale netwerkbestandssystemen via SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3 en S3/MinIO met mDNS-, WS-Discovery-, NetBIOS- en ONC-RPC-detectie.",
+    "pl": "Wykrywaj i zarządzaj zdalnymi lub lokalnymi sieciowymi systemami plików przez SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3 i S3/MinIO z wykrywaniem mDNS, WS-Discovery, NetBIOS i ONC-RPC.",
+    "pt": "Descubra e gerencie sistemas de arquivos de rede remotos ou locais por protocolos abertos: SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3 e S3/MinIO com descoberta mDNS, WS-Discovery, NetBIOS e ONC-RPC.",
+    "ro": "Descoperă și gestionează sisteme de fișiere în rețea locale sau la distanță prin SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3 și S3/MinIO cu descoperire mDNS, WS-Discovery, NetBIOS și ONC-RPC.",
+    "ru": "Поиск и управление удалёнными и локальными сетевыми файловыми системами по открытым протоколам: SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3 и S3/MinIO (mDNS, WS-Discovery, NetBIOS, ONC-RPC).",
+    "sk": "Vyhľadávajte a spravujte vzdialené alebo lokálne sieťové súborové systémy cez SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3 a S3/MinIO s podporou mDNS, WS-Discovery, NetBIOS a ONC-RPC.",
+    "sv": "Hitta och hantera fjärr- eller lokala nätverksfilsystem via SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3 och S3/MinIO med mDNS, WS-Discovery, NetBIOS och ONC-RPC.",
+    "th": "ค้นหาและจัดการระบบไฟล์เครือข่ายระยะไกลหรือในเครือข่ายผ่าน SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3 และ S3/MinIO พร้อมค้นหาอัตโนมัติผ่าน mDNS, WS-Discovery, NetBIOS และ ONC-RPC",
+    "tr": "SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3 ve S3/MinIO açık protokolleriyle uzak veya yerel ağ dosya sistemlerini keşfedin ve yönetin (mDNS, WS-Discovery, NetBIOS, ONC-RPC).",
+    "uk": "Пошук і керування віддаленими та локальними мережевими файловими системами через SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3 і S3/MinIO (mDNS, WS-Discovery, NetBIOS, ONC-RPC).",
+    "vi": "Khám phá và quản lý hệ thống tệp mạng từ xa hoặc nội bộ qua SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3 và S3/MinIO với tự động tìm kiếm mDNS, WS-Discovery, NetBIOS và ONC-RPC.",
+    "zh-Hant": "在用戶端直接透過主流開放協定探索與管理遠端或區域網路檔案系統：支援 SMB2/3（CIFS、NTLMv2、共用列舉）、WebDAV/WebDAVS、FTP/FTPS、SFTP（SSH）、NFSv3（ONC-RPC/MOUNT）與 S3/MinIO。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "service",
+  "icon": "icon.png",
+  "match": {
+    "zeroconf": [
+      { "type": "_smb._tcp" },
+      { "type": "_adisk._tcp" },
+      { "type": "_webdav._tcp" },
+      { "type": "_webdavs._tcp" },
+      { "type": "_ftp._tcp" },
+      { "type": "_sftp-ssh._tcp" },
+      { "type": "_nfs._tcp" }
+    ],
+    "broadcast": [
+      {
+        "address": "239.255.255.250",
+        "port": 3702,
+        "payload": "3c456e76656c6f706520786d6c6e733d22687474703a2f2f7777772e77332e6f72672f323030332f30352f736f61702d656e76656c6f70652220786d6c6e733a613d22687474703a2f2f736368656d61732e786d6c736f61702e6f72672f77732f323030342f30382f61646472657373696e672220786d6c6e733a643d22687474703a2f2f736368656d61732e786d6c736f61702e6f72672f77732f323030352f30342f646973636f766572792220786d6c6e733a777364703d22687474703a2f2f736368656d61732e786d6c736f61702e6f72672f77732f323030362f30322f64657670726f66223e3c4865616465723e3c613a4d65737361676549443e75726e3a757569643a6f69682d6e657466732d70726f62652d313c2f613a4d65737361676549443e3c613a546f3e75726e3a736368656d61732d786d6c736f61702d6f72673a77733a323030353a30343a646973636f766572793c2f613a546f3e3c613a416374696f6e3e687474703a2f2f736368656d61732e786d6c736f61702e6f72672f77732f323030352f30342f646973636f766572792f50726f62653c2f613a416374696f6e3e3c2f4865616465723e3c426f64793e3c643a50726f62653e3c643a54797065733e777364703a4465766963653c2f643a54797065733e3c2f643a50726f62653e3c2f426f64793e3c2f456e76656c6f70653e"
+      },
+      {
+        "address": "255.255.255.255",
+        "port": 137,
+        "payload": "4f490000000100000000000020434b4141414141414141414141414141414141414141414141414141414141410000210001"
+      },
+      {
+        "address": "255.255.255.255",
+        "port": 111,
+        "payload": "4f4948010000000000000002000186a0000000020000000400000000000000000000000000000000"
+      }
+    ],
+    "openWith": {
+      "ports": [445, 21, 990, 2049, 5005, 5006, 9000],
+      "protocols": ["tcp"],
+      "order": 40
+    }
+  },
+  "setup": ["local"],
+  "requires": {
+    "host": ["link"]
+  },
+  "permissions": {
+    "network": ["tcp", "datagram", "mdns"]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "netfs",
+    "summary": "Remote or local network filesystem (SMB2/3, WebDAV/WebDAVS, FTP/FTPS, SFTP, NFSv3, S3/MinIO)",
+    "tools": [
+      {
+        "name": "discover",
+        "description": "Scan the local or gateway network for remote file servers via mDNS (_smb/_webdav/_webdavs/_ftp/_sftp-ssh/_nfs/_adisk), WS-Discovery, NetBIOS NBNS, and ONC-RPC Portmapper.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "timeout_ms",
+            "type": "integer",
+            "description": "Discovery scan duration in milliseconds (1000 to 6000, default 2500).",
+            "required": false,
+            "min": 1000,
+            "max": 6000
+          }
+        ]
+      },
+      {
+        "name": "get_info",
+        "description": "Connect to a remote network filesystem and inspect its protocol, server info, available shares/exports/buckets, and capacity.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "protocol",
+            "type": "string",
+            "description": "Protocol: auto, smb, webdav, webdavs, ftp, ftps, sftp, nfs, or s3.",
+            "required": false,
+            "options": ["auto", "smb", "webdav", "webdavs", "ftp", "ftps", "sftp", "nfs", "s3"]
+          },
+          {
+            "name": "share",
+            "type": "string",
+            "description": "SMB share name, NFS export path, or S3 bucket name.",
+            "required": false,
+            "maxLength": 256
+          },
+          {
+            "name": "username",
+            "type": "string",
+            "description": "Login username or S3 access key.",
+            "required": false,
+            "maxLength": 128
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "Login password or S3 secret key.",
+            "required": false,
+            "maxLength": 256
+          },
+          {
+            "name": "domain",
+            "type": "string",
+            "description": "Optional SMB domain/workgroup or S3 region.",
+            "required": false,
+            "maxLength": 128
+          }
+        ]
+      },
+      {
+        "name": "list_shares",
+        "description": "Enumerate shares (SMB), exports (NFS), or buckets (S3) on the remote file server.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "protocol",
+            "type": "string",
+            "description": "Protocol: smb, nfs, or s3.",
+            "required": false,
+            "options": ["smb", "nfs", "s3"]
+          },
+          {
+            "name": "username",
+            "type": "string",
+            "description": "Login username or S3 access key.",
+            "required": false,
+            "maxLength": 128
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "Login password or S3 secret key.",
+            "required": false,
+            "maxLength": 256
+          }
+        ]
+      },
+      {
+        "name": "list_files",
+        "description": "List files and subdirectories at a path on the remote network filesystem.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "path",
+            "type": "string",
+            "description": "Directory path starting with / (defaults to /).",
+            "required": false,
+            "maxLength": 512
+          },
+          {
+            "name": "protocol",
+            "type": "string",
+            "description": "Protocol override: auto, smb, webdav, webdavs, ftp, ftps, sftp, nfs, s3.",
+            "required": false,
+            "options": ["auto", "smb", "webdav", "webdavs", "ftp", "ftps", "sftp", "nfs", "s3"]
+          },
+          {
+            "name": "share",
+            "type": "string",
+            "description": "SMB share, NFS export, or S3 bucket.",
+            "required": false,
+            "maxLength": 256
+          },
+          {
+            "name": "username",
+            "type": "string",
+            "description": "Username or access key.",
+            "required": false,
+            "maxLength": 128
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "Password or secret key.",
+            "required": false,
+            "maxLength": 256
+          }
+        ]
+      },
+      {
+        "name": "read_text_file",
+        "description": "Read a UTF-8 text file from the remote network filesystem.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "path",
+            "type": "string",
+            "description": "File path starting with /.",
+            "required": true,
+            "maxLength": 512
+          },
+          {
+            "name": "protocol",
+            "type": "string",
+            "description": "Protocol override.",
+            "required": false,
+            "options": ["auto", "smb", "webdav", "webdavs", "ftp", "ftps", "sftp", "nfs", "s3"]
+          },
+          {
+            "name": "share",
+            "type": "string",
+            "description": "SMB share, NFS export, or S3 bucket.",
+            "required": false,
+            "maxLength": 256
+          },
+          {
+            "name": "username",
+            "type": "string",
+            "description": "Username or access key.",
+            "required": false,
+            "maxLength": 128
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "Password or secret key.",
+            "required": false,
+            "maxLength": 256
+          }
+        ]
+      },
+      {
+        "name": "write_text_file",
+        "description": "Create or overwrite a UTF-8 text file on the remote network filesystem.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "path",
+            "type": "string",
+            "description": "Destination file path starting with /.",
+            "required": true,
+            "maxLength": 512
+          },
+          {
+            "name": "content",
+            "type": "string",
+            "description": "Text content to write.",
+            "required": true,
+            "maxLength": 8000
+          },
+          {
+            "name": "protocol",
+            "type": "string",
+            "description": "Protocol override.",
+            "required": false,
+            "options": ["auto", "smb", "webdav", "webdavs", "ftp", "ftps", "sftp", "nfs", "s3"]
+          },
+          {
+            "name": "share",
+            "type": "string",
+            "description": "SMB share, NFS export, or S3 bucket.",
+            "required": false,
+            "maxLength": 256
+          },
+          {
+            "name": "username",
+            "type": "string",
+            "description": "Username or access key.",
+            "required": false,
+            "maxLength": 128
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "Password or secret key.",
+            "required": false,
+            "maxLength": 256
+          }
+        ]
+      },
+      {
+        "name": "create_folder",
+        "description": "Create a new folder on the remote network filesystem.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "path",
+            "type": "string",
+            "description": "Directory path starting with /.",
+            "required": true,
+            "maxLength": 512
+          },
+          {
+            "name": "protocol",
+            "type": "string",
+            "description": "Protocol override.",
+            "required": false,
+            "options": ["auto", "smb", "webdav", "webdavs", "ftp", "ftps", "sftp", "nfs", "s3"]
+          },
+          {
+            "name": "share",
+            "type": "string",
+            "description": "SMB share, NFS export, or S3 bucket.",
+            "required": false,
+            "maxLength": 256
+          },
+          {
+            "name": "username",
+            "type": "string",
+            "description": "Username or access key.",
+            "required": false,
+            "maxLength": 128
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "Password or secret key.",
+            "required": false,
+            "maxLength": 256
+          }
+        ]
+      },
+      {
+        "name": "rename_path",
+        "description": "Rename or move a file or folder on the remote network filesystem.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "old_path",
+            "type": "string",
+            "description": "Current path starting with /.",
+            "required": true,
+            "maxLength": 512
+          },
+          {
+            "name": "new_path",
+            "type": "string",
+            "description": "Target path starting with /.",
+            "required": true,
+            "maxLength": 512
+          },
+          {
+            "name": "protocol",
+            "type": "string",
+            "description": "Protocol override.",
+            "required": false,
+            "options": ["auto", "smb", "webdav", "webdavs", "ftp", "ftps", "sftp", "nfs", "s3"]
+          },
+          {
+            "name": "share",
+            "type": "string",
+            "description": "SMB share, NFS export, or S3 bucket.",
+            "required": false,
+            "maxLength": 256
+          },
+          {
+            "name": "username",
+            "type": "string",
+            "description": "Username or access key.",
+            "required": false,
+            "maxLength": 128
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "Password or secret key.",
+            "required": false,
+            "maxLength": 256
+          }
+        ]
+      },
+      {
+        "name": "delete_path",
+        "description": "Delete a file or directory on the remote network filesystem.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "path",
+            "type": "string",
+            "description": "File or directory path starting with /.",
+            "required": true,
+            "maxLength": 512
+          },
+          {
+            "name": "is_dir",
+            "type": "boolean",
+            "description": "Whether the target path is a directory (default false).",
+            "required": false
+          },
+          {
+            "name": "protocol",
+            "type": "string",
+            "description": "Protocol override.",
+            "required": false,
+            "options": ["auto", "smb", "webdav", "webdavs", "ftp", "ftps", "sftp", "nfs", "s3"]
+          },
+          {
+            "name": "share",
+            "type": "string",
+            "description": "SMB share, NFS export, or S3 bucket.",
+            "required": false,
+            "maxLength": 256
+          },
+          {
+            "name": "username",
+            "type": "string",
+            "description": "Username or access key.",
+            "required": false,
+            "maxLength": 128
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "Password or secret key.",
+            "required": false,
+            "maxLength": 256
+          }
+        ]
+      }
+    ]
+  }
+}
