@@ -1,0 +1,314 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="error-banner">{{error}}</view>
+
+  <!-- Printer Status Header -->
+  <view wx:if="{{printer}}" class="card">
+    <view class="header-top">
+      <view class="header-info">
+        <view class="title">{{printer.name}}</view>
+        <view wx:if="{{printer.makeAndModel && printer.makeAndModel !== printer.name}}" class="muted">{{printer.makeAndModel}}</view>
+        <view class="muted mono">{{printer.host}}:{{printer.port}}{{printer.protocol === 'ipp' || printer.protocol === 'ipps' ? printer.path : ''}}</view>
+      </view>
+      <view class="status-pill status-{{printer.state}}">{{stateLabel}}</view>
+    </view>
+
+    <view class="badge-row">
+      <view
+        wx:for="{{printer.protocols}}"
+        wx:key="*this"
+        class="badge {{item === printer.protocol ? 'badge-active' : ''}}"
+        data-protocol="{{item}}"
+        bindtap="onSwitchProtocol"
+      >{{protoLabels[item] || item}}</view>
+      <view wx:if="{{printer.pageCount !== null}}" class="badge">{{t.pages}}: {{printer.pageCount}}</view>
+      <view wx:if="{{printer.colorSupported}}" class="badge">{{t.color}}</view>
+      <view wx:if="{{printer.duplexSupported}}" class="badge">{{t.duplex}}</view>
+    </view>
+
+    <view wx:if="{{printer.alerts.length > 0}}" class="badge-row">
+      <view wx:for="{{printer.alerts}}" wx:key="*this" class="badge badge-warn">{{item}}</view>
+    </view>
+
+    <view wx:if="{{printer.stateMessage}}" class="console-box mono">{{printer.stateMessage}}</view>
+
+    <view class="quick-bar">
+      <button class="chip-btn" bindtap="onRefresh" disabled="{{busy}}">{{busy ? t.loading : t.refresh}}</button>
+      <button wx:if="{{printer.canIdentify}}" class="chip-btn" bindtap="onIdentify" disabled="{{busy}}">{{t.identify}}</button>
+      <button wx:if="{{printer.canPause && printer.state !== 'stopped'}}" class="chip-btn" bindtap="onPause" disabled="{{busy}}">{{t.pause}}</button>
+      <button wx:if="{{printer.canResume && printer.state === 'stopped'}}" class="chip-btn chip-btn-primary" bindtap="onResume" disabled="{{busy}}">{{t.resume}}</button>
+      <button class="chip-btn" bindtap="onSaveDevice" disabled="{{busy}}">{{savedRecordId ? t.saved : t.saveDevice}}</button>
+      <button wx:if="{{printer.adminUrl}}" class="chip-btn" bindtap="onOpenAdmin">{{t.webAdmin}}</button>
+    </view>
+
+    <!-- CUPS Multi-Queue Switcher -->
+    <view wx:if="{{printer.cupsPrinters.length > 1}}" style="margin-top: 10px;">
+      <view class="field-label">{{t.cupsQueues}}</view>
+      <view class="badge-row">
+        <view
+          wx:for="{{printer.cupsPrinters}}"
+          wx:key="path"
+          class="badge {{item.path === printer.path ? 'badge-active' : ''}}"
+          data-path="{{item.path}}"
+          bindtap="onSelectCupsQueue"
+        >{{item.name}}</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- Navigation Tabs -->
+  <view class="tabs">
+    <view class="tab {{tab === 'overview' ? 'tab-active' : ''}}" data-tab="overview" bindtap="onSelectTab">{{t.tabOverview}}</view>
+    <view class="tab {{tab === 'print' ? 'tab-active' : ''}}" data-tab="print" bindtap="onSelectTab">{{t.tabPrint}}</view>
+    <view class="tab {{tab === 'jobs' ? 'tab-active' : ''}}" data-tab="jobs" bindtap="onSelectTab">{{t.tabJobs}}</view>
+    <view class="tab {{tab === 'discover' ? 'tab-active' : ''}}" data-tab="discover" bindtap="onSelectTab">{{t.tabDiscover}}</view>
+  </view>
+
+  <!-- TAB 1: OVERVIEW -->
+  <view wx:if="{{tab === 'overview'}}">
+    <view wx:if="{{!printer}}" class="card">
+      <view class="empty-box">{{t.noPrinterYet}}</view>
+      <button class="primary" data-tab="discover" bindtap="onSelectTab">{{t.goDiscover}}</button>
+    </view>
+
+    <view wx:if="{{printer && printer.supplies.length > 0}}" class="card">
+      <view class="section-title">{{t.supplies}}</view>
+      <view wx:for="{{printer.supplies}}" wx:key="name" class="supply-item">
+        <view class="supply-head">
+          <text>{{item.name}}</text>
+          <text class="mono">{{item.level !== null ? item.level + '%' : t.unknown}}</text>
+        </view>
+        <view class="bar-track">
+          <view
+            class="bar-fill"
+            style="width: {{item.level !== null ? item.level : 0}}%; background: {{item.color || 'var(--oih-primary, #1677ff)'}};"
+          ></view>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{printer && printer.trays.length > 0}}" class="card">
+      <view class="section-title">{{t.paperTrays}}</view>
+      <view wx:for="{{printer.trays}}" wx:key="name" class="supply-item">
+        <view class="supply-head">
+          <text>{{item.name}}{{item.media ? ' (' + item.media + ')' : ''}}</text>
+          <text class="mono">{{item.level !== null ? item.level + '%' : t.ready}}</text>
+        </view>
+        <view wx:if="{{item.level !== null}}" class="bar-track">
+          <view class="bar-fill" style="width: {{item.level}}%;"></view>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{printer}}" class="card">
+      <view class="section-title">{{t.printerDetails}}</view>
+      <view class="kv-row">
+        <text class="kv-key">{{t.activeProtocol}}</text>
+        <text class="kv-val mono">{{protoLabels[printer.protocol] || printer.protocol}}</text>
+      </view>
+      <view wx:if="{{printer.location}}" class="kv-row">
+        <text class="kv-key">{{t.location}}</text>
+        <text class="kv-val">{{printer.location}}</text>
+      </view>
+      <view wx:if="{{printer.serialNumber}}" class="kv-row">
+        <text class="kv-key">{{t.serialNumber}}</text>
+        <text class="kv-val mono">{{printer.serialNumber}}</text>
+      </view>
+      <view wx:if="{{printer.uuid}}" class="kv-row">
+        <text class="kv-key">UUID</text>
+        <text class="kv-val mono">{{printer.uuid}}</text>
+      </view>
+      <view wx:if="{{printer.formats.length > 0}}" class="kv-row">
+        <text class="kv-key">{{t.supportedFormats}}</text>
+        <text class="kv-val mono">{{formatsSummary}}</text>
+      </view>
+      <view class="kv-row">
+        <text class="kv-key">{{t.acceptingJobs}}</text>
+        <text class="kv-val">{{printer.acceptingJobs ? t.yes : t.no}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- TAB 2: PRINT -->
+  <view wx:if="{{tab === 'print'}}">
+    <view class="card">
+      <view class="section-title">{{t.quickActions}}</view>
+      <button class="primary" bindtap="onPrintTestPage" disabled="{{busy || !host}}">{{t.printTestPage}}</button>
+      <button class="secondary" bindtap="onChooseImagePrint" disabled="{{busy || !host}}">{{t.printImage}}</button>
+    </view>
+
+    <view class="card">
+      <view class="section-title">{{t.printTextDoc}}</view>
+      <view class="field-label">{{t.jobTitle}}</view>
+      <input class="field" value="{{jobTitle}}" data-field="jobTitle" bindinput="onInput" placeholder="OpenIoTHub Document" />
+
+      <view class="field-label">{{t.printContent}}</view>
+      <textarea
+        class="textarea"
+        value="{{printText}}"
+        data-field="printText"
+        bindinput="onInput"
+        maxlength="65535"
+        placeholder="{{t.printContentPlaceholder}}"
+      />
+
+      <view class="form-grid">
+        <view class="form-col">
+          <view class="field-label">{{t.format}}</view>
+          <picker mode="selector" range="{{formatLabels}}" value="{{formatIdx}}" bindchange="onFormatChange">
+            <view class="picker-box">{{formatLabels[formatIdx]}}</view>
+          </picker>
+        </view>
+        <view class="form-col">
+          <view class="field-label">{{t.paperSize}}</view>
+          <picker mode="selector" range="{{mediaLabels}}" value="{{mediaIdx}}" bindchange="onMediaChange">
+            <view class="picker-box">{{mediaLabels[mediaIdx]}}</view>
+          </picker>
+        </view>
+      </view>
+
+      <view class="form-grid">
+        <view class="form-col">
+          <view class="field-label">{{t.copies}}</view>
+          <input class="field" type="number" value="{{copies}}" data-field="copies" bindinput="onInput" />
+        </view>
+        <view class="form-col">
+          <view class="field-label">{{t.duplexMode}}</view>
+          <picker mode="selector" range="{{sidesLabels}}" value="{{sidesIdx}}" bindchange="onSidesChange">
+            <view class="picker-box">{{sidesLabels[sidesIdx]}}</view>
+          </picker>
+        </view>
+      </view>
+
+      <view class="form-grid">
+        <view class="form-col">
+          <view class="field-label">{{t.colorMode}}</view>
+          <picker mode="selector" range="{{colorLabels}}" value="{{colorIdx}}" bindchange="onColorChange">
+            <view class="picker-box">{{colorLabels[colorIdx]}}</view>
+          </picker>
+        </view>
+        <view class="form-col">
+          <view class="field-label">{{t.quality}}</view>
+          <picker mode="selector" range="{{qualityLabels}}" value="{{qualityIdx}}" bindchange="onQualityChange">
+            <view class="picker-box">{{qualityLabels[qualityIdx]}}</view>
+          </picker>
+        </view>
+      </view>
+
+      <button class="primary" bindtap="onPrintText" disabled="{{busy || !host}}">{{busy ? t.sending : t.printNow}}</button>
+    </view>
+
+    <!-- PJL Ready Message (for JetDirect / Raw 9100 printers) -->
+    <view wx:if="{{printer && (printer.pjlSupported || printer.protocol === 'raw9100')}}" class="card">
+      <view class="section-title">{{t.pjlDisplayTitle}}</view>
+      <input class="field" value="{{pjlMessage}}" data-field="pjlMessage" bindinput="onInput" maxlength="32" placeholder="{{t.pjlPlaceholder}}" />
+      <button class="secondary" bindtap="onSetPjlDisplay" disabled="{{busy}}">{{t.setDisplay}}</button>
+    </view>
+  </view>
+
+  <!-- TAB 3: JOBS -->
+  <view wx:if="{{tab === 'jobs'}}">
+    <view class="card">
+      <view class="header-top">
+        <view class="section-title" style="margin-bottom: 0;">{{t.printQueue}}</view>
+        <view class="quick-bar" style="margin-top: 0;">
+          <button class="chip-btn" bindtap="onRefreshJobs" disabled="{{busy}}">{{t.refresh}}</button>
+          <button wx:if="{{printer && printer.canPurge}}" class="chip-btn chip-btn-danger" bindtap="onPurgeJobs" disabled="{{busy}}">{{t.purgeAll}}</button>
+        </view>
+      </view>
+
+      <view class="badge-row" style="margin-top: 10px; margin-bottom: 12px;">
+        <view class="badge {{jobFilter === 'not-completed' ? 'badge-active' : ''}}" data-filter="not-completed" bindtap="onJobFilter">{{t.jobsActive}}</view>
+        <view class="badge {{jobFilter === 'completed' ? 'badge-active' : ''}}" data-filter="completed" bindtap="onJobFilter">{{t.jobsCompleted}}</view>
+        <view class="badge {{jobFilter === 'all' ? 'badge-active' : ''}}" data-filter="all" bindtap="onJobFilter">{{t.jobsAll}}</view>
+      </view>
+
+      <view wx:if="{{jobs.length === 0}}" class="empty-box">{{t.noJobs}}</view>
+
+      <view wx:for="{{jobs}}" wx:key="id" class="job-card">
+        <view class="header-top">
+          <view class="header-info">
+            <view class="title" style="font-size: 14px;">#{{item.id}} {{item.name}}</view>
+            <view class="muted">
+              {{item.user ? item.user + ' · ' : ''}}{{item.sizeKb ? item.sizeKb + ' KB · ' : ''}}{{item.pagesCompleted !== null && item.pagesCompleted !== undefined ? item.pagesCompleted + ' ' + t.pages : ''}}
+            </view>
+          </view>
+          <view class="badge">{{item.state}}</view>
+        </view>
+        <view class="quick-bar">
+          <button wx:if="{{item.state === 'pending' || item.state === 'processing' || item.state === 'pending-held'}}" class="chip-btn chip-btn-danger" data-id="{{item.id}}" data-action="cancel" bindtap="onJobAction">{{t.cancel}}</button>
+          <button wx:if="{{(printer.protocol === 'ipp' || printer.protocol === 'ipps') && (item.state === 'pending' || item.state === 'processing')}}" class="chip-btn" data-id="{{item.id}}" data-action="hold" bindtap="onJobAction">{{t.hold}}</button>
+          <button wx:if="{{(printer.protocol === 'ipp' || printer.protocol === 'ipps') && item.state === 'pending-held'}}" class="chip-btn chip-btn-primary" data-id="{{item.id}}" data-action="release" bindtap="onJobAction">{{t.release}}</button>
+          <button wx:if="{{(printer.protocol === 'ipp' || printer.protocol === 'ipps') && (item.state === 'completed' || item.state === 'canceled' || item.state === 'aborted')}}" class="chip-btn" data-id="{{item.id}}" data-action="restart" bindtap="onJobAction">{{t.restart}}</button>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- TAB 4: DISCOVER & CONNECT -->
+  <view wx:if="{{tab === 'discover'}}">
+    <view class="card">
+      <view class="section-title">{{t.discoverTitle}}</view>
+      <view class="muted">{{t.discoverHint}}</view>
+      <button class="primary" bindtap="onScanPrinters" disabled="{{scanning}}">{{scanning ? t.scanning : t.scanNetwork}}</button>
+
+      <view wx:if="{{scanDone && discovered.length === 0}}" class="empty-box">{{t.noDiscovered}}</view>
+
+      <view wx:for="{{discovered}}" wx:key="host" class="disc-card">
+        <view class="header-top">
+          <view class="header-info">
+            <view class="title" style="font-size: 15px;">{{item.name}}</view>
+            <view wx:if="{{item.model && item.model !== item.name}}" class="muted">{{item.model}}</view>
+            <view class="muted mono">{{item.host}}:{{item.port}} ({{item.sourcesText}})</view>
+          </view>
+          <button class="chip-btn chip-btn-primary" data-index="{{index}}" bindtap="onPickDiscovered">{{t.connect}}</button>
+        </view>
+        <view class="badge-row">
+          <view wx:for="{{item.protocols}}" wx:for-item="p" wx:key="*this" class="badge">{{protoLabels[p] || p}}</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="section-title">{{t.manualConnect}}</view>
+      <view class="form-grid">
+        <view class="form-col" style="flex: 2;">
+          <view class="field-label">{{t.host}}</view>
+          <input class="field" value="{{host}}" data-field="host" bindinput="onInput" placeholder="192.168.1.50" />
+        </view>
+        <view class="form-col">
+          <view class="field-label">{{t.port}}</view>
+          <input class="field" type="number" value="{{port}}" data-field="port" bindinput="onInput" placeholder="631" />
+        </view>
+      </view>
+
+      <view class="form-grid">
+        <view class="form-col">
+          <view class="field-label">{{t.protocol}}</view>
+          <picker mode="selector" range="{{protocolLabels}}" value="{{protocolIdx}}" bindchange="onProtocolChange">
+            <view class="picker-box">{{protocolLabels[protocolIdx]}}</view>
+          </picker>
+        </view>
+        <view class="form-col">
+          <view class="field-label">{{t.pathOrQueue}}</view>
+          <input class="field" value="{{pathOrQueue}}" data-field="pathOrQueue" bindinput="onInput" placeholder="/ipp/print" />
+        </view>
+      </view>
+
+      <view class="form-grid">
+        <view class="form-col">
+          <view class="field-label">{{t.usernameOptional}}</view>
+          <input class="field" value="{{username}}" data-field="username" bindinput="onInput" placeholder="" />
+        </view>
+        <view class="form-col">
+          <view class="field-label">{{t.passwordOptional}}</view>
+          <input class="field" password value="{{password}}" data-field="password" bindinput="onInput" placeholder="" />
+        </view>
+      </view>
+
+      <view class="field-label">{{t.snmpCommunity}}</view>
+      <input class="field" value="{{community}}" data-field="community" bindinput="onInput" placeholder="public" />
+
+      <button class="primary" bindtap="onManualConnect" disabled="{{busy}}">{{busy ? t.connecting : t.probeAndConnect}}</button>
+    </view>
+  </view>
+</view>

@@ -1,0 +1,336 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.iotserv.services.printer",
+  "version": "1.0.0",
+  "name": {
+    "en": "Remote Network Printer",
+    "zh": "远程网络打印机",
+    "ar": "طابعة شبكة عن بُعد",
+    "bg": "Отдалечен мрежов принтер",
+    "bn": "রিমোট নেটওয়ার্ক প্রিন্টার",
+    "ca": "Impressora de xarxa remota",
+    "cs": "Vzdálená síťová tiskárna",
+    "da": "Fjernnetværksprinter",
+    "de": "Entfernter Netzwerkdrucker",
+    "el": "Απομακρυσμένος δικτυακός εκτυπωτής",
+    "es": "Impresora de red remota",
+    "fi": "Etäverkkotulostin",
+    "fil": "Remote Network Printer",
+    "fr": "Imprimante réseau distante",
+    "he": "מדפסת רשת מרוחקת",
+    "hi": "रिमोट नेटवर्क प्रिंटर",
+    "hr": "Udaljeni mrežni pisač",
+    "hu": "Távoli hálózati nyomtató",
+    "id": "Printer Jaringan Jarak Jauh",
+    "it": "Stampante di rete remota",
+    "ja": "リモートネットワークプリンター",
+    "ko": "원격 네트워크 프린터",
+    "ms": "Pencetak Rangkaian Jauh",
+    "nb": "Ekstern nettverksskriver",
+    "nl": "Externe netwerkprinter",
+    "pl": "Zdalna drukarka sieciowa",
+    "pt": "Impressora de rede remota",
+    "ro": "Imprimantă de rețea la distanță",
+    "ru": "Удалённый сетевой принтер",
+    "sk": "Vzdialená sieťová tlačiareň",
+    "sv": "Fjärrnätverksskrivare",
+    "th": "เครื่องพิมพ์เครือข่ายระยะไกล",
+    "tr": "Uzak Ağ Yazıcısı",
+    "uk": "Віддалений мережевий принтер",
+    "vi": "Máy in mạng từ xa",
+    "zh-Hant": "遠端網路印表機"
+  },
+  "description": {
+    "en": "Discover and control remote or local network printers over mainstream open protocols: IPP/IPPS (AirPrint, Mopria, IPP Everywhere, CUPS), Raw TCP 9100 / JetDirect / PJL, LPD/LPR (RFC 1179), WSD-Print (WS-Discovery), UPnP Print (SSDP), and SNMP Printer-MIB. Monitor ink/toner levels, paper trays, and print queues, print text, PDFs, images, test pages, ESC/POS receipts, or ZPL labels, and manage jobs.",
+    "zh": "通过主流开放协议发现和控制远程或局域网打印机：支持 IPP/IPPS（AirPrint、Mopria、IPP Everywhere、CUPS）、Raw 9100 / JetDirect / PJL、LPD/LPR（RFC 1179）、WSD-Print（WS-Discovery）、UPnP（SSDP）与 SNMP Printer-MIB。实时查看墨盒/碳粉余量、纸盒状态与打印队列，支持打印文本、PDF、图片、测试页、ESC/POS 小票与 ZPL 标签，以及暂停/恢复/取消打印任务。",
+    "ar": "اكتشاف طابعات الشبكة المحلية والبعيدة والتحكم بها عبر البروتوكولات المفتوحة الشائعة: IPP/IPPS وRaw 9100/JetDirect/PJL وLPD/LPR وWSD-Print وUPnP وSNMP Printer-MIB.",
+    "bg": "Откриване и управление на отдалечени и локални мрежови принтери по отворени протоколи: IPP/IPPS, Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP и SNMP Printer-MIB.",
+    "bn": "IPP/IPPS, Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP এবং SNMP Printer-MIB প্রোটোকলের মাধ্যমে দূরবর্তী বা লোকাল নেটওয়ার্ক প্রিন্টার খুঁজুন ও নিয়ন্ত্রণ করুন।",
+    "ca": "Descobreix i controla impressores de xarxa remotes o locals mitjançant IPP/IPPS, Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP i SNMP Printer-MIB.",
+    "cs": "Vyhledávejte a ovládejte vzdálené či místní síťové tiskárny přes IPP/IPPS, Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP a SNMP Printer-MIB.",
+    "da": "Find og styr fjern- eller lokale netværksprintere via IPP/IPPS, Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP og SNMP Printer-MIB.",
+    "de": "Entdecken und steuern Sie entfernte oder lokale Netzwerkdrucker über offene Protokolle: IPP/IPPS (AirPrint, Mopria, CUPS), Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP und SNMP Printer-MIB.",
+    "el": "Εντοπισμός και έλεγχος απομακρυσμένων ή τοπικών δικτυακών εκτυπωτών μέσω IPP/IPPS, Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP και SNMP Printer-MIB.",
+    "es": "Descubre y controla impresoras de red remotas o locales mediante protocolos abiertos: IPP/IPPS (AirPrint, Mopria, CUPS), Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP y SNMP Printer-MIB.",
+    "fi": "Löydä ja hallitse etä- tai lähiverkkotulostimia avoimilla protokollilla: IPP/IPPS, Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP ja SNMP Printer-MIB.",
+    "fil": "Tuklasin at kontrolin ang mga remote o lokal na network printer gamit ang IPP/IPPS, Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP, at SNMP Printer-MIB.",
+    "fr": "Découvrez et contrôlez vos imprimantes réseau distantes ou locales via les protocoles ouverts : IPP/IPPS (AirPrint, Mopria, CUPS), Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP et SNMP Printer-MIB.",
+    "he": "גילוי ושליטה במדפסות רשת מקומיות ומרוחקות בפרוטוקולים פתוחים: IPP/IPPS, Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP ו-SNMP Printer-MIB.",
+    "hi": "IPP/IPPS, Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP और SNMP Printer-MIB के माध्यम से रिमोट या लोकल नेटवर्क प्रिंटर खोजें और नियंत्रित करें।",
+    "hr": "Otkrijte i upravljajte udaljenim ili lokalnim mrežnim pisačima putem IPP/IPPS, Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP i SNMP Printer-MIB.",
+    "hu": "Távoli vagy helyi hálózati nyomtatók felderítése és vezérlése nyílt protokollokon: IPP/IPPS, Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP és SNMP Printer-MIB.",
+    "id": "Temukan dan kendalikan printer jaringan lokal atau jarak jauh melalui IPP/IPPS, Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP, dan SNMP Printer-MIB.",
+    "it": "Scopri e controlla stampanti di rete remote o locali con protocolli aperti: IPP/IPPS (AirPrint, Mopria, CUPS), Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP e SNMP Printer-MIB.",
+    "ja": "IPP/IPPS（AirPrint、Mopria、CUPS）、Raw 9100/JetDirect/PJL、LPD/LPR、WSD-Print、UPnP、SNMP Printer-MIB でリモートおよびローカルのネットワークプリンターを検出・制御します。",
+    "ko": "IPP/IPPS(AirPrint, Mopria, CUPS), Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP, SNMP Printer-MIB 프로토콜로 원격 및 로컬 네트워크 프린터를 검색하고 제어합니다.",
+    "ms": "Temui dan kawal pencetak rangkaian jauh atau setempat melalui IPP/IPPS, Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP dan SNMP Printer-MIB.",
+    "nb": "Finn og styr eksterne eller lokale nettverksskrivere over IPP/IPPS, Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP og SNMP Printer-MIB.",
+    "nl": "Ontdek en bedien externe of lokale netwerkprinters via IPP/IPPS, Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP en SNMP Printer-MIB.",
+    "pl": "Wykrywaj i steruj zdalnymi lub lokalnymi drukarkami sieciowymi przez IPP/IPPS, Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP i SNMP Printer-MIB.",
+    "pt": "Descubra e controle impressoras de rede remotas ou locais por protocolos abertos: IPP/IPPS (AirPrint, Mopria, CUPS), Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP e SNMP Printer-MIB.",
+    "ro": "Descoperă și controlează imprimante de rețea locale sau la distanță prin IPP/IPPS, Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP și SNMP Printer-MIB.",
+    "ru": "Поиск и управление удалёнными и локальными сетевыми принтерами по открытым протоколам: IPP/IPPS (AirPrint, Mopria, CUPS), Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP и SNMP Printer-MIB.",
+    "sk": "Vyhľadávajte a ovládajte vzdialené alebo lokálne sieťové tlačiarne cez IPP/IPPS, Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP a SNMP Printer-MIB.",
+    "sv": "Hitta och styr fjärr- eller lokala nätverksskrivare via IPP/IPPS, Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP och SNMP Printer-MIB.",
+    "th": "ค้นหาและควบคุมเครื่องพิมพ์เครือข่ายระยะไกลหรือในเครือข่ายผ่าน IPP/IPPS, Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP และ SNMP Printer-MIB",
+    "tr": "IPP/IPPS, Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP ve SNMP Printer-MIB açık protokolleriyle uzak veya yerel ağ yazıcılarını keşfedin ve yönetin.",
+    "uk": "Пошук і керування віддаленими та локальними мережевими принтерами через IPP/IPPS, Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP та SNMP Printer-MIB.",
+    "vi": "Khám phá và điều khiển máy in mạng từ xa hoặc nội bộ qua các giao thức mở: IPP/IPPS, Raw 9100/JetDirect/PJL, LPD/LPR, WSD-Print, UPnP và SNMP Printer-MIB.",
+    "zh-Hant": "透過主流開放協定探索與控制遠端或區域網路印表機：支援 IPP/IPPS（AirPrint、Mopria、IPP Everywhere、CUPS）、Raw 9100 / JetDirect / PJL、LPD/LPR（RFC 1179）、WSD-Print（WS-Discovery）、UPnP（SSDP）與 SNMP Printer-MIB。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "zeroconf": [
+      { "type": "_ipp._tcp" },
+      { "type": "_ipps._tcp" },
+      { "type": "_pdl-datastream._tcp" },
+      { "type": "_printer._tcp" }
+    ],
+    "ssdp": [
+      { "st": "urn:schemas-upnp-org:device:Printer:1" },
+      { "deviceType": "urn:schemas-upnp-org:device:Printer:1" },
+      { "st": "urn:schemas-upnp-org:service:PrintBasic:1" },
+      { "st": "urn:schemas-upnp-org:service:PrintEnhanced:1" }
+    ],
+    "broadcast": [
+      {
+        "address": "239.255.255.250",
+        "port": 3702,
+        "payload": "3c456e76656c6f706520786d6c6e733d22687474703a2f2f7777772e77332e6f72672f323030332f30352f736f61702d656e76656c6f70652220786d6c6e733a613d22687474703a2f2f736368656d61732e786d6c736f61702e6f72672f77732f323030342f30382f61646472657373696e672220786d6c6e733a643d22687474703a2f2f736368656d61732e786d6c736f61702e6f72672f77732f323030352f30342f646973636f766572792220786d6c6e733a703d22687474703a2f2f736368656d61732e6d6963726f736f66742e636f6d2f77696e646f77732f323030362f30382f7764702f7072696e74223e3c4865616465723e3c613a4d65737361676549443e757569643a313c2f613a4d65737361676549443e3c613a546f3e75726e3a736368656d61732d786d6c736f61702d6f72673a77733a323030353a30343a646973636f766572793c2f613a546f3e3c613a416374696f6e3e687474703a2f2f736368656d61732e786d6c736f61702e6f72672f77732f323030352f30342f646973636f766572792f50726f62653c2f613a416374696f6e3e3c2f4865616465723e3c426f64793e3c643a50726f62653e3c643a54797065733e703a5072696e74446576696365547970653c2f643a54797065733e3c2f643a50726f62653e3c2f426f64793e3c2f456e76656c6f70653e"
+      }
+    ],
+    "openWith": {
+      "ports": [631, 9100, 515, 3911, 5357],
+      "protocols": ["tcp"],
+      "order": 45
+    }
+  },
+  "setup": ["local"],
+  "requires": {
+    "host": ["link"]
+  },
+  "permissions": {
+    "network": ["tcp", "datagram", "mdns"]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "printer",
+    "summary": "Remote or local network printer (IPP/IPPS, Raw 9100/PJL, LPD/LPR, WSD-Print, UPnP, SNMP Printer-MIB)",
+    "tools": [
+      {
+        "name": "discover",
+        "description": "Scan the local or gateway network for printers using mDNS (_ipp/_ipps/_pdl-datastream/_printer), UPnP SSDP, WS-Discovery, and SNMP Printer-MIB.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "timeout_ms",
+            "type": "integer",
+            "description": "Discovery scan duration in milliseconds (1000 to 6000, default 2500).",
+            "required": false,
+            "min": 1000,
+            "max": 6000
+          }
+        ]
+      },
+      {
+        "name": "get_status",
+        "description": "Query printer status, model, active protocols, ink/toner supplies, paper trays, page counter, active alerts, and CUPS queues.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "protocol",
+            "type": "string",
+            "description": "Optional preferred protocol: auto, ipp, ipps, raw9100, lpd, wsd, upnp, snmp.",
+            "required": false,
+            "options": ["auto", "ipp", "ipps", "raw9100", "lpd", "wsd", "upnp", "snmp"]
+          },
+          {
+            "name": "path",
+            "type": "string",
+            "description": "Optional IPP resource path (e.g. /ipp/print or /printers/myprinter).",
+            "required": false,
+            "maxLength": 200
+          },
+          {
+            "name": "queue",
+            "type": "string",
+            "description": "Optional LPD queue name (default lp).",
+            "required": false,
+            "maxLength": 64
+          }
+        ]
+      },
+      {
+        "name": "list_jobs",
+        "description": "List active, completed, or all print jobs on the printer.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "which",
+            "type": "string",
+            "description": "Which jobs to list: not-completed (default), completed, or all.",
+            "required": false,
+            "options": ["not-completed", "completed", "all"]
+          },
+          {
+            "name": "protocol",
+            "type": "string",
+            "description": "Optional protocol override (ipp, ipps, lpd, wsd).",
+            "required": false,
+            "options": ["ipp", "ipps", "lpd", "wsd"]
+          }
+        ]
+      },
+      {
+        "name": "print_text",
+        "description": "Print text content to the remote printer as a formatted PDF, plain text, PostScript, ESC/POS receipt, or ZPL label.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "text",
+            "type": "string",
+            "description": "Text content to print.",
+            "required": true,
+            "maxLength": 8000
+          },
+          {
+            "name": "title",
+            "type": "string",
+            "description": "Optional document/job title.",
+            "required": false,
+            "maxLength": 120
+          },
+          {
+            "name": "format",
+            "type": "string",
+            "description": "Output format: auto (default), pdf, text, postscript, escpos, zpl, raw.",
+            "required": false,
+            "options": ["auto", "pdf", "text", "postscript", "escpos", "zpl", "raw"]
+          },
+          {
+            "name": "copies",
+            "type": "integer",
+            "description": "Number of copies (1 to 99, default 1).",
+            "required": false,
+            "min": 1,
+            "max": 99
+          },
+          {
+            "name": "media",
+            "type": "string",
+            "description": "Paper size keyword (e.g. iso_a4_210x297mm, na_letter_8.5x11in).",
+            "required": false,
+            "maxLength": 64
+          },
+          {
+            "name": "sides",
+            "type": "string",
+            "description": "Duplex mode: one-sided, two-sided-long-edge, or two-sided-short-edge.",
+            "required": false,
+            "options": ["one-sided", "two-sided-long-edge", "two-sided-short-edge"]
+          },
+          {
+            "name": "color_mode",
+            "type": "string",
+            "description": "Color mode: auto, color, or monochrome.",
+            "required": false,
+            "options": ["auto", "color", "monochrome"]
+          },
+          {
+            "name": "protocol",
+            "type": "string",
+            "description": "Optional protocol override (auto, ipp, ipps, raw9100, lpd, wsd).",
+            "required": false,
+            "options": ["auto", "ipp", "ipps", "raw9100", "lpd", "wsd"]
+          }
+        ]
+      },
+      {
+        "name": "print_test_page",
+        "description": "Print a diagnostic test page with alignment marks, color/grayscale bars, and printer metadata.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "format",
+            "type": "string",
+            "description": "Test page format: auto (default), pdf, postscript, text, escpos, zpl.",
+            "required": false,
+            "options": ["auto", "pdf", "postscript", "text", "escpos", "zpl"]
+          },
+          {
+            "name": "protocol",
+            "type": "string",
+            "description": "Optional protocol override (auto, ipp, ipps, raw9100, lpd, wsd).",
+            "required": false,
+            "options": ["auto", "ipp", "ipps", "raw9100", "lpd", "wsd"]
+          }
+        ]
+      },
+      {
+        "name": "manage_job",
+        "description": "Cancel, hold, release, or restart a print job by job_id.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "action",
+            "type": "string",
+            "description": "Job action: cancel, hold, release, or restart.",
+            "required": true,
+            "options": ["cancel", "hold", "release", "restart"]
+          },
+          {
+            "name": "job_id",
+            "type": "integer",
+            "description": "Numeric job id returned by list_jobs or print_text.",
+            "required": true,
+            "min": 1,
+            "max": 2147483647
+          },
+          {
+            "name": "protocol",
+            "type": "string",
+            "description": "Optional protocol override (ipp, ipps, lpd, wsd, upnp).",
+            "required": false,
+            "options": ["ipp", "ipps", "lpd", "wsd", "upnp"]
+          }
+        ]
+      },
+      {
+        "name": "control",
+        "description": "Control the printer: pause, resume, identify (flash/beep), purge_jobs, flush_queue (LPD), or set_display (PJL ready message).",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "action",
+            "type": "string",
+            "description": "Control action to execute.",
+            "required": true,
+            "options": ["pause", "resume", "identify", "purge_jobs", "flush_queue", "set_display"]
+          },
+          {
+            "name": "message",
+            "type": "string",
+            "description": "Display text when action is set_display (max 32 chars).",
+            "required": false,
+            "maxLength": 32
+          },
+          {
+            "name": "protocol",
+            "type": "string",
+            "description": "Optional protocol override (ipp, ipps, raw9100, lpd).",
+            "required": false,
+            "options": ["ipp", "ipps", "raw9100", "lpd"]
+          }
+        ]
+      }
+    ]
+  }
+}
