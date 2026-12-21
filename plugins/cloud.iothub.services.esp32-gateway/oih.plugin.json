@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "cloud.iothub.services.esp32-gateway",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "name": {
     "en": "ESP32 Gateway",
     "zh": "ESP32 网关",
