@@ -90,6 +90,16 @@ test('formatters and status helpers handle normal and edge inputs', () => {
 
   assert.equal(gw.translateServerMessage('已解绑', 'en-US'), 'Unbound.');
   assert.equal(gw.translateServerMessage('已解绑', 'zh-CN'), '已解绑');
+  assert.equal(gw.maskId('550e8400-e29b-41d4-a716-446655440000'), '550e8400…0000');
+  assert.equal(gw.maskId('short-id'), 'short-id');
+  assert.equal(
+    gw.maskUuids('已添加 550e8400-e29b-41d4-a716-446655440000（服务器 h:1）'),
+    '已添加 550e8400…0000（服务器 h:1）',
+  );
+  assert.equal(
+    gw.translateServerMessage('已改用 550e8400-e29b-41d4-a716-446655440000 登录', 'zh-CN'),
+    '已改用 550e8400…0000 登录',
+  );
 });
 
 test('parseSupportedServices filters built-in services and OTA capability', () => {

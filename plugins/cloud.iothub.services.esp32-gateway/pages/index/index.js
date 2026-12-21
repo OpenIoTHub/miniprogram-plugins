@@ -68,6 +68,7 @@ Page({
 
     // Status & servers
     status: {},
+    maskedUuid: '',
     servers: [],
     configs: [],
     tokenInput: '',
@@ -469,6 +470,7 @@ Page({
     const zh = isZhLocale();
     const servers = (Array.isArray(s.servers) ? s.servers : []).map((v) => ({
       run_id: v.run_id || '',
+      masked_run_id: gw.maskId(v.run_id || ''),
       host: v.host || '',
       tcp_port: v.tcp_port || 0,
       online: Boolean(v.online),
@@ -478,6 +480,7 @@ Page({
     }));
     const configs = (Array.isArray(s.configs) ? s.configs : []).map((c) => ({
       run_id: c.run_id || '',
+      masked_run_id: gw.maskId(c.run_id || ''),
       host: c.host || '',
       tcp_port: c.tcp_port || 0,
       active: Boolean(c.active),
@@ -527,6 +530,7 @@ Page({
       error: '',
       loaded: true,
       status: s,
+      maskedUuid: gw.maskId(s.uuid || ''),
       headerSub: headerSubParts.join(' · '),
       servers,
       configs,
@@ -588,6 +592,12 @@ Page({
     const url = event.currentTarget.dataset.url;
     if (!url) return;
     oih.ui.copy(url).then(() => oih.ui.toast(this._t.copied)).catch(() => {});
+  },
+
+  onCopyRunId(event) {
+    const id = event.currentTarget.dataset.id;
+    if (!id) return;
+    oih.ui.copy(id).then(() => oih.ui.toast(this._t.copied)).catch(() => {});
   },
 
   onCopyUuid() {

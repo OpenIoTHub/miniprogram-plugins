@@ -57,6 +57,19 @@ function basicAuthHeader(password) {
   return 'Basic ' + bytesToBase64(utf8Bytes('admin:' + p));
 }
 
+function maskId(id) {
+  const s = String(id || '').trim();
+  if (s.length <= 14) return s;
+  return s.slice(0, 8) + '…' + s.slice(-4);
+}
+
+function maskUuids(text) {
+  return String(text || '').replace(
+    /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/g,
+    (m) => maskId(m),
+  );
+}
+
 function gatewayShareUrl(runId, host) {
   const id = String(runId || '').trim();
   if (!id) return '';
@@ -341,12 +354,12 @@ const SERVER_MSG_EN = {
 function translateServerMessage(raw, locale) {
   const text = String(raw || '').trim();
   if (!text) return '';
-  if (String(locale || '').toLowerCase().startsWith('zh')) return text;
+  if (String(locale || '').toLowerCase().startsWith('zh')) return maskUuids(text);
   if (SERVER_MSG_EN[text]) return SERVER_MSG_EN[text];
   if (text.startsWith('需要认证')) return 'Authentication required (username: admin).';
   if (text.startsWith('正在进入配网')) return 'Restarting into provisioning mode…';
-  if (text.startsWith('申请失败：')) return 'Request failed: ' + text.slice('申请失败：'.length);
-  return text;
+  if (text.startsWith('申请失败：')) return 'Request failed: ' + maskUuids(text.slice('申请失败：'.length));
+  return maskUuids(text);
 }
 
 const ALL_BUILTIN_SERVICES = ['espcam', 'nas', 'zbthread'];
@@ -496,6 +509,8 @@ module.exports = {
   utf8Bytes,
   bytesToBase64,
   basicAuthHeader,
+  maskId,
+  maskUuids,
   gatewayShareUrl,
   svgQrToPngDataUrl,
   formatBytes,

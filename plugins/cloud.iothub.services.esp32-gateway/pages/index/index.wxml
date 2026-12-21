@@ -48,8 +48,9 @@
         <image class="qr-img" src="{{item.qrSrc}}" mode="aspectFit" />
       </view>
       <text wx:if="{{item.qrSrc}}" class="qr-tip">{{t.qrTip}}</text>
-      <text class="mono muted">{{item.run_id}}</text>
+      <text class="mono muted" data-id="{{item.run_id}}" bindtap="onCopyRunId">{{item.masked_run_id}}</text>
       <view class="btn-row">
+        <button class="btn-mini" size="mini" data-id="{{item.run_id}}" bindtap="onCopyRunId">{{t.copyId}}</button>
         <button class="btn-mini" size="mini" data-url="{{item.shareUrl}}" bindtap="onCopyLink">{{t.copyLink}}</button>
         <button class="btn-mini-danger" size="mini" data-id="{{item.run_id}}" bindtap="onDeleteConfig">{{t.unbindBtn}}</button>
       </view>
@@ -71,8 +72,9 @@
             <text class="chip {{item.online ? 'chip-ok' : 'chip-bad'}}">{{item.online ? t.online : t.notLogged}}</text>
           </view>
         </view>
-        <text class="mono muted">{{item.run_id}}</text>
+        <text class="mono muted" data-id="{{item.run_id}}" bindtap="onCopyRunId">{{item.masked_run_id}}</text>
         <view class="btn-row">
+          <button class="btn-mini" size="mini" data-id="{{item.run_id}}" bindtap="onCopyRunId">{{t.copyId}}</button>
           <button wx:if="{{!item.active}}" class="btn-mini" size="mini" data-id="{{item.run_id}}" bindtap="onUseConfig">{{t.useBtn}}</button>
           <button class="btn-mini-danger" size="mini" data-id="{{item.run_id}}" bindtap="onDeleteConfig">{{t.deleteBtn}}</button>
         </view>
@@ -492,7 +494,7 @@
         </view>
         <view class="kv-row">
           <text class="kv-label">{{t.gatewayUuid}}</text>
-          <text class="kv-val mono">{{status.uuid || '-'}}</text>
+          <text class="kv-val mono" bindtap="onCopyUuid">{{maskedUuid || '-'}}</text>
         </view>
         <view class="kv-row">
           <text class="kv-label">{{t.uptimeLabel}}</text>
