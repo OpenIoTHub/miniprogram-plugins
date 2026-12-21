@@ -2,6 +2,62 @@
 
 const NOT_GATEWAY = 'the device did not answer like an ESP32 OpenIoTHub gateway';
 
+function isFwVerOk(s) {
+  return typeof s === 'string' && /^[0-9A-Za-z._+-]{1,31}$/.test(s);
+}
+
+function shouldUpdateFirmware(current, latest) {
+  if (!current) return true;
+  if (current === latest) return false;
+  if (/^\d{8}-/.test(current) && /^\d{8}-/.test(latest) && current.slice(0, 8) > latest.slice(0, 8)) return false;
+  return true;
+}
+
+function evalFirmwareIndex(data, meta) {
+  const chip = meta && typeof meta.target === 'string' ? meta.target : '';
+  const flash = meta && typeof meta.flash === 'string' && meta.flash ? meta.flash.toLowerCase() : '4mb';
+  const current = meta && typeof meta.version === 'string' ? meta.version : '';
+  if (!/^[a-z0-9]{2,16}$/.test(chip)) {
+    return { ok: false, update: false, error: '固件清单无效' };
+  }
+  let maxSize = 4 * 1024 * 1024;
+  let file = '';
+  if (flash === '4mb') {
+    file = `gateway-c-${chip}-app.bin`;
+  } else if (flash === '8mb') {
+    file = `gateway-c-${chip}-8mb-app.bin`;
+  } else if (flash === '16mb' || flash === '32mb' || flash === '64mb' || flash === '128mb') {
+    maxSize = 8 * 1024 * 1024;
+    file = `gateway-c-${chip}-${flash}-app.bin`;
+  } else {
+    return { ok: false, update: false, error: '固件清单无效' };
+  }
+  if (!data || typeof data !== 'object' || !isFwVerOk(data.version) || !Array.isArray(data.chips)) {
+    return { ok: false, update: false, error: '固件清单无效' };
+  }
+  const top = data.version;
+  for (let i = 0; i < data.chips.length; i += 1) {
+    const it = data.chips[i];
+    if (!it || typeof it !== 'object' || it.chip !== chip) continue;
+    if (!isFwVerOk(it.version) || it.version !== top) {
+      return { ok: false, update: false, error: '固件清单无效' };
+    }
+    const app = it.app;
+    const sz = app && typeof app.size === 'number' ? app.size : NaN;
+    if (!app || typeof app !== 'object' || app.path !== file || !Number.isFinite(sz) || Math.floor(sz) !== sz || sz < 32 || sz > maxSize) {
+      return { ok: false, update: false, error: '固件清单无效' };
+    }
+    return {
+      ok: true,
+      current,
+      latest: top,
+      update: shouldUpdateFirmware(current, top),
+      error: '',
+    };
+  }
+  return { ok: false, update: false, error: '站点上没有本芯片的固件' };
+}
+
 function parseJson(body) {
   try {
     const parsed = JSON.parse(body);
@@ -90,6 +146,57 @@ async function call(name, args, endpoint) {
   }
 
   if (name === 'check_firmware') {
+    const sup = await getJson('/api/services/supported', undefined, 6000).catch(() => null);
+    if (sup && sup.ota === false) {
+      return {
+        current: sup.fw_version || '',
+        latest: '',
+        update_available: false,
+        error: 'OTA is not enabled in this firmware.',
+      };
+    }
+    if (sup && sup.fw_index_url && sup.target && typeof fetch === 'function') {
+      try {
+        const res = await fetch(sup.fw_index_url, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const offer = evalFirmwareIndex(data, {
+          target: sup.target,
+          version: sup.fw_version || '',
+          flash: sup.flash || '4mb',
+        });
+        if (!offer.ok) {
+          return {
+            current: sup.fw_version || '',
+            latest: '',
+            update_available: false,
+            error: offer.error || 'Could not check for updates.',
+          };
+        }
+        if (!offer.update) {
+          return {
+            current: offer.current,
+            latest: offer.latest,
+            update_available: false,
+            error: '',
+          };
+        }
+      } catch (err) {
+        return {
+          current: sup.fw_version || '',
+          latest: '',
+          update_available: false,
+          error: (err && err.message) || 'Could not check for updates.',
+        };
+      }
+    } else if (sup && typeof sup.fw_version === 'string' && !sup.fw_index_url) {
+      return {
+        current: sup.fw_version,
+        latest: '',
+        update_available: false,
+        error: 'Could not check for updates.',
+      };
+    }
     const fw = await getJson('/api/firmware', undefined, 20000);
     return {
       current: fw.current || '',

@@ -218,6 +218,9 @@ Page({
     this._pollTimer = null;
     this._otaTimer = null;
     this._otaGen = 0;
+    this._fwCheckTimer = null;
+    this._fwCheckGen = 0;
+    this._fwMeta = null;
     this._qrCache = {};
     this._fwInfo = null;
     this._otaHold = null; // null | 'uploading' | 'reconnecting' | 'waitonline' | 'back'
@@ -282,7 +285,9 @@ Page({
     this._visible = false;
     this._disarmPoll();
     this._clearOtaTimer();
+    this._clearFwCheckTimer();
     this._otaGen += 1;
+    this._fwCheckGen += 1;
   },
 
   onPullDownRefresh() {
@@ -329,7 +334,35 @@ Page({
     if (typeof parsed.ota === 'boolean') {
       patch.otaSupported = parsed.ota;
     }
+    this._mergeFwMeta(parsed);
     this.setData(patch);
+  },
+
+  _mergeFwMeta(src) {
+    if (!src || typeof src !== 'object') return;
+    const target = src.target || (this._fwMeta && this._fwMeta.target) || '';
+    const version =
+      typeof src.fw_version === 'string'
+        ? src.fw_version
+        : typeof src.fwVersion === 'string'
+          ? src.fwVersion
+          : (this._fwMeta && this._fwMeta.version) || '';
+    const flash = src.flash || (this._fwMeta && this._fwMeta.flash) || '4mb';
+    const indexUrl =
+      typeof src.fw_index_url === 'string'
+        ? src.fw_index_url
+        : typeof src.fwIndexUrl === 'string'
+          ? src.fwIndexUrl
+          : (this._fwMeta && this._fwMeta.indexUrl) || '';
+    const hasMeta =
+      Boolean(this._fwMeta && this._fwMeta.hasMeta) ||
+      typeof src.fw_version === 'string' ||
+      typeof src.fwVersion === 'string' ||
+      typeof src.fw_index_url === 'string' ||
+      typeof src.fwIndexUrl === 'string';
+    if (target || version || indexUrl || hasMeta) {
+      this._fwMeta = { target, version, flash, indexUrl, hasMeta };
+    }
   },
 
   _armPoll() {
@@ -357,6 +390,13 @@ Page({
     if (this._otaTimer) {
       clearTimeout(this._otaTimer);
       this._otaTimer = null;
+    }
+  },
+
+  _clearFwCheckTimer() {
+    if (this._fwCheckTimer) {
+      clearTimeout(this._fwCheckTimer);
+      this._fwCheckTimer = null;
     }
   },
 
@@ -506,6 +546,7 @@ Page({
     if (typeof s.ota === 'boolean' && s.ota !== this.data.otaSupported) {
       this.setData({ otaSupported: s.ota });
     }
+    this._mergeFwMeta(s);
     if (!this.data.servicesProbed && Array.isArray(s.supported_services)) {
       this._applySupportedServices(gw.parseSupportedServices(s));
     }
@@ -802,21 +843,103 @@ Page({
     this.checkFirmware();
   },
 
-  checkFirmware() {
-    if (!this.data.otaSupported || this.data.otaBusy || this.data.fwChecking) return;
-    this.setData({ fwChecking: true });
+  _fetchExternalJson(url, timeoutMs) {
+    if (typeof wx === 'undefined' || !wx || typeof wx.request !== 'function') {
+      return Promise.reject(new Error('wx.request unavailable'));
+    }
+    return new Promise((resolve, reject) => {
+      wx.request({
+        url,
+        method: 'GET',
+        header: { 'Cache-Control': 'no-cache' },
+        timeout: timeoutMs || 15000,
+        dataType: 'json',
+        success: (res) => {
+          const status = (res && res.statusCode) || 0;
+          if (status < 200 || status >= 300) {
+            reject(new Error('http_' + status));
+            return;
+          }
+          let data = res.data;
+          if (typeof data === 'string') {
+            try {
+              data = JSON.parse(data);
+            } catch (_) {
+              reject(new Error('invalid_json'));
+              return;
+            }
+          }
+          resolve(data);
+        },
+        fail: (err) => {
+          reject(new Error((err && err.errMsg) || 'request_failed'));
+        },
+      });
+    });
+  },
+
+  _queryGatewayFirmware(gen, tries) {
+    if (this._stopped || gen !== this._fwCheckGen || !this.data.otaSupported || this.data.otaBusy) return;
     oih.device
       .json('/api/firmware', { timeout: 20000 })
       .then((info) => {
-        if (this._stopped) return;
-        this._fwInfo = info || {};
+        if (this._stopped || gen !== this._fwCheckGen || this.data.otaBusy) return;
+        const f = info || {};
+        const pending = Boolean(f.checking) && tries < 20;
+        if (pending) {
+          this._fwCheckTimer = setTimeout(() => {
+            this._fwCheckTimer = null;
+            this._queryGatewayFirmware(gen, tries + 1);
+          }, 3000);
+          return;
+        }
+        if (f.checking && !f.latest && !f.error) f.failed = true;
+        this._fwInfo = f;
         this._paintFirmwareInfo();
       })
       .catch(() => {
-        if (this._stopped) return;
+        if (this._stopped || gen !== this._fwCheckGen) return;
         this._fwInfo = { failed: true, update: false };
         this._paintFirmwareInfo();
       });
+  },
+
+  checkFirmware() {
+    if (!this.data.otaSupported || this.data.otaBusy || this.data.fwChecking) return;
+    this._clearFwCheckTimer();
+    const gen = ++this._fwCheckGen;
+    this.setData({ fwChecking: true });
+    const meta = this._fwMeta;
+    if (meta && meta.indexUrl && meta.target) {
+      this._fetchExternalJson(meta.indexUrl, 15000)
+        .then((data) => {
+          if (this._stopped || gen !== this._fwCheckGen || this.data.otaBusy) return;
+          const offer = gw.evalFirmwareIndex(data, meta);
+          if (offer && offer.ok && offer.update) {
+            this._queryGatewayFirmware(gen, 0);
+            return;
+          }
+          this._fwInfo =
+            offer && offer.ok
+              ? offer
+              : offer && offer.error
+                ? { error: offer.error, update: false }
+                : { failed: true, update: false };
+          this._paintFirmwareInfo();
+        })
+        .catch(() => {
+          if (this._stopped || gen !== this._fwCheckGen) return;
+          this._fwInfo = { failed: true, update: false };
+          this._paintFirmwareInfo();
+        });
+      return;
+    }
+    if (meta && meta.hasMeta) {
+      this._fwInfo = { failed: true, update: false };
+      this._paintFirmwareInfo();
+      return;
+    }
+    this._queryGatewayFirmware(gen, 0);
   },
 
   _paintFirmwareInfo() {

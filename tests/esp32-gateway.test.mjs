@@ -214,3 +214,217 @@ test('MCP server exposes ESP32 gateway status, logs, Wi-Fi scan, firmware check 
   const rb = await mcp.call('reboot', {}, ep);
   assert.equal(rb.ok, true);
 });
+
+test('evalFirmwareIndex matches fw_index rules and flash variants', () => {
+  const idx4 = {
+    version: '20261221-abcdef0',
+    chips: [
+      { chip: 'esp32c3', version: '20261221-abcdef0', app: { path: 'gateway-c-esp32c3-app.bin', size: 1450000 } },
+    ],
+  };
+  const same = gw.evalFirmwareIndex(idx4, { target: 'esp32c3', flash: '4mb', version: '20261221-abcdef0' });
+  assert.equal(same.ok, true);
+  assert.equal(same.update, false);
+  assert.equal(same.latest, '20261221-abcdef0');
+
+  const older = gw.evalFirmwareIndex(idx4, { target: 'esp32c3', flash: '4mb', version: '20261220-1111111' });
+  assert.equal(older.ok, true);
+  assert.equal(older.update, true);
+
+  const newerLocal = gw.evalFirmwareIndex(idx4, { target: 'esp32c3', flash: '4mb', version: '20261222-0000000' });
+  assert.equal(newerLocal.ok, true);
+  assert.equal(newerLocal.update, false);
+
+  const idx8 = {
+    version: '20261221-abcdef0',
+    chips: [
+      { chip: 'esp32s3', version: '20261221-abcdef0', app: { path: 'gateway-c-esp32s3-8mb-app.bin', size: 2100000 } },
+    ],
+  };
+  const s3ok = gw.evalFirmwareIndex(idx8, { target: 'esp32s3', flash: '8mb', version: '0.1.0' });
+  assert.equal(s3ok.ok, true);
+  assert.equal(s3ok.update, true);
+
+  const wrongFlash = gw.evalFirmwareIndex(idx8, { target: 'esp32s3', flash: '4mb', version: '0.1.0' });
+  assert.equal(wrongFlash.ok, false);
+
+  const missingChip = gw.evalFirmwareIndex(idx4, { target: 'esp32c6', flash: '4mb', version: '0.1.0' });
+  assert.equal(missingChip.ok, false);
+});
+
+test('MCP check_firmware pre-checks index URL before hitting /api/firmware', async () => {
+  const indexDoc = {
+    version: '20261221-abcdef0',
+    chips: [
+      { chip: 'esp32c3', version: '20261221-abcdef0', app: { path: 'gateway-c-esp32c3-app.bin', size: 1450000 } },
+    ],
+  };
+  let fwVersion = '20261221-abcdef0';
+  let gwCalls = [];
+  let fetchMode = 'ok';
+  const mockOih = {
+    http: async (req) => {
+      gwCalls.push(req.path);
+      if (req.path === '/api/services/supported') {
+        return {
+          status: 200,
+          body: JSON.stringify({
+            target: 'esp32c3',
+            ota: true,
+            fw_version: fwVersion,
+            flash: '4mb',
+            fw_index_url: 'https://flash-gateway.pages.dev/firmware/index.json',
+            services: [],
+          }),
+        };
+      }
+      if (req.path === '/api/firmware') {
+        return {
+          status: 200,
+          body: JSON.stringify({ current: fwVersion, latest: '20261221-abcdef0', update: true }),
+        };
+      }
+      return { status: 404, body: '' };
+    },
+  };
+  const mockFetch = async () => {
+    if (fetchMode === 'fail') throw new Error('network offline');
+    return { ok: true, status: 200, json: async () => indexDoc };
+  };
+  const mcp = load('../plugins/cloud.iothub.services.esp32-gateway/mcp/server.js', {
+    oih: mockOih,
+    fetch: mockFetch,
+  });
+  const ep = { id: 'ep1', host: '127.0.0.1', port: 34323 };
+
+  // Up to date -> gateway /api/firmware must NOT be called
+  const r1 = await mcp.call('check_firmware', {}, ep);
+  assert.equal(r1.update_available, false);
+  assert.equal(r1.latest, '20261221-abcdef0');
+  assert.equal(gwCalls.includes('/api/firmware'), false);
+
+  // Client fetch failed -> gateway /api/firmware must NOT be called
+  gwCalls = [];
+  fetchMode = 'fail';
+  fwVersion = '20261220-1111111';
+  const r2 = await mcp.call('check_firmware', {}, ep);
+  assert.equal(r2.update_available, false);
+  assert.equal(gwCalls.includes('/api/firmware'), false);
+
+  // Client detected update -> gateway /api/firmware IS called
+  gwCalls = [];
+  fetchMode = 'ok';
+  const r3 = await mcp.call('check_firmware', {}, ep);
+  assert.equal(r3.update_available, true);
+  assert.equal(gwCalls.includes('/api/firmware'), true);
+});
+
+test('Mini program checkFirmware pre-checks index URL via wx.request before calling /api/firmware', async () => {
+  let capturedPage = null;
+  let gwFirmwareCalls = 0;
+  let externalIndexResult = {
+    version: '20261221-abcdef0',
+    chips: [
+      { chip: 'esp32c3', version: '20261221-abcdef0', app: { path: 'gateway-c-esp32c3-app.bin', size: 1450000 } },
+    ],
+  };
+  let externalShouldFail = false;
+
+  const mockOih = {
+    locale: 'zh-CN',
+    localize: (m) => (typeof m === 'string' ? m : m.zh || m.en || ''),
+    device: {
+      json: async (path) => {
+        if (path === '/api/firmware') {
+          gwFirmwareCalls += 1;
+          return { current: '20261220-1111111', latest: '20261221-abcdef0', update: true };
+        }
+        return {};
+      },
+    },
+  };
+  const mockText = {
+    texts: {
+      title: { en: 'ESP32 Gateway', zh: 'ESP32 网关' },
+      fwLatest: { en: 'Up to date', zh: '已是最新版本' },
+      fwCheckFail: { en: 'Check failed', zh: '暂时无法检查更新' },
+      tabOverview: { en: 'Overview', zh: '概览' },
+      tabServices: { en: 'Services', zh: '服务' },
+      tabNetwork: { en: 'Network', zh: '网络' },
+      tabSystem: { en: 'System', zh: '系统' },
+      tabLogs: { en: 'Logs', zh: '日志' },
+      linkNone: { en: 'None', zh: '无' },
+      linkWifi: { en: 'Wi-Fi', zh: 'Wi-Fi' },
+      linkEth: { en: 'Ethernet', zh: '以太网' },
+      wifiDown: { en: 'Down', zh: '未连接' },
+    },
+  };
+  const mockRequire = (id) => {
+    if (id.endsWith('utils/oih.js')) return mockOih;
+    if (id.endsWith('utils/gateway.js')) return gw;
+    if (id.endsWith('utils/text.js')) return mockText;
+    throw new Error('Unexpected require: ' + id);
+  };
+  const mockWx = {
+    request: ({ url, success, fail }) => {
+      assert.equal(url, 'https://flash-gateway.pages.dev/firmware/index.json');
+      if (externalShouldFail) {
+        fail({ errMsg: 'offline' });
+      } else {
+        success({ statusCode: 200, data: externalIndexResult });
+      }
+    },
+  };
+  load('../plugins/cloud.iothub.services.esp32-gateway/pages/index/index.js', {
+    require: mockRequire,
+    Page: (def) => {
+      capturedPage = def;
+    },
+    wx: mockWx,
+  });
+
+  const ctx = Object.assign({}, capturedPage, {
+    data: JSON.parse(JSON.stringify(capturedPage.data)),
+    _t: mockText.texts,
+    _stopped: false,
+    _fwCheckGen: 0,
+    _fwCheckTimer: null,
+    _fwInfo: null,
+    _fwMeta: {
+      target: 'esp32c3',
+      version: '20261221-abcdef0',
+      flash: '4mb',
+      indexUrl: 'https://flash-gateway.pages.dev/firmware/index.json',
+      hasMeta: true,
+    },
+    setData(patch) {
+      Object.assign(this.data, patch);
+    },
+  });
+  Object.keys(ctx._t).forEach((k) => {
+    ctx._t[k] = ctx._t[k].zh;
+  });
+
+  // 1. Up to date -> does not hit /api/firmware
+  ctx.checkFirmware();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(gwFirmwareCalls, 0);
+  assert.equal(ctx.data.fwChecking, false);
+  assert.equal(ctx.data.fwUpdateAvailable, false);
+  assert.ok(ctx.data.fwSummary.includes('20261221-abcdef0'));
+
+  // 2. External check fails -> does not hit /api/firmware
+  externalShouldFail = true;
+  ctx._fwMeta.version = '20261220-1111111';
+  ctx.checkFirmware();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(gwFirmwareCalls, 0);
+  assert.equal(ctx.data.fwUpdateAvailable, false);
+
+  // 3. External check detects update -> hits /api/firmware
+  externalShouldFail = false;
+  ctx.checkFirmware();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(gwFirmwareCalls, 1);
+  assert.equal(ctx.data.fwUpdateAvailable, true);
+});
