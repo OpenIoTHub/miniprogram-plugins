@@ -1,6 +1,6 @@
 {
   "indexVersion": 2,
-  "generatedAt": "2026-12-21T06:41:48.417Z",
+  "generatedAt": "2026-12-21T07:28:49.341Z",
   "plugins": [
     {
       "declaration": {
@@ -160,7 +160,7 @@
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "cloud.iothub.services.esp32-gateway",
-        "version": "1.3.2",
+        "version": "1.3.3",
         "name": {
           "en": "ESP32 Gateway",
           "zh": "ESP32 网关",
@@ -303,16 +303,16 @@
         }
       },
       "appId": "cloud_iothub_services_esp32-gateway",
-      "versionCode": 1003002,
+      "versionCode": 1003003,
       "package": {
-        "path": "packages/cloud.iothub.services.esp32-gateway-1.3.2.zip",
-        "sha256": "cce1d041743b166e1a3a3ea15bf1aaab9e3ff457ff4dd6d57e6480fbdbcf2a74",
-        "size": 159305
+        "path": "packages/cloud.iothub.services.esp32-gateway-1.3.3.zip",
+        "sha256": "0c3c6ff713c3b7f01c35d267ad18931dd331abf7c2b3edfb8c9c09f59a55e93a",
+        "size": 159757
       },
       "source": {
-        "sha256": "426939be3e9c46dc015d34443c99148f7a7bdf3f94e8c2dfc4bb7cf87f008eec"
+        "sha256": "cd61c072b3c0b99518616bfb2c430349d5f47f40e4fe9e1264fb92004346c917"
       },
-      "icon": "icons/cloud.iothub.services.esp32-gateway-1.3.2.png"
+      "icon": "icons/cloud.iothub.services.esp32-gateway-1.3.3.png"
     },
     {
       "declaration": {
