@@ -223,6 +223,7 @@ Page({
     this._fwCheckGen = 0;
     this._fwMeta = null;
     this._qrCache = {};
+    this._qrOpen = {};
     this._fwInfo = null;
     this._otaHold = null; // null | 'uploading' | 'reconnecting' | 'waitonline' | 'back'
     this._otaPhase = null;
@@ -457,7 +458,7 @@ Page({
       .then((s) => {
         if (this._stopped || !s || typeof s !== 'object') return;
         this._applyStatus(s);
-        this._loadMissingQrs(Array.isArray(s.servers) ? s.servers : []);
+        this._loadOpenQrs(Array.isArray(s.servers) ? s.servers : []);
       })
       .catch((error) => {
         if (this._stopped) return;
@@ -468,16 +469,21 @@ Page({
   _applyStatus(s) {
     const t = this._t;
     const zh = isZhLocale();
-    const servers = (Array.isArray(s.servers) ? s.servers : []).map((v) => ({
-      run_id: v.run_id || '',
-      masked_run_id: gw.maskId(v.run_id || ''),
-      host: v.host || '',
-      tcp_port: v.tcp_port || 0,
-      online: Boolean(v.online),
-      persistent: Boolean(v.persistent),
-      shareUrl: gw.gatewayShareUrl(v.run_id, v.host),
-      qrSrc: this._qrCache[v.run_id] || '',
-    }));
+    const servers = (Array.isArray(s.servers) ? s.servers : []).map((v) => {
+      const cached = this._qrCache[v.run_id];
+      return {
+        run_id: v.run_id || '',
+        masked_run_id: gw.maskId(v.run_id || ''),
+        host: v.host || '',
+        tcp_port: v.tcp_port || 0,
+        online: Boolean(v.online),
+        persistent: Boolean(v.persistent),
+        shareUrl: gw.gatewayShareUrl(v.run_id, v.host),
+        qrOpen: Boolean(this._qrOpen[v.run_id]),
+        qrLoading: cached === 'loading',
+        qrSrc: cached && cached !== 'loading' ? cached : '',
+      };
+    });
     const configs = (Array.isArray(s.configs) ? s.configs : []).map((c) => ({
       run_id: c.run_id || '',
       masked_run_id: gw.maskId(c.run_id || ''),
@@ -556,37 +562,64 @@ Page({
     }
   },
 
-  _loadMissingQrs(servers) {
+  _loadOpenQrs(servers) {
     for (let i = 0; i < servers.length; i += 1) {
       const runId = servers[i] && servers[i].run_id;
-      if (!runId || this._qrCache[runId]) continue;
-      this._qrCache[runId] = 'loading';
-      oih.device
-        .request('/DisplayQrHandler?id=' + encodeURIComponent(runId), {
-          method: 'GET',
-          dataType: 'text',
-          timeout: 8000,
-        })
-        .then((res) => {
-          if (this._stopped) return;
-          const png = gw.svgQrToPngDataUrl(typeof res.data === 'string' ? res.data : '');
-          if (png) {
-            this._qrCache[runId] = png;
-            const next = this.data.servers.map((item) =>
-              item.run_id === runId ? Object.assign({}, item, { qrSrc: png }) : item,
-            );
-            this.setData({ servers: next });
-          } else {
-            delete this._qrCache[runId];
-          }
-        })
-        .catch(() => {
-          delete this._qrCache[runId];
-        });
+      if (runId && this._qrOpen[runId]) this._loadQr(runId);
     }
   },
 
+  _loadQr(runId) {
+    if (!runId || this._qrCache[runId]) return;
+    this._qrCache[runId] = 'loading';
+    this._syncServerQr(runId, '', true);
+    oih.device
+      .request('/DisplayQrHandler?id=' + encodeURIComponent(runId), {
+        method: 'GET',
+        dataType: 'text',
+        timeout: 8000,
+      })
+      .then((res) => {
+        if (this._stopped) return;
+        const png = gw.svgQrToPngDataUrl(typeof res.data === 'string' ? res.data : '');
+        if (png) {
+          this._qrCache[runId] = png;
+          this._syncServerQr(runId, png, false);
+        } else {
+          delete this._qrCache[runId];
+          this._syncServerQr(runId, '', false);
+        }
+      })
+      .catch(() => {
+        delete this._qrCache[runId];
+        if (!this._stopped) this._syncServerQr(runId, '', false);
+      });
+  },
+
+  _syncServerQr(runId, qrSrc, qrLoading) {
+    const next = this.data.servers.map((item) =>
+      item.run_id === runId
+        ? Object.assign({}, item, {
+            qrOpen: Boolean(this._qrOpen[runId]),
+            qrSrc: qrSrc || (this._qrCache[runId] && this._qrCache[runId] !== 'loading' ? this._qrCache[runId] : ''),
+            qrLoading: Boolean(qrLoading),
+          })
+        : item,
+    );
+    this.setData({ servers: next });
+  },
+
   // ---------------- Gateway Config & Token Actions ----------------
+
+  onToggleQr(event) {
+    const runId = event.currentTarget.dataset.id;
+    if (!runId) return;
+    const open = !this._qrOpen[runId];
+    this._qrOpen[runId] = open;
+    const cached = this._qrCache[runId];
+    this._syncServerQr(runId, cached && cached !== 'loading' ? cached : '', cached === 'loading');
+    if (open && !cached) this._loadQr(runId);
+  },
 
   onCopyLink(event) {
     const url = event.currentTarget.dataset.url;

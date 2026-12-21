@@ -13,6 +13,13 @@ const texts = {
   copied: { en: 'Copied', zh: '已复制', 'zh-Hant': '已複製' },
   copyLink: { en: 'Copy gateway link', zh: '复制绑定链接', 'zh-Hant': '複製綁定連結' },
   copyId: { en: 'Copy ID', zh: '复制 ID', 'zh-Hant': '複製 ID' },
+  showQr: { en: 'Show QR code', zh: '点击显示二维码', 'zh-Hant': '點擊顯示 QR code' },
+  hideQr: { en: 'Hide QR code', zh: '隐藏二维码', 'zh-Hant': '隱藏 QR code' },
+  qrWarn: {
+    en: 'Keep this QR code private. Do not screenshot or share it with others, or unauthorized users may access your gateway.',
+    zh: '请勿将此二维码截图或泄露给他人，以免他人添加或访问您的网关。',
+    'zh-Hant': '請勿將此 QR code 截圖或洩漏給他人，以免他人加入或存取您的閘道。',
+  },
 
   // Tabs
   tabOverview: { en: 'Gateway', zh: '网关', 'zh-Hant': '閘道' },

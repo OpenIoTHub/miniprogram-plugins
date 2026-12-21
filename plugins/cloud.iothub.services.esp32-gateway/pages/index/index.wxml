@@ -44,10 +44,13 @@
         <text class="section-title">{{item.host}}:{{item.tcp_port}}</text>
         <text class="chip {{item.online ? 'chip-ok' : 'chip-bad'}}">{{item.online ? t.online : t.offline}}</text>
       </view>
-      <view wx:if="{{item.qrSrc}}" class="qr-wrap">
-        <image class="qr-img" src="{{item.qrSrc}}" mode="aspectFit" />
+      <text class="warn-text">{{t.qrWarn}}</text>
+      <button class="btn-secondary" data-id="{{item.run_id}}" bindtap="onToggleQr">{{item.qrOpen ? t.hideQr : t.showQr}}</button>
+      <view wx:if="{{item.qrOpen}}" class="qr-wrap">
+        <image wx:if="{{item.qrSrc}}" class="qr-img" src="{{item.qrSrc}}" mode="aspectFit" />
+        <text wx:else class="muted">{{t.loading}}</text>
       </view>
-      <text wx:if="{{item.qrSrc}}" class="qr-tip">{{t.qrTip}}</text>
+      <text wx:if="{{item.qrOpen && item.qrSrc}}" class="qr-tip">{{t.qrTip}}</text>
       <text class="mono muted" data-id="{{item.run_id}}" bindtap="onCopyRunId">{{item.masked_run_id}}</text>
       <view class="btn-row">
         <button class="btn-mini" size="mini" data-id="{{item.run_id}}" bindtap="onCopyRunId">{{t.copyId}}</button>
