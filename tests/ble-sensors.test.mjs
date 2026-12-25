@@ -92,13 +92,27 @@ test('SwitchBot Meter and Govee H5075', () => {
   frame[18] = 0x54;
   frame[20] = 80;
   frame[21] = 5;
-  frame[22] = 21;
+  frame[22] = 0x80 | 21; // bit 7 set = positive temperature per SwitchBot BLE spec
   frame[23] = 45;
   const meter = switchbot.parse(frame);
   assert.equal(meter.kind, 'meter');
   assert.equal(meter.temperature, 21.5);
   assert.equal(meter.humidity, 45);
   assert.equal(meter.battery, 80);
+
+  // Negative temperature (bit 7 clear) and 16-bit 0xfd3d / 0x0d00 service data from HA fixtures.
+  const neg = new Uint8Array(frame);
+  neg[22] = 5;
+  neg[21] = 3;
+  assert.equal(switchbot.parse(neg).temperature, -5.3);
+  const haMeter = switchbot.parse(ad16(0xfd3d, new Uint8Array([0x54, 0x00, 0x64, 0x00, 0x96, 0xac])));
+  assert.equal(haMeter.kind, 'meter');
+  assert.equal(haMeter.temperature, 22);
+  assert.equal(haMeter.humidity, 44);
+  assert.equal(haMeter.battery, 100);
+  const haBot = switchbot.parse(ad16(0x0d00, new Uint8Array([0x48, 0x90, 0xd9])));
+  assert.equal(haBot.kind, 'bot');
+  assert.equal(haBot.battery, 89);
 
   const packed = 255 * 1000 + 501;
   const goveeFrame = new Uint8Array([7, 0xff, 0x88, 0xec, 0x00, (packed >> 16) & 0xff, (packed >> 8) & 0xff, packed & 0xff]);

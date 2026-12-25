@@ -56,28 +56,41 @@ function sameUuid(bytes) {
   return true;
 }
 
-/** `{ kind, battery, temperature, humidity }` or null. */
-function parse(data) {
-  var services = ad.serviceData128(data);
-  for (var i = 0; i < services.length; i++) {
-    if (!sameUuid(services[i].uuid) || services[i].data.length < 6) continue;
-    var body = services[i].data;
-    var kind = body[0] & 0x7f;
-    var battery = body[2] & 0x7f;
-    if (kind === 0x63 && body.length >= 4) {
-      return { kind: 'curtain', battery: battery, position: body[3] & 0x7f };
-    }
-    if (kind !== 0x54 && kind !== 0x69 && kind !== 0x77) {
-      return { kind: kind === 0x48 ? 'bot' : 'other', battery: battery };
-    }
-    var sign = body[4] & 0x80;
+function parseBody(body) {
+  if (!body || body.length < 3) return null;
+  var kind = body[0] & 0x7f;
+  var battery = body[2] & 0x7f;
+  if (kind === 0x63 && body.length >= 4) {
+    return { kind: 'curtain', battery: battery, position: body[3] & 0x7f };
+  }
+  if (kind === 0x54 || kind === 0x69 || kind === 0x77) {
+    if (body.length < 6) return null;
+    // Bit 7 of byte 4 is 1 for positive temperatures and 0 for negative (SwitchBot BLE spec).
+    var positive = (body[4] & 0x80) !== 0;
     var temperature = (body[4] & 0x7f) + (body[3] & 0x0f) / 10;
     return {
       kind: 'meter',
       battery: battery,
-      temperature: sign ? -temperature : temperature,
+      temperature: positive ? temperature : -temperature,
       humidity: body[5] & 0x7f,
     };
+  }
+  return { kind: kind === 0x48 ? 'bot' : 'other', battery: battery };
+}
+
+/** `{ kind, battery, temperature, humidity }` or null. */
+function parse(data) {
+  var services16 = ad.serviceData16(data);
+  for (var j = 0; j < services16.length; j++) {
+    if (services16[j].uuid !== 0xfd3d && services16[j].uuid !== 0x0d00) continue;
+    var parsed16 = parseBody(services16[j].data);
+    if (parsed16) return parsed16;
+  }
+  var services = ad.serviceData128(data);
+  for (var i = 0; i < services.length; i++) {
+    if (!sameUuid(services[i].uuid)) continue;
+    var parsed128 = parseBody(services[i].data);
+    if (parsed128) return parsed128;
   }
   return null;
 }

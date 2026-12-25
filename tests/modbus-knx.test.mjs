@@ -143,3 +143,34 @@ test('KNX connect response names the channel and the data endpoint', () => {
   assert.equal(result.host, '192.168.1.2');
   assert.equal(result.port, 3671);
 });
+
+test('KNX cEMI tunnelRequest and telegramOf include TPCI byte and keep DPT 5.001 as 1-byte APDU', () => {
+  const grp = knx.parseGroup('1/2/3');
+  // DPT 1.001 short write (true): NPDU len=1, TPCI=0x00, APCI+data=0x81
+  const swFrame = knx.tunnelRequest(3, 1, grp, knx.encodeDpt('1.001', true), false, true);
+  assert.deepEqual(Array.from(swFrame.subarray(18)), [0x01, 0x00, 0x81]);
+  const swTel = knx.telegramOf(swFrame);
+  assert.equal(swTel.write, true);
+  assert.equal(swTel.group, grp);
+  assert.equal(knx.decodeDpt('1.001', swTel.data), true);
+
+  // DPT 5.001 low percentage (10% -> byte 26 < 64): MUST stay long APDU (NPDU len=2, TPCI=0x00, APCI=0x80, val=26)
+  const pctFrame = knx.tunnelRequest(3, 2, grp, knx.encodeDpt('5.001', 10), false, false);
+  assert.deepEqual(Array.from(pctFrame.subarray(18)), [0x02, 0x00, 0x80, 26]);
+  const pctTel = knx.telegramOf(pctFrame);
+  assert.equal(pctTel.write, true);
+  assert.equal(knx.decodeDpt('5.001', pctTel.data), 10);
+
+  // DPT 9.001 2-byte temperature: NPDU len=3, TPCI=0x00, APCI=0x80, b0, b1
+  const tmpFrame = knx.tunnelRequest(3, 3, grp, knx.encodeDpt('9.001', 21.5), false, false);
+  assert.equal(tmpFrame[18], 3);
+  assert.equal(tmpFrame[19], 0x00);
+  assert.equal(tmpFrame[20], 0x80);
+  const tmpTel = knx.telegramOf(tmpFrame);
+  assert.equal(tmpTel.write, true);
+  assert.equal(Math.round(knx.decodeDpt('9.001', tmpTel.data) * 10) / 10, 21.5);
+
+  // Modbus string register tolerates non-UTF-8 bytes instead of throwing
+  const strRow = modbus.normalizeRow({ address: 0, inputType: 'holding', dataType: 'string', count: 2 });
+  assert.equal(typeof modbus.decodeValue(strRow, new Uint8Array([0x41, 0xff, 0x00, 0x00])), 'string');
+});

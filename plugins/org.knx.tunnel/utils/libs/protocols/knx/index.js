@@ -76,7 +76,7 @@ Hub.prototype.carryOut = function (call) {
   if (!row || !row.writable) return Promise.reject(protocol.KnxError('unsupported', 'that group address is not writable'));
   var value = row.dpt === '1.001' ? call.service === 'turn_on' || (call.service === 'toggle' && call.entity.state !== 'on') : call.data.value;
   var self = this;
-  return this.tunnel.write(row.address, protocol.encodeDpt(row.dpt, value)).then(function () {
+  return this.tunnel.write(row.address, protocol.encodeDpt(row.dpt, value), row.dpt === '1.001').then(function () {
     var state = row.dpt === '1.001' ? (value ? 'on' : 'off') : value;
     self.store.update({ entityId: call.entityId, state: state, available: true });
   });

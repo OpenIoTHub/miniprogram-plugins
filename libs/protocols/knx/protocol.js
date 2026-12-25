@@ -65,14 +65,23 @@ function disconnectRequest(channel) {
   return new Uint8Array(header(DISCONNECT, body.length).concat(body));
 }
 
-/** A group write or read. `data` is the DPT payload, empty for a read. */
-function tunnelRequest(channel, sequence, group, data, read) {
+/**
+ * A group write or read. `data` is the DPT payload, empty for a read.
+ * `short` (true for 1–6 bit DPTs like 1.001, false for 1+ byte DPTs like
+ * 5.001 / 9.001) controls whether 1-byte data is packed into the APCI low 6 bits.
+ */
+function tunnelRequest(channel, sequence, group, data, read, short) {
   var apci = read ? 0x00 : 0x80;
-  var payload;
-  if (!data || data.length === 0) payload = [apci];
-  else if (data.length === 1 && data[0] < 64 && !read) payload = [apci | (data[0] & 0x3f)];
-  else payload = [apci].concat(Array.prototype.slice.call(data));
-  var cemi = [0x11, 0x00, 0xbc, 0xe0, 0x00, 0x00].concat(u16(group), [payload.length], payload);
+  var tpdu;
+  if (read || !data || data.length === 0) {
+    tpdu = [0x00, apci];
+  } else if ((short === true || (short === undefined && data.length === 1 && data[0] < 64)) && data.length === 1) {
+    tpdu = [0x00, apci | (data[0] & 0x3f)];
+  } else {
+    tpdu = [0x00, apci].concat(Array.prototype.slice.call(data));
+  }
+  var npduLength = tpdu.length - 1;
+  var cemi = [0x11, 0x00, 0xbc, 0xe0, 0x00, 0x00].concat(u16(group), [npduLength], tpdu);
   var body = [0x04, channel, sequence, 0].concat(cemi);
   return new Uint8Array(header(TUNNEL, body.length).concat(body));
 }
@@ -108,12 +117,15 @@ function telegramOf(frame) {
   if (frame[cemi] !== 0x29 && frame[cemi] !== 0x11) return null;
   var extra = frame[cemi + 1];
   var start = cemi + 2 + extra;
+  if (frame.length < start + 9) return null;
   var dest = readU16(frame, start + 4);
   var length = frame[start + 6];
-  var first = frame[start + 7] || 0;
-  var apci = first & 0xc0;
-  var rest = frame.subarray(start + 8, start + 7 + length);
-  var data = rest.length === 0 ? new Uint8Array([first & 0x3f]) : rest;
+  var tpci = frame[start + 7];
+  if ((tpci & 0xfc) !== 0) return null;
+  var second = frame[start + 8];
+  var apci = ((tpci & 0x03) << 8) | (second & 0xc0);
+  var rest = length > 1 ? frame.subarray(start + 9, Math.min(frame.length, start + 8 + length)) : new Uint8Array(0);
+  var data = rest.length === 0 ? new Uint8Array([second & 0x3f]) : rest;
   return { sequence: sequence, group: dest, read: apci === 0x00, response: apci === 0x40, write: apci === 0x80, data: data };
 }
 

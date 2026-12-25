@@ -145,7 +145,7 @@ function decodeValue(row, data) {
     view.setUint16(2, words[1], false);
     value = view.getFloat32(0, false);
   } else if (row.dataType === 'string') {
-    return bytes.toText(data).replace(/\u0000+$/, '');
+    return bytes.decodeText(data).replace(/\u0000+$/, '');
   } else throw ModbusError('unsupported', 'cannot read ' + row.dataType);
   return value * row.scale + row.offset;
 }

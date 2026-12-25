@@ -85,10 +85,10 @@ Tunnel.prototype.roundTrip = function (frame, host, port, service, sequence) {
   });
 };
 
-Tunnel.prototype.write = function (group, data) {
+Tunnel.prototype.write = function (group, data, short) {
   var sequence = this.sequence & 0xff;
   this.sequence = (this.sequence + 1) & 0xff;
-  var frame = protocol.tunnelRequest(this.id, sequence, group, data, false);
+  var frame = protocol.tunnelRequest(this.id, sequence, group, data, false, short);
   return this.roundTrip(frame, this.dataHost, this.dataPort, protocol.TUNNEL_ACK, sequence);
 };
 
