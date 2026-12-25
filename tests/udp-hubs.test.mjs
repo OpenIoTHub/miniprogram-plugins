@@ -80,3 +80,34 @@ test('Broadlink: an answer with another counter is not the answer', async () => 
   await device.auth();
   assert.deepEqual([...device.session.key], [...fresh]);
 });
+
+test('Gree: Fahrenheit currentTemperature does not shift with target TemRec bit', () => {
+  const ac = new gree.AirConditioner({ mac: 'aabbcc112233' });
+  ac.apply({ TemUn: 1, TemSen: 62, SetTem: 22, TemRec: 0 });
+  const t0 = ac.currentTemperature();
+  ac.apply({ TemUn: 1, TemSen: 62, SetTem: 22, TemRec: 1 });
+  const t1 = ac.currentTemperature();
+  assert.equal(t0, t1, 'room temperature must not depend on target setpoint TemRec bit');
+});
+
+test('Z-Wave JS climate preserves min_temp 0 and rejects unknown preset_mode', async () => {
+  const zwPlatforms = load('protocols/zwavejs/platforms.js');
+  const node = {
+    values: {
+      mode: { value: 1, metadata: { states: { '0': 'Off', '1': 'Heat', '11': 'Energy heat' } } },
+      spHeat: { value: 20, metadata: { min: 0, max: 35, unit: '°F' } },
+    },
+  };
+  const info = {
+    kind: 'climate',
+    entityId: 'climate.zw_1',
+    values: { mode: 'mode' },
+    setpoints: { 1: 'spHeat' },
+  };
+  const rendered = zwPlatforms.render(info, node);
+  assert.equal(rendered.attributes.min_temp, 0);
+  await assert.rejects(
+    () => zwPlatforms.call(info, node, { service: 'set_preset_mode', data: { preset_mode: 'nonexistent' } }, () => Promise.resolve()),
+    /nonexistent/,
+  );
+});

@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.zengge.magic-home",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "name": {
     "en": "Magic Home",
     "zh": "Magic Home",

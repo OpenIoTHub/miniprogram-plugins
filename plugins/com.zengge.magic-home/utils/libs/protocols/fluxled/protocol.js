@@ -296,13 +296,14 @@ function commandsOf(data, model, state) {
     out.push(levels(model, 0, 0, 0, level.warm, level.cool, model.modes.length > 1 ? WRITE.WHITES : WRITE.ALL));
     return out;
   }
+  var hasBrightness = data.brightness !== undefined || data.brightness_pct !== undefined;
   if (data.rgbww_color) {
-    var rgbww = data.brightness !== undefined ? scaleAll(data.rgbww_color, brightness) : data.rgbww_color;
+    var rgbww = hasBrightness ? scaleAll(data.rgbww_color, brightness) : data.rgbww_color;
     out.push(levels(model, rgbww[0], rgbww[1], rgbww[2], rgbww[4], rgbww[3], WRITE.ALL));
     return out;
   }
   if (data.rgbw_color) {
-    var rgbw = data.brightness !== undefined ? scaleAll(data.rgbw_color, brightness) : data.rgbw_color;
+    var rgbw = hasBrightness ? scaleAll(data.rgbw_color, brightness) : data.rgbw_color;
     out.push(levels(model, rgbw[0], rgbw[1], rgbw[2], rgbw[3], 0, WRITE.ALL));
     return out;
   }

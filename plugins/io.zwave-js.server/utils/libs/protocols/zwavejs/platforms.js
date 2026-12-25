@@ -523,8 +523,8 @@ var climatePlatform = {
       attributes.target_temp_high = setpointValue(info, node, types[1]);
     }
     var first = types.length > 0 ? metaOf(node, info.setpoints[types[0]]) : {};
-    attributes.min_temp = typeof first.min === 'number' && first.min ? first.min : unit === '°F' ? 32 : 0;
-    attributes.max_temp = typeof first.max === 'number' && first.max ? first.max : unit === '°F' ? 122 : 50;
+    attributes.min_temp = typeof first.min === 'number' ? first.min : unit === '°F' ? 32 : 0;
+    attributes.max_temp = typeof first.max === 'number' ? first.max : unit === '°F' ? 122 : 50;
 
     var operating = valueOf(node, info.values.operatingState);
     if (typeof operating === 'number' && ACTION_OF[operating]) attributes.hvac_action = state === 'off' ? 'off' : ACTION_OF[operating];
@@ -580,8 +580,9 @@ var climatePlatform = {
       case 'turn_on':
         return turnOn();
       case 'set_preset_mode': {
-        if (data.preset_mode !== 'none') return setMode(modes.presets[data.preset_mode]);
-        return turnOn();
+        if (data.preset_mode === 'none') return turnOn();
+        if (modes.presets[data.preset_mode] === undefined) return Promise.reject(unsupported(data.preset_mode));
+        return setMode(modes.presets[data.preset_mode]);
       }
       case 'set_fan_mode': {
         var fanStates = metaOf(node, info.values.fanMode).states || {};

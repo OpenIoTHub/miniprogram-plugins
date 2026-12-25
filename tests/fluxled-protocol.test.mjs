@@ -62,6 +62,10 @@ test('turn-on commands per colour mode', () => {
   assert.equal(level[0][4], 100);
   const effect = protocol.commandsOf({ effect: 'colorjump' }, rgb, protocol.parseState(stateBytes()));
   assert.equal(effect[0][1], 0x38);
+  const rgbwModel = protocol.modelOf(0x06);
+  const scaledRgbw = protocol.commandsOf({ rgbw_color: [255, 0, 0, 255], brightness_pct: 50 }, rgbwModel, protocol.parseState(stateBytes({ model: 0x06 })));
+  assert.equal(scaledRgbw[0][1], 128);
+  assert.equal(scaledRgbw[0][4], 128);
 });
 
 test('attributes of a state', () => {

@@ -168,7 +168,7 @@ AirConditioner.prototype.currentTemperature = function () {
   var offset = this.learnedOffset !== null ? this.learnedOffset : this.guessedOffset;
   if (offset === null || typeof raw !== 'number' || (raw === 0 && offset !== 0)) return null;
   if (raw < -20 || raw > 50 + TEMP_OFFSET) return null;
-  return protocol.toUnits(raw - offset, this.get('TemRec') || 0, this.units());
+  return protocol.toUnits(raw - offset, 0, this.units());
 };
 
 AirConditioner.prototype.fanMode = function () {
