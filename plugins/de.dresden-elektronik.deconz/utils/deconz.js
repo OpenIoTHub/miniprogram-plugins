@@ -782,9 +782,10 @@ Gateway.prototype.handle = function (call) {
       }
       if (service === 'set_temperature') {
         var config = {};
-        var cooling = call.entity.state === 'cool' && (item.config || {}).coolsetpoint !== undefined;
+        var targetMode = data.hvac_mode || call.entity.state;
+        var cooling = targetMode === 'cool' && (item.config || {}).coolsetpoint !== undefined;
         config[cooling ? 'coolsetpoint' : 'heatsetpoint'] = Math.round(data.temperature * 100);
-        if (data.hvac_mode) config.mode = data.hvac_mode;
+        if (data.hvac_mode) config.mode = data.hvac_mode === 'fan_only' ? 'fan only' : data.hvac_mode;
         return this.put(path + '/config', config);
       }
       return Promise.reject(DeconzError('unsupported', service));

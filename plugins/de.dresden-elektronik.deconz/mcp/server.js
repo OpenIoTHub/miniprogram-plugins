@@ -45,7 +45,7 @@ async function withDeconz(endpoint, overrideKey, fn) {
   const store = entities.createStore({ optimistic: true });
   const txt = endpoint.txt || {};
   const deviceHost = txt['ha.host'] || endpoint.remoteHost || endpoint.host;
-  const gateway = deconz.createGateway({
+  const gateway = new deconz.Gateway({
     client,
     host: endpoint.host || deviceHost,
     port: endpoint.port || Number(txt['ha.port']) || 80,

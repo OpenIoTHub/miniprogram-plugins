@@ -100,3 +100,31 @@ test('the prompt does not finish pairing, and the key does', async () => {
   session.handle(JSON.stringify({ type: 'registered', id: 'register', payload: { 'client-key': 'key-1' } }));
   assert.equal(await pending, 'key-1');
 });
+
+test('volume_set clamps volume_level above 1 to 100 rather than 1', async () => {
+  const sent = [];
+  const store = {
+    handle(fn) {
+      this._handler = fn;
+    },
+    get() {
+      return null;
+    },
+    setDevice() {},
+    add() {},
+    update() {},
+  };
+  const hub = webos.createHub({ link: null, store, host: '10.0.0.9' });
+  hub.session.socket = {
+    send(text) {
+      const msg = JSON.parse(text);
+      sent.push(msg);
+      hub.session.handle(JSON.stringify({ type: 'response', id: msg.id, payload: { returnValue: true } }));
+    },
+  };
+  await hub.carryOut({ entityId: 'media_player.webos', service: 'volume_set', data: { volume_level: 1.2 } });
+  assert.equal(sent[0].payload.volume, 100);
+  await hub.carryOut({ entityId: 'media_player.webos', service: 'volume_set', data: { volume_level: -0.5 } });
+  assert.equal(sent[1].payload.volume, 0);
+  hub.close();
+});

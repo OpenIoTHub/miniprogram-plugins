@@ -597,7 +597,10 @@ Household.prototype.handle = function (call) {
         done = this.call(coordinator, 'avt', 'Seek', { Unit: 'REL_TIME', Target: upnp.didl.formatDuration(data.seek_position) });
         break;
       case 'volume_set':
-        done = this.call(speaker, 'rc', 'SetVolume', { Channel: 'Master', DesiredVolume: Math.round(data.volume_level * 100) });
+        done = this.call(speaker, 'rc', 'SetVolume', {
+          Channel: 'Master',
+          DesiredVolume: Math.max(0, Math.min(100, Math.round(data.volume_level * 100))),
+        });
         break;
       case 'volume_up':
       case 'volume_down':
@@ -628,6 +631,21 @@ Household.prototype.handle = function (call) {
         }).then(function () {
           return self.call(coordinator, 'avt', 'Play', { Speed: '1' });
         });
+        break;
+      case 'join': {
+        var ids = Array.isArray(data.group_members) ? data.group_members : [];
+        done = ids.reduce(function (chain, memberId) {
+          var mEntry = self.entityMap[memberId];
+          var member = mEntry ? self.speakers[mEntry.uuid] : null;
+          if (!member || member.uuid === speaker.uuid) return chain;
+          return chain.then(function () {
+            return self.call(member, 'avt', 'SetAVTransportURI', { CurrentURI: 'x-rincon:' + speaker.uuid, CurrentURIMetaData: '' });
+          });
+        }, Promise.resolve());
+        break;
+      }
+      case 'unjoin':
+        done = this.call(speaker, 'avt', 'BecomeCoordinatorOfStandaloneGroup');
         break;
       default:
         done = Promise.reject(new Error('Sonos cannot ' + call.service));

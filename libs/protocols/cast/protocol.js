@@ -102,7 +102,7 @@ function decode(data) {
     }
     var length = readVarint(data, cursor);
     if (cursor.index + length > data.length) throw CastError('protocol', 'a cast field is cut off');
-    var text = bytes.toText(data.subarray(cursor.index, cursor.index + length));
+    var text = bytes.decodeText(data.subarray(cursor.index, cursor.index + length));
     cursor.index += length;
     if (field === 2) message.sourceId = text;
     else if (field === 3) message.destinationId = text;

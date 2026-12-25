@@ -503,8 +503,8 @@ Session.prototype.close = function () {
 
 function clampLevel(level) {
   if (typeof level !== 'number' || isNaN(level)) return 0;
-  if (level < 0) return 0;
-  if (level > 1) return 1;
+  if (level < 0) level = 0;
+  if (level > 1) level = 1;
   return Math.round(level * 100);
 }
 
