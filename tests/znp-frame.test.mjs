@@ -116,3 +116,108 @@ test('a version split across reads comes out, and a bad checksum is dropped', ()
   broken[broken.length - 1] ^= 0xff;
   assert.equal(znp.createParser().push(broken).length, 0);
 });
+
+test('Zigbee MCP server opens TCP via link.tcp(host, port) and serial via link.serial.open().onMessage()', async () => {
+  const mcpUrl = new URL('../plugins/org.zigbee.gateway/mcp/server.js', import.meta.url);
+  const loadCache = new Map();
+  function loadRel(url, overrides) {
+    const key = url.href;
+    if (overrides && overrides[key]) return overrides[key];
+    if (loadCache.has(key)) return loadCache.get(key);
+    const m = { exports: {} };
+    loadCache.set(key, m.exports);
+    vm.runInThisContext(`(function (require, module, exports) {${readFileSync(url, 'utf8')}\n})`, { filename: url.pathname })(
+      (spec) => loadRel(new URL(spec, url), overrides),
+      m,
+      m.exports,
+    );
+    loadCache.set(key, m.exports);
+    return m.exports;
+  }
+
+  const pingReply = Uint8Array.from([0xfe, 0x02, 0x61, 0x01, 0x11, 0x00, 0x73]);
+  const savedDevices = [{ eui: '0011223344556677', nwk: 0x1234, endpoint: 1, name: 'Desk Lamp' }];
+
+  // 1. TCP coordinator path (ZNP)
+  const tcpWritten = [];
+  let tcpDialed = null;
+  const fakeTcpLink = {
+    available: true,
+    device: 'dev1',
+    devices: {
+      get: async () => ({ id: 'dev1', hints: { host: '192.168.1.99', port: 6638 } }),
+      list: async () => [],
+    },
+    config: {
+      device: () => ({ get: async () => savedDevices }),
+      get: async () => savedDevices,
+    },
+    tcp(host, port) {
+      tcpDialed = { host, port };
+      let onConn = null;
+      let onMsg = null;
+      return {
+        onConnect(fn) { onConn = fn; setImmediate(() => onConn && onConn()); },
+        onMessage(fn) { onMsg = fn; },
+        onError() {},
+        onClose() {},
+        write(data) {
+          tcpWritten.push(new Uint8Array(data));
+          // Reply with ZNP SYS_PING response immediately on initial probe so test is fast
+          if (tcpWritten.length === 1) {
+            setImmediate(() => onMsg && onMsg({ message: pingReply.buffer.slice(0) }));
+          }
+        },
+        close() {},
+      };
+    },
+  };
+  const linkUrl = new URL('../plugins/org.zigbee.gateway/utils/link.js', import.meta.url);
+  const mcpTcp = loadRel(mcpUrl, { [linkUrl.href]: { of: () => fakeTcpLink } });
+  const resPower = await mcpTcp.call('set_power', { target: 'Desk Lamp', on: true }, { id: 'z1', host: '192.168.1.99', port: 6638 });
+  assert.deepEqual(tcpDialed, { host: '192.168.1.99', port: 6638 });
+  assert.deepEqual(resPower, { eui: '0011223344556677', on: true });
+  assert.ok(tcpWritten.length >= 3, 'expected probe, startup, and ZCL ON packet');
+
+  // 2. Serial coordinator path + brightness clamping
+  loadCache.delete(mcpUrl.href);
+  let serialOpened = null;
+  const fakeSerialLink = {
+    available: true,
+    device: 'dev2',
+    devices: {
+      get: async () => ({ id: 'dev2', hints: { serial: '/dev/ttyUSB0', baud: 115200 } }),
+      list: async () => [],
+    },
+    config: {
+      device: () => ({ get: async () => savedDevices }),
+      get: async () => savedDevices,
+    },
+    serial: {
+      async open(name, opts) {
+        serialOpened = { name, opts };
+        let onMsg = null;
+        let writes = 0;
+        return {
+          onMessage(fn) { onMsg = fn; },
+          onClose() {},
+          write() {
+            writes += 1;
+            if (writes === 1) {
+              setImmediate(() => onMsg && onMsg({ message: pingReply.buffer.slice(0) }));
+            }
+          },
+          close() {},
+        };
+      },
+    },
+  };
+  const mcpSerial = loadRel(mcpUrl, { [linkUrl.href]: { of: () => fakeSerialLink } });
+  const resBright = await mcpSerial.call('set_brightness', { target: '0011223344556677', brightness: 300 }, { id: 'z2' });
+  assert.deepEqual(serialOpened, { name: '/dev/ttyUSB0', opts: { baudRate: 115200 } });
+  assert.deepEqual(resBright, { eui: '0011223344556677', brightness: 255 });
+  await assert.rejects(
+    () => mcpSerial.call('set_brightness', { target: '0011223344556677', brightness: 'abc' }, { id: 'z2' }),
+    /brightness/,
+  );
+});

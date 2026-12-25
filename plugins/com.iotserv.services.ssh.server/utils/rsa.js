@@ -7,9 +7,14 @@ const DIGEST_INFO = Uint8Array.from([
   0x30, 0x31, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01, 0x05, 0x00, 0x04, 0x20,
 ]);
 
+const ZERO = BigInt(0);
+const ONE = BigInt(1);
+const EIGHT = BigInt(8);
+const BYTE_MASK = BigInt(0xff);
+
 function big(bytes) {
-  let value = 0n;
-  for (let i = 0; i < bytes.length; i++) value = (value << 8n) | BigInt(bytes[i]);
+  let value = ZERO;
+  for (let i = 0; i < bytes.length; i++) value = (value << EIGHT) | BigInt(bytes[i]);
   return value;
 }
 
@@ -17,8 +22,8 @@ function bytesOf(value, width) {
   const out = new Uint8Array(width);
   let rest = value;
   for (let i = width - 1; i >= 0; i--) {
-    out[i] = Number(rest & 0xffn);
-    rest >>= 8n;
+    out[i] = Number(rest & BYTE_MASK);
+    rest >>= EIGHT;
   }
   return out;
 }
@@ -46,13 +51,13 @@ function verifySha256(modulus, exponent, signature, message) {
 }
 
 function modPow(base, exp, mod) {
-  let result = 1n;
+  let result = ONE;
   let value = base % mod;
   let power = exp;
-  while (power > 0n) {
-    if (power & 1n) result = (result * value) % mod;
+  while (power > ZERO) {
+    if (power & ONE) result = (result * value) % mod;
     value = (value * value) % mod;
-    power >>= 1n;
+    power >>= ONE;
   }
   return result;
 }

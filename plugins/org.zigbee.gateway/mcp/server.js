@@ -43,19 +43,29 @@ function openCoordinator(link, endpoint, record) {
     let znpReady = false;
     let deconzSeq = 1;
     let zclSeq = 1;
+    const probeTimers = [];
+
+    function clearTimers() {
+      clearTimeout(timer);
+      while (probeTimers.length) clearTimeout(probeTimers.pop());
+    }
+
+    function fail(err) {
+      if (settled) return;
+      settled = true;
+      clearTimers();
+      try { if (transport) transport.close(); } catch (_) {}
+      reject(err instanceof Error ? err : new Error(String(err)));
+    }
 
     const timer = setTimeout(() => {
-      if (!settled) {
-        settled = true;
-        try { if (transport) transport.close(); } catch (_) {}
-        reject(new Error('Timed out initializing Zigbee coordinator.'));
-      }
+      fail(new Error('Timed out initializing Zigbee coordinator.'));
     }, 9000);
 
     function done() {
       if (settled) return;
       settled = true;
-      clearTimeout(timer);
+      clearTimers();
       resolve({
         radio,
         sendZcl(nwk, ep, cluster, payload) {
@@ -80,6 +90,7 @@ function openCoordinator(link, endpoint, record) {
           else if (radio === 'ezsp') transport.write(ncp.command(ezsp.PERMIT_JOINING, ezsp.permitJoining(seconds)));
         },
         close() {
+          clearTimers();
           try { if (transport) transport.close(); } catch (_) {}
         },
       });
@@ -92,11 +103,12 @@ function openCoordinator(link, endpoint, record) {
         if (frames.length) {
           radio = 'znp';
           for (let i = 0; i < frames.length; i++) {
-            const name = znp.nameOf(frames[i]);
-            if (name === 'ping' && !znpReady) {
+            const frame = frames[i];
+            if (frame.subsystem === 1 && frame.command === znp.PING && !znpReady) {
               znpReady = true;
+              transport.write(znp.registerEndpoint());
               transport.write(znp.startup(100));
-              setTimeout(done, 400);
+              probeTimers.push(setTimeout(done, 400));
             }
           }
           return;
@@ -116,12 +128,13 @@ function openCoordinator(link, endpoint, record) {
           const ev = events[i];
           if (ev.reply) transport.write(ev.reply);
           if (ev.send) transport.write(ev.send);
-          if (ev.type === 'reset') {
+          if (ev.frame && ev.frame.type === 'rstack') {
             radio = 'ezsp';
             transport.write(ncp.version(ezsp.PROTOCOL));
-          } else if (ev.type === 'frame' && ev.id === ezsp.VERSION) {
+          } else if (ev.version) {
+            radio = 'ezsp';
             transport.write(ncp.command(ezsp.NETWORK_INIT, ezsp.networkInit()));
-          } else if (ev.type === 'frame' && ev.id === ezsp.NETWORK_INIT) {
+          } else if (ev.ezsp && ev.ezsp.frameId === ezsp.NETWORK_INIT) {
             done();
           }
         }
@@ -130,48 +143,34 @@ function openCoordinator(link, endpoint, record) {
 
     function probe() {
       transport.write(ncp.rst());
-      setTimeout(() => {
+      probeTimers.push(setTimeout(() => {
         if (!radio && !settled) transport.write(znp.ping());
-      }, 1500);
-      setTimeout(() => {
+      }, 1500));
+      probeTimers.push(setTimeout(() => {
         if (!radio && !settled) transport.write(deconz.versionRequest(1));
-      }, 3000);
+      }, 3000));
     }
 
     if (serialName) {
       link.serial.open(serialName, { baudRate: baud }).then((p) => {
-        transport = p;
-        p.onData(onBytes);
-        p.onError((err) => {
-          if (!settled) {
-            settled = true;
-            clearTimeout(timer);
-            reject(err);
-          }
-        });
-        probe();
-      }).catch((err) => {
-        if (!settled) {
-          settled = true;
-          clearTimeout(timer);
-          reject(err);
+        if (settled) {
+          try { p.close(); } catch (_) {}
+          return;
         }
-      });
+        transport = p;
+        p.onMessage((ev) => onBytes(new Uint8Array(ev.message)));
+        p.onClose(() => fail(new Error('Zigbee serial port closed.')));
+        probe();
+      }).catch((err) => fail(err));
     } else if (host && portNum > 0) {
-      const sock = link.tcp.connect({ host, port: portNum });
+      const sock = link.tcp(host, portNum);
       transport = sock;
       sock.onConnect(() => probe());
       sock.onMessage((ev) => onBytes(new Uint8Array(ev.message)));
-      sock.onError((err) => {
-        if (!settled) {
-          settled = true;
-          clearTimeout(timer);
-          reject(new Error((err && err.errMsg) || 'Zigbee TCP connection failed.'));
-        }
-      });
+      sock.onError((err) => fail(new Error((err && err.errMsg) || 'Zigbee TCP connection failed.')));
+      sock.onClose(() => fail(new Error('Zigbee TCP connection closed.')));
     } else {
-      clearTimeout(timer);
-      reject(new Error('No Zigbee coordinator serial port or TCP address is configured.'));
+      fail(new Error('No Zigbee coordinator serial port or TCP address is configured.'));
     }
   });
 }
@@ -217,10 +216,13 @@ async function call(name, args, endpoint) {
     }
     if (name === 'set_brightness') {
       const dev = findDevice(list, args.target);
-      const level = Math.round((args.brightness * 254) / 255);
+      const raw = Number(args.brightness);
+      if (!Number.isFinite(raw)) throw new Error('brightness must be a number between 0 and 255.');
+      const clamped = Math.max(0, Math.min(255, Math.round(raw)));
+      const level = Math.round((clamped * 254) / 255);
       coord.sendZcl(dev.nwk, dev.endpoint || 1, zcl.LEVEL, zcl.moveToLevel(level, 0));
       await new Promise((r) => setTimeout(r, 200));
-      return { eui: dev.eui, brightness: args.brightness };
+      return { eui: dev.eui, brightness: clamped };
     }
     if (name === 'permit_join') {
       const seconds = typeof args.seconds === 'number' ? args.seconds : 180;
