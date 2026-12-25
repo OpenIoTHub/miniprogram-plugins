@@ -459,7 +459,7 @@ function alarmStateOf(item, entity, events) {
 }
 
 function lightStateOf(item, entity, module) {
-  var on = module && (module.on === true || (item.dimmer && isNumber(module.brightness) && module.brightness > 0));
+  var on = module && (typeof module.on === 'boolean' ? module.on : item.dimmer && isNumber(module.brightness) && module.brightness > 0);
   var attributes = {};
   if (item.dimmer) attributes.brightness = module && isNumber(module.brightness) ? Math.round((Math.max(0, Math.min(100, module.brightness)) / 100) * 255) : null;
   return { state: on ? 'on' : 'off', available: availableOf(module), attributes: attributes };
@@ -549,15 +549,22 @@ function change(item, fields) {
 
 function moduleCommand(item, call) {
   var data = call.data || {};
+  var current = call.entity || null;
+  var isOn = current ? current.state === 'on' : data.on === true;
   switch (item.kind) {
     case 'camera':
-      if (call.service === 'turn_on' && call.entityId.indexOf('_floodlight') < 0) return change(item, { monitoring: 'on' });
-      if (call.service === 'turn_off' && call.entityId.indexOf('_floodlight') < 0) return change(item, { monitoring: 'off' });
+      if (call.entityId.indexOf('_floodlight') < 0) {
+        if (call.service === 'turn_on') return change(item, { monitoring: 'on' });
+        if (call.service === 'turn_off') return change(item, { monitoring: 'off' });
+        if (call.service === 'toggle') return change(item, { monitoring: isOn ? 'off' : 'on' });
+      }
       if (call.service === 'select_option' && ['on', 'off', 'auto'].indexOf(data.option) >= 0) return change(item, { floodlight: data.option });
       return null;
     case 'light':
-      if (call.service === 'turn_off') return change(item, item.dimmer ? { brightness: 0 } : { on: false });
-      if (call.service === 'turn_on') {
+      if (call.service === 'turn_off' || (call.service === 'toggle' && isOn)) return change(item, item.dimmer ? { brightness: 0 } : { on: false });
+      if (call.service === 'turn_on' || call.service === 'toggle') {
+        if (data.brightness === 0 || data.brightness_pct === 0) return change(item, item.dimmer ? { brightness: 0 } : { on: false });
+        if (item.dimmer && isNumber(data.brightness_pct)) return change(item, { brightness: Math.round(Math.max(0, Math.min(100, data.brightness_pct))) });
         if (item.dimmer && isNumber(data.brightness)) return change(item, { brightness: Math.round((Math.max(0, Math.min(255, data.brightness)) / 255) * 100) });
         return change(item, item.dimmer ? { brightness: 100 } : { on: true });
       }
@@ -565,17 +572,21 @@ function moduleCommand(item, call) {
     case 'switch':
       if (call.service === 'turn_on') return change(item, { on: true });
       if (call.service === 'turn_off') return change(item, { on: false });
-      if (call.service === 'toggle') return change(item, { on: data.on === true ? false : true });
+      if (call.service === 'toggle') return change(item, { on: !isOn });
       return null;
     case 'cover':
       if (call.service === 'open_cover') return change(item, { target_position: 100 });
       if (call.service === 'close_cover') return change(item, { target_position: 0 });
       if (call.service === 'stop_cover') return change(item, { target_position: -1 });
+      if (call.service === 'toggle') {
+        var open = current && (current.state === 'open' || (current.attributes && current.attributes.current_position > 0));
+        return change(item, { target_position: open ? 0 : 100 });
+      }
       if (call.service === 'set_cover_position' && isNumber(data.position)) return change(item, { target_position: Math.max(0, Math.min(100, Math.round(data.position))) });
       return null;
     case 'fan':
-      if (call.service === 'turn_off') return change(item, { fan_speed: 0 });
-      if (call.service === 'turn_on') return change(item, { fan_speed: data.preset_mode === 'speed_2' ? 2 : 1 });
+      if (call.service === 'turn_off' || (call.service === 'toggle' && isOn)) return change(item, { fan_speed: 0 });
+      if (call.service === 'turn_on' || call.service === 'toggle') return change(item, { fan_speed: data.preset_mode === 'speed_2' ? 2 : 1 });
       if (call.service === 'set_preset_mode') return change(item, { fan_speed: data.preset_mode === 'speed_2' ? 2 : 1 });
       return null;
     default:

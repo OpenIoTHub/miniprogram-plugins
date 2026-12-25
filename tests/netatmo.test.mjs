@@ -475,3 +475,33 @@ test('hub: lights, switches, shutters and fans, and the Home Coach', async (t) =
   ]);
   assert.equal(netatmo.devices.commandOf(item('module:home1:dim1'), { service: 'turn_on', data: { hs_color: [0, 100] } }).module.brightness, 100);
 });
+
+test('devices: dimmer respects explicit on=false and toggle/brightness_pct work across modules', () => {
+  const dimmer = { kind: 'light', module: 'dim1', bridge: 'relay1', dimmer: true };
+  const plug = { kind: 'switch', module: 'plug1', bridge: 'relay1' };
+  const blind = { kind: 'cover', module: 'blind1', bridge: 'relay1' };
+  const fan = { kind: 'fan', module: 'fan1', bridge: 'relay1' };
+  const cam = { kind: 'camera', module: 'cam1' };
+
+  assert.equal(netatmo.devices.stateOf(dimmer, { entityId: 'light.d' }, { modules: [{ id: 'dim1', on: false, brightness: 50 }] }).state, 'off');
+  assert.equal(netatmo.devices.stateOf(dimmer, { entityId: 'light.d' }, { modules: [{ id: 'dim1', brightness: 50 }] }).state, 'on');
+
+  assert.deepEqual(plain(netatmo.devices.commandOf(plug, { service: 'toggle', data: {}, entity: { state: 'on' } })), {
+    module: { id: 'plug1', bridge: 'relay1', on: false },
+  });
+  assert.deepEqual(plain(netatmo.devices.commandOf(dimmer, { service: 'turn_on', data: { brightness_pct: 40 } })), {
+    module: { id: 'dim1', bridge: 'relay1', brightness: 40 },
+  });
+  assert.deepEqual(plain(netatmo.devices.commandOf(dimmer, { service: 'toggle', data: {}, entity: { state: 'on' } })), {
+    module: { id: 'dim1', bridge: 'relay1', brightness: 0 },
+  });
+  assert.deepEqual(plain(netatmo.devices.commandOf(blind, { service: 'toggle', data: {}, entity: { state: 'open', attributes: { current_position: 60 } } })), {
+    module: { id: 'blind1', bridge: 'relay1', target_position: 0 },
+  });
+  assert.deepEqual(plain(netatmo.devices.commandOf(fan, { service: 'toggle', data: {}, entity: { state: 'on' } })), {
+    module: { id: 'fan1', bridge: 'relay1', fan_speed: 0 },
+  });
+  assert.deepEqual(plain(netatmo.devices.commandOf(cam, { entityId: 'switch.c', service: 'toggle', data: {}, entity: { state: 'on' } })), {
+    module: { id: 'cam1', monitoring: 'off' },
+  });
+});

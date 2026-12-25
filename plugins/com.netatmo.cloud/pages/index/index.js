@@ -326,8 +326,10 @@ Page({
       if (this.hub) this.hub.close();
       this.hub = null;
       this.api = null;
+      this.shown = {};
+      this.shots = {};
       this.store.listDevices().forEach((device) => this.store.removeDevice(device.deviceId));
-      this.setData({ mode: 'account', clientSecret: '', items: [], status: '' });
+      this.setData({ mode: 'account', clientSecret: '', items: [], shots: [], status: '' });
     } catch (error) {
       oih.ui.toast(describe(error), { error: true });
     }

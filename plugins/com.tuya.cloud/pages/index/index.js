@@ -119,6 +119,7 @@ Page({
   useAccount(stored) {
     if (this.hub) this.hub.close();
     this.store.listDevices().forEach((device) => this.store.removeDevice(device.deviceId));
+    this.shown = {};
     this.api = tuya.api(this.client, { clientId: stored.clientId, secret: stored.secret, region: stored.region, link: this.link });
     this.hub = tuya.createHub({
       api: this.api,
@@ -210,6 +211,7 @@ Page({
       await cloud.account.remove(this.link, this.label);
       if (this.hub) this.hub.close();
       this.hub = null;
+      this.shown = {};
       this.store.listDevices().forEach((device) => this.store.removeDevice(device.deviceId));
       this.setData({ mode: 'account', clientId: '', secret: '', items: [], status: '' });
     } catch (error) {

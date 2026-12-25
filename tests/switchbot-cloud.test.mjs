@@ -281,3 +281,16 @@ test('hub: an offline device is unavailable; one without cloud service is never 
   assert.equal(busy.interval(), 86400);
   busy.close();
 });
+
+test('devices: Plug Mini weight maps to power sensor and Strip Light 3 supports color_temp + rgb', () => {
+  const plug = { id: 'P1', name: 'Plug Mini', type: 'Plug Mini (US)', remote: false, cloud: true };
+  const list = switchbot.devices.entitiesOf(plug, 'switchbot_p1', { power: 'on', weight: 42.5, voltage: 120.0 });
+  const power = list.find((e) => e.key === 'weight');
+  assert.ok(power);
+  assert.equal(power.attributes.device_class, 'power');
+  assert.equal(power.attributes.unit_of_measurement, 'W');
+  assert.equal(switchbot.devices.stateOf(power, { weight: 42.5 }).state, 42.5);
+
+  assert.deepEqual(plain(switchbot.devices.colorModesOf({ type: 'Strip Light' })), ['rgb']);
+  assert.deepEqual(plain(switchbot.devices.colorModesOf({ type: 'Strip Light 3' })), ['color_temp', 'rgb']);
+});

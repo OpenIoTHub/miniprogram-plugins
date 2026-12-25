@@ -20,6 +20,7 @@ var READINGS = [
   { key: 'voltage', name: { en: 'Voltage', zh: '电压' }, device_class: 'voltage', unit: 'V', precision: 1 },
   { key: 'electricCurrent', name: { en: 'Current', zh: '电流' }, device_class: 'current', unit: 'mA' },
   { key: 'power', name: { en: 'Power', zh: '功率' }, device_class: 'power', unit: 'W', precision: 1 },
+  { key: 'weight', name: { en: 'Power', zh: '功率' }, device_class: 'power', unit: 'W', precision: 1 },
 ];
 
 var POWER = { en: 'Power', zh: '电源' };
@@ -89,10 +90,10 @@ function kindOf(device) {
   return 'other';
 }
 
-/** Colour modes of a light by its type: Color Bulb both, Strip Light colour, Ceiling Light colour temperature. */
+/** Colour modes of a light by its type: Color Bulb and Strip Light 3 both, Strip Light colour, Ceiling Light colour temperature. */
 function colorModesOf(device) {
   var type = normalize(device.type);
-  if (/^colorbulb/.test(type)) return ['color_temp', 'rgb'];
+  if (/^(colorbulb|striplight3)/.test(type)) return ['color_temp', 'rgb'];
   if (/^striplight/.test(type)) return ['rgb'];
   return ['color_temp'];
 }

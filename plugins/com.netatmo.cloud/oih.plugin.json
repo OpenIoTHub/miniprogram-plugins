@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.netatmo.cloud",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "name": {
     "en": "Netatmo",
     "zh": "Netatmo",

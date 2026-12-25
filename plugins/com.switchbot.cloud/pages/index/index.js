@@ -114,6 +114,7 @@ Page({
   useAccount(stored) {
     if (this.hub) this.hub.close();
     this.store.listDevices().forEach((device) => this.store.removeDevice(device.deviceId));
+    this.shown = {};
     this.api = switchbot.api(this.client, { token: stored.token, secret: stored.secret, link: this.link });
     this.hub = switchbot.createHub({
       api: this.api,
@@ -199,6 +200,7 @@ Page({
       await cloud.account.remove(this.link, this.label);
       if (this.hub) this.hub.close();
       this.hub = null;
+      this.shown = {};
       this.store.listDevices().forEach((device) => this.store.removeDevice(device.deviceId));
       this.setData({ mode: 'account', token: '', secret: '', items: [], status: '' });
     } catch (error) {
