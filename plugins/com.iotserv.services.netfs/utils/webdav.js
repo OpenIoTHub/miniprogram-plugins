@@ -287,12 +287,21 @@ WebDavClient.prototype.statFs = function (relPath) {
 };
 
 WebDavClient.prototype.readFile = function (relPath, opts) {
+  var self = this;
   var o = opts || {};
   var headers = {};
   if (o.maxBytes && o.maxBytes > 0) {
     headers.Range = 'bytes=0-' + (o.maxBytes - 1);
   }
   return this._req('GET', relPath, { headers: headers, maxBytes: o.maxBytes || 32 * 1024 * 1024 }).then(function (res) {
+    if (res.status === 416 && headers.Range) {
+      var cr = res.headers && res.headers['content-range'];
+      if (cr && /\/0\s*$/.test(cr)) return new Uint8Array(0);
+      return self._req('GET', relPath, { maxBytes: o.maxBytes || 32 * 1024 * 1024 }).then(function (r2) {
+        if (r2.status !== 200) throw streamUtil.makeError('protocol', 'WebDAV GET failed (HTTP ' + r2.status + ')');
+        return r2.body;
+      });
+    }
     if (res.status !== 200 && res.status !== 206) {
       throw streamUtil.makeError('protocol', 'WebDAV GET failed (HTTP ' + res.status + ')');
     }
@@ -323,10 +332,16 @@ WebDavClient.prototype.mkdir = function (relPath) {
   });
 };
 
+function formatHostHeader(host, port, defaultPort) {
+  var h = String(host || '');
+  if (h.indexOf(':') >= 0 && h.charAt(0) !== '[') h = '[' + h + ']';
+  return port === defaultPort ? h : h + ':' + port;
+}
+
 WebDavClient.prototype.rename = function (oldPath, newPath) {
   var scheme = this.tls ? 'https' : 'http';
   var defaultPort = this.tls ? 443 : 80;
-  var hostPart = this.port === defaultPort ? this.host : this.host + ':' + this.port;
+  var hostPart = formatHostHeader(this.host, this.port, defaultPort);
   var destUrl = scheme + '://' + hostPart + encodeDavPath(this.basePath, newPath);
   return this._req('MOVE', oldPath, {
     headers: {
@@ -344,7 +359,7 @@ WebDavClient.prototype.rename = function (oldPath, newPath) {
 WebDavClient.prototype.copy = function (srcPath, dstPath) {
   var scheme = this.tls ? 'https' : 'http';
   var defaultPort = this.tls ? 443 : 80;
-  var hostPart = this.port === defaultPort ? this.host : this.host + ':' + this.port;
+  var hostPart = formatHostHeader(this.host, this.port, defaultPort);
   var destUrl = scheme + '://' + hostPart + encodeDavPath(this.basePath, dstPath);
   return this._req('COPY', srcPath, {
     headers: {

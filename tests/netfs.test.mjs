@@ -1435,3 +1435,28 @@ test('MCP server exposes discover, list_files, write_text_file, read_text_file, 
     await closeServer(davServer);
   }
 });
+
+test('NetFS edge cases: WebDAV 0-byte Range 416, IPv6 host bracketing, and deferred SMB clientGuid RNG', async () => {
+  const seenHeaders = [];
+  const fakeNet = {
+    request(opts) {
+      seenHeaders.push(opts);
+      if (opts.method === 'GET') {
+        return Promise.resolve({ status: 416, headers: { 'content-range': 'bytes */0' }, body: new Uint8Array(0) });
+      }
+      return Promise.resolve({ status: 204, headers: {}, body: new Uint8Array(0) });
+    },
+  };
+  const dav = new webdav.WebDavClient(fakeNet, { host: 'fe80::1', port: 8080 });
+  const empty = await dav.readFile('/empty.txt', { maxBytes: 1024 });
+  assert.equal(empty.length, 0);
+
+  await dav.rename('/a.txt', '/b.txt');
+  assert.equal(seenHeaders[1].headers.Destination, 'http://[fe80::1]:8080/b.txt');
+
+  const s3c = new s3.S3Client(fakeNet, { host: '2001:db8::1', port: 9000 });
+  assert.equal(s3c._hostHeader(), '[2001:db8::1]:9000');
+
+  const smbClient = new smb.SmbClient(fakeNet, { host: '127.0.0.1' });
+  assert.equal(smbClient.clientGuid, null);
+});

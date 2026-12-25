@@ -249,6 +249,17 @@ FtpClient.prototype.connect = function () {
       });
     })
     .then(function () {
+      if (!self.tls) return null;
+      return self
+        .command('PBSZ 0')
+        .then(function () {
+          return self.command('PROT P');
+        })
+        .catch(function () {
+          return null;
+        });
+    })
+    .then(function () {
       return self.command('TYPE I');
     })
     .then(function () {

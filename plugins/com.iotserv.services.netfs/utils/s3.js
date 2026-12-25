@@ -139,7 +139,9 @@ function S3Client(netClient, opts) {
 
 S3Client.prototype._hostHeader = function () {
   var def = this.tls ? 443 : 80;
-  return this.port === def ? this.host : this.host + ':' + this.port;
+  var h = String(this.host || '');
+  if (h.indexOf(':') >= 0 && h.charAt(0) !== '[') h = '[' + h + ']';
+  return this.port === def ? h : h + ':' + this.port;
 };
 
 S3Client.prototype._req = function (method, canonicalUri, query, body, extraHeaders) {

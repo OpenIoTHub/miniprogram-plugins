@@ -596,7 +596,7 @@ function SmbClient(netClient, opts) {
   this.sessionKey = null;
   this.signingKey = null;
   this.preauthHash = new Uint8Array(64);
-  this.clientGuid = cryptoRand.bytes(16);
+  this.clientGuid = null;
   this.connected = false;
   this.mountedShare = '';
 }
@@ -700,7 +700,12 @@ SmbClient.prototype._checkStatus = function (resp, opName) {
 
 SmbClient.prototype.connect = function () {
   var self = this;
-  return streamUtil.TcpStream.connect(this.net, this.host, this.port, { timeout: this.timeout })
+  return cryptoRand
+    .ready(this.net && this.net.link)
+    .then(function () {
+      if (!self.clientGuid) self.clientGuid = cryptoRand.bytes(16);
+      return streamUtil.TcpStream.connect(self.net, self.host, self.port, { timeout: self.timeout });
+    })
     .then(function (s) {
       self.stream = s;
       return self._negotiate();
@@ -739,6 +744,7 @@ SmbClient.prototype._negotiate = function () {
   w16le(body, 2, dialects.length);
   w16le(body, 4, 0x0001); // SecurityMode: SigningEnabled
   w32le(body, 8, 0x00000001); // Capabilities: DFS
+  if (!this.clientGuid) this.clientGuid = cryptoRand.bytes(16);
   body.set(this.clientGuid, 12);
   w32le(body, 28, 64 + 48); // NegotiateContextOffset
   w16le(body, 32, 1); // NegotiateContextCount

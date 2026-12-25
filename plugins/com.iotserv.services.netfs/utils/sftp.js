@@ -297,7 +297,7 @@ SftpClient.prototype._readPacket = function (timeoutMs) {
   return this.stream.readExact(firstBlockSize, t).then(function (encFirst) {
     var decFirst = self.rxCipher ? self.rxCipher.process(encFirst) : encFirst;
     var pktLen = u32be(decFirst, 0);
-    if (pktLen < 2 || pktLen > 4 * 1024 * 1024) {
+    if (pktLen < 2 || 4 + pktLen < firstBlockSize || pktLen > 4 * 1024 * 1024) {
       throw streamUtil.makeError('protocol', 'Invalid SSH packet length: ' + pktLen);
     }
     var remBody = 4 + pktLen - firstBlockSize;
@@ -381,7 +381,11 @@ SftpClient.prototype.connect = function () {
   var chosenMacS2C;
   var keyPair;
 
-  return streamUtil.TcpStream.connect(this.net, this.host, this.port, { timeout: this.timeout })
+  return cryptoRand
+    .ready(this.net && this.net.link)
+    .then(function () {
+      return streamUtil.TcpStream.connect(self.net, self.host, self.port, { timeout: self.timeout });
+    })
     .then(function (s) {
       self.stream = s;
       // Read SSH banner (skip optional pre-banner lines)
