@@ -1,6 +1,6 @@
 {
   "indexVersion": 2,
-  "generatedAt": "2026-12-25T09:19:58.962Z",
+  "generatedAt": "2026-12-25T14:01:26.347Z",
   "plugins": [
     {
       "declaration": {
@@ -2038,6 +2038,312 @@
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
+        "id": "com.iotserv.devices.energy-climate",
+        "version": "1.0.0",
+        "name": {
+          "en": "Energy, Air Quality, EV & CoAP",
+          "zh": "能源电表、空气、充电桩与 CoAP",
+          "zh-Hant": "能源電表、空氣、充電樁與 CoAP"
+        },
+        "description": {
+          "en": "Monitor and control local energy meters, air quality sensors, EV chargers, HVAC, 1-Wire buses, and CoAP IoT devices via mDNS: HomeWizard Energy (_homewizard._tcp, _hwenergy._tcp), AirGradient (_airgradient._tcp), Awair, Nettigo, OpenEVSE (_openevse._tcp), NRGkick, Lektrico, Enphase Envoy, Daikin AC (_dkapi._tcp), 1-Wire owserver (_owserver._tcp), and CoAP (_coap._udp).",
+          "zh": "监控并控制通过 mDNS 发现的智能电表、空气质量、充电桩、空调、1-Wire 与 CoAP 设备：支持 HomeWizard 计量电表与插座、AirGradient / Awair / Nettigo 空气监测、OpenEVSE / NRGkick / Lektrico 电动汽车充电桩、Enphase 光伏、大金空调（_dkapi._tcp）、1-Wire owserver（_owserver._tcp）与 RFC 7252 CoAP（_coap._udp）。",
+          "zh-Hant": "監控並控制透過 mDNS 探索的智慧電表、空氣品質、充電樁、空調、1-Wire 與 CoAP 裝置：支援 HomeWizard、AirGradient、Awair、OpenEVSE、Enphase、Daikin 空調（_dkapi._tcp）、1-Wire owserver 與 CoAP（_coap._udp）。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "zeroconf": [
+            {
+              "type": "_homewizard._tcp"
+            },
+            {
+              "type": "_hwenergy._tcp"
+            },
+            {
+              "type": "_airgradient._tcp"
+            },
+            {
+              "type": "_altruist._tcp"
+            },
+            {
+              "type": "_haven._tcp"
+            },
+            {
+              "type": "_openevse._tcp"
+            },
+            {
+              "type": "_nrgkick._tcp"
+            },
+            {
+              "type": "_technove-stations._tcp"
+            },
+            {
+              "type": "_enphase-envoy._tcp"
+            },
+            {
+              "type": "_mypv._tcp"
+            },
+            {
+              "type": "_solaredge-modbus._tcp"
+            },
+            {
+              "type": "_solarman._tcp"
+            },
+            {
+              "type": "_iometer._tcp"
+            },
+            {
+              "type": "_wattwaechter._tcp"
+            },
+            {
+              "type": "_stromleser._tcp"
+            },
+            {
+              "type": "_gasleser._tcp"
+            },
+            {
+              "type": "_gaspulse._tcp"
+            },
+            {
+              "type": "_wasserleser._tcp"
+            },
+            {
+              "type": "_waermeleser._tcp"
+            },
+            {
+              "type": "_droplet._tcp"
+            },
+            {
+              "type": "_dkapi._tcp"
+            },
+            {
+              "type": "_owserver._tcp"
+            },
+            {
+              "type": "_coap._udp"
+            },
+            {
+              "type": "_http._tcp",
+              "name": "awair*"
+            },
+            {
+              "type": "_http._tcp",
+              "txt": {
+                "device": "air-q"
+              }
+            },
+            {
+              "type": "_http._tcp",
+              "name": "nam-*"
+            },
+            {
+              "type": "_http._tcp",
+              "name": "lektrico*"
+            },
+            {
+              "type": "_http._tcp",
+              "name": "pblr-*"
+            },
+            {
+              "type": "_http._tcp",
+              "name": "powerfox*"
+            },
+            {
+              "type": "_http._tcp",
+              "name": "bsb-lan*"
+            }
+          ],
+          "openWith": {
+            "ports": [
+              4304,
+              5683
+            ],
+            "protocols": [
+              "tcp",
+              "udp"
+            ],
+            "order": 66
+          }
+        },
+        "setup": [
+          "local"
+        ],
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp",
+            "datagram",
+            "mdns"
+          ]
+        },
+        "mcp": {
+          "entry": "mcp/server.js",
+          "namespace": "energy_climate",
+          "summary": "HomeWizard, AirGradient/Awair, OpenEVSE, Daikin AC, 1-Wire owserver, and CoAP IoT controller",
+          "tools": [
+            {
+              "name": "get_status",
+              "description": "Read device telemetry: power/energy kWh, CO2/PM2.5/temp/humidity, EV charging amps/state, Daikin AC state, 1-Wire sensors, or CoAP /.well-known/core resources.",
+              "readOnly": true
+            },
+            {
+              "name": "set_switch",
+              "description": "Toggle a HomeWizard Energy Socket relay (power_on) or 1-Wire PIO switch.",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "on",
+                  "type": "boolean",
+                  "description": "true to turn on, false to turn off.",
+                  "required": true
+                },
+                {
+                  "name": "path",
+                  "type": "string",
+                  "description": "Optional 1-Wire sensor path (e.g., /05.123456/PIO).",
+                  "required": false,
+                  "maxLength": 160
+                }
+              ]
+            },
+            {
+              "name": "set_daikin_climate",
+              "description": "Control a Daikin Wi-Fi air conditioner (power, mode, target temperature, fan rate).",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "power",
+                  "type": "boolean",
+                  "description": "Power on or off.",
+                  "required": true
+                },
+                {
+                  "name": "mode",
+                  "type": "string",
+                  "description": "Operating mode.",
+                  "required": false,
+                  "options": [
+                    "auto",
+                    "dry",
+                    "cool",
+                    "heat",
+                    "fan"
+                  ]
+                },
+                {
+                  "name": "target_temp",
+                  "type": "number",
+                  "description": "Target temperature in Celsius (16 to 32).",
+                  "required": false,
+                  "min": 16,
+                  "max": 32
+                },
+                {
+                  "name": "fan_rate",
+                  "type": "string",
+                  "description": "Fan rate (A=auto, B=silent, 3..7).",
+                  "required": false,
+                  "options": [
+                    "A",
+                    "B",
+                    "3",
+                    "4",
+                    "5",
+                    "6",
+                    "7"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "control_ev_charger",
+              "description": "Start/resume, pause, or set max charging current (amps) on an OpenEVSE or Lektrico EV charger.",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "action",
+                  "type": "string",
+                  "description": "EV charger action.",
+                  "required": true,
+                  "options": [
+                    "start",
+                    "pause",
+                    "auto"
+                  ]
+                },
+                {
+                  "name": "max_amps",
+                  "type": "integer",
+                  "description": "Optional maximum charging current in Amps (6 to 80).",
+                  "required": false,
+                  "min": 6,
+                  "max": 80
+                }
+              ]
+            },
+            {
+              "name": "coap_request",
+              "description": "Send an RFC 7252 CoAP UDP request (GET, PUT, POST, DELETE) to a CoAP IoT device resource path.",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "method",
+                  "type": "string",
+                  "description": "CoAP method.",
+                  "required": true,
+                  "options": [
+                    "GET",
+                    "POST",
+                    "PUT",
+                    "DELETE"
+                  ]
+                },
+                {
+                  "name": "path",
+                  "type": "string",
+                  "description": "CoAP resource path (e.g., /.well-known/core or /light).",
+                  "required": true,
+                  "maxLength": 200
+                },
+                {
+                  "name": "payload",
+                  "type": "string",
+                  "description": "Optional UTF-8 payload string for PUT/POST.",
+                  "required": false,
+                  "maxLength": 1000
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "appId": "com_iotserv_devices_energy-climate",
+      "versionCode": 1000000,
+      "package": {
+        "path": "packages/com.iotserv.devices.energy-climate-1.0.0.zip",
+        "sha256": "e70cc05b2129eb84242dcca20bbd88a07f7fbfe645447bb4c36e178782eeb497",
+        "size": 209801
+      },
+      "source": {
+        "sha256": "b0fcc339cb02c6fc08fbee014637626d79d90e2d1231eb1e87552f346a240225"
+      },
+      "icon": "icons/com.iotserv.devices.energy-climate-1.0.0.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
         "id": "com.iotserv.devices.light-level",
         "version": "1.0.8",
         "name": {
@@ -3085,6 +3391,476 @@
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
+        "id": "com.iotserv.devices.smart-home-hub",
+        "version": "1.0.0",
+        "name": {
+          "en": "Smart Hubs, Shades & Smart TVs",
+          "zh": "智能中枢、窗帘与电视控制",
+          "zh-Hant": "智慧中樞、窗簾與電視控制"
+        },
+        "description": {
+          "en": "Control smart home bridges, motorized shades, fans, irrigation, and smart TVs discovered via mDNS: Bond Bridge (_bond._tcp), Hunter Douglas PowerView Gen 1/2/3 (_powerview._tcp, _PowerView-G3._tcp), Philips JointSpace TV (_philipstv_rpc._tcp, _philipstv_s_rpc._tcp), VIZIO SmartCast TV (_viziocast._tcp), LOOKin (_lookin._tcp), Kiosker, RainMachine, Slide curtains, and Modern Forms fans.",
+          "zh": "控制通过 mDNS 发现的智能家居中枢、电动窗帘、吊扇、灌溉与智能电视：支持 Bond Bridge（_bond._tcp）、Hunter Douglas PowerView 电动窗帘（_powerview._tcp、_PowerView-G3._tcp）、飞利浦 JointSpace 电视（_philipstv_rpc._tcp）、VIZIO SmartCast 电视（_viziocast._tcp）、LOOKin 红外遥控、Kiosker、RainMachine 灌溉、Slide 窗帘与 Modern Forms 吊扇。",
+          "zh-Hant": "控制透過 mDNS 探索的智慧家庭中樞、電動窗簾、吊扇與智慧電視：支援 Bond Bridge、Hunter Douglas PowerView、Philips JointSpace 電視、VIZIO SmartCast 電視、LOOKin、Kiosker、RainMachine 與 Slide 窗簾。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "zeroconf": [
+            {
+              "type": "_bond._tcp"
+            },
+            {
+              "type": "_powerview._tcp"
+            },
+            {
+              "type": "_PowerView-G3._tcp"
+            },
+            {
+              "type": "_lookin._tcp"
+            },
+            {
+              "type": "_philipstv_rpc._tcp"
+            },
+            {
+              "type": "_philipstv_s_rpc._tcp"
+            },
+            {
+              "type": "_viziocast._tcp"
+            },
+            {
+              "type": "_kiosker._tcp"
+            },
+            {
+              "type": "_indi-allsky._tcp"
+            },
+            {
+              "type": "_fbx-api._tcp"
+            },
+            {
+              "type": "_plugwise._tcp"
+            },
+            {
+              "type": "_tvm._tcp"
+            },
+            {
+              "type": "_systemnexa2._tcp"
+            },
+            {
+              "type": "_easylink._tcp"
+            },
+            {
+              "type": "_api._tcp"
+            },
+            {
+              "type": "_vege._tcp"
+            },
+            {
+              "type": "_prana._tcp"
+            },
+            {
+              "type": "_http._tcp",
+              "name": "rainmachine*"
+            },
+            {
+              "type": "_http._tcp",
+              "name": "slide*"
+            },
+            {
+              "type": "_http._tcp",
+              "name": "busybar-*"
+            },
+            {
+              "type": "_http._tcp",
+              "name": "diva-*"
+            },
+            {
+              "type": "_http._tcp",
+              "name": "vertex2-*"
+            },
+            {
+              "type": "_http._tcp",
+              "name": "vrroom-*"
+            }
+          ],
+          "openWith": {
+            "ports": [
+              1925,
+              1926,
+              7345,
+              9000
+            ],
+            "protocols": [
+              "tcp"
+            ],
+            "order": 67
+          }
+        },
+        "setup": [
+          "local"
+        ],
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp",
+            "mdns"
+          ]
+        },
+        "mcp": {
+          "entry": "mcp/server.js",
+          "namespace": "smart_hub",
+          "summary": "Bond Bridge, PowerView Shades, Philips/VIZIO Smart TV, LOOKin, RainMachine, and Slide hub controller",
+          "tools": [
+            {
+              "name": "get_status",
+              "description": "Read devices, motorized shades, irrigation zones, or Smart TV power and volume state.",
+              "readOnly": true,
+              "params": [
+                {
+                  "name": "token",
+                  "type": "string",
+                  "description": "Optional Bond-Token, VIZIO AUTH token, or Kiosker secret.",
+                  "required": false,
+                  "maxLength": 200
+                }
+              ]
+            },
+            {
+              "name": "control_device",
+              "description": "Execute a device action on Bond Bridge (TurnOn/TurnOff/ToggleLight/SetSpeed), RainMachine zone (start/stop), Modern Forms fan, or System Nexa 2.",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "action",
+                  "type": "string",
+                  "description": "Action name such as TurnOn, TurnOff, ToggleLight, start, stop, or SetSpeed.",
+                  "required": true,
+                  "maxLength": 80
+                },
+                {
+                  "name": "sub_id",
+                  "type": "string",
+                  "description": "Optional sub-device or irrigation zone ID.",
+                  "required": false,
+                  "maxLength": 120
+                },
+                {
+                  "name": "value",
+                  "type": "number",
+                  "description": "Optional numeric argument (fan speed, duration seconds, or dim level).",
+                  "required": false,
+                  "min": 0,
+                  "max": 86400
+                },
+                {
+                  "name": "token",
+                  "type": "string",
+                  "description": "Optional API token.",
+                  "required": false,
+                  "maxLength": 200
+                }
+              ]
+            },
+            {
+              "name": "set_position",
+              "description": "Move Hunter Douglas PowerView shades or Slide curtains to a percentage position (0 to 100).",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "position",
+                  "type": "integer",
+                  "description": "Target shade position from 0 (closed) to 100 (open).",
+                  "required": true,
+                  "min": 0,
+                  "max": 100
+                },
+                {
+                  "name": "shade_id",
+                  "type": "string",
+                  "description": "Optional PowerView shade ID.",
+                  "required": false,
+                  "maxLength": 80
+                }
+              ]
+            },
+            {
+              "name": "tv_remote_key",
+              "description": "Send a remote key (power, vol_up, vol_down, mute, up, down, left, right, ok, back, home, input) to a Philips JointSpace or VIZIO SmartCast TV.",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "key",
+                  "type": "string",
+                  "description": "Remote key name.",
+                  "required": true,
+                  "options": [
+                    "power",
+                    "vol_up",
+                    "vol_down",
+                    "mute",
+                    "up",
+                    "down",
+                    "left",
+                    "right",
+                    "ok",
+                    "back",
+                    "home",
+                    "input"
+                  ]
+                },
+                {
+                  "name": "token",
+                  "type": "string",
+                  "description": "Optional VIZIO AUTH token.",
+                  "required": false,
+                  "maxLength": 200
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "appId": "com_iotserv_devices_smart-home-hub",
+      "versionCode": 1000000,
+      "package": {
+        "path": "packages/com.iotserv.devices.smart-home-hub-1.0.0.zip",
+        "sha256": "6401b38d3bfdbdfabd0d72acfaeeb1082899fd749dc03e635d7ca572652f8f64",
+        "size": 209626
+      },
+      "source": {
+        "sha256": "a7a5d897358ddad0a2fb68e4cca88ad8180efbb854eb1650a0b786701370dca9"
+      },
+      "icon": "icons/com.iotserv.devices.smart-home-hub-1.0.0.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.iotserv.devices.smart-lighting",
+        "version": "1.0.0",
+        "name": {
+          "en": "Smart Lights (Elgato, Nanoleaf, BleBox)",
+          "zh": "智能灯光（Elgato / Nanoleaf / BleBox）",
+          "zh-Hant": "智慧燈光（Elgato / Nanoleaf / BleBox）"
+        },
+        "description": {
+          "en": "Control local smart lights and dimmers discovered via mDNS: Elgato Key Light / Ring Light / Light Strip (_elg._tcp), Nanoleaf Shapes / Panels / Lines (_nanoleafapi._tcp, _nanoleafms._tcp), BleBox Wi-Fi lights & switches (_bbxsrv._tcp), Deako smart switches (_deako._tcp), Trimlight (_tlight._tcp), and Lunatone DALI-2.",
+          "zh": "控制通过 mDNS 发现的局域网智能灯具与调光器：支持 Elgato Key Light / Ring Light / Light Strip（_elg._tcp）、Nanoleaf 奇光板与 Shapes（_nanoleafapi._tcp、_nanoleafms._tcp，支持按键配对与灯效切换）、BleBox（_bbxsrv._tcp）、Deako 智能开关（_deako._tcp）、Trimlight（_tlight._tcp）与 Lunatone DALI-2。",
+          "zh-Hant": "控制透過 mDNS 探索的區域網路智慧燈具與調光器：支援 Elgato Key Light / Ring Light（_elg._tcp）、Nanoleaf（_nanoleafapi._tcp）、BleBox（_bbxsrv._tcp）、Deako（_deako._tcp）、Trimlight 與 Lunatone DALI-2。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "zeroconf": [
+            {
+              "type": "_elg._tcp"
+            },
+            {
+              "type": "_nanoleafapi._tcp"
+            },
+            {
+              "type": "_nanoleafms._tcp"
+            },
+            {
+              "type": "_bbxsrv._tcp"
+            },
+            {
+              "type": "_deako._tcp"
+            },
+            {
+              "type": "_tlight._tcp"
+            },
+            {
+              "type": "_http._tcp",
+              "txt": {
+                "manufacturer": "lunatone*"
+              }
+            }
+          ],
+          "openWith": {
+            "ports": [
+              9123,
+              16021
+            ],
+            "protocols": [
+              "tcp"
+            ],
+            "order": 65
+          }
+        },
+        "setup": [
+          "local"
+        ],
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp",
+            "mdns"
+          ]
+        },
+        "mcp": {
+          "entry": "mcp/server.js",
+          "namespace": "smart_lighting",
+          "summary": "Elgato Key Light, Nanoleaf, BleBox, Deako, and Lunatone smart lighting controller",
+          "tools": [
+            {
+              "name": "get_status",
+              "description": "Read light power state, brightness, color temperature (Kelvin), HSB color, available effects, or sub-devices.",
+              "readOnly": true,
+              "params": [
+                {
+                  "name": "token",
+                  "type": "string",
+                  "description": "Optional Nanoleaf OpenAPI auth token.",
+                  "required": false,
+                  "maxLength": 200
+                }
+              ]
+            },
+            {
+              "name": "pair_nanoleaf",
+              "description": "Request a new Nanoleaf auth token via POST /api/v1/new (hold power button 5-7 seconds on the controller first).",
+              "readOnly": false
+            },
+            {
+              "name": "set_power",
+              "description": "Turn the light or a specific Deako/Lunatone sub-device on or off.",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "on",
+                  "type": "boolean",
+                  "description": "true to turn on, false to turn off.",
+                  "required": true
+                },
+                {
+                  "name": "sub_id",
+                  "type": "string",
+                  "description": "Optional sub-device UUID or ID for Deako/Lunatone.",
+                  "required": false,
+                  "maxLength": 120
+                },
+                {
+                  "name": "token",
+                  "type": "string",
+                  "description": "Optional Nanoleaf auth token.",
+                  "required": false,
+                  "maxLength": 200
+                }
+              ]
+            },
+            {
+              "name": "set_light",
+              "description": "Adjust light power, brightness (0-100), color temperature (2700-7000 K), or HSB hue/saturation.",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "on",
+                  "type": "boolean",
+                  "description": "Optional power state.",
+                  "required": false
+                },
+                {
+                  "name": "brightness",
+                  "type": "integer",
+                  "description": "Brightness percentage from 0 to 100.",
+                  "required": false,
+                  "min": 0,
+                  "max": 100
+                },
+                {
+                  "name": "kelvin",
+                  "type": "integer",
+                  "description": "Color temperature in Kelvin (2700 to 7000).",
+                  "required": false,
+                  "min": 2700,
+                  "max": 7000
+                },
+                {
+                  "name": "hue",
+                  "type": "integer",
+                  "description": "HSB hue in degrees (0 to 360).",
+                  "required": false,
+                  "min": 0,
+                  "max": 360
+                },
+                {
+                  "name": "saturation",
+                  "type": "integer",
+                  "description": "HSB saturation percentage (0 to 100).",
+                  "required": false,
+                  "min": 0,
+                  "max": 100
+                },
+                {
+                  "name": "token",
+                  "type": "string",
+                  "description": "Optional Nanoleaf auth token.",
+                  "required": false,
+                  "maxLength": 200
+                }
+              ]
+            },
+            {
+              "name": "select_effect",
+              "description": "Select a Nanoleaf lighting effect by name.",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "effect",
+                  "type": "string",
+                  "description": "Effect name from effects list.",
+                  "required": true,
+                  "maxLength": 160
+                },
+                {
+                  "name": "token",
+                  "type": "string",
+                  "description": "Optional Nanoleaf auth token.",
+                  "required": false,
+                  "maxLength": 200
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "appId": "com_iotserv_devices_smart-lighting",
+      "versionCode": 1000000,
+      "package": {
+        "path": "packages/com.iotserv.devices.smart-lighting-1.0.0.zip",
+        "sha256": "c4e02723fb974bafbdbb236fc139c12ef97185065bb5beda451e45160bf2f0d1",
+        "size": 200694
+      },
+      "source": {
+        "sha256": "8dfa743e2d85e00b63f38e6f4f2ee5477fbf409738509cdd35b21ca9aff993ae"
+      },
+      "icon": "icons/com.iotserv.devices.smart-lighting-1.0.0.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
         "id": "com.iotserv.devices.uart2tcp",
         "version": "1.0.8",
         "name": {
@@ -3251,6 +4027,193 @@
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
+        "id": "com.iotserv.services.ai-server",
+        "version": "1.0.0",
+        "name": {
+          "en": "Local AI & Voice Server",
+          "zh": "本地 AI 与语音服务",
+          "zh-Hant": "本機 AI 與語音服務"
+        },
+        "description": {
+          "en": "Interact with local LLM inference servers and voice pipelines discovered via mDNS: Ollama (_ollama._tcp), llama.cpp (_llama-cpp._tcp), vLLM (_vllm._tcp), LocalAI (_localai._tcp), OpenAI-compatible servers (_openai._tcp), and Home Assistant Wyoming Protocol voice servers (_wyoming._tcp: Piper TTS, Faster-Whisper STT, OpenWakeWord).",
+          "zh": "连接并控制通过 mDNS 发现的本地大模型推理与语音服务：支持 Ollama（_ollama._tcp，模型管理、显存监控与对话）、llama.cpp（_llama-cpp._tcp）、vLLM（_vllm._tcp）、LocalAI（_localai._tcp）、OpenAI 兼容接口（_openai._tcp）及 Wyoming 本地语音协议（_wyoming._tcp：Piper 语音合成、Faster-Whisper 语音识别、唤醒词检测）。",
+          "zh-Hant": "連線並控制透過 mDNS 探索的本機大型語言模型與語音服務：支援 Ollama（_ollama._tcp）、llama.cpp、vLLM、LocalAI、OpenAI 相容端點及 Wyoming 語音協定（_wyoming._tcp：Piper TTS、Faster-Whisper STT、WakeWord）。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "service",
+        "icon": "icon.png",
+        "match": {
+          "zeroconf": [
+            {
+              "type": "_ollama._tcp"
+            },
+            {
+              "type": "_wyoming._tcp"
+            },
+            {
+              "type": "_llama-cpp._tcp"
+            },
+            {
+              "type": "_localai._tcp"
+            },
+            {
+              "type": "_vllm._tcp"
+            },
+            {
+              "type": "_openai._tcp"
+            }
+          ],
+          "openWith": {
+            "ports": [
+              11434,
+              1234,
+              10200,
+              10300,
+              10400
+            ],
+            "protocols": [
+              "tcp"
+            ],
+            "order": 52
+          }
+        },
+        "setup": [
+          "local"
+        ],
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp",
+            "mdns"
+          ]
+        },
+        "mcp": {
+          "entry": "mcp/server.js",
+          "namespace": "ai_server",
+          "summary": "Ollama, OpenAI-compatible local LLM, and Wyoming TTS/STT voice server",
+          "tools": [
+            {
+              "name": "get_status",
+              "description": "Inspect the local AI or Wyoming server version, available LLM models or ASR/TTS/Wake programs, and loaded VRAM models.",
+              "readOnly": true,
+              "params": [
+                {
+                  "name": "api_key",
+                  "type": "string",
+                  "description": "Optional Bearer API key for OpenAI-compatible endpoints.",
+                  "required": false,
+                  "maxLength": 256
+                }
+              ]
+            },
+            {
+              "name": "chat",
+              "description": "Send a chat prompt to an Ollama or OpenAI-compatible local LLM and return the model reply.",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "prompt",
+                  "type": "string",
+                  "description": "User prompt to send to the model.",
+                  "required": true,
+                  "maxLength": 4000
+                },
+                {
+                  "name": "model",
+                  "type": "string",
+                  "description": "Optional model name (defaults to the first installed model).",
+                  "required": false,
+                  "maxLength": 160
+                },
+                {
+                  "name": "system",
+                  "type": "string",
+                  "description": "Optional system instruction.",
+                  "required": false,
+                  "maxLength": 1000
+                },
+                {
+                  "name": "api_key",
+                  "type": "string",
+                  "description": "Optional Bearer API key.",
+                  "required": false,
+                  "maxLength": 256
+                }
+              ]
+            },
+            {
+              "name": "ollama_manage_model",
+              "description": "Pull or delete an LLM model on an Ollama server.",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "action",
+                  "type": "string",
+                  "description": "Action to perform on the Ollama model.",
+                  "required": true,
+                  "options": [
+                    "pull",
+                    "delete"
+                  ]
+                },
+                {
+                  "name": "model",
+                  "type": "string",
+                  "description": "Ollama model tag such as qwen2.5:7b or llama3.2:3b.",
+                  "required": true,
+                  "maxLength": 160
+                }
+              ]
+            },
+            {
+              "name": "wyoming_synthesize",
+              "description": "Synthesize speech via a Wyoming TTS server (such as Piper) and return audio sample rate, duration, and WAV byte count.",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "text",
+                  "type": "string",
+                  "description": "Text to synthesize with Wyoming TTS.",
+                  "required": true,
+                  "maxLength": 1000
+                },
+                {
+                  "name": "voice",
+                  "type": "string",
+                  "description": "Optional Wyoming voice name.",
+                  "required": false,
+                  "maxLength": 160
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "appId": "com_iotserv_services_ai-server",
+      "versionCode": 1000000,
+      "package": {
+        "path": "packages/com.iotserv.services.ai-server-1.0.0.zip",
+        "sha256": "d3bf4e8ce2e6ce18253ecfb0a2b04f5127f8b518c339ae8bb9cc177e22640b25",
+        "size": 208626
+      },
+      "source": {
+        "sha256": "fe16eebb9e614e36c36e68dd47b0644f2f667037bdabb9a968099c043a54aadd"
+      },
+      "icon": "icons/com.iotserv.services.ai-server-1.0.0.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
         "id": "com.iotserv.services.aria2c",
         "version": "1.0.9",
         "name": {
@@ -3398,6 +4361,989 @@
         "sha256": "8c033de941ab7ba8416697e57a4b21bf4e365fbd71472b14dcdb3d2bce0c761a"
       },
       "icon": "icons/com.iotserv.services.aria2c-1.0.9.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.iotserv.services.database",
+        "version": "1.0.0",
+        "name": {
+          "en": "Database Inspector & Client",
+          "zh": "数据库检测与客户端",
+          "zh-Hant": "資料庫檢測與用戶端"
+        },
+        "description": {
+          "en": "Inspect and query databases discovered via mDNS over native TCP and HTTP wire protocols: Redis / Valkey (_redis._tcp, RESP2), PostgreSQL (_postgresql._tcp, v3 wire protocol with MD5 & SCRAM-SHA-256), MySQL / MariaDB (_mysql._tcp, v10 wire protocol), MongoDB (_mongodb._tcp, OP_MSG / BSON), InfluxDB (_influxdb._tcp), Apache CouchDB (_couchdb._tcp), and ClickHouse (_clickhouse._tcp).",
+          "zh": "通过原生 TCP 与 HTTP 线协议检测并查询 mDNS 发现的各类数据库服务：支持 Redis / Valkey（_redis._tcp，RESP2）、PostgreSQL（_postgresql._tcp，v3 线协议，含 MD5 与 SCRAM-SHA-256 认证）、MySQL / MariaDB（_mysql._tcp，v10 线协议）、MongoDB（_mongodb._tcp，OP_MSG / BSON）、InfluxDB（_influxdb._tcp）、CouchDB（_couchdb._tcp）与 ClickHouse（_clickhouse._tcp）。",
+          "zh-Hant": "透過原生 TCP 與 HTTP 線協定檢測並查詢 mDNS 探索的資料庫服務：支援 Redis（_redis._tcp）、PostgreSQL（_postgresql._tcp）、MySQL / MariaDB（_mysql._tcp）、MongoDB（_mongodb._tcp）、InfluxDB、CouchDB 與 ClickHouse。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "service",
+        "icon": "icon.png",
+        "match": {
+          "zeroconf": [
+            {
+              "type": "_redis._tcp"
+            },
+            {
+              "type": "_postgresql._tcp"
+            },
+            {
+              "type": "_mysql._tcp"
+            },
+            {
+              "type": "_mongodb._tcp"
+            },
+            {
+              "type": "_influxdb._tcp"
+            },
+            {
+              "type": "_couchdb._tcp"
+            },
+            {
+              "type": "_clickhouse._tcp"
+            }
+          ],
+          "openWith": {
+            "ports": [
+              6379,
+              5432,
+              3306,
+              27017,
+              8086,
+              5984
+            ],
+            "protocols": [
+              "tcp"
+            ],
+            "order": 55
+          }
+        },
+        "setup": [
+          "local"
+        ],
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp",
+            "mdns"
+          ]
+        },
+        "mcp": {
+          "entry": "mcp/server.js",
+          "namespace": "database",
+          "summary": "Redis, PostgreSQL, MySQL/MariaDB, MongoDB, InfluxDB, CouchDB, and ClickHouse database client",
+          "tools": [
+            {
+              "name": "get_info",
+              "description": "Connect to the database server and return its engine, version, health/status, and database or key count.",
+              "readOnly": true,
+              "params": [
+                {
+                  "name": "username",
+                  "type": "string",
+                  "description": "Optional database username.",
+                  "required": false,
+                  "maxLength": 120
+                },
+                {
+                  "name": "password",
+                  "type": "string",
+                  "description": "Optional database password.",
+                  "required": false,
+                  "maxLength": 160
+                },
+                {
+                  "name": "database",
+                  "type": "string",
+                  "description": "Optional database name (default postgres or admin).",
+                  "required": false,
+                  "maxLength": 120
+                }
+              ]
+            },
+            {
+              "name": "list_databases",
+              "description": "List databases on PostgreSQL, MySQL, MongoDB, InfluxDB, CouchDB, or scan keys on Redis.",
+              "readOnly": true,
+              "params": [
+                {
+                  "name": "username",
+                  "type": "string",
+                  "description": "Optional database username.",
+                  "required": false,
+                  "maxLength": 120
+                },
+                {
+                  "name": "password",
+                  "type": "string",
+                  "description": "Optional database password.",
+                  "required": false,
+                  "maxLength": 160
+                }
+              ]
+            },
+            {
+              "name": "query",
+              "description": "Execute a SQL query (PostgreSQL, MySQL, ClickHouse, InfluxQL), Redis command, or MongoDB collection find.",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "statement",
+                  "type": "string",
+                  "description": "SQL query, Redis command line (e.g. GET foo), or MongoDB collection name.",
+                  "required": true,
+                  "maxLength": 2000
+                },
+                {
+                  "name": "database",
+                  "type": "string",
+                  "description": "Optional target database name.",
+                  "required": false,
+                  "maxLength": 120
+                },
+                {
+                  "name": "username",
+                  "type": "string",
+                  "description": "Optional database username.",
+                  "required": false,
+                  "maxLength": 120
+                },
+                {
+                  "name": "password",
+                  "type": "string",
+                  "description": "Optional database password.",
+                  "required": false,
+                  "maxLength": 160
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "appId": "com_iotserv_services_database",
+      "versionCode": 1000000,
+      "package": {
+        "path": "packages/com.iotserv.services.database-1.0.0.zip",
+        "sha256": "f1855474d0677c714a0f6dd21d29ad45c09dceb5759fcca5a5d6cf10663e70e6",
+        "size": 206018
+      },
+      "source": {
+        "sha256": "f90db3dd747f73b7c458dace56428d359a968979282f627523768d95cc97489f"
+      },
+      "icon": "icons/com.iotserv.services.database-1.0.0.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.iotserv.services.devops",
+        "version": "1.0.0",
+        "name": {
+          "en": "DevOps, Containers & Host Services",
+          "zh": "容器、监控与主机服务",
+          "zh-Hant": "容器、監控與主機服務"
+        },
+        "description": {
+          "en": "Manage homelab & infrastructure services discovered via mDNS: Docker / Podman (_docker._tcp, _podman._tcp), Prometheus & node_exporter (_prometheus-http._tcp, _node-exporter._tcp), Consul (_consul._tcp), etcd (_etcd-client._tcp), Rsyncd (_rsync._tcp), AFP (_afpovertcp._tcp), NTP (_ntp._udp), DNS (_domain._udp), HTTPS (_https._tcp), Synology DSM, and Avahi Workstation Wake-on-LAN (_workstation._tcp).",
+          "zh": "管理通过 mDNS 发现的容器、监控与基础主机服务：支持 Docker / Podman（_docker._tcp、_podman._tcp）、Prometheus 与 node_exporter（_prometheus-http._tcp、_node-exporter._tcp）、Consul（_consul._tcp）、etcd（_etcd-client._tcp）、Rsyncd（_rsync._tcp）、AFP（_afpovertcp._tcp）、NTP 时间校准（_ntp._udp）、DNS 域名拨测（_domain._udp）、HTTPS 服务、群晖 DSM 及工作站 WOL 网络唤醒（_workstation._tcp）。",
+          "zh-Hant": "管理透過 mDNS 探索的容器、監控與主機基礎服務：支援 Docker / Podman、Prometheus / node_exporter、Consul、etcd、Rsyncd、AFP、NTP 時間檢測、DNS 查詢、HTTPS、Synology DSM 與工作站 WOL 網路喚醒（_workstation._tcp）。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "service",
+        "icon": "icon.png",
+        "match": {
+          "zeroconf": [
+            {
+              "type": "_docker._tcp"
+            },
+            {
+              "type": "_podman._tcp"
+            },
+            {
+              "type": "_prometheus-http._tcp"
+            },
+            {
+              "type": "_node-exporter._tcp"
+            },
+            {
+              "type": "_consul._tcp"
+            },
+            {
+              "type": "_etcd-client._tcp"
+            },
+            {
+              "type": "_rsync._tcp"
+            },
+            {
+              "type": "_afpovertcp._tcp"
+            },
+            {
+              "type": "_git._tcp"
+            },
+            {
+              "type": "_distcc._tcp"
+            },
+            {
+              "type": "_https._tcp"
+            },
+            {
+              "type": "_workstation._tcp"
+            },
+            {
+              "type": "_device-info._tcp"
+            },
+            {
+              "type": "_system-bridge._tcp"
+            },
+            {
+              "type": "_ntp._udp"
+            },
+            {
+              "type": "_domain._udp"
+            },
+            {
+              "type": "_tftp._udp"
+            },
+            {
+              "type": "_http._tcp",
+              "txt": {
+                "vendor": "synology*"
+              }
+            }
+          ],
+          "openWith": {
+            "ports": [
+              2375,
+              2376,
+              9090,
+              9100,
+              8500,
+              2379,
+              873,
+              548,
+              5000,
+              5001,
+              53,
+              123
+            ],
+            "protocols": [
+              "tcp",
+              "udp"
+            ],
+            "order": 58
+          }
+        },
+        "setup": [
+          "local"
+        ],
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp",
+            "datagram",
+            "mdns"
+          ]
+        },
+        "mcp": {
+          "entry": "mcp/server.js",
+          "namespace": "devops",
+          "summary": "Docker/Podman, Prometheus, Consul, etcd, Rsyncd, AFP, NTP, DNS, HTTPS, and Workstation WOL",
+          "tools": [
+            {
+              "name": "get_status",
+              "description": "Inspect the service status: Docker containers, Prometheus/node_exporter metrics, Consul/etcd health, Rsync modules, AFP server info, NTP offset, DNS probe, HTTPS title, or Workstation info.",
+              "readOnly": true
+            },
+            {
+              "name": "docker_action",
+              "description": "Start, stop, or restart a Docker or Podman container by ID or name.",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "container",
+                  "type": "string",
+                  "description": "Container ID or name.",
+                  "required": true,
+                  "maxLength": 160
+                },
+                {
+                  "name": "action",
+                  "type": "string",
+                  "description": "Container lifecycle action.",
+                  "required": true,
+                  "options": [
+                    "start",
+                    "stop",
+                    "restart"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "prometheus_query",
+              "description": "Evaluate an instant PromQL query against a Prometheus server (/api/v1/query).",
+              "readOnly": true,
+              "params": [
+                {
+                  "name": "query",
+                  "type": "string",
+                  "description": "PromQL expression such as up or node_load1.",
+                  "required": true,
+                  "maxLength": 500
+                }
+              ]
+            },
+            {
+              "name": "dns_lookup",
+              "description": "Send an RFC 1035 DNS query (A, AAAA, TXT, PTR) to a DNS server (_domain._udp / port 53).",
+              "readOnly": true,
+              "params": [
+                {
+                  "name": "domain",
+                  "type": "string",
+                  "description": "Domain name to resolve (e.g., example.com).",
+                  "required": true,
+                  "maxLength": 253
+                },
+                {
+                  "name": "qtype",
+                  "type": "string",
+                  "description": "DNS record type.",
+                  "required": false,
+                  "options": [
+                    "A",
+                    "AAAA",
+                    "TXT",
+                    "PTR"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "ntp_check",
+              "description": "Send a 48-byte SNTPv4 UDP query to an NTP server (_ntp._udp / port 123) and return server time, stratum, and clock offset.",
+              "readOnly": true
+            },
+            {
+              "name": "wake_on_lan",
+              "description": "Send a 102-byte Wake-on-LAN UDP magic packet to wake a workstation (auto-extracts MAC from Avahi _workstation._tcp instance name if mac omitted).",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "mac",
+                  "type": "string",
+                  "description": "Optional target MAC address (e.g., aa:bb:cc:dd:ee:ff).",
+                  "required": false,
+                  "maxLength": 32
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "appId": "com_iotserv_services_devops",
+      "versionCode": 1000000,
+      "package": {
+        "path": "packages/com.iotserv.services.devops-1.0.0.zip",
+        "sha256": "4e1025da2de10e2aa521f7ff8e96313c42cf2f6f3a72948f371de4dfa9598ff1",
+        "size": 206414
+      },
+      "source": {
+        "sha256": "c3aba9b1c9113685e067ecba738cc6c06b9f2af61c65ba29e84e7b7010e9257d"
+      },
+      "icon": "icons/com.iotserv.services.devops-1.0.0.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.iotserv.services.localsend",
+        "version": "1.0.0",
+        "name": {
+          "en": "LocalSend & Wireless ADB",
+          "zh": "局域网快传与无线 ADB",
+          "zh-Hant": "區域網路快傳與無線 ADB"
+        },
+        "description": {
+          "en": "Send instant text and files to LocalSend peers (_localsend._tcp, v2 REST protocol), inspect KDE Connect peers (_kdeconnect._udp), and control Android devices over Wireless ADB (_adb._tcp, _adb-tls-connect._tcp) with the 24-byte ADB CNXN/OPEN/WRTE wire protocol.",
+          "zh": "向 LocalSend 设备（_localsend._tcp，v2 协议）即时推送文本与文件、识别 KDE Connect 协同节点（_kdeconnect._udp），并通过原生 24 字节 ADB 线协议（_adb._tcp、_adb-tls-connect._tcp）远程控制 Android 设备按键与 Shell 命令。",
+          "zh-Hant": "向 LocalSend 裝置（_localsend._tcp）即時傳送文字與檔案、辨識 KDE Connect 節點（_kdeconnect._udp），並透過原生 ADB 線協定（_adb._tcp、_adb-tls-connect._tcp）遠端控制 Android 裝置。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "service",
+        "icon": "icon.png",
+        "match": {
+          "zeroconf": [
+            {
+              "type": "_localsend._tcp"
+            },
+            {
+              "type": "_adb._tcp"
+            },
+            {
+              "type": "_adb-tls-connect._tcp"
+            },
+            {
+              "type": "_adb-tls-pairing._tcp"
+            },
+            {
+              "type": "_kdeconnect._udp"
+            }
+          ],
+          "openWith": {
+            "ports": [
+              53317,
+              5555,
+              1716
+            ],
+            "protocols": [
+              "tcp"
+            ],
+            "order": 54
+          }
+        },
+        "setup": [
+          "local"
+        ],
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp",
+            "datagram",
+            "mdns"
+          ]
+        },
+        "mcp": {
+          "entry": "mcp/server.js",
+          "namespace": "localsend",
+          "summary": "LocalSend v2 file/text transfer, Android Wireless ADB, and KDE Connect bridge",
+          "tools": [
+            {
+              "name": "get_info",
+              "description": "Query the LocalSend peer alias/model/version, Android ADB CNXN device banner, or KDE Connect identity.",
+              "readOnly": true
+            },
+            {
+              "name": "localsend_send",
+              "description": "Send a text message or UTF-8 file payload to a LocalSend v2 receiver.",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "content",
+                  "type": "string",
+                  "description": "Text message or file content to send.",
+                  "required": true,
+                  "maxLength": 8000
+                },
+                {
+                  "name": "file_name",
+                  "type": "string",
+                  "description": "File name shown on receiver (defaults to message.txt).",
+                  "required": false,
+                  "maxLength": 160
+                },
+                {
+                  "name": "pin",
+                  "type": "string",
+                  "description": "Optional LocalSend receiver PIN.",
+                  "required": false,
+                  "maxLength": 32
+                }
+              ]
+            },
+            {
+              "name": "adb_shell",
+              "description": "Execute an ADB shell command (such as getprop ro.product.model or dumpsys battery) over TCP ADB.",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "command",
+                  "type": "string",
+                  "description": "Shell command to execute on the Android device.",
+                  "required": true,
+                  "maxLength": 500
+                }
+              ]
+            },
+            {
+              "name": "adb_keyevent",
+              "description": "Send an Android input keyevent (home, back, up, down, left, right, center, volume_up, volume_down, power).",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "key",
+                  "type": "string",
+                  "description": "Key name to press on the Android device.",
+                  "required": true,
+                  "options": [
+                    "home",
+                    "back",
+                    "up",
+                    "down",
+                    "left",
+                    "right",
+                    "center",
+                    "volume_up",
+                    "volume_down",
+                    "power"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "appId": "com_iotserv_services_localsend",
+      "versionCode": 1000000,
+      "package": {
+        "path": "packages/com.iotserv.services.localsend-1.0.0.zip",
+        "sha256": "a85642ba62bbe0fb7c6e22fa1d23fee4a5c3ba297bdc3db23af662bbad428b12",
+        "size": 203504
+      },
+      "source": {
+        "sha256": "cd2a977ed0e8bbdb6e1ef7da87b624586a23cc51ba5646fcc5b4cbbb08fa0973"
+      },
+      "icon": "icons/com.iotserv.services.localsend-1.0.0.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.iotserv.services.media-server",
+        "version": "1.0.0",
+        "name": {
+          "en": "Media Server & Home Theater",
+          "zh": "影音媒体服务器与影院",
+          "zh-Hant": "影音媒體伺服器與劇院"
+        },
+        "description": {
+          "en": "Control and browse local or remote media servers and home theater centers discovered via mDNS: Plex Media Server (_plexmediasvr._tcp), Jellyfin (_jellyfin._tcp), Emby (_emby._tcp), Kodi / XBMC over HTTP or raw TCP JSON-RPC (_xbmc-jsonrpc-h._tcp, _xbmc-jsonrpc._tcp), and Apple DAAP / iTunes Music Sharing / OwnTone (_daap._tcp, _rsp._tcp).",
+          "zh": "控制并浏览通过 mDNS 发现的局域网或远程影音媒体服务器与家庭影院：支持 Plex（_plexmediasvr._tcp）、Jellyfin（_jellyfin._tcp）、Emby（_emby._tcp）、Kodi / XBMC（HTTP 与 TCP 9090 JSON-RPC：_xbmc-jsonrpc-h._tcp、_xbmc-jsonrpc._tcp）及 Apple DAAP / iTunes 音乐共享 / OwnTone（_daap._tcp、_rsp._tcp）。",
+          "zh-Hant": "控制並瀏覽透過 mDNS 探索的區域網路或遠端影音媒體伺服器與家庭劇院：支援 Plex（_plexmediasvr._tcp）、Jellyfin（_jellyfin._tcp）、Emby（_emby._tcp）、Kodi / XBMC（_xbmc-jsonrpc-h._tcp、_xbmc-jsonrpc._tcp）及 Apple DAAP / OwnTone（_daap._tcp、_rsp._tcp）。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "service",
+        "icon": "icon.png",
+        "match": {
+          "zeroconf": [
+            {
+              "type": "_plexmediasvr._tcp"
+            },
+            {
+              "type": "_jellyfin._tcp"
+            },
+            {
+              "type": "_emby._tcp"
+            },
+            {
+              "type": "_xbmc-jsonrpc-h._tcp"
+            },
+            {
+              "type": "_xbmc-jsonrpc._tcp"
+            },
+            {
+              "type": "_daap._tcp"
+            },
+            {
+              "type": "_rsp._tcp"
+            }
+          ],
+          "openWith": {
+            "ports": [
+              8096,
+              8920,
+              32400,
+              9090,
+              3689
+            ],
+            "protocols": [
+              "tcp"
+            ],
+            "order": 48
+          }
+        },
+        "setup": [
+          "local"
+        ],
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp",
+            "mdns"
+          ]
+        },
+        "mcp": {
+          "entry": "mcp/server.js",
+          "namespace": "media_server",
+          "summary": "Plex, Jellyfin, Emby, Kodi/XBMC, and DAAP/OwnTone media server controller",
+          "tools": [
+            {
+              "name": "get_status",
+              "description": "Read media server identity, version, active playback sessions, current track/video, and volume.",
+              "readOnly": true,
+              "params": [
+                {
+                  "name": "token",
+                  "type": "string",
+                  "description": "Optional Plex X-Plex-Token or Jellyfin/Emby API key.",
+                  "required": false,
+                  "maxLength": 256
+                }
+              ]
+            },
+            {
+              "name": "control_playback",
+              "description": "Control media playback (play_pause, play, pause, stop, next, previous) or adjust volume.",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "action",
+                  "type": "string",
+                  "description": "Playback command.",
+                  "required": true,
+                  "options": [
+                    "play_pause",
+                    "play",
+                    "pause",
+                    "stop",
+                    "next",
+                    "previous",
+                    "mute",
+                    "unmute"
+                  ]
+                },
+                {
+                  "name": "session_id",
+                  "type": "string",
+                  "description": "Optional Jellyfin/Emby session ID.",
+                  "required": false,
+                  "maxLength": 128
+                },
+                {
+                  "name": "volume",
+                  "type": "integer",
+                  "description": "Optional target volume percentage (0 to 100).",
+                  "required": false,
+                  "min": 0,
+                  "max": 100
+                },
+                {
+                  "name": "token",
+                  "type": "string",
+                  "description": "Optional API key or token.",
+                  "required": false,
+                  "maxLength": 256
+                }
+              ]
+            },
+            {
+              "name": "navigate",
+              "description": "Send Kodi/XBMC home theater UI navigation key (up, down, left, right, select, back, home) or show OSD notification.",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "key",
+                  "type": "string",
+                  "description": "Navigation key name.",
+                  "required": true,
+                  "options": [
+                    "up",
+                    "down",
+                    "left",
+                    "right",
+                    "select",
+                    "back",
+                    "home",
+                    "info"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "search_library",
+              "description": "Search or list movies, episodes, and songs from Kodi, Jellyfin/Emby, Plex, or OwnTone.",
+              "readOnly": true,
+              "params": [
+                {
+                  "name": "query",
+                  "type": "string",
+                  "description": "Optional search keyword.",
+                  "required": false,
+                  "maxLength": 160
+                },
+                {
+                  "name": "token",
+                  "type": "string",
+                  "description": "Optional API key or token.",
+                  "required": false,
+                  "maxLength": 256
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "appId": "com_iotserv_services_media-server",
+      "versionCode": 1000000,
+      "package": {
+        "path": "packages/com.iotserv.services.media-server-1.0.0.zip",
+        "sha256": "d37fd48ee413ca84e62e1a166758758192bc8965bea854e27ba6733f02834d54",
+        "size": 212447
+      },
+      "source": {
+        "sha256": "8e587247b01665d3fb29df190aa69807454741db24eaef7c36fd92f1162d49af"
+      },
+      "icon": "icons/com.iotserv.services.media-server-1.0.0.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.iotserv.services.music-player",
+        "version": "1.0.0",
+        "name": {
+          "en": "Network Audio & MPD Streamer",
+          "zh": "网络音频与音乐播放器",
+          "zh-Hant": "網路音訊與音樂播放器"
+        },
+        "description": {
+          "en": "Control Hi-Fi streamers, multi-room speakers, and network audio daemons via mDNS: MPD (_mpd._tcp), Volumio (_Volumio._tcp), Music Assistant (_mass._tcp), Snapcast (_snapcast._tcp), Denon HEOS (_heos-audio._tcp), LinkPlay / WiiM (_linkplay._tcp), Bose SoundTouch (_soundtouch._tcp), Bluesound BluOS (_musc._tcp), AirPlay / RAOP / DACP, Spotify Connect (_spotify-connect._tcp), StreamMagic, B&O, Devialet, and Russound RIO.",
+          "zh": "控制通过 mDNS 发现的网络数播、多房间音响与音频守护进程：支持 MPD（_mpd._tcp）、Volumio（_Volumio._tcp）、Music Assistant（_mass._tcp）、Snapcast（_snapcast._tcp）、天龙马兰士 HEOS（_heos-audio._tcp）、LinkPlay / WiiM（_linkplay._tcp）、Bose SoundTouch（_soundtouch._tcp）、Bluesound BluOS（_musc._tcp）、Apple AirPlay / RAOP / DACP、Spotify Connect、剑桥 StreamMagic、B&O、帝瓦雷与 Russound RIO。",
+          "zh-Hant": "控制透過 mDNS 探索的網路串流播放器與多房間音響：支援 MPD（_mpd._tcp）、Volumio（_Volumio._tcp）、Music Assistant（_mass._tcp）、Snapcast、Denon HEOS、LinkPlay / WiiM、Bose SoundTouch、Bluesound BluOS、AirPlay / RAOP / DACP、Spotify Connect、StreamMagic、B&O、Devialet 與 Russound RIO。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "zeroconf": [
+            {
+              "type": "_mpd._tcp"
+            },
+            {
+              "type": "_Volumio._tcp"
+            },
+            {
+              "type": "_mass._tcp"
+            },
+            {
+              "type": "_snapcast._tcp"
+            },
+            {
+              "type": "_snapcast-jsonrpc._tcp"
+            },
+            {
+              "type": "_snapcast-http._tcp"
+            },
+            {
+              "type": "_airplay._tcp"
+            },
+            {
+              "type": "_raop._tcp"
+            },
+            {
+              "type": "_dacp._tcp"
+            },
+            {
+              "type": "_touch-able._tcp"
+            },
+            {
+              "type": "_spotify-connect._tcp"
+            },
+            {
+              "type": "_heos-audio._tcp"
+            },
+            {
+              "type": "_linkplay._tcp"
+            },
+            {
+              "type": "_soundtouch._tcp"
+            },
+            {
+              "type": "_musc._tcp"
+            },
+            {
+              "type": "_smoip._tcp"
+            },
+            {
+              "type": "_stream-magic._tcp"
+            },
+            {
+              "type": "_bangolufsen._tcp"
+            },
+            {
+              "type": "_devialet-http._tcp"
+            },
+            {
+              "type": "_rio._tcp"
+            },
+            {
+              "type": "_pulse-server._tcp"
+            }
+          ],
+          "openWith": {
+            "ports": [
+              6600,
+              1705,
+              1780,
+              1255,
+              8090,
+              11000,
+              9621,
+              7000,
+              8095
+            ],
+            "protocols": [
+              "tcp"
+            ],
+            "order": 49
+          }
+        },
+        "setup": [
+          "local"
+        ],
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp",
+            "mdns"
+          ]
+        },
+        "mcp": {
+          "entry": "mcp/server.js",
+          "namespace": "music_player",
+          "summary": "MPD, Volumio, Snapcast, HEOS, LinkPlay/WiiM, SoundTouch, BluOS, and AirPlay audio controller",
+          "tools": [
+            {
+              "name": "get_status",
+              "description": "Read current audio player state, now-playing track/artist/album, volume, mute status, and multi-room clients or presets.",
+              "readOnly": true
+            },
+            {
+              "name": "control_playback",
+              "description": "Send playback transport action (play, pause, toggle, stop, next, previous, power).",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "action",
+                  "type": "string",
+                  "description": "Playback command.",
+                  "required": true,
+                  "options": [
+                    "play",
+                    "pause",
+                    "toggle",
+                    "stop",
+                    "next",
+                    "previous",
+                    "power"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "set_volume",
+              "description": "Set speaker or client volume percentage (0 to 100) and optional mute state.",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "volume",
+                  "type": "integer",
+                  "description": "Target volume percentage from 0 to 100.",
+                  "required": true,
+                  "min": 0,
+                  "max": 100
+                },
+                {
+                  "name": "client_id",
+                  "type": "string",
+                  "description": "Optional Snapcast client ID or HEOS player ID.",
+                  "required": false,
+                  "maxLength": 128
+                },
+                {
+                  "name": "muted",
+                  "type": "boolean",
+                  "description": "Optional mute flag.",
+                  "required": false
+                }
+              ]
+            },
+            {
+              "name": "select_preset",
+              "description": "Trigger a Bose SoundTouch preset (1 to 6) or play a queue index on MPD/Volumio.",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "preset",
+                  "type": "integer",
+                  "description": "Preset number (1-6) or 0-based queue position.",
+                  "required": true,
+                  "min": 0,
+                  "max": 200
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "appId": "com_iotserv_services_music-player",
+      "versionCode": 1000000,
+      "package": {
+        "path": "packages/com.iotserv.services.music-player-1.0.0.zip",
+        "sha256": "a805762f51213c5461e02b339413a1b6bedc1d5d1b37b1034ea0b10d883683e2",
+        "size": 208143
+      },
+      "source": {
+        "sha256": "a0ef5011ee4f620217fb729be71bb05458c608629cb41c225643e0665ecb710f"
+      },
+      "icon": "icons/com.iotserv.services.music-player-1.0.0.png"
     },
     {
       "declaration": {
@@ -4017,7 +5963,7 @@
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.services.printer",
-        "version": "1.0.2",
+        "version": "1.0.3",
         "name": {
           "en": "Remote Network Printer",
           "zh": "远程网络打印机",
@@ -4460,23 +6406,262 @@
         }
       },
       "appId": "com_iotserv_services_printer",
-      "versionCode": 1000002,
+      "versionCode": 1000003,
       "package": {
-        "path": "packages/com.iotserv.services.printer-1.0.2.zip",
-        "sha256": "1fef3ee4ebb8a9b1f6ac63d97c143d19389a25b3265ad7b470389a5a0e7d52a0",
-        "size": 258428
+        "path": "packages/com.iotserv.services.printer-1.0.3.zip",
+        "sha256": "9e2d863784b32e5f64da04d9e3a9a899067fb1656de5132282343d0e2edb7238",
+        "size": 258698
       },
       "source": {
-        "sha256": "d5514ad6f784643c08119cf6c483c1b6c35c4f910089ef5e4c5e3c575ef8f42a"
+        "sha256": "396b0df3816ac279a1a5f20972c32a2d1cc5c4c700ae01b5828bcf369fa877ec"
       },
-      "icon": "icons/com.iotserv.services.printer-1.0.2.png"
+      "icon": "icons/com.iotserv.services.printer-1.0.3.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.iotserv.services.printer3d",
+        "version": "1.0.0",
+        "name": {
+          "en": "3D Printer Controller",
+          "zh": "3D 打印机控制",
+          "zh-Hant": "3D 列印機控制"
+        },
+        "description": {
+          "en": "Monitor and control 3D printers running OctoPrint (_octoprint._tcp), Klipper / Moonraker (_moonraker._tcp, Mainsail, Fluidd), or PrusaLink (_prusalink._tcp): nozzle & bed temperatures, print job progress, pause/resume/cancel/emergency-stop, XYZ homing & jogging, G-code console, and file management.",
+          "zh": "监控并控制运行 OctoPrint（_octoprint._tcp）、Klipper / Moonraker（_moonraker._tcp、Mainsail、Fluidd）及 PrusaLink（_prusalink._tcp）的 3D 打印机：喷头与热床温度设置、打印进度、暂停/恢复/取消/急停、XYZ 归零与点动、G-code 终端及切片文件管理。",
+          "zh-Hant": "監控並控制執行 OctoPrint（_octoprint._tcp）、Klipper / Moonraker（_moonraker._tcp、Mainsail、Fluidd）及 PrusaLink（_prusalink._tcp）的 3D 列印機：噴頭與熱床溫度、列印進度、暫停/繼續/取消/急停、XYZ 歸零與點動、G-code 終端與檔案管理。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "zeroconf": [
+            {
+              "type": "_octoprint._tcp"
+            },
+            {
+              "type": "_moonraker._tcp"
+            },
+            {
+              "type": "_prusalink._tcp"
+            },
+            {
+              "type": "_elegoo._tcp"
+            },
+            {
+              "type": "_bambu._tcp"
+            },
+            {
+              "type": "_http._tcp",
+              "name": "octopi*"
+            },
+            {
+              "type": "_http._tcp",
+              "name": "octoprint*"
+            },
+            {
+              "type": "_http._tcp",
+              "name": "mainsail*"
+            },
+            {
+              "type": "_http._tcp",
+              "name": "fluidd*"
+            },
+            {
+              "type": "_http._tcp",
+              "name": "prusalink*"
+            }
+          ],
+          "openWith": {
+            "ports": [
+              5000,
+              7125
+            ],
+            "protocols": [
+              "tcp"
+            ],
+            "order": 47
+          }
+        },
+        "setup": [
+          "local"
+        ],
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp",
+            "mdns"
+          ]
+        },
+        "mcp": {
+          "entry": "mcp/server.js",
+          "namespace": "printer3d",
+          "summary": "3D printer controller (OctoPrint, Klipper/Moonraker, PrusaLink)",
+          "tools": [
+            {
+              "name": "get_status",
+              "description": "Read 3D printer firmware/flavor, printer state, nozzle and heated bed actual/target temperatures, and active print job progress.",
+              "readOnly": true,
+              "params": [
+                {
+                  "name": "api_key",
+                  "type": "string",
+                  "description": "Optional OctoPrint, Moonraker, or PrusaLink API key.",
+                  "required": false,
+                  "maxLength": 200
+                }
+              ]
+            },
+            {
+              "name": "set_temperature",
+              "description": "Set target temperature in Celsius for the hotend nozzle (tool0/extruder) or heated bed.",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "heater",
+                  "type": "string",
+                  "description": "Heater to adjust.",
+                  "required": true,
+                  "options": [
+                    "nozzle",
+                    "bed"
+                  ]
+                },
+                {
+                  "name": "target",
+                  "type": "number",
+                  "description": "Target temperature in °C (0 to turn off).",
+                  "required": true,
+                  "min": 0,
+                  "max": 320
+                },
+                {
+                  "name": "api_key",
+                  "type": "string",
+                  "description": "Optional API key.",
+                  "required": false,
+                  "maxLength": 200
+                }
+              ]
+            },
+            {
+              "name": "control_job",
+              "description": "Pause, resume, cancel, or emergency-stop the current 3D print job.",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "action",
+                  "type": "string",
+                  "description": "Print job control action.",
+                  "required": true,
+                  "options": [
+                    "pause",
+                    "resume",
+                    "cancel",
+                    "emergency_stop"
+                  ]
+                },
+                {
+                  "name": "api_key",
+                  "type": "string",
+                  "description": "Optional API key.",
+                  "required": false,
+                  "maxLength": 200
+                }
+              ]
+            },
+            {
+              "name": "home_axes",
+              "description": "Home the X, Y, and/or Z axes of the 3D printer.",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "axes",
+                  "type": "string",
+                  "description": "Axes string such as xyz, xy, or z.",
+                  "required": false,
+                  "options": [
+                    "xyz",
+                    "xy",
+                    "z"
+                  ]
+                },
+                {
+                  "name": "api_key",
+                  "type": "string",
+                  "description": "Optional API key.",
+                  "required": false,
+                  "maxLength": 200
+                }
+              ]
+            },
+            {
+              "name": "send_gcode",
+              "description": "Send a G-code command line (e.g., M105, M106 S128, G28) to the 3D printer.",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "gcode",
+                  "type": "string",
+                  "description": "G-code command to execute.",
+                  "required": true,
+                  "maxLength": 240
+                },
+                {
+                  "name": "api_key",
+                  "type": "string",
+                  "description": "Optional API key.",
+                  "required": false,
+                  "maxLength": 200
+                }
+              ]
+            },
+            {
+              "name": "list_files",
+              "description": "List available G-code files stored on the 3D printer server.",
+              "readOnly": true,
+              "params": [
+                {
+                  "name": "api_key",
+                  "type": "string",
+                  "description": "Optional API key.",
+                  "required": false,
+                  "maxLength": 200
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "appId": "com_iotserv_services_printer3d",
+      "versionCode": 1000000,
+      "package": {
+        "path": "packages/com.iotserv.services.printer3d-1.0.0.zip",
+        "sha256": "274495ca7bfb3312153b604b7715438c63dbd51ea0ecece1c69e7146fb2f0669",
+        "size": 199311
+      },
+      "source": {
+        "sha256": "3ee6ab1c44eb795ded5bea916f8c63eb136082b2134f4a4b80fda9cc1045daa2"
+      },
+      "icon": "icons/com.iotserv.services.printer3d-1.0.0.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.services.rdp",
-        "version": "1.0.2",
+        "version": "1.0.3",
         "name": {
           "en": "Remote Desktop (RDP)",
           "zh": "远程桌面 (RDP)",
@@ -4615,16 +6800,416 @@
         }
       },
       "appId": "com_iotserv_services_rdp",
-      "versionCode": 1000002,
+      "versionCode": 1000003,
       "package": {
-        "path": "packages/com.iotserv.services.rdp-1.0.2.zip",
-        "sha256": "3d20d2f2158e797239a42bcc3f8e9f0e8de69a9beb7d11698852722b32618214",
-        "size": 255794
+        "path": "packages/com.iotserv.services.rdp-1.0.3.zip",
+        "sha256": "5820ab84e5ac98302dca9dd3382dfac96ab859aed9b343b0f44ab322b7255b0a",
+        "size": 255883
       },
       "source": {
-        "sha256": "f31a40b414b5f45b8e5287f0b1d5c709db7b78b2d69c434c9adecc7597328da6"
+        "sha256": "3d53cc276f59ed29f8e2cebec9f85c23e8abe92a12f3d51b767f282f96a31f46"
       },
-      "icon": "icons/com.iotserv.services.rdp-1.0.2.png"
+      "icon": "icons/com.iotserv.services.rdp-1.0.3.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.iotserv.services.rtsp",
+        "version": "1.0.0",
+        "name": {
+          "en": "RTSP & IP Camera",
+          "zh": "RTSP 与网络摄像机",
+          "zh-Hant": "RTSP 與網路攝影機"
+        },
+        "description": {
+          "en": "Inspect and control RTSP/RTSPS video streams (_rtsp._tcp, _rtsps._tcp), Axis VAPIX & DoorBird IP cameras (_axis-video._tcp), ONVIF cameras (_onvif._tcp), and go2rtc / MediaMTX servers (_go2rtc._tcp, _mediamtx._tcp): RTSP OPTIONS/DESCRIBE with Basic & Digest auth, SDP codec inspector, live HTTP JPEG snapshot, PTZ movement, and door relay trigger.",
+          "zh": "检测并控制 RTSP/RTSPS 实时流媒体（_rtsp._tcp、_rtsps._tcp）、安讯士 Axis VAPIX 与 DoorBird 门禁摄像机（_axis-video._tcp）、ONVIF 摄像机（_onvif._tcp）及 go2rtc / MediaMTX 流媒体服务：支持 RTSP OPTIONS/DESCRIBE 摘要认证与 SDP 音视频轨编码解析、实时抓图预览、PTZ 云台控制及门锁继电器触发。",
+          "zh-Hant": "檢測並控制 RTSP/RTSPS 即時串流（_rtsp._tcp、_rtsps._tcp）、Axis VAPIX 與 DoorBird 門禁攝影機（_axis-video._tcp）、ONVIF 攝影機（_onvif._tcp）及 go2rtc / MediaMTX 服務：支援 RTSP OPTIONS/DESCRIBE 認證與 SDP 編碼解析、即時抓圖預覽、PTZ 雲台控制與繼電器觸發。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "zeroconf": [
+            {
+              "type": "_rtsp._tcp"
+            },
+            {
+              "type": "_rtsps._tcp"
+            },
+            {
+              "type": "_axis-video._tcp"
+            },
+            {
+              "type": "_onvif._tcp"
+            },
+            {
+              "type": "_mediamtx._tcp"
+            },
+            {
+              "type": "_go2rtc._tcp"
+            }
+          ],
+          "openWith": {
+            "ports": [
+              554,
+              8554,
+              1935,
+              1984
+            ],
+            "protocols": [
+              "tcp"
+            ],
+            "order": 42
+          }
+        },
+        "setup": [
+          "local"
+        ],
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp",
+            "mdns"
+          ]
+        },
+        "mcp": {
+          "entry": "mcp/server.js",
+          "namespace": "rtsp_camera",
+          "summary": "RTSP stream, Axis VAPIX, DoorBird, and go2rtc IP camera controller",
+          "tools": [
+            {
+              "name": "describe_rtsp",
+              "description": "Connect to an RTSP/RTSPS server, run OPTIONS and DESCRIBE (with Basic or Digest authentication), and parse SDP video/audio codec tracks.",
+              "readOnly": true,
+              "params": [
+                {
+                  "name": "path",
+                  "type": "string",
+                  "description": "RTSP stream path starting with / (auto-probed if omitted).",
+                  "required": false,
+                  "maxLength": 240
+                },
+                {
+                  "name": "username",
+                  "type": "string",
+                  "description": "Optional RTSP username.",
+                  "required": false,
+                  "maxLength": 120
+                },
+                {
+                  "name": "password",
+                  "type": "string",
+                  "description": "Optional RTSP password.",
+                  "required": false,
+                  "maxLength": 160
+                }
+              ]
+            },
+            {
+              "name": "capture_snapshot",
+              "description": "Capture a live JPEG snapshot from an Axis, DoorBird, go2rtc, or generic IP camera over HTTP.",
+              "readOnly": true,
+              "params": [
+                {
+                  "name": "http_port",
+                  "type": "integer",
+                  "description": "HTTP port on the camera (defaults to 80 or 1984).",
+                  "required": false,
+                  "min": 1,
+                  "max": 65535
+                },
+                {
+                  "name": "username",
+                  "type": "string",
+                  "description": "Optional HTTP camera username.",
+                  "required": false,
+                  "maxLength": 120
+                },
+                {
+                  "name": "password",
+                  "type": "string",
+                  "description": "Optional HTTP camera password.",
+                  "required": false,
+                  "maxLength": 160
+                }
+              ]
+            },
+            {
+              "name": "ptz_move",
+              "description": "Move an Axis VAPIX PTZ camera directionally (up, down, left, right, home, zoomin, zoomout).",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "direction",
+                  "type": "string",
+                  "description": "PTZ movement direction.",
+                  "required": true,
+                  "options": [
+                    "up",
+                    "down",
+                    "left",
+                    "right",
+                    "home",
+                    "zoomin",
+                    "zoomout"
+                  ]
+                },
+                {
+                  "name": "http_port",
+                  "type": "integer",
+                  "description": "HTTP port on the camera (defaults to 80).",
+                  "required": false,
+                  "min": 1,
+                  "max": 65535
+                },
+                {
+                  "name": "username",
+                  "type": "string",
+                  "description": "Optional camera username.",
+                  "required": false,
+                  "maxLength": 120
+                },
+                {
+                  "name": "password",
+                  "type": "string",
+                  "description": "Optional camera password.",
+                  "required": false,
+                  "maxLength": 160
+                }
+              ]
+            },
+            {
+              "name": "trigger_relay",
+              "description": "Trigger the door opener relay on a DoorBird IP intercom (/bha-api/open-door.cgi).",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "relay",
+                  "type": "integer",
+                  "description": "Relay number (default 1).",
+                  "required": false,
+                  "min": 1,
+                  "max": 8
+                },
+                {
+                  "name": "http_port",
+                  "type": "integer",
+                  "description": "HTTP port (defaults to 80).",
+                  "required": false,
+                  "min": 1,
+                  "max": 65535
+                },
+                {
+                  "name": "username",
+                  "type": "string",
+                  "description": "DoorBird username.",
+                  "required": false,
+                  "maxLength": 120
+                },
+                {
+                  "name": "password",
+                  "type": "string",
+                  "description": "DoorBird password.",
+                  "required": false,
+                  "maxLength": 160
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "appId": "com_iotserv_services_rtsp",
+      "versionCode": 1000000,
+      "package": {
+        "path": "packages/com.iotserv.services.rtsp-1.0.0.zip",
+        "sha256": "0aca40bc6492cdd8dc1cd441509bf7269508f58171c8af5e5456e0dbb8316def",
+        "size": 201537
+      },
+      "source": {
+        "sha256": "1fed31a87fe03f8be74b14332d67b105b45cc5731be1521b175fc46a08febeaa"
+      },
+      "icon": "icons/com.iotserv.services.rtsp-1.0.0.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.iotserv.services.scanner",
+        "version": "1.0.0",
+        "name": {
+          "en": "Network Document Scanner",
+          "zh": "网络文档扫描仪",
+          "zh-Hant": "網路文件掃描器"
+        },
+        "description": {
+          "en": "Discover and control driverless eSCL / Apple AirScan (_uscan._tcp, _uscans._tcp, _scanner._tcp) and SANE network scanners (_sane-port._tcp): inspect platen & ADF capabilities, scan JPEG or PDF documents with custom DPI and color mode, preview scans, and manage active scan jobs.",
+          "zh": "发现并控制免驱 eSCL / Apple AirScan（_uscan._tcp、_uscans._tcp、_scanner._tcp）及 Linux SANE 网络扫描仪（_sane-port._tcp）：读取平板与输稿器能力、自定义分辨率与色彩模式发起 JPEG/PDF 扫描、在线预览与取消任务。",
+          "zh-Hant": "探索並控制免驅動 eSCL / Apple AirScan（_uscan._tcp、_uscans._tcp、_scanner._tcp）及 Linux SANE 網路掃描器（_sane-port._tcp）：讀取平台與自動送稿器能力、自訂解析度與色彩模式執行 JPEG/PDF 掃描、即時預覽與管理工作。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "service",
+        "icon": "icon.png",
+        "match": {
+          "zeroconf": [
+            {
+              "type": "_uscan._tcp"
+            },
+            {
+              "type": "_uscans._tcp"
+            },
+            {
+              "type": "_scanner._tcp"
+            },
+            {
+              "type": "_sane-port._tcp"
+            }
+          ],
+          "openWith": {
+            "ports": [
+              6566,
+              9200,
+              8289
+            ],
+            "protocols": [
+              "tcp"
+            ],
+            "order": 46
+          }
+        },
+        "setup": [
+          "local"
+        ],
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp",
+            "mdns"
+          ]
+        },
+        "mcp": {
+          "entry": "mcp/server.js",
+          "namespace": "scanner",
+          "summary": "eSCL / Apple AirScan and SANE network document scanner",
+          "tools": [
+            {
+              "name": "discover",
+              "description": "Browse the local or gateway network for eSCL/AirScan (_uscan._tcp, _uscans._tcp, _scanner._tcp) and SANE (_sane-port._tcp) scanners.",
+              "readOnly": true,
+              "params": [
+                {
+                  "name": "timeout_ms",
+                  "type": "integer",
+                  "description": "mDNS browse timeout in milliseconds (500 to 8000).",
+                  "required": false,
+                  "min": 500,
+                  "max": 8000
+                }
+              ]
+            },
+            {
+              "name": "get_status",
+              "description": "Query scanner capabilities, current state (Idle/Processing/Stopped), ADF paper state, active jobs, or SANE daemon device list.",
+              "readOnly": true
+            },
+            {
+              "name": "start_scan",
+              "description": "Start an eSCL document scan job and retrieve the scanned document metadata and preview.",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "source",
+                  "type": "string",
+                  "description": "Scan input source.",
+                  "required": false,
+                  "options": [
+                    "Platen",
+                    "Feeder"
+                  ]
+                },
+                {
+                  "name": "dpi",
+                  "type": "integer",
+                  "description": "Scan resolution in DPI (75 to 1200, default 300).",
+                  "required": false,
+                  "min": 75,
+                  "max": 1200
+                },
+                {
+                  "name": "color_mode",
+                  "type": "string",
+                  "description": "eSCL color mode.",
+                  "required": false,
+                  "options": [
+                    "RGB24",
+                    "Grayscale8",
+                    "BlackAndWhite1"
+                  ]
+                },
+                {
+                  "name": "format",
+                  "type": "string",
+                  "description": "Output MIME format.",
+                  "required": false,
+                  "options": [
+                    "image/jpeg",
+                    "application/pdf"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "cancel_job",
+              "description": "Cancel an active eSCL scan job by its job URI path.",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "job_uri",
+                  "type": "string",
+                  "description": "Job URI path such as /eSCL/ScanJobs/1.",
+                  "required": true,
+                  "maxLength": 256
+                }
+              ]
+            },
+            {
+              "name": "list_sane_devices",
+              "description": "Connect to a SANE saned daemon (TCP port 6566) and list attached scanners via SANE_NET_INIT and SANE_NET_GET_DEVICES.",
+              "readOnly": true
+            }
+          ]
+        }
+      },
+      "appId": "com_iotserv_services_scanner",
+      "versionCode": 1000000,
+      "package": {
+        "path": "packages/com.iotserv.services.scanner-1.0.0.zip",
+        "sha256": "dcc499c2251c4ad89b66c30c242cbab00f5de451e66808074a577b27d58e6a8b",
+        "size": 203356
+      },
+      "source": {
+        "sha256": "4c3001f0669055f8501804158f5c82766cc54fea3f0a381e569b926ff0ede787"
+      },
+      "icon": "icons/com.iotserv.services.scanner-1.0.0.png"
     },
     {
       "declaration": {
@@ -4793,8 +7378,304 @@
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
+        "id": "com.iotserv.services.telnet",
+        "version": "1.0.0",
+        "name": {
+          "en": "Telnet & Serial Console",
+          "zh": "Telnet 与串口终端",
+          "zh-Hant": "Telnet 與序列埠終端"
+        },
+        "description": {
+          "en": "Interactive Telnet and network-serial terminal for devices advertising _telnet._tcp, _ser2net._tcp, or _rfc2217._tcp: full RFC 854/855 IAC option negotiation (TTYPE, NAWS, SGA, ECHO), RFC 2217 remote baud rate control, automated login prompt handling, and command execution.",
+          "zh": "面向广播 _telnet._tcp、_ser2net._tcp 与 _rfc2217._tcp 的路由器、交换机及串口服务器的交互式 Telnet 终端：完整实现 RFC 854/855 IAC 选项协商（TTYPE、NAWS、SGA、ECHO）、RFC 2217 远程波特率调节、自动登录应答与快捷指令执行。",
+          "zh-Hant": "面向廣播 _telnet._tcp、_ser2net._tcp 與 _rfc2217._tcp 的路由器、交換器與序列埠伺服器的互動式 Telnet 終端：完整實作 RFC 854/855 IAC 協商、RFC 2217 遠端鮑率設定、自動登入與指令執行。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "service",
+        "icon": "icon.png",
+        "match": {
+          "zeroconf": [
+            {
+              "type": "_telnet._tcp"
+            },
+            {
+              "type": "_ser2net._tcp"
+            },
+            {
+              "type": "_rfc2217._tcp"
+            }
+          ],
+          "openWith": {
+            "ports": [
+              23,
+              2323
+            ],
+            "protocols": [
+              "tcp"
+            ],
+            "order": 25
+          }
+        },
+        "setup": [
+          "local"
+        ],
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp",
+            "mdns"
+          ]
+        },
+        "mcp": {
+          "entry": "mcp/server.js",
+          "namespace": "telnet",
+          "summary": "Telnet (RFC 854) and RFC 2217 network serial console",
+          "tools": [
+            {
+              "name": "get_banner",
+              "description": "Connect to the Telnet server, negotiate RFC 854 IAC options, and return the greeting banner or prompt.",
+              "readOnly": true
+            },
+            {
+              "name": "run_command",
+              "description": "Connect to the Telnet server (optionally logging in with username/password), run a command line, and return its output.",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "command",
+                  "type": "string",
+                  "description": "Command line to execute on the Telnet console.",
+                  "required": true,
+                  "maxLength": 1000
+                },
+                {
+                  "name": "username",
+                  "type": "string",
+                  "description": "Optional login username.",
+                  "required": false,
+                  "maxLength": 120
+                },
+                {
+                  "name": "password",
+                  "type": "string",
+                  "description": "Optional login password.",
+                  "required": false,
+                  "maxLength": 160
+                },
+                {
+                  "name": "baud_rate",
+                  "type": "integer",
+                  "description": "Optional RFC 2217 serial baud rate (e.g., 9600 or 115200).",
+                  "required": false,
+                  "min": 300,
+                  "max": 4000000
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "appId": "com_iotserv_services_telnet",
+      "versionCode": 1000000,
+      "package": {
+        "path": "packages/com.iotserv.services.telnet-1.0.0.zip",
+        "sha256": "9a1f906663f81ee2e734b0b3c325d5ede8ba834bdac4d7de4220c25eed9f1780",
+        "size": 200164
+      },
+      "source": {
+        "sha256": "270531d60bdc83a9509a97fdc57c1fa06b1cbb20d263d9c05d2cd52bf0f637ef"
+      },
+      "icon": "icons/com.iotserv.services.telnet-1.0.0.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
+        "id": "com.iotserv.services.ups",
+        "version": "1.0.0",
+        "name": {
+          "en": "Network UPS Monitor (NUT)",
+          "zh": "网络 UPS 电源监控",
+          "zh-Hant": "網路 UPS 電源監控"
+        },
+        "description": {
+          "en": "Monitor and manage uninterruptible power supplies over Network UPS Tools upsd (_nut._tcp, TCP 3493) and APC apcupsd NIS (_apcupsd._tcp, TCP 3551): battery charge, estimated runtime, load percentage, input/output voltage, online/on-battery status, beeper mute/toggle, and battery self-test commands.",
+          "zh": "通过 Network UPS Tools（_nut._tcp，TCP 3493）与 APC apcupsd NIS（_apcupsd._tcp，TCP 3551）监控并控制不间断电源（UPS）：实时电量、预计续航时间、负载率、输入输出电压、市电/电池状态，以及蜂鸣器静音与电池自检指令。",
+          "zh-Hant": "透過 Network UPS Tools（_nut._tcp，TCP 3493）與 APC apcupsd NIS（_apcupsd._tcp，TCP 3551）監控並管理不斷電系統（UPS）：電池電量、預估續航、負載率、輸入輸出電壓及蜂鳴器靜音與電池自檢指令。"
+        },
+        "author": {
+          "name": "OpenIoTHub",
+          "url": "https://github.com/OpenIoTHub"
+        },
+        "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+        "license": "MIT",
+        "category": "device",
+        "icon": "icon.png",
+        "match": {
+          "zeroconf": [
+            {
+              "type": "_nut._tcp"
+            },
+            {
+              "type": "_apcupsd._tcp"
+            }
+          ],
+          "openWith": {
+            "ports": [
+              3493,
+              3551
+            ],
+            "protocols": [
+              "tcp"
+            ],
+            "order": 53
+          }
+        },
+        "setup": [
+          "local"
+        ],
+        "requires": {
+          "host": [
+            "link"
+          ]
+        },
+        "permissions": {
+          "network": [
+            "tcp",
+            "mdns"
+          ]
+        },
+        "mcp": {
+          "entry": "mcp/server.js",
+          "namespace": "ups",
+          "summary": "Network UPS Tools (NUT upsd) and APC apcupsd uninterruptible power supply monitor",
+          "tools": [
+            {
+              "name": "list_ups",
+              "description": "List all UPS devices managed by the NUT upsd or apcupsd server.",
+              "readOnly": true
+            },
+            {
+              "name": "get_status",
+              "description": "Read UPS power state (OL/OB/LB), battery charge %, runtime seconds, load %, input/output voltage, model, and supported instant commands.",
+              "readOnly": true,
+              "params": [
+                {
+                  "name": "ups_name",
+                  "type": "string",
+                  "description": "Optional NUT UPS identifier (defaults to the first discovered UPS).",
+                  "required": false,
+                  "maxLength": 120
+                }
+              ]
+            },
+            {
+              "name": "run_command",
+              "description": "Execute an authenticated NUT instant command on the UPS (such as beeper.mute, beeper.enable, beeper.toggle, test.battery.start.quick, test.battery.stop).",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "command",
+                  "type": "string",
+                  "description": "NUT instant command name.",
+                  "required": true,
+                  "maxLength": 120
+                },
+                {
+                  "name": "ups_name",
+                  "type": "string",
+                  "description": "Optional NUT UPS identifier.",
+                  "required": false,
+                  "maxLength": 120
+                },
+                {
+                  "name": "username",
+                  "type": "string",
+                  "description": "NUT upsd username.",
+                  "required": false,
+                  "maxLength": 120
+                },
+                {
+                  "name": "password",
+                  "type": "string",
+                  "description": "NUT upsd password.",
+                  "required": false,
+                  "maxLength": 160
+                }
+              ]
+            },
+            {
+              "name": "set_variable",
+              "description": "Set a writable NUT UPS configuration variable (SET VAR).",
+              "readOnly": false,
+              "params": [
+                {
+                  "name": "variable",
+                  "type": "string",
+                  "description": "NUT variable name (e.g., battery.charge.low).",
+                  "required": true,
+                  "maxLength": 120
+                },
+                {
+                  "name": "value",
+                  "type": "string",
+                  "description": "New value to assign.",
+                  "required": true,
+                  "maxLength": 120
+                },
+                {
+                  "name": "ups_name",
+                  "type": "string",
+                  "description": "Optional NUT UPS identifier.",
+                  "required": false,
+                  "maxLength": 120
+                },
+                {
+                  "name": "username",
+                  "type": "string",
+                  "description": "NUT upsd username.",
+                  "required": false,
+                  "maxLength": 120
+                },
+                {
+                  "name": "password",
+                  "type": "string",
+                  "description": "NUT upsd password.",
+                  "required": false,
+                  "maxLength": 160
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "appId": "com_iotserv_services_ups",
+      "versionCode": 1000000,
+      "package": {
+        "path": "packages/com.iotserv.services.ups-1.0.0.zip",
+        "sha256": "b0c64b9739388a23052b1261bc56f1b5f06e9adb0d00b1a36cb9e8f5aa12d169",
+        "size": 199485
+      },
+      "source": {
+        "sha256": "bb4d0ea0125b384b79101d8412427cc63d3ab7ef24e8e2b121e0aa2a49088c6c"
+      },
+      "icon": "icons/com.iotserv.services.ups-1.0.0.png"
+    },
+    {
+      "declaration": {
+        "$schema": "../../schema/oih-plugin.schema.json",
+        "apiLevel": 2,
         "id": "com.iotserv.services.vnc",
-        "version": "1.1.5",
+        "version": "1.1.6",
         "name": {
           "en": "VNC",
           "zh": "VNC",
@@ -4881,7 +7762,8 @@
         "icon": "icon.png",
         "match": {
           "mdnsTypes": [
-            "_rfb._tcp"
+            "_rfb._tcp",
+            "_vnc._tcp"
           ],
           "openWith": {
             "ports": [
@@ -5040,16 +7922,16 @@
         }
       },
       "appId": "com_iotserv_services_vnc",
-      "versionCode": 1001005,
+      "versionCode": 1001006,
       "package": {
-        "path": "packages/com.iotserv.services.vnc-1.1.5.zip",
-        "sha256": "54c5237c71045b2f172c0b953eed6e046b12ec992639444baae4e36acf719f92",
-        "size": 229486
+        "path": "packages/com.iotserv.services.vnc-1.1.6.zip",
+        "sha256": "6ca5b6e3b5c2b3c3a65283b4f21ad3cf13923b5c3141db51575987c129bb31ee",
+        "size": 229492
       },
       "source": {
-        "sha256": "d5d4c1884efc45f2cb1145a9dd5962ecc86141b79b9eff0b19874dc56dba4017"
+        "sha256": "28a01af0acbcde5b1f449ae82b4f67c7b859e5a55265ad27029f8e464be730c0"
       },
-      "icon": "icons/com.iotserv.services.vnc-1.1.5.png"
+      "icon": "icons/com.iotserv.services.vnc-1.1.6.png"
     },
     {
       "declaration": {
@@ -8224,7 +11106,7 @@
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.zimaspace.casaos.webpage.v1",
-        "version": "1.0.8",
+        "version": "1.0.9",
         "name": {
           "en": "CasaOS",
           "zh": "CasaOS",
@@ -8514,23 +11396,23 @@
         }
       },
       "appId": "com_zimaspace_casaos_webpage_v1",
-      "versionCode": 1000008,
+      "versionCode": 1000009,
       "package": {
-        "path": "packages/com.zimaspace.casaos.webpage.v1-1.0.8.zip",
-        "sha256": "ec44db739fcced5c1e62b910506c7e6266755a7b94fe7c8f2cc60192d11d3b63",
-        "size": 170298
+        "path": "packages/com.zimaspace.casaos.webpage.v1-1.0.9.zip",
+        "sha256": "e7015395465a5a70bbeb134f8377fbf7ef103c15160772600b7aadaaa75dbc8f",
+        "size": 170319
       },
       "source": {
-        "sha256": "5812235e696b902db7c5a1e7c6459cf6b1cb15425578a9ee3b465d06b1d8797d"
+        "sha256": "6263e18bd556f856e55fb628809aa57b7ceda57cc6030411da34bf5cf1d0a81d"
       },
-      "icon": "icons/com.zimaspace.casaos.webpage.v1-1.0.8.png"
+      "icon": "icons/com.zimaspace.casaos.webpage.v1-1.0.9.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.zimaspace.zimaos.webpage.v1",
-        "version": "1.0.7",
+        "version": "1.0.8",
         "name": {
           "en": "ZimaOS",
           "zh": "ZimaOS",
@@ -8820,16 +11702,16 @@
         }
       },
       "appId": "com_zimaspace_zimaos_webpage_v1",
-      "versionCode": 1000007,
+      "versionCode": 1000008,
       "package": {
-        "path": "packages/com.zimaspace.zimaos.webpage.v1-1.0.7.zip",
-        "sha256": "8a2ed1579384f64c7cea4b5ce01087fcc40b9eb09058a624310d6febf3870552",
-        "size": 160911
+        "path": "packages/com.zimaspace.zimaos.webpage.v1-1.0.8.zip",
+        "sha256": "2bf7c2aaba0ccaac05a3e6bf14da828b3bf1598edac54908106cf78efa310302",
+        "size": 160934
       },
       "source": {
-        "sha256": "6e06ff0bb3bd72bccd5076ccc5522769b199bd3219a26158e5956c4b054f19aa"
+        "sha256": "bdf2976a8757980cd39806fa239e2b3b319afffa9c7b2b718b53cb3dd9b745db"
       },
-      "icon": "icons/com.zimaspace.zimaos.webpage.v1-1.0.7.png"
+      "icon": "icons/com.zimaspace.zimaos.webpage.v1-1.0.8.png"
     },
     {
       "declaration": {
@@ -10001,7 +12883,7 @@
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "org.dlna.renderer",
-        "version": "0.1.11",
+        "version": "0.1.12",
         "name": {
           "en": "DLNA media renderer",
           "zh": "DLNA 媒体渲染器",
@@ -10194,16 +13076,16 @@
         }
       },
       "appId": "org_dlna_renderer",
-      "versionCode": 1011,
+      "versionCode": 1012,
       "package": {
-        "path": "packages/org.dlna.renderer-0.1.11.zip",
-        "sha256": "809999c54bb79627bb70362259c19e570945c12abdf5157e087de7949f94813b",
-        "size": 291683
+        "path": "packages/org.dlna.renderer-0.1.12.zip",
+        "sha256": "32d94f710ef3f909e656b348b9fe06be4a6829b5768b14513ad2a9c37b55b5cc",
+        "size": 291729
       },
       "source": {
-        "sha256": "0d536db59a30dbe79887cca48781f30362b8a23bbd50c86df2498523c8b8175c"
+        "sha256": "e74e0eb3c032b3b8d567752fc0e6b40e645eece2ecaea3f9119202f45296f404"
       },
-      "icon": "icons/org.dlna.renderer-0.1.11.png"
+      "icon": "icons/org.dlna.renderer-0.1.12.png"
     },
     {
       "declaration": {
@@ -11013,7 +13895,7 @@
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "org.zigbee.gateway",
-        "version": "0.2.9",
+        "version": "0.2.10",
         "name": {
           "en": "Zigbee gateway",
           "zh": "Zigbee 网关",
@@ -11171,6 +14053,9 @@
             },
             {
               "type": "_zigbee-coordinator._tcp"
+            },
+            {
+              "type": "_zigate-zigbee-gateway._tcp"
             }
           ]
         },
@@ -11260,16 +14145,16 @@
         }
       },
       "appId": "org_zigbee_gateway",
-      "versionCode": 2009,
+      "versionCode": 2010,
       "package": {
-        "path": "packages/org.zigbee.gateway-0.2.9.zip",
-        "sha256": "18764c41cde0034a5287ab820afc9c7c30bab7b3c7db90ba68983a3f13581083",
-        "size": 239827
+        "path": "packages/org.zigbee.gateway-0.2.10.zip",
+        "sha256": "c0c45bcdfa62b980c0b236ef47c65e9f1029cbbd33a94df6633894fb06af7d28",
+        "size": 239838
       },
       "source": {
-        "sha256": "1825272ecea28537b3ae91a98f7f85acfa3d04a8176a4b0e6e732cbd80a34ba9"
+        "sha256": "2f195453beae9a15c23b7eab904cc76d7dc0034a441051c25b5cf4023840a275"
       },
-      "icon": "icons/org.zigbee.gateway-0.2.9.png"
+      "icon": "icons/org.zigbee.gateway-0.2.10.png"
     }
   ]
 }
