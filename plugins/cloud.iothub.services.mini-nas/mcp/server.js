@@ -78,7 +78,8 @@ async function call(name, args, endpoint) {
       method: 'POST',
       path: '/api/upload',
       query: { path: target },
-      body: content,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      rawBody: content,
       timeoutMs: 15000,
       checkStatus: true,
     });

@@ -221,7 +221,7 @@ async function call(name, args, endpoint) {
     const response = await oih.http({
       method: 'POST',
       path: '/reboot',
-      body: '1',
+      rawBody: '1',
       timeoutMs: 10000,
       checkStatus: false,
     });

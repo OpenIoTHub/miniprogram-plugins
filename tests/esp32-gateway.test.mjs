@@ -223,6 +223,9 @@ test('MCP server exposes ESP32 gateway status, logs, Wi-Fi scan, firmware check 
 
   const rb = await mcp.call('reboot', {}, ep);
   assert.equal(rb.ok, true);
+  const rbCall = calls.find((c) => c.path === '/reboot');
+  assert.equal(rbCall.body, undefined);
+  assert.equal(rbCall.rawBody, '1');
 });
 
 test('evalFirmwareIndex matches fw_index rules and flash variants', () => {

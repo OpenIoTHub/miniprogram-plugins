@@ -20,6 +20,9 @@ async function call(name, args, endpoint) {
   }
   if (name === 'set_socket') {
     const socket = args.socket;
+    if (!Number.isInteger(socket) || socket < 1 || socket > 6) {
+      throw new Error('socket must be an integer between 1 and 6.');
+    }
     const on = args.on === true;
     const slots = device.tc1Slots(await readStatus());
     slots[socket - 1] = on;

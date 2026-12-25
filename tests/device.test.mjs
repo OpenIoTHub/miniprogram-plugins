@@ -173,3 +173,22 @@ test('UTF-8 round trip keeps text and replaces a broken byte', () => {
   assert.equal(device.decodeUtf8(bytes), '开关');
   assert.equal(device.decodeUtf8(Uint8Array.from([0xff, 0x41])), '\ufffdA');
 });
+
+test('TC1 MCP server rejects out-of-range socket numbers', async () => {
+  const mcpUrl = new URL('../plugins/com.iotserv.devices.phicomm_tc1_a1/mcp/server.js', import.meta.url);
+  const mod = { exports: {} };
+  const req = (spec) => load(new URL(spec, mcpUrl).href);
+  const mockOih = {
+    http: async () => ({ status: 200, body: JSON.stringify({ slot0: 0, slot1: 0, slot2: 0, slot3: 0, slot4: 0, slot5: 0 }) }),
+  };
+  vm.runInThisContext(
+    `(function (module, exports, require, oih) {${readFileSync(mcpUrl, 'utf8')}\n})`,
+    { filename: mcpUrl.pathname },
+  )(mod, mod.exports, req, mockOih);
+  const ep = { id: 'tc1', host: '127.0.0.1', port: 80 };
+  await assert.rejects(() => mod.exports.call('set_socket', { socket: 0, on: true }, ep), /1 and 6/);
+  await assert.rejects(() => mod.exports.call('set_socket', { socket: 7, on: true }, ep), /1 and 6/);
+  await assert.rejects(() => mod.exports.call('set_socket', { socket: 1.5, on: true }, ep), /1 and 6/);
+  const ok = await mod.exports.call('set_socket', { socket: 2, on: true }, ep);
+  assert.deepEqual(ok, { socket: 2, on: true });
+});

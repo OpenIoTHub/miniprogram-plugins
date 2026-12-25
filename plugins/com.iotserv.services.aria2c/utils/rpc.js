@@ -1,8 +1,9 @@
 'use strict';
 
 // aria2 JSON-RPC (POST /jsonrpc). Numbers arrive as strings. A secret, when
-// the user typed one, is the first parameter of every method: "token:<secret>".
-// system.multicall needs it on the outer call and on each inner call.
+// the user typed one, is the first parameter of every aria2.* method:
+// "token:<secret>". system.multicall itself takes only [methods]; each inner
+// call carries its own "token:<secret>".
 
 const SCHEMES = { http: true, https: true, ftp: true, sftp: true, magnet: true };
 

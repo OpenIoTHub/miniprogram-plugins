@@ -105,3 +105,53 @@ test('a multicall failure is the message aria2 sent', () => {
     /Unauthorized/,
   );
 });
+
+test('page refresh sends system.multicall with token only on inner calls, not outer params', async () => {
+  let capturedPage = null;
+  let sentBody = null;
+  const mockOih = {
+    localize: (m) => (typeof m === 'string' ? m : m.en || ''),
+    device: {
+      request: async (_path, init) => {
+        sentBody = init.data;
+        return {
+          statusCode: 200,
+          data: {
+            result: [[{ downloadSpeed: '0', uploadSpeed: '0' }], [[]], [[]], [[]]],
+          },
+        };
+      },
+    },
+    ui: { toast: () => {} },
+  };
+  const pageSrc = readFileSync(
+    new URL('../plugins/com.iotserv.services.aria2c/pages/index/index.js', import.meta.url),
+    'utf8',
+  );
+  const mockRequire = (spec) => {
+    if (spec.endsWith('oih.js')) return mockOih;
+    if (spec.endsWith('rpc.js')) return rpc;
+    if (spec.endsWith('text.js')) return { texts: { speeds: '{down}/{up}', active: 'A', waiting: 'W', stopped: 'S', unreachable: 'U' } };
+    throw new Error('Unexpected require: ' + spec);
+  };
+  vm.runInThisContext(`(function (require, Page) {${pageSrc}\n})`, { filename: 'aria2-page.js' })(
+    mockRequire,
+    (def) => {
+      capturedPage = def;
+    },
+  );
+  const ctx = Object.assign({}, capturedPage, {
+    data: Object.assign({}, capturedPage.data, { secret: 's3cret' }),
+    _ticket: 0,
+    _ready: true,
+    _snapshot: null,
+    setData(patch) {
+      Object.assign(this.data, patch);
+    },
+  });
+  await ctx.refresh();
+  assert.equal(sentBody.method, 'system.multicall');
+  assert.equal(sentBody.params.length, 1);
+  assert.ok(Array.isArray(sentBody.params[0]), 'outer params[0] must be the methods array');
+  assert.equal(sentBody.params[0][0].params[0], 'token:s3cret');
+});

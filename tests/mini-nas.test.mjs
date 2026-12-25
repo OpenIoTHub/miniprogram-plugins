@@ -92,8 +92,10 @@ test('Mini NAS MCP server handles info, listing, read, write, mkdir and delete',
         return { status: 200, body: files[req.query.path] || '' };
       }
       if (req.path === '/api/upload') {
-        files[req.query.path] = req.body;
-        return { status: 200, body: JSON.stringify({ ok: true, path: req.query.path, size: req.body.length }) };
+        assert.equal(req.body, undefined, 'upload must send rawBody so host does not JSON-encode text');
+        assert.equal(typeof req.rawBody, 'string');
+        files[req.query.path] = req.rawBody;
+        return { status: 200, body: JSON.stringify({ ok: true, path: req.query.path, size: req.rawBody.length }) };
       }
       if (req.path === '/api/mkdir') {
         return { status: 200, body: JSON.stringify({ ok: true, path: req.body.path }) };

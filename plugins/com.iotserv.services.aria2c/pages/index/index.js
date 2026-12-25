@@ -133,7 +133,7 @@ Page({
 
   refresh() {
     const secret = this.data.secret;
-    return this._call('system.multicall', rpc.withSecret(secret, [rpc.snapshotCalls(secret)])).then((groups) => {
+    return this._call('system.multicall', [rpc.snapshotCalls(secret)]).then((groups) => {
       if (!groups) return;
       this._snapshot = rpc.snapshotOf(groups);
       this._paint();
