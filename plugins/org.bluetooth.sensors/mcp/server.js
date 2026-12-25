@@ -37,17 +37,25 @@ async function call(name, args, endpoint) {
     link.config.get('passwords').catch(() => null),
     link.devices.list().catch(() => []),
   ]);
-  if (bindkeys && typeof bindkeys === 'object') hub.setBindkeys(bindkeys);
-  if (passwords && typeof passwords === 'object') hub.setPasswords(passwords);
+  const mergedKeys = {};
+  const mergedPasswords = {};
+  if (bindkeys && typeof bindkeys === 'object') {
+    Object.keys(bindkeys).forEach((k) => { mergedKeys[String(k).toLowerCase()] = bindkeys[k]; });
+  }
+  if (passwords && typeof passwords === 'object') {
+    Object.keys(passwords).forEach((k) => { mergedPasswords[String(k).toLowerCase()] = passwords[k]; });
+  }
   for (let i = 0; i < recordsList.length; i++) {
     const r = recordsList[i];
     const mac = r.hints && r.hints.ble;
     if (!mac) continue;
     const cfg = link.config.device(r.id);
     const [k, p] = await Promise.all([cfg.get(BINDKEY).catch(() => null), cfg.get(PASSWORD).catch(() => null)]);
-    if (k) hub.setBindkey(mac, k);
-    if (p) hub.setPassword(mac, p);
+    if (k) mergedKeys[String(mac).toLowerCase()] = k;
+    if (p) mergedPasswords[String(mac).toLowerCase()] = p;
   }
+  hub.setKeys(mergedKeys);
+  hub.setPasswords(mergedPasswords);
   const opened = link.device ? recordsList.find((r) => r.id === link.device) : null;
   if (opened && opened.hints && opened.hints.ble) {
     hub.only(opened.hints.ble);

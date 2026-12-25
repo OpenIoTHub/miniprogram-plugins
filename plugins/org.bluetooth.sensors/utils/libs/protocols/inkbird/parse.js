@@ -1,8 +1,9 @@
-// Inkbird probes whose local name starts with ibs, sps or tps. The
-// manufacturer data begins with a signed temperature in hundredths of a
-// degree and an unsigned humidity in hundredths of a percent, little-endian.
-// Values outside a probe's range are ignored so an unrelated advertisement
-// with a similar name is not shown.
+// Inkbird probes whose local name starts with ibs, sps or tps (e.g. IBS-TH / IBS-TH2).
+// In the raw 0xFF manufacturer-specific AD structure, bytes 0..1 (where the BLE
+// company ID normally sits) are signed temperature in hundredths of a degree LE,
+// bytes 2..3 are unsigned humidity in hundredths of a percent LE, and byte 7 is
+// battery percentage (0..100) in 9-byte frames. Verified against Home Assistant
+// inkbird SPS_SERVICE_INFO fixture.
 
 'use strict';
 
@@ -13,13 +14,14 @@ function readSigned(data, offset) {
   return value >= 0x8000 ? value - 0x10000 : value;
 }
 
-/** `{ temperature, humidity }` or null. Humidity may be null. */
+/** `{ name, temperature, humidity, battery }` or null. Humidity and battery may be null. */
 function parse(data) {
   var name = ad.localName(data).toLowerCase();
   if (name.indexOf('ibs') !== 0 && name.indexOf('sps') !== 0 && name.indexOf('tps') !== 0) return null;
-  var blocks = ad.manufacturerData(data);
-  for (var i = 0; i < blocks.length; i++) {
-    var body = blocks[i].data;
+  var items = ad.structures(data);
+  for (var i = 0; i < items.length; i++) {
+    if (items[i].type !== 0xff) continue;
+    var body = items[i].value;
     if (body.length < 2) continue;
     var temperature = readSigned(body, 0) / 100;
     if (temperature < -40 || temperature > 125) continue;
@@ -28,7 +30,8 @@ function parse(data) {
       var raw = body[2] | (body[3] << 8);
       if (raw <= 10000) humidity = raw / 100;
     }
-    return { name: ad.localName(data), temperature: temperature, humidity: humidity };
+    var battery = body.length >= 8 && body[7] <= 100 ? body[7] : null;
+    return { name: ad.localName(data), temperature: temperature, humidity: humidity, battery: battery };
   }
   return null;
 }

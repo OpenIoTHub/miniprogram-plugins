@@ -115,10 +115,20 @@ test('SwitchBot Meter and Govee H5075', () => {
   assert.equal(haBot.battery, 89);
 
   const packed = 255 * 1000 + 501;
-  const goveeFrame = new Uint8Array([7, 0xff, 0x88, 0xec, 0x00, (packed >> 16) & 0xff, (packed >> 8) & 0xff, packed & 0xff]);
+  const goveeFrame = new Uint8Array([8, 0xff, 0x88, 0xec, 0x00, (packed >> 16) & 0xff, (packed >> 8) & 0xff, packed & 0xff, 88]);
   const reading = govee.parse(goveeFrame);
   assert.equal(reading.temperature, 25.5);
   assert.equal(reading.humidity, 50.1);
+  assert.equal(reading.battery, 88);
+
+  // HA GVH5075_SERVICE_INFO fixture: 60552 (0xec88): b"\x00\x03A\xc2d\x00..." -> 21.3°C, 44.2%, 100%
+  const haGovee = new Uint8Array([8, 0xff, 0x88, 0xec, 0x00, 0x03, 0x41, 0xc2, 0x64]);
+  const haGoveeParsed = govee.parse(haGovee);
+  assert.equal(haGoveeParsed.temperature, 21.3);
+  assert.equal(haGoveeParsed.humidity, 44.2);
+  assert.equal(haGoveeParsed.battery, 100);
+  // Govee button packet (body[0] = 0x01) must not be misparsed as thermometer
+  assert.equal(govee.parse(new Uint8Array([8, 0xff, 0x88, 0xec, 0x01, 0x0a, 0x2e, 0xaf, 0xd9])), null);
 });
 
 const hex = (text) => Uint8Array.from(text.match(/../g).map((byte) => parseInt(byte, 16)));
@@ -154,22 +164,33 @@ test('BTHome v1 objects carry their format and length; v2 0x10 is one byte, CO2 
 });
 
 test('Inkbird and a SwitchBot curtain', () => {
-  const name = [0x07, 0x09, 0x49, 0x42, 0x53, 0x2d, 0x54, 0x48];
-  const temp = 2550;
-  const hum = 5010;
-  const mfg = new Uint8Array([
-    8, 0xff, 0x00, 0x00,
-    temp & 0xff, temp >> 8,
-    hum & 0xff, hum >> 8,
-    0,
+  // HA SPS_SERVICE_INFO fixture: name="sps", manufacturer_data={2096: b"\x0f\x12\x00Z\xc7W\x06"}
+  // On-air 0xFF payload puts signed temp/100 in bytes 0..1 (2096 -> 20.96°C), hum/100 in 2..3 (4623 -> 46.23%), battery in 7 (0x57 -> 87%).
+  const spsName = [0x04, 0x09, 0x73, 0x70, 0x73];
+  const spsMfg = new Uint8Array([
+    10, 0xff,
+    2096 & 0xff, (2096 >> 8) & 0xff,
+    0x0f, 0x12, 0x00, 0x5a, 0xc7, 0x57, 0x06,
   ]);
-  const frame = new Uint8Array(name.length + mfg.length);
-  frame.set(name);
-  frame.set(mfg, name.length);
-  const probe = inkbird.parse(frame);
-  assert.equal(probe.temperature, 25.5);
-  assert.equal(probe.humidity, 50.1);
-  assert.equal(inkbird.parse(mfg), null);
+  const spsFrame = new Uint8Array(spsName.length + spsMfg.length);
+  spsFrame.set(spsName);
+  spsFrame.set(spsMfg, spsName.length);
+  const probe = inkbird.parse(spsFrame);
+  assert.equal(probe.temperature, 20.96);
+  assert.equal(probe.humidity, 46.23);
+  assert.equal(probe.battery, 87);
+  assert.equal(inkbird.parse(spsMfg), null);
+
+  // Negative temperature (signed 16-bit LE in bytes 0..1)
+  const negName = [0x07, 0x09, 0x49, 0x42, 0x53, 0x2d, 0x54, 0x48];
+  const negTemp = (-525) & 0xffff;
+  const negMfg = new Uint8Array([5, 0xff, negTemp & 0xff, (negTemp >> 8) & 0xff, 0x88, 0x13]);
+  const negFrame = new Uint8Array(negName.length + negMfg.length);
+  negFrame.set(negName);
+  negFrame.set(negMfg, negName.length);
+  const negProbe = inkbird.parse(negFrame);
+  assert.equal(negProbe.temperature, -5.25);
+  assert.equal(negProbe.humidity, 50);
 
   const curtain = new Uint8Array(24);
   curtain[0] = 23;
@@ -215,4 +236,56 @@ test('Flower Care realtime bytes are temperature, lux, moisture and conductivity
 
 test('AD structures stop at a truncated length', () => {
   assert.equal(ad.structures(new Uint8Array([0x05, 0x16, 0x01])).length, 0);
+});
+
+test('Bluetooth sensors MCP server merges saved bindkeys/passwords via setKeys/setPasswords and reads sensors', async () => {
+  const mcpUrl = new URL('../plugins/org.bluetooth.sensors/mcp/server.js', import.meta.url);
+  const linkUrl = new URL('../plugins/org.bluetooth.sensors/utils/link.js', import.meta.url);
+  const localCache = new Map();
+  const spsName = [0x04, 0x09, 0x73, 0x70, 0x73];
+  const spsMfg = [10, 0xff, 2096 & 0xff, (2096 >> 8) & 0xff, 0x0f, 0x12, 0x00, 0x5a, 0xc7, 0x57, 0x06];
+  const advBytes = new Uint8Array([...spsName, ...spsMfg]);
+
+  const fakeLink = {
+    available: true,
+    device: null,
+    config: {
+      get: async (k) => (k === 'bindkeys' ? { 'AA:BB:CC:DD:EE:FF': '00112233445566778899aabbccddeeff' } : {}),
+      device: () => ({ get: async (k) => (k === 'bindkey' ? 'ffeeddccbbaa99887766554433221100' : 'ab12') }),
+    },
+    devices: {
+      list: async () => [{ id: 'd1', hints: { ble: '11:22:33:44:55:66' } }],
+    },
+    ble: async () => {
+      let cb = null;
+      return {
+        onAdvertisement(fn) { cb = fn; },
+        async scan() {
+          setImmediate(() => cb && cb({ address: '11:22:33:44:55:66', data: advBytes }));
+        },
+        close() {},
+      };
+    },
+  };
+
+  function loadRel(url) {
+    if (url.href === linkUrl.href) return { of: () => fakeLink };
+    if (localCache.has(url.href)) return localCache.get(url.href);
+    const m = { exports: {} };
+    localCache.set(url.href, m.exports);
+    vm.runInThisContext(`(function (require, module, exports) {${readFileSync(url, 'utf8')}\n})`, { filename: url.pathname })(
+      (spec) => loadRel(new URL(spec, url)),
+      m,
+      m.exports,
+    );
+    localCache.set(url.href, m.exports);
+    return m.exports;
+  }
+
+  const mcp = loadRel(mcpUrl);
+  const res = await mcp.call('read_sensors', { duration_ms: 1000 }, { id: 'ble1' });
+  const byId = Object.fromEntries(res.sensors.map((s) => [s.entity_id, s.state]));
+  assert.equal(byId['sensor.ble_112233445566_temperature'], 20.96);
+  assert.equal(byId['sensor.ble_112233445566_humidity'], 46.23);
+  assert.equal(byId['sensor.ble_112233445566_battery'], 87);
 });

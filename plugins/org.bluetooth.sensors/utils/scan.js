@@ -141,11 +141,17 @@ Hub.prototype.onAdvertisement = function (advertisement) {
   if (climate) {
     addSensor(this.store, deviceId, { en: 'Temperature', zh: '温度' }, 'temperature', climate.temperature, '°C', 'temperature');
     addSensor(this.store, deviceId, { en: 'Humidity', zh: '湿度' }, 'humidity', climate.humidity, '%', 'humidity');
+    if (climate.battery !== null && climate.battery !== undefined) {
+      addSensor(this.store, deviceId, { en: 'Battery', zh: '电量' }, 'battery', climate.battery, '%', 'battery');
+    }
   }
   if (probe) {
     addSensor(this.store, deviceId, { en: 'Temperature', zh: '温度' }, 'temperature', probe.temperature, '°C', 'temperature');
     if (probe.humidity !== null) {
       addSensor(this.store, deviceId, { en: 'Humidity', zh: '湿度' }, 'humidity', probe.humidity, '%', 'humidity');
+    }
+    if (probe.battery !== null && probe.battery !== undefined) {
+      addSensor(this.store, deviceId, { en: 'Battery', zh: '电量' }, 'battery', probe.battery, '%', 'battery');
     }
   }
 };
