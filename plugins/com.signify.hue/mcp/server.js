@@ -47,12 +47,20 @@ function bridgeHost(endpoint) {
   return endpoint.host && endpoint.host !== '127.0.0.1' ? endpoint.host : '';
 }
 
-async function loadKey(link, endpoint, host, overrideKey) {
-  if (overrideKey) return overrideKey;
+async function loadRecord(link, endpoint, host) {
   if (!link.available) return null;
+  if (link.device) {
+    const direct = await link.devices.get(link.device).catch(() => null);
+    if (direct) return direct;
+  }
   const txt = endpoint.txt || {};
   const hints = { host: host, id: String(txt.bridgeid || '').toLowerCase() };
-  const record = await records.find(link, hints, KEYS).catch(() => null);
+  return records.find(link, hints, KEYS).catch(() => null);
+}
+
+async function loadKey(link, record, host, overrideKey) {
+  if (overrideKey) return overrideKey;
+  if (!link.available) return null;
   if (record) {
     const saved = await link.config.device(record.id).get(BRIDGE).catch(() => null);
     if (saved && saved.key) return saved.key;
@@ -65,9 +73,11 @@ async function loadKey(link, endpoint, host, overrideKey) {
 async function withHue(endpoint, apiKey, fn) {
   const link = linkClient.of({ link: endpoint.link });
   if (!link.available) throw new Error('Hue requires an OpenIoTHub link runtime.');
-  const host = bridgeHost(endpoint);
+  const initialHost = bridgeHost(endpoint);
+  const record = await loadRecord(link, endpoint, initialHost);
+  const host = initialHost || (record && record.hints && record.hints.host) || '';
   if (!host) throw new Error('Missing Hue Bridge address.');
-  const key = await loadKey(link, endpoint, host, apiKey);
+  const key = await loadKey(link, record, host, apiKey);
   if (!key) throw new Error('Hue Bridge is not paired yet. Open the Philips Hue mini program once to press the bridge button and pair.');
   const store = entities.createStore();
   const hub = hue.createHub({ link, store, host });

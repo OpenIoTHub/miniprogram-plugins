@@ -44,12 +44,22 @@ async function withDeconz(endpoint, overrideKey, fn) {
   const client = net.create(link);
   const store = entities.createStore({ optimistic: true });
   const txt = endpoint.txt || {};
-  const deviceHost = txt['ha.host'] || endpoint.remoteHost || endpoint.host;
+  const savedRecord =
+    link.available && link.device ? await link.devices.get(link.device).catch(() => null) : null;
+  const hints = (savedRecord && savedRecord.hints) || {};
+  const endpointHost = endpoint.host && endpoint.host !== '127.0.0.1' ? endpoint.host : '';
+  const deviceHost = hints.host || txt['ha.host'] || endpoint.remoteHost || endpointHost;
+  const hasMappedEndpoint = Boolean(endpoint.host) && Number(endpoint.port) > 0;
+  const targetHost = hasMappedEndpoint ? endpoint.host : deviceHost;
+  const targetPort = hasMappedEndpoint
+    ? Number(endpoint.port)
+    : Number(hints.port || txt['ha.port'] || endpoint.remotePort) || 80;
+  if (!targetHost) throw new Error('Missing deCONZ gateway address.');
   const gateway = new deconz.Gateway({
     client,
-    host: endpoint.host || deviceHost,
-    port: endpoint.port || Number(txt['ha.port']) || 80,
-    deviceHost: deviceHost,
+    host: targetHost,
+    port: targetPort,
+    deviceHost: deviceHost || targetHost,
     store,
     openSocket: () => Promise.resolve(null),
   });
@@ -57,11 +67,14 @@ async function withDeconz(endpoint, overrideKey, fn) {
     const config = await gateway.probe();
     let apiKey = overrideKey || null;
     if (!apiKey && link.available) {
-      const records = await link.devices.list().catch(() => []);
-      const record =
-        records.find((r) => r.id === link.device) ||
-        records.find((r) => r.hints && config && config.bridgeid && r.hints.bridgeid === config.bridgeid) ||
-        null;
+      let record = savedRecord;
+      if (!record) {
+        const records = await link.devices.list().catch(() => []);
+        record =
+          records.find((r) => r.id === link.device) ||
+          records.find((r) => r.hints && config && config.bridgeid && r.hints.bridgeid === config.bridgeid) ||
+          null;
+      }
       if (record) {
         apiKey = await link.config.device(record.id).get(KEY).catch(() => null);
       }
