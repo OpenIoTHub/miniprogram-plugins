@@ -44,6 +44,25 @@ function hostHeader(host, port, secure) {
   return name + ':' + port;
 }
 
+function tlsServerName(host, tls) {
+  return tls && typeof tls === 'object' && typeof tls.serverName === 'string' && tls.serverName !== ''
+    ? tls.serverName
+    : host;
+}
+
+/** Distinguishes TLS options in the keep-alive pool key so insecure/verify/SNI/mTLS never mix. */
+function tlsPoolKey(tls) {
+  if (!transport.hasTlsOption(tls)) return '';
+  if (tls === true) return '|tls:verify';
+  if (typeof tls === 'string') return '|tls:' + tls.toLowerCase();
+  if (typeof tls !== 'object') return '|tls';
+  var mode = tls.mode === undefined ? 'verify' : String(tls.mode).toLowerCase();
+  var sni = typeof tls.serverName === 'string' ? tls.serverName : '';
+  var alpn = Array.isArray(tls.alpn) ? tls.alpn.join(',') : '';
+  var cert = tls.cert ? bytes.toHex(require('./hash.js').sha256(bytes.of(tls.cert))).slice(0, 16) : '';
+  return '|tls:' + mode + ':' + sni + ':' + alpn + ':' + cert;
+}
+
 // ------------------------------------------------------------- the answer
 
 /** An HTTP response: `status`, `statusText`, `httpVersion`, `headers` (lower-case names), `rawHeaders`, `body` (Uint8Array). */
@@ -500,7 +519,7 @@ Client.prototype.prepare = function (options) {
     maxBytes: settings.maxBytes > 0 ? settings.maxBytes : this.maxBytes,
     tls: secure ? settings.tls : undefined,
     target: {
-      key: route + '|' + host + '|' + port + (secure ? '|tls' : ''),
+      key: route + '|' + host + '|' + port + tlsPoolKey(settings.tls),
       host: host,
       port: port,
       route: route,
@@ -511,8 +530,9 @@ Client.prototype.prepare = function (options) {
 };
 
 function serialize(request, authorization) {
+  var secure = transport.hasTlsOption(request.tls);
   var lines = [request.method + ' ' + request.path + ' HTTP/1.1'];
-  if (!request.hasHost) lines.push('Host: ' + hostHeader(request.host, request.port, transport.hasTlsOption(request.tls)));
+  if (!request.hasHost) lines.push('Host: ' + hostHeader(secure ? tlsServerName(request.host, request.tls) : request.host, request.port, secure));
   for (var i = 0; i < request.headers.length; i++) {
     lines.push(request.headers[i][0] + ': ' + request.headers[i][1]);
   }

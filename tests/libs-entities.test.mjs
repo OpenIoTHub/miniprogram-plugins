@@ -263,4 +263,22 @@ test('views: what the components show', () => {
   assert.equal(entities.localize({ en: 'Hi', 'zh-Hant': '嗨' }, 'zh-TW'), '嗨');
   assert.deepEqual(plain(entities.colors.hsToRgb(0, 100)), [255, 0, 0]);
   assert.deepEqual(plain(entities.colors.rgbToHs([0, 0, 255])), [240, 100]);
+
+  const rgbww = plain(
+    entities.viewOf(
+      store.add({
+        entityId: 'light.strip',
+        state: 'on',
+        attributes: {
+          supported_color_modes: ['rgbww'],
+          color_mode: 'rgbww',
+          rgbww_color: [0, 255, 0, 10, 20],
+        },
+      }),
+      'en',
+    ),
+  );
+  assert.equal(rgbww.hue, 120);
+  assert.equal(rgbww.saturation, 100);
+  assert.equal(rgbww.swatch, 'rgb(0,255,0)');
 });

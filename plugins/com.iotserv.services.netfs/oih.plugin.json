@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.iotserv.services.netfs",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "name": {
     "en": "Remote Network Filesystem",
     "zh": "远程网络文件系统",

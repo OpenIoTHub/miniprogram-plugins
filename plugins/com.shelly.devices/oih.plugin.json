@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.shelly.devices",
-  "version": "0.2.11",
+  "version": "0.2.12",
   "name": {
     "en": "Shelly",
     "zh": "Shelly",

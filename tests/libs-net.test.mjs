@@ -562,3 +562,15 @@ test('WWW-Authenticate parsing and the choice of a challenge', () => {
   const header = chosen.authorize('GET', '/x', null);
   assert.match(header, /^Digest username="u", realm="a", nonce="n", uri="\/x", algorithm=SHA-256, response="[0-9a-f]{64}"$/);
 });
+
+test('HTTP pool keys keep distinct TLS modes and SNI separate', () => {
+  const { net } = load();
+  const client = new net.Client(null);
+  const a = client.prepare({ host: '192.168.1.2', port: 443, tls: 'insecure' });
+  const b = client.prepare({ host: '192.168.1.2', port: 443, tls: 'verify' });
+  const c = client.prepare({ host: '192.168.1.2', port: 443, tls: { mode: 'verify', serverName: 'a.example' } });
+  const d = client.prepare({ host: '192.168.1.2', port: 443, tls: { mode: 'verify', serverName: 'b.example' } });
+  assert.notEqual(a.target.key, b.target.key);
+  assert.notEqual(c.target.key, d.target.key);
+  assert.notEqual(b.target.key, c.target.key);
+});

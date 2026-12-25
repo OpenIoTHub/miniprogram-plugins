@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.google.androidtv",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "name": {
     "en": "Android TV",
     "zh": "Android TV",

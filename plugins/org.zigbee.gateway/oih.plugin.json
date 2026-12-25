@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "org.zigbee.gateway",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "name": {
     "en": "Zigbee gateway",
     "zh": "Zigbee 网关",

@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "io.zwave-js.server",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "name": {
     "en": "Z-Wave JS",
     "zh": "Z-Wave JS",

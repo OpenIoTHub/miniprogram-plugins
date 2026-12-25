@@ -174,7 +174,15 @@ function lightView(entity, locale) {
   v.kelvin = isNumber(a.color_temp_kelvin)
     ? clamp(a.color_temp_kelvin, v.minKelvin, v.maxKelvin)
     : Math.round((v.minKelvin + v.maxKelvin) / 2);
-  var hs = Array.isArray(a.hs_color) ? a.hs_color : Array.isArray(a.rgb_color) ? rgbToHs(a.rgb_color) : [0, 0];
+  var hs = Array.isArray(a.hs_color)
+    ? a.hs_color
+    : Array.isArray(a.rgb_color)
+      ? rgbToHs(a.rgb_color)
+      : Array.isArray(a.rgbw_color)
+        ? rgbToHs(a.rgbw_color)
+        : Array.isArray(a.rgbww_color)
+          ? rgbToHs(a.rgbww_color)
+          : [0, 0];
   v.hue = Math.round(hs[0]);
   v.saturation = Math.round(hs[1]);
   v.swatch = css(a.color_mode === 'color_temp' || (!v.hasColor && v.hasTemp) ? kelvinToRgb(v.kelvin) : hsToRgb(v.hue, v.saturation));
