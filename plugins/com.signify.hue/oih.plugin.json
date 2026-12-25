@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.signify.hue",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "name": {
     "en": "Philips Hue",
     "zh": "飞利浦 Hue",

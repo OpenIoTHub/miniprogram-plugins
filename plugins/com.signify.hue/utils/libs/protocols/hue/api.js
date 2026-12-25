@@ -27,14 +27,67 @@ function pairResult(body) {
   throw HueError('refused', message);
 }
 
-/** `{ id, name, on, brightness }` from one CLIP v2 light resource. */
+var DEFAULT_MIN_MIREK = 153;
+var DEFAULT_MAX_MIREK = 500;
+
+/** Convert Hue CLIP v2 brightness (0..100) to HA brightness (0..255). */
+function hueBrightnessToHa(brightness) {
+  if (typeof brightness !== 'number' || !isFinite(brightness)) return null;
+  return Math.max(0, Math.min(255, Math.round((brightness / 100) * 255)));
+}
+
+/** Convert HA brightness (0..255) to Hue CLIP v2 brightness (0..100). */
+function haBrightnessToHue(brightness) {
+  var pct = (brightness / 255) * 100;
+  return Math.max(0, Math.min(100, Math.round(pct * 100) / 100));
+}
+
+function hsToRgb(hs) {
+  var h = (((hs[0] % 360) + 360) % 360) / 60;
+  var s = Math.max(0, Math.min(100, hs[1])) / 100;
+  var c = s;
+  var x = c * (1 - Math.abs((h % 2) - 1));
+  var m = 1 - c;
+  var rgb = h < 1 ? [c, x, 0] : h < 2 ? [x, c, 0] : h < 3 ? [0, c, x] : h < 4 ? [0, x, c] : h < 5 ? [x, 0, c] : [c, 0, x];
+  return [Math.round((rgb[0] + m) * 255), Math.round((rgb[1] + m) * 255), Math.round((rgb[2] + m) * 255)];
+}
+
+/** Convert sRGB [r, g, b] (0..255) to CIE 1931 xy for Hue CLIP v2. */
+function rgbToXy(rgb) {
+  function linear(channel) {
+    var c = Math.max(0, Math.min(255, channel)) / 255;
+    return c > 0.04045 ? Math.pow((c + 0.055) / 1.055, 2.4) : c / 12.92;
+  }
+  var r = linear(rgb[0]);
+  var g = linear(rgb[1]);
+  var b = linear(rgb[2]);
+  var X = r * 0.664511 + g * 0.154324 + b * 0.162028;
+  var Y = r * 0.283881 + g * 0.668433 + b * 0.047685;
+  var Z = r * 0.000088 + g * 0.072310 + b * 0.986039;
+  var sum = X + Y + Z;
+  if (sum === 0) return [0.3127, 0.329];
+  return [Math.round((X / sum) * 10000) / 10000, Math.round((Y / sum) * 10000) / 10000];
+}
+
+/** `{ id, name, on, brightness, ... }` from one CLIP v2 light resource. */
 function lightOf(resource) {
   var dimming = resource && resource.dimming;
+  var ct = resource && resource.color_temperature;
+  var schema = ct && ct.mirek_schema;
+  var color = resource && resource.color;
+  var xy = color && color.xy && typeof color.xy.x === 'number' && typeof color.xy.y === 'number' ? [color.xy.x, color.xy.y] : null;
   return {
     id: resource.id,
     name: (resource.metadata && resource.metadata.name) || 'Hue',
     on: !!(resource.on && resource.on.on),
     brightness: dimming && typeof dimming.brightness === 'number' ? dimming.brightness : null,
+    hasColorTemp: !!ct,
+    mirek: ct && typeof ct.mirek === 'number' && ct.mirek > 0 ? ct.mirek : null,
+    mirekValid: !!(ct && ct.mirek_valid),
+    mirekMin: schema && typeof schema.mirek_minimum === 'number' ? schema.mirek_minimum : DEFAULT_MIN_MIREK,
+    mirekMax: schema && typeof schema.mirek_maximum === 'number' ? schema.mirek_maximum : DEFAULT_MAX_MIREK,
+    hasColor: !!color,
+    xy: xy,
   };
 }
 
@@ -180,6 +233,18 @@ function takeSse(buffer) {
   return { events: events, rest: rest };
 }
 
+function utf8CompleteLength(buf) {
+  var len = buf.length;
+  if (!len) return 0;
+  var i = len - 1;
+  var limit = Math.max(0, len - 4);
+  while (i >= limit && (buf[i] & 0xc0) === 0x80) i--;
+  if (i < limit) return len;
+  var lead = buf[i];
+  var need = lead < 0x80 ? 1 : (lead & 0xe0) === 0xc0 ? 2 : (lead & 0xf0) === 0xe0 ? 3 : (lead & 0xf8) === 0xf0 ? 4 : 1;
+  return len - i < need ? i : len;
+}
+
 /**
  * Reads a CLIP event-stream response. `push` takes bytes. Once the status
  * line is in, `status` is set. Each complete `data:` event is handed to
@@ -188,11 +253,25 @@ function takeSse(buffer) {
 function EventReader(onEvent) {
   this.onEvent = onEvent;
   this.raw = new Uint8Array(0);
+  this.utf8Tail = new Uint8Array(0);
   this.mode = 'head';
   this.status = 0;
   this.chunkLeft = null;
   this.sse = '';
 }
+
+EventReader.prototype.decodeAndEmit = function (data) {
+  if (!data || !data.length) return;
+  var combined = this.utf8Tail.length ? concatBytes(this.utf8Tail, data) : data;
+  var complete = utf8CompleteLength(combined);
+  if (complete < combined.length) {
+    this.utf8Tail = new Uint8Array(combined.subarray(complete));
+    combined = combined.subarray(0, complete);
+  } else {
+    this.utf8Tail = new Uint8Array(0);
+  }
+  if (combined.length) this.emitText(bytes.decodeText(combined));
+};
 
 EventReader.prototype.push = function (chunk) {
   var extra = chunk instanceof Uint8Array ? chunk : new Uint8Array(chunk || []);
@@ -244,27 +323,48 @@ EventReader.prototype.takeChunks = function () {
     var data = this.raw.subarray(0, this.chunkLeft);
     this.raw = this.raw.subarray(this.chunkLeft + 2);
     this.chunkLeft = null;
-    var text = bytes.toText(data);
-    if (text) this.emitText(text);
+    this.decodeAndEmit(data);
   }
 };
 
 EventReader.prototype.takeRaw = function () {
   if (!this.raw.length) return;
-  var text = bytes.toText(this.raw);
-  if (!text) return;
+  var data = this.raw;
   this.raw = new Uint8Array(0);
-  this.emitText(text);
+  this.decodeAndEmit(data);
 };
 
 /** A light or room patched by one event resource. Fields the event omits stay. */
 function mergeLight(current, patch) {
-  var base = current || { id: patch.id, name: 'Hue', on: false, brightness: null };
+  var base = current || {
+    id: patch.id,
+    name: 'Hue',
+    on: false,
+    brightness: null,
+    hasColorTemp: false,
+    mirek: null,
+    mirekValid: false,
+    mirekMin: DEFAULT_MIN_MIREK,
+    mirekMax: DEFAULT_MAX_MIREK,
+    hasColor: false,
+    xy: null,
+  };
+  var ct = patch && patch.color_temperature;
+  var schema = ct && ct.mirek_schema;
+  var color = patch && patch.color;
+  var xy = color && color.xy && typeof color.xy.x === 'number' && typeof color.xy.y === 'number' ? [color.xy.x, color.xy.y] : base.xy;
   return {
     id: patch.id || base.id,
     name: (patch.metadata && patch.metadata.name) || base.name,
     on: patch.on && typeof patch.on.on === 'boolean' ? patch.on.on : base.on,
     brightness: patch.dimming && typeof patch.dimming.brightness === 'number' ? patch.dimming.brightness : base.brightness,
+    hasColorTemp: ct ? true : !!base.hasColorTemp,
+    mirek: ct && typeof ct.mirek === 'number' && ct.mirek > 0 ? ct.mirek : base.mirek !== undefined ? base.mirek : null,
+    mirekValid: ct && typeof ct.mirek_valid === 'boolean' ? ct.mirek_valid : !!base.mirekValid,
+    mirekMin: schema && typeof schema.mirek_minimum === 'number' ? schema.mirek_minimum : base.mirekMin || DEFAULT_MIN_MIREK,
+    mirekMax: schema && typeof schema.mirek_maximum === 'number' ? schema.mirek_maximum : base.mirekMax || DEFAULT_MAX_MIREK,
+    hasColor: color ? true : !!base.hasColor,
+    xy: xy !== undefined ? xy : null,
   };
 }
 
@@ -278,11 +378,31 @@ function eventRequest(host, key) {
   );
 }
 
-/** The JSON body of a turn_on / turn_off / toggle call. */
+/** The JSON body of a turn_on / turn_off / toggle call (HA service data -> CLIP v2). */
 function commandOf(light, service, data) {
   var on = service === 'turn_on' || (service === 'toggle' && !light.on);
   var body = { on: { on: on } };
-  if (on && data && typeof data.brightness === 'number') body.dimming = { brightness: data.brightness };
+  if (on && data) {
+    if (typeof data.brightness === 'number') {
+      body.dimming = { brightness: haBrightnessToHue(data.brightness) };
+    } else if (typeof data.brightness_pct === 'number') {
+      body.dimming = { brightness: Math.max(0, Math.min(100, data.brightness_pct)) };
+    }
+    if (typeof data.color_temp_kelvin === 'number' && data.color_temp_kelvin > 0) {
+      var minMirek = (light && light.mirekMin) || DEFAULT_MIN_MIREK;
+      var maxMirek = (light && light.mirekMax) || DEFAULT_MAX_MIREK;
+      var mirek = Math.round(1000000 / data.color_temp_kelvin);
+      body.color_temperature = { mirek: Math.max(minMirek, Math.min(maxMirek, mirek)) };
+    } else if (Array.isArray(data.xy_color) && data.xy_color.length >= 2) {
+      body.color = { xy: { x: data.xy_color[0], y: data.xy_color[1] } };
+    } else if (Array.isArray(data.rgb_color) && data.rgb_color.length >= 3) {
+      var xyFromRgb = rgbToXy(data.rgb_color);
+      body.color = { xy: { x: xyFromRgb[0], y: xyFromRgb[1] } };
+    } else if (Array.isArray(data.hs_color) && data.hs_color.length >= 2) {
+      var xyFromHs = rgbToXy(hsToRgb(data.hs_color));
+      body.color = { xy: { x: xyFromHs[0], y: xyFromHs[1] } };
+    }
+  }
   return body;
 }
 
@@ -411,6 +531,29 @@ Hub.prototype.setKey = function (key) {
   this.client.key = key;
 };
 
+function lightAttributes(light) {
+  var modes = [];
+  if (light.hasColor) modes.push('xy');
+  if (light.hasColorTemp) modes.push('color_temp');
+  if (!modes.length) modes.push(typeof light.brightness === 'number' ? 'brightness' : 'onoff');
+  var colorMode = modes[0];
+  if (light.hasColor && light.hasColorTemp) {
+    colorMode = light.mirekValid && light.mirek ? 'color_temp' : 'xy';
+  }
+  var attributes = {
+    supported_color_modes: modes,
+    color_mode: colorMode,
+  };
+  if (typeof light.brightness === 'number') attributes.brightness = hueBrightnessToHa(light.brightness);
+  if (light.hasColorTemp) {
+    attributes.min_color_temp_kelvin = Math.round(1000000 / (light.mirekMax || DEFAULT_MAX_MIREK));
+    attributes.max_color_temp_kelvin = Math.round(1000000 / (light.mirekMin || DEFAULT_MIN_MIREK));
+    if (light.mirek) attributes.color_temp_kelvin = Math.round(1000000 / light.mirek);
+  }
+  if (light.xy) attributes.xy_color = light.xy;
+  return attributes;
+}
+
 Hub.prototype.show = function (lights) {
   var seen = {};
   for (var i = 0; i < lights.length; i++) {
@@ -419,7 +562,7 @@ Hub.prototype.show = function (lights) {
     seen[light.id] = true;
     var id = entityId(light.id);
     var state = light.on ? 'on' : 'off';
-    var attributes = { supported_color_modes: ['brightness'], color_mode: 'brightness', brightness: light.brightness };
+    var attributes = lightAttributes(light);
     if (!this.store.get(id)) {
       this.store.setDevice({ deviceId: 'hue_' + light.id, name: light.name, manufacturer: 'Philips Hue' });
       this.store.add({ entityId: id, deviceId: 'hue_' + light.id, name: light.name, state: state, attributes: attributes });
@@ -436,7 +579,7 @@ Hub.prototype.showRooms = function (rooms) {
     this.rooms[room.id] = room;
     seen[room.id] = true;
     var id = roomEntityId(room.id);
-    var attributes = { supported_color_modes: ['brightness'], color_mode: 'brightness', brightness: room.brightness };
+    var attributes = lightAttributes(room);
     if (!this.store.get(id)) {
       this.store.setDevice({ deviceId: 'hue_room_' + room.id, name: room.name, manufacturer: 'Philips Hue' });
       this.store.add({ entityId: id, deviceId: 'hue_room_' + room.id, name: room.name, state: room.on ? 'on' : 'off', attributes: attributes });
@@ -622,6 +765,14 @@ Hub.prototype.carryOut = function (call) {
   return sent.then(function () {
     light.on = body.on.on;
     if (body.dimming) light.brightness = body.dimming.brightness;
+    if (body.color_temperature) {
+      light.mirek = body.color_temperature.mirek;
+      light.mirekValid = true;
+    }
+    if (body.color && body.color.xy) {
+      light.xy = [body.color.xy.x, body.color.xy.y];
+      light.mirekValid = false;
+    }
     if (room) self.showRooms([light]);
     else self.show([light]);
   });
@@ -653,6 +804,8 @@ module.exports = {
   motionOf: motionOf,
   lightLevelOf: lightLevelOf,
   commandOf: commandOf,
+  hueBrightnessToHa: hueBrightnessToHa,
+  haBrightnessToHue: haBrightnessToHue,
   EventReader: EventReader,
   mergeLight: mergeLight,
   eventRequest: eventRequest,

@@ -216,3 +216,52 @@ test('without multicast the device asks /cit/s over the datagram socket', async 
   assert.equal(device.state.transport, 'coiot');
   device.close();
 });
+
+test('RPC Digest recomputes HA1 when challenge updates realm and bounds stale retries', async () => {
+  const rpc = requireLibrary('protocols/shelly/rpc.js', { wx: {}, crypto: globalThis.crypto });
+  const digest = new rpc.Digest('', 'admin', 'secret');
+  digest.challenge({ realm: 'shellyplus1-1234', nonce: 'n1', nc: 1, algorithm: 'SHA-256' });
+  const expectedHa1 = rpc.sha256Hex('admin:shellyplus1-1234:secret');
+  assert.equal(digest.ha1, expectedHa1);
+
+  let sentCount = 0;
+  const handlers = {};
+  const fakeClient = {
+    webSocket() {
+      return {
+        onOpen(fn) {
+          handlers.open = fn;
+          setTimeout(fn, 0);
+        },
+        onMessage(fn) {
+          handlers.message = fn;
+        },
+        onError() {},
+        onClose(fn) {
+          handlers.close = fn;
+        },
+        send(raw) {
+          sentCount++;
+          const req = JSON.parse(raw);
+          setTimeout(() => {
+            handlers.message({
+              data: JSON.stringify({
+                id: req.id,
+                error: {
+                  code: 401,
+                  message: JSON.stringify({ realm: 'shellyplus1-1234', nonce: 'n' + sentCount, nc: 1, algorithm: 'SHA-256', stale: true }),
+                },
+              }),
+            });
+          }, 0);
+        },
+        close() {},
+      };
+    },
+  };
+  const client = new rpc.RpcClient({ client: fakeClient, host: '127.0.0.1', password: 'secret' });
+  await client.open();
+  await assert.rejects(() => client.call('Shelly.GetStatus'), { code: 'unauthorized' });
+  assert.equal(sentCount, 3);
+  client.close();
+});

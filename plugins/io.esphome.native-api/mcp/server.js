@@ -78,7 +78,7 @@ async function withEspHome(endpoint, overridePsk, fn) {
     await new Promise((r) => setTimeout(r, 250));
     return await fn({ store, device });
   } finally {
-    device.close();
+    await device.stop().catch(() => null);
   }
 }
 

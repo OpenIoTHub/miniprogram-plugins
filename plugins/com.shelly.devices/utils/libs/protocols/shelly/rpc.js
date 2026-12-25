@@ -30,6 +30,7 @@ var HA2 = null;
 function Digest(realm, username, password) {
   this.realm = realm;
   this.username = username;
+  this.password = password;
   this.ha1 = sha256Hex(username + ':' + realm + ':' + password);
   this.nonce = '';
   this.nc = 1;
@@ -40,7 +41,10 @@ Digest.prototype.challenge = function (challenge) {
   if (challenge.algorithm && String(challenge.algorithm).toUpperCase() !== 'SHA-256') {
     throw common.ShellyError('unauthorized', 'the device asks for ' + challenge.algorithm + ', which is not supported');
   }
-  if (challenge.realm) this.realm = String(challenge.realm);
+  if (challenge.realm && String(challenge.realm) !== this.realm) {
+    this.realm = String(challenge.realm);
+    this.ha1 = sha256Hex(this.username + ':' + this.realm + ':' + this.password);
+  }
   this.nonce = String(challenge.nonce);
   var nc = parseInt(challenge.nc, 10);
   this.nc = isFinite(nc) && nc > 0 ? nc : 1;
@@ -231,7 +235,7 @@ RpcClient.prototype.wsCall = function (method, params, retries) {
               reject(error);
               return;
             }
-            resolve(self.wsCall(method, params, challenge.stale === true ? retries : retries - 1));
+            resolve(self.wsCall(method, params, retries - 1));
             return;
           }
         }

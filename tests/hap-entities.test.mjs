@@ -187,3 +187,30 @@ test('bridge: entities in the store, values as updates, availability, calls writ
   bridge.remove('AA:BB:CC:DD:EE:FF');
   assert.equal(store.list().length, 0);
 });
+
+test('heater-cooler preserves minValue of 0 instead of falling back to DEFAULT_MIN_TEMP', () => {
+  const db = hap.model.parse([
+    {
+      aid: 1,
+      services: [
+        info(1, 'AC'),
+        {
+          iid: 10,
+          type: 'BC',
+          characteristics: [
+            { iid: 11, type: 'B0', format: 'uint8', value: 1, perms: ['pr', 'pw', 'ev'] },
+            { iid: 12, type: 'B1', format: 'uint8', value: 2, perms: ['pr', 'ev'] },
+            { iid: 13, type: 'B2', format: 'uint8', value: 1, minValue: 0, maxValue: 2, perms: ['pr', 'pw', 'ev'] },
+            { iid: 14, type: '11', format: 'float', value: 19, perms: ['pr', 'ev'] },
+            { iid: 15, type: '12', format: 'float', value: 20, minValue: 0, maxValue: 25, minStep: 0.5, perms: ['pr', 'pw', 'ev'] },
+          ],
+        },
+      ],
+    },
+  ]);
+  const built = hap.entities.build(db, {}, { id: '11:22:33:44:55:66' });
+  const climate = built.entities.find((e) => e.domain === 'climate');
+  const read = hap.entities.read(climate);
+  assert.equal(read.attributes.min_temp, 0);
+  assert.equal(read.attributes.max_temp, 25);
+});

@@ -321,8 +321,8 @@ function heaterCooler(s) {
         current_temperature: s.value(C.TEMPERATURE_CURRENT),
         hvac_action: active === 0 ? 'off' : HC_ACTIONS[s.value(C.CURRENT_HEATER_COOLER_STATE)] || null,
         temperature: c ? s.value(c.type) : null,
-        min_temp: c && c.minValue ? c.minValue : DEFAULT_MIN_TEMP,
-        max_temp: c && c.maxValue ? c.maxValue : DEFAULT_MAX_TEMP,
+        min_temp: c && c.minValue !== null && c.minValue !== undefined ? c.minValue : DEFAULT_MIN_TEMP,
+        max_temp: c && c.maxValue !== null && c.maxValue !== undefined ? c.maxValue : DEFAULT_MAX_TEMP,
         target_temp_step: c && c.minStep ? c.minStep : 1,
       };
       if (s.has(C.SWING_MODE)) {

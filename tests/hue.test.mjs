@@ -64,10 +64,60 @@ test('a chunked event stream updates a light and keeps the brightness', () => {
   assert.match(new TextDecoder().decode(hue.eventRequest('bridge.local', 'key')), /hue-application-key: key/);
 });
 
-test('a CLIP v2 light becomes on, a name and a brightness', () => {
-  const light = hue.lightOf({ id: '1', metadata: { name: 'Lamp' }, on: { on: true }, dimming: { brightness: 40 } });
+test('a CLIP v2 light becomes on, a name and a brightness, and converts HA brightness/color', () => {
+  const light = hue.lightOf({
+    id: '1',
+    metadata: { name: 'Lamp' },
+    on: { on: true },
+    dimming: { brightness: 40 },
+    color_temperature: { mirek: 250, mirek_valid: true, mirek_schema: { mirek_minimum: 153, mirek_maximum: 500 } },
+    color: { xy: { x: 0.5, y: 0.4 } },
+  });
   assert.equal(light.on, true);
   assert.equal(light.brightness, 40);
+  assert.equal(hue.hueBrightnessToHa(100), 255);
+  assert.equal(hue.hueBrightnessToHa(40), 102);
+  assert.equal(hue.haBrightnessToHue(255), 100);
   assert.deepEqual(hue.commandOf(light, 'turn_off', {}), { on: { on: false } });
-  assert.deepEqual(hue.commandOf({ on: false }, 'turn_on', { brightness: 10 }), { on: { on: true }, dimming: { brightness: 10 } });
+  assert.deepEqual(hue.commandOf({ on: false }, 'turn_on', { brightness: 255 }), {
+    on: { on: true },
+    dimming: { brightness: 100 },
+  });
+  assert.deepEqual(hue.commandOf({ on: false }, 'turn_on', { brightness_pct: 50 }), {
+    on: { on: true },
+    dimming: { brightness: 50 },
+  });
+  assert.deepEqual(hue.commandOf(light, 'turn_on', { color_temp_kelvin: 4000 }), {
+    on: { on: true },
+    color_temperature: { mirek: 250 },
+  });
+  const rgbCmd = hue.commandOf(light, 'turn_on', { rgb_color: [255, 0, 0] });
+  assert.equal(rgbCmd.on.on, true);
+  assert.ok(rgbCmd.color.xy.x > 0.6 && rgbCmd.color.xy.y > 0.25);
+});
+
+test('EventReader handles multi-byte UTF-8 characters split across SSE chunks', () => {
+  const payload = 'data: [{"type":"update","data":[{"id":"1","type":"light","metadata":{"name":"客厅主灯"}}]}]\n\n';
+  const raw = new TextEncoder().encode(payload);
+  // Split right in the middle of the 3-byte UTF-8 sequence for "客".
+  const splitAt = payload.indexOf('客') + 1;
+  const part1 = raw.subarray(0, splitAt);
+  const part2 = raw.subarray(splitAt);
+  const head = new TextEncoder().encode('HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n');
+  const frame = (bytes) => {
+    const pre = new TextEncoder().encode(bytes.length.toString(16) + '\r\n');
+    const post = new TextEncoder().encode('\r\n');
+    const out = new Uint8Array(pre.length + bytes.length + post.length);
+    out.set(pre, 0);
+    out.set(bytes, pre.length);
+    out.set(post, pre.length + bytes.length);
+    return out;
+  };
+  const seen = [];
+  const reader = new hue.EventReader((value) => seen.push(value));
+  reader.push(head);
+  reader.push(frame(part1));
+  reader.push(frame(part2));
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0][0].data[0].metadata.name, '客厅主灯');
 });
