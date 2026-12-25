@@ -298,6 +298,7 @@ function attach(store, ac, options) {
         return ac.set(change);
       }
       case 'set_fan_mode':
+        if (FAN_SPEEDS[data.fan_mode] === undefined) return Promise.reject(protocol.MideaError('bad_request', 'unknown fan mode ' + data.fan_mode));
         return ac.set({ fan_speed: FAN_SPEEDS[data.fan_mode] });
       case 'set_swing_mode':
         return ac.set({
@@ -311,6 +312,7 @@ function attach(store, ac, options) {
           if (current) clear[current] = false;
           return current ? ac.set(clear) : Promise.resolve();
         }
+        if (!PRESETS[data.preset_mode]) return Promise.reject(protocol.MideaError('bad_request', 'unknown preset ' + data.preset_mode));
         var preset = {};
         preset[PRESETS[data.preset_mode]] = true;
         return ac.set(preset);

@@ -45,6 +45,8 @@ test('turn_on plans', () => {
   const warm = protocol.turnOnOf({ color_temp_kelvin: 2700 }, { ...off, on: true });
   assert.deepEqual(plain(warm.messages.map((message) => JSON.parse(text(message)).msg.cmd)), ['colorwc']);
   assert.equal(warm.state.kelvin, 2700);
+  const pct = protocol.turnOnOf({ brightness_pct: 45 }, { ...off, on: true });
+  assert.equal(pct.state.brightness, 45);
 });
 
 /**

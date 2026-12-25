@@ -232,3 +232,18 @@ test('a device that answers both discoveries keeps the transport of the 20002 an
   assert.equal(merged[1].encryption, 'XOR');
   assert.deepEqual([...tplink.merge(legacy.slice().reverse(), current).map((item) => item.encryption)], ['KLAP', 'XOR']);
 });
+
+test('SMART and IOT light requests accept rgb_color and brightness_pct', () => {
+  const smartLight = { color: true, temperature: true, dimmable: true, kelvin: { min: 2500, max: 6500 } };
+  const smartParams = tplink.smart.setParams(true, { rgb_color: [0, 255, 0], brightness_pct: 60 }, smartLight);
+  assert.deepEqual(JSON.parse(JSON.stringify(smartParams)), { device_on: true, brightness: 60, hue: 120, saturation: 100, color_temp: 0 });
+  const iotReq = tplink.iot.bulbRequest('bulb', smartLight, true, { rgb_color: [0, 0, 255], brightness_pct: 40 });
+  assert.deepEqual(JSON.parse(JSON.stringify(iotReq['smartlife.iot.smartbulb.lightingservice'].transition_light_state)), {
+    on_off: 1,
+    brightness: 40,
+    hue: 240,
+    saturation: 100,
+    color_temp: 0,
+    ignore_default: 1,
+  });
+});

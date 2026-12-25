@@ -174,6 +174,22 @@ function bulbAttributes(state, light, modes) {
   return attributes;
 }
 
+function rgbToHs(rgb) {
+  var r = Math.max(0, Math.min(255, rgb[0])) / 255;
+  var g = Math.max(0, Math.min(255, rgb[1])) / 255;
+  var b = Math.max(0, Math.min(255, rgb[2])) / 255;
+  var max = Math.max(r, g, b);
+  var delta = max - Math.min(r, g, b);
+  var hue = 0;
+  if (delta > 0) {
+    if (max === r) hue = 60 * (((g - b) / delta) % 6);
+    else if (max === g) hue = 60 * ((b - r) / delta + 2);
+    else hue = 60 * ((r - g) / delta + 4);
+  }
+  if (hue < 0) hue += 360;
+  return [hue, max === 0 ? 0 : (delta / max) * 100];
+}
+
 /** The light state request of a turn_on or turn_off, after Home Assistant and python-kasa. */
 function bulbRequest(kind, light, on, data) {
   var state = { on_off: on ? 1 : 0 };
@@ -181,9 +197,11 @@ function bulbRequest(kind, light, on, data) {
   if (typeof data.transition === 'number') state.transition_period = Math.round(data.transition * 1000);
   if (on) {
     if (typeof data.brightness === 'number') state.brightness = toPercent(data.brightness);
-    if (Array.isArray(data.hs_color) && light.color) {
-      state.hue = Math.max(0, Math.min(360, Math.round(data.hs_color[0])));
-      state.saturation = Math.max(0, Math.min(100, Math.round(data.hs_color[1])));
+    else if (typeof data.brightness_pct === 'number') state.brightness = Math.max(1, Math.min(100, Math.round(data.brightness_pct)));
+    var hs = Array.isArray(data.hs_color) ? data.hs_color : Array.isArray(data.rgb_color) ? rgbToHs(data.rgb_color) : null;
+    if (hs && light.color) {
+      state.hue = Math.max(0, Math.min(360, Math.round(hs[0])));
+      state.saturation = Math.max(0, Math.min(100, Math.round(hs[1])));
       state.color_temp = 0;
     } else if (typeof data.color_temp_kelvin === 'number' && light.temperature) {
       state.color_temp = Math.max(light.kelvin.min, Math.min(light.kelvin.max, Math.round(data.color_temp_kelvin)));
@@ -213,7 +231,12 @@ function relayRequest(on, childId) {
 function dimmerRequests(on, data, current) {
   data = data || {};
   var transition = typeof data.transition === 'number' ? Math.round(data.transition * 1000) : null;
-  var brightness = typeof data.brightness === 'number' ? toPercent(data.brightness) : null;
+  var brightness =
+    typeof data.brightness === 'number'
+      ? toPercent(data.brightness)
+      : typeof data.brightness_pct === 'number'
+      ? Math.max(1, Math.min(100, Math.round(data.brightness_pct)))
+      : null;
   if (!on) {
     if (transition !== null) return [{ 'smartlife.iot.dimmer': { set_dimmer_transition: { brightness: 0, duration: transition } } }];
     return [relayRequest(false)];

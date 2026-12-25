@@ -104,7 +104,7 @@ async function call(name, args, endpoint) {
       const method = String(args.method || '').trim();
       if (!method) throw new Error('method is required.');
       const params = args.params_json ? JSON.parse(args.params_json) : [];
-      const result = await device.call(method, params);
+      const result = await device.send(method, params);
       return { method: method, result: result };
     }
     throw new Error('Unknown tool "' + name + '".');

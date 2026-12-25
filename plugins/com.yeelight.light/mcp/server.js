@@ -81,6 +81,7 @@ async function withYeelight(endpoint, fn) {
         },
       });
     });
+    await driver.refresh();
     return await fn({ store });
   } finally {
     if (driver) driver.close();

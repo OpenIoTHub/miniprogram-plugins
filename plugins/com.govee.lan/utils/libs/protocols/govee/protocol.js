@@ -128,6 +128,10 @@ function turnOnOf(data, current) {
     var percent = Math.max(1, Math.round((data.brightness / 255) * 100));
     messages.push(brightness(percent));
     state.brightness = percent;
+  } else if (typeof data.brightness_pct === 'number') {
+    var pct = Math.max(1, Math.min(100, Math.round(data.brightness_pct)));
+    messages.push(brightness(pct));
+    state.brightness = pct;
   }
   var rgb = null;
   if (Array.isArray(data.rgb_color)) rgb = data.rgb_color;

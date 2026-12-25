@@ -147,6 +147,22 @@ function lightAttributes(info, light, modes) {
   return attributes;
 }
 
+function rgbToHs(rgb) {
+  var r = Math.max(0, Math.min(255, rgb[0])) / 255;
+  var g = Math.max(0, Math.min(255, rgb[1])) / 255;
+  var b = Math.max(0, Math.min(255, rgb[2])) / 255;
+  var max = Math.max(r, g, b);
+  var delta = max - Math.min(r, g, b);
+  var hue = 0;
+  if (delta > 0) {
+    if (max === r) hue = 60 * (((g - b) / delta) % 6);
+    else if (max === g) hue = 60 * ((b - r) / delta + 2);
+    else hue = 60 * ((r - g) / delta + 4);
+  }
+  if (hue < 0) hue += 360;
+  return [hue, max === 0 ? 0 : (delta / max) * 100];
+}
+
 /** set_device_info parameters of a turn_on or turn_off. */
 function setParams(on, data, light) {
   var params = { device_on: !!on };
@@ -154,10 +170,13 @@ function setParams(on, data, light) {
   if (!on || !light) return params;
   if (typeof data.brightness === 'number' && light.dimmable) {
     params.brightness = Math.max(1, Math.min(100, Math.round((data.brightness * 100) / 255)));
+  } else if (typeof data.brightness_pct === 'number' && light.dimmable) {
+    params.brightness = Math.max(1, Math.min(100, Math.round(data.brightness_pct)));
   }
-  if (Array.isArray(data.hs_color) && light.color) {
-    params.hue = Math.max(0, Math.min(360, Math.round(data.hs_color[0])));
-    params.saturation = Math.max(0, Math.min(100, Math.round(data.hs_color[1])));
+  var hs = Array.isArray(data.hs_color) ? data.hs_color : Array.isArray(data.rgb_color) ? rgbToHs(data.rgb_color) : null;
+  if (hs && light.color) {
+    params.hue = Math.max(0, Math.min(360, Math.round(hs[0])));
+    params.saturation = Math.max(0, Math.min(100, Math.round(hs[1])));
     params.color_temp = 0;
   } else if (typeof data.color_temp_kelvin === 'number' && light.temperature) {
     params.color_temp = Math.max(light.kelvin.min, Math.min(light.kelvin.max, Math.round(data.color_temp_kelvin)));
