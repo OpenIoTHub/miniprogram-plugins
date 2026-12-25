@@ -526,6 +526,7 @@ var platform = {
   call: function (e, service, data, before) {
     var schema = schemaOf(e);
     var on = service === 'turn_on' || (service === 'toggle' && !(before && before.state === 'on'));
+    if (on && (data.brightness === 0 || data.brightness_pct === 0)) on = false;
     return on ? schema.turnOn(e, data, before) : schema.turnOff(e, data);
   },
 };

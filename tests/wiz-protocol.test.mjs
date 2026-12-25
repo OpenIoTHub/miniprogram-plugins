@@ -129,6 +129,10 @@ test('the hub discovers, adds and controls a bulb', async () => {
   assert.equal(store.get('light.wiz_a8bb50818e7c').state, 'on');
   await store.call('light.wiz_a8bb50818e7c', 'turn_off', {});
   assert.equal(store.get('light.wiz_a8bb50818e7c').state, 'off');
+  await store.call('light.wiz_a8bb50818e7c', 'turn_on', { brightness: 128 });
+  assert.equal(store.get('light.wiz_a8bb50818e7c').state, 'on');
+  await store.call('light.wiz_a8bb50818e7c', 'turn_on', { brightness: 0 });
+  assert.equal(store.get('light.wiz_a8bb50818e7c').state, 'off');
   hub.close();
 });
 

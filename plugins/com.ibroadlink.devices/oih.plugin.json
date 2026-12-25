@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.ibroadlink.devices",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "name": {
     "en": "Broadlink",
     "zh": "Broadlink 博联",

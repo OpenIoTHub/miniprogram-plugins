@@ -111,3 +111,42 @@ test('Z-Wave JS climate preserves min_temp 0 and rejects unknown preset_mode', a
     /nonexistent/,
   );
 });
+
+test('Broadlink: A1 negative temperature uses signed8 and hub toggle uses pre-optimistic call.entity', async () => {
+  const dev = new broadlink.BroadlinkDevice({
+    udp: { send() {}, onMessage() {}, onClose() {}, close() {} },
+    host: '192.168.1.41',
+    devtype: 0x2714,
+    mac: 'aabbccddeeff',
+  });
+  dev.request = () => Promise.resolve(Uint8Array.from([0, 0, 0, 0, 0xfb, 0xfc, 45, 5, 2, 0, 1, 0, 0, 0]));
+  const reading = await dev.a1Sensors();
+  assert.equal(reading.temperature, -5.4);
+  assert.equal(reading.humidity, 45.5);
+
+  const store = entities.createStore({ optimistic: true });
+  const hub = broadlink.createHub({ udp: { send() {}, onMessage() {}, onClose() {}, close() {} }, store, interval: 0 });
+  const sent = [];
+  const entry = {
+    mac: 'aabbccddeeff',
+    host: '192.168.1.42',
+    info: { name: 'Plug' },
+    codes: {},
+    toggles: {},
+    device: {
+      type: { kind: 'switch', model: 'SP2', manufacturer: 'Broadlink', read: true },
+      setState(change) {
+        sent.push(change);
+        return Promise.resolve(change);
+      },
+      close() {},
+    },
+  };
+  hub.entries[entry.mac] = entry;
+  hub.build(entry);
+  hub.show(entry, { pwr: 1 });
+  assert.equal(store.get('switch.broadlink_aabbccddeeff').state, 'on');
+  await store.call('switch.broadlink_aabbccddeeff', 'toggle', {});
+  assert.deepEqual(JSON.parse(JSON.stringify(sent)), [{ pwr: false }]);
+  hub.close();
+});

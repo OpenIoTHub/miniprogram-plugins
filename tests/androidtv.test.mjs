@@ -115,3 +115,16 @@ test('a certificate carries the key it was signed with', async () => {
   assert.equal(atv.rsaPublicFromCert(id.cert).n, id.n);
   assert.equal(atv.rsaPublicFromCert(id.cert).e, 65537n);
 });
+
+test('decode accepts 10-byte signed protobuf varints and startRemote rejects immediately on TV refusal', async () => {
+  // Field 1 = -1 encoded as a 10-byte protobuf int32 varint
+  const negOne = Uint8Array.from([0x08, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01]);
+  assert.doesNotThrow(() => atv.decode(negOne));
+
+  const session = new atv.Session(null, '10.0.0.4', { cert: 'c', key: 'k', n: 1n, e: 3n });
+  session.connect = () => {
+    setTimeout(() => session.onRemote({ 3: new Uint8Array(0) }), 5);
+    return Promise.resolve();
+  };
+  await assert.rejects(session.startRemote(), { code: 'refused' });
+});

@@ -80,7 +80,7 @@ function readVarint(data, cursor) {
     byte = data[cursor.index++];
     value += (byte & 0x7f) * Math.pow(2, shift);
     shift += 7;
-    if (shift > 35) throw AtvError('protocol', 'a varint is too long');
+    if (shift > 70) throw AtvError('protocol', 'a varint is too long');
   } while (byte >= 0x80);
   return value;
 }
@@ -332,6 +332,7 @@ function Session(link, host, identity) {
   this.server = null;
   this.pending = null;
   this.onReady = null;
+  this.onRemoteError = null;
   this.imeCounter = 0;
   this.fieldCounter = 0;
 }
@@ -347,10 +348,14 @@ Session.prototype.sendBody = function (body) {
 Session.prototype.settle = function (error, value) {
   var pending = this.pending;
   this.pending = null;
-  if (!pending) return;
-  clearTimeout(pending.timer);
-  if (error) pending.reject(error);
-  else pending.resolve(value);
+  if (pending) {
+    clearTimeout(pending.timer);
+    if (error) pending.reject(error);
+    else pending.resolve(value);
+  }
+  if (error && !this.ready && typeof this.onRemoteError === 'function') {
+    this.onRemoteError(error);
+  }
 };
 
 Session.prototype.waitFor = function (kind) {
@@ -427,7 +432,7 @@ Session.prototype.markReady = function () {
 
 Session.prototype.connect = function (port) {
   var self = this;
-  this.close();
+  if (this.connection) this.close();
   this.stream = { rest: new Uint8Array(0) };
   var task = net.connect(this.link, this.host, port, { tls: this.tls(), timeout: 10000 });
   this.connection = task;
@@ -442,6 +447,7 @@ Session.prototype.connect = function (port) {
     if (self.connection !== task) return;
     self.connection = null;
     if (info && info.error) self.settle(info.error);
+    else if (self.mode === 'remote' && !self.ready) self.settle(AtvError('closed', 'the connection closed'));
   });
   return task.opened().then(function () {
     var peer = task.tls && task.tls.peerCertificate;
@@ -476,21 +482,33 @@ Session.prototype.finishPairing = function (code) {
 
 Session.prototype.startRemote = function () {
   var self = this;
+  this.close();
   this.mode = 'remote';
   this.ready = false;
   return new Promise(function (resolve, reject) {
+    var settled = false;
+    function finish(error) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      self.onReady = null;
+      self.onRemoteError = null;
+      if (error) reject(error);
+      else resolve();
+    }
     var timer = setTimeout(function () {
-      if (!self.ready) reject(AtvError('timeout', 'the TV did not start the remote'));
+      finish(AtvError('timeout', 'the TV did not start the remote'));
     }, 10000);
     self.onReady = function () {
-      clearTimeout(timer);
-      resolve();
+      finish(null);
+    };
+    self.onRemoteError = function (error) {
+      finish(error);
     };
     self.connect(6466).then(
       function () {},
       function (error) {
-        clearTimeout(timer);
-        if (!self.ready) reject(error);
+        finish(error);
       }
     );
   });

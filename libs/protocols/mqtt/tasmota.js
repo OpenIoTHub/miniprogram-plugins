@@ -431,6 +431,7 @@ function makeLight(device, index, lightType, name, suffix) {
     },
     call: function (service, data, before) {
       var on = service === 'turn_on' || (service === 'toggle' && !(before && before.state === 'on'));
+      if (on && (data.brightness === 0 || data.brightness_pct === 0)) on = false;
       var commands = [];
       if (data.transition !== undefined && lightType >= 1) {
         if (data.transition > 0) {

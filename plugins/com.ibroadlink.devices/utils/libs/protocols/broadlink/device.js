@@ -425,7 +425,7 @@ var A1_NOISE = ['quiet', 'normal', 'noisy'];
 BroadlinkDevice.prototype.a1Sensors = function () {
   return this.request(0x6a, new Uint8Array([1])).then(function (data) {
     return {
-      temperature: data[4] + data[5] / 10,
+      temperature: signed8(data[4]) + signed8(data[5]) / 10,
       humidity: data[6] + data[7] / 10,
       light: A1_LIGHT[data[8]] || 'unknown',
       air_quality: A1_AIR[data[10]] || 'unknown',

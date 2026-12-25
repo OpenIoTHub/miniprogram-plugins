@@ -402,7 +402,7 @@ Hub.prototype.handle = function (call) {
 Hub.prototype.handleSwitch = function (entry, call) {
   var self = this;
   var light = /_night_light$/.test(call.entityId);
-  var current = this.store.get(call.entityId);
+  var current = call.entity || this.store.get(call.entityId);
   var on = call.service === 'toggle' ? !(current && current.state === 'on') : call.service === 'turn_on';
   if (call.domain !== 'switch') return Promise.reject(BroadlinkError('unsupported', call.entityId + ' has no ' + call.service));
   var change = light ? { ntlight: on } : { pwr: on };
@@ -426,6 +426,7 @@ Hub.prototype.close = function () {
     if (entry.device) entry.device.close();
   });
   this.entries = {};
+  this.store.handle(null);
   if (this.udp) this.udp.close();
 };
 

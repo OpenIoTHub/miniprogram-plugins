@@ -310,6 +310,7 @@ Device.prototype.carryOut = function (call) {
   }
   var isOn = this.state && this.state.power > 0;
   var on = call.service === 'turn_on' || (call.service === 'toggle' && !isOn);
+  if (on && (call.data.brightness === 0 || call.data.brightness_pct === 0)) on = false;
   var duration = call.data.transition !== undefined ? call.data.transition * 1000 : 0;
   var steps = Promise.resolve();
   if (on) {

@@ -132,5 +132,9 @@ test('the hub discovers, adds and controls a light', async () => {
   assert.equal(store.get(id).attributes.color_mode, 'hs');
   await store.call(id, 'turn_off', { transition: 2 });
   assert.equal(store.get(id).state, 'off');
+  await store.call(id, 'turn_on', { brightness: 128 });
+  assert.equal(light.power, 65535);
+  await store.call(id, 'turn_on', { brightness: 0 });
+  assert.equal(light.power, 0);
   hub.close();
 });

@@ -240,6 +240,7 @@ Hub.prototype.onPush = function (event) {
 
 Hub.prototype.carryOut = function (device, call) {
   var on = call.service === 'turn_on' || (call.service === 'toggle' && call.entity.state !== 'on');
+  if (call.domain === 'light' && on && (call.data.brightness === 0 || call.data.brightness_pct === 0)) on = false;
   if (call.domain === 'light' && on) return device.pilot(protocol.pilotOf(call.data, device.type));
   if ((call.domain === 'light' || call.domain === 'switch') && ['turn_on', 'turn_off', 'toggle'].indexOf(call.service) >= 0) {
     return device.pilot({ state: on });

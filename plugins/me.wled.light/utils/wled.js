@@ -730,6 +730,7 @@ function connect(options) {
       },
       call: function (call) {
         var on = call.service === 'turn_on' || (call.service === 'toggle' && call.entity.state !== 'on');
+        if (on && (call.data.brightness === 0 || call.data.brightness_pct === 0)) on = false;
         var change = { on: on };
         if (on && call.data.brightness !== undefined) change.bri = call.data.brightness;
         if (on && call.data.brightness_pct !== undefined) change.bri = Math.round((call.data.brightness_pct * 255) / 100);
@@ -839,6 +840,7 @@ function connect(options) {
         var service = call.service;
         if (service === 'toggle') service = call.entity.state === 'on' ? 'turn_off' : 'turn_on';
         var data = call.data;
+        if (service === 'turn_on' && (data.brightness === 0 || data.brightness_pct === 0)) service = 'turn_off';
         var main = hasMainLight();
         var change = {};
         if (data.transition !== undefined) change.tt = transitionOf(data.transition);
