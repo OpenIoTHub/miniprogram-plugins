@@ -53,9 +53,9 @@ function netSocket() {
   };
 }
 
-function load() {
+function load(customWx) {
   const module = { exports: {} };
-  const wx = { createTCPSocket: () => netSocket() };
+  const wx = customWx ?? { createTCPSocket: () => netSocket() };
   vm.runInNewContext(
     SOURCE,
     { module, exports: module.exports, wx, Promise, console, setTimeout, clearTimeout },
@@ -557,4 +557,38 @@ test('IPv6 addresses are parsed and printed in the short form', () => {
   assert.equal(link.formatIPv6(link.parseIPv6('::ffff:192.168.1.2')), '::ffff:c0a8:102');
   assert.equal(link.parseIPv6('1::2::3'), null);
   assert.equal(link.parseIPv6('1:2:3'), null);
+});
+
+test('closing link.tcp synchronously cancels the deferred connect without leaking a socket', async () => {
+  let connected = 0;
+  let closed = 0;
+  const wx = {
+    createTCPSocket() {
+      const listeners = {};
+      return {
+        onConnect(fn) { listeners.connect = fn; },
+        onMessage(fn) { listeners.message = fn; },
+        onError(fn) { listeners.error = fn; },
+        onClose(fn) { listeners.close = fn; },
+        connect() { connected += 1; },
+        write() {},
+        close() {
+          closed += 1;
+          if (listeners.close) listeners.close();
+        },
+      };
+    },
+  };
+  const linkMod = load(wx);
+  const link = linkMod.of({
+    link: { url: 'http://127.0.0.1:12345', token: 'tok', network: ['tcp'], features: [] },
+  });
+  let closeEvents = 0;
+  const sock = link.tcp('192.168.1.2', 80);
+  sock.onClose(() => { closeEvents += 1; });
+  sock.close();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(connected, 0);
+  assert.equal(closed, 1);
+  assert.equal(closeEvents, 1);
 });

@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.switchbot.cloud",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "name": {
     "en": "SwitchBot Cloud",
     "zh": "SwitchBot 云",

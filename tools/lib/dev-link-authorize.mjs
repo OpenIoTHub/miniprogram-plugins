@@ -114,6 +114,7 @@ class Authorization {
     this.id = id;
     this.redirect = redirect;
     this.servers = [];
+    this.listened = false;
     this.timer = null;
     this.result = undefined;
     this.waiters = [];
@@ -167,27 +168,43 @@ export class DevAuthorizations {
     if (this.#closed) throw new LinkError(501, 'the link is closed');
     this.#active?.finish(null);
     const item = new Authorization(randomBytes(16).toString('hex'), redirect);
+    this.#active = item;
     if (redirect) await this.#listen(item, redirect);
+    this.#checkStarting(item);
     let opened;
     try {
       opened = await this.#open(url);
     } catch {
       opened = false;
     }
+    this.#checkStarting(item);
     if (!opened) {
       item.finish(null);
+      if (this.#active === item) this.#active = null;
       throw new LinkError(501, 'the app cannot open a browser here');
     }
-    if (item.servers.length === 0) item.finish(null);
-    else item.timer = setTimeout(() => item.finish(null), timeoutMs);
+    if (!item.finished) {
+      if (item.servers.length === 0) item.finish(null);
+      else item.timer = setTimeout(() => item.finish(null), timeoutMs);
+    }
     this.#items.set(item.id, item);
-    this.#active = item;
     while (this.#items.size > KEEP) {
       const [oldest] = this.#items.keys();
       this.#items.get(oldest).finish(null);
       this.#items.delete(oldest);
     }
-    return { id: item.id, listening: item.servers.length > 0 };
+    return { id: item.id, listening: item.listened };
+  }
+
+  #checkStarting(item) {
+    if (this.#closed) {
+      item.finish(null);
+      throw new LinkError(501, 'the link is closed');
+    }
+    if (this.#active !== item) {
+      item.finish(null);
+      throw new LinkError(409, 'a newer authorization replaced this one');
+    }
   }
 
   /** GET: waits up to the poll time; null when there is no such authorization (404). */
@@ -227,7 +244,15 @@ export class DevAuthorizations {
         server.once('error', () => resolve(false));
         server.listen(Number(redirect.port), host, () => resolve(true));
       });
-      if (listening) item.servers.push(server);
+      if (listening) {
+        if (item.finished || this.#closed) {
+          server.closeAllConnections?.();
+          server.close();
+          return;
+        }
+        item.servers.push(server);
+        item.listened = true;
+      }
     }
   }
 

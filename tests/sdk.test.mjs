@@ -480,3 +480,38 @@ test('theme and language', () => {
   assert.equal(oih.localize('x'), 'x');
   assert.equal(oih.localize(null), '');
 });
+
+test('reach asks the app when a LAN endpoint is relayed on loopback', async () => {
+  const { wx, calls } = fakeWx({
+    extBridge: (options) =>
+      options.event === 'reach' ? { host: '192.168.1.20', port: options.data.port } : {},
+  });
+  const oih = load(wx);
+  const endpoint = {
+    ...CONTEXT.endpoint,
+    origin: 'lan',
+    host: '127.0.0.1',
+    port: 54321,
+    remoteHost: null,
+    remotePort: null,
+  };
+  oih.init({ query: { oih: encodeContext({ ...CONTEXT, endpoint, ports: {} }) } });
+  assert.deepEqual(plain(await oih.device.reach(8080)), { host: '192.168.1.20', port: 8080 });
+  const asked = calls.filter((entry) => entry[1] && entry[1].event === 'reach');
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0][1].data.port, 8080);
+});
+
+test('decodeContext handles malformed UTF-8 without throwing RangeError', () => {
+  const { oih } = launched();
+  // Base64url of raw bytes containing invalid UTF-8 0x80 inside a JSON string: {"endpoint":{"id":"a\x80b"}}
+  const raw = Buffer.from([
+    ...Buffer.from('{"endpoint":{"id":"a'),
+    0x80,
+    0xff,
+    ...Buffer.from('b"}}'),
+  ]);
+  const encoded = raw.toString('base64url');
+  const decoded = oih.decodeContext(encoded);
+  assert.equal(decoded.endpoint.id, 'a\ufffd\ufffdb');
+});

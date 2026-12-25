@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.example.template",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "name": {
     "en": "Template",
     "zh": "模板"

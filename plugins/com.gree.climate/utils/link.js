@@ -77,22 +77,48 @@ function decodeUtf8(bytes) {
   var out = '';
   var i = 0;
   while (i < bytes.length) {
-    var byte = bytes[i++];
-    var code;
+    var byte = bytes[i];
     if (byte < 0x80) {
-      code = byte;
-    } else if (byte >= 0xc0 && byte < 0xe0) {
-      code = ((byte & 0x1f) << 6) | (bytes[i++] & 0x3f);
+      out += String.fromCharCode(byte);
+      i += 1;
+      continue;
+    }
+    var need = 0;
+    var code = 0;
+    if (byte >= 0xc2 && byte < 0xe0) {
+      need = 1;
+      code = byte & 0x1f;
     } else if (byte >= 0xe0 && byte < 0xf0) {
-      code = ((byte & 0x0f) << 12) | ((bytes[i++] & 0x3f) << 6) | (bytes[i++] & 0x3f);
+      need = 2;
+      code = byte & 0x0f;
+    } else if (byte >= 0xf0 && byte < 0xf5) {
+      need = 3;
+      code = byte & 0x07;
     } else {
-      code =
-        ((byte & 0x07) << 18) |
-        ((bytes[i++] & 0x3f) << 12) |
-        ((bytes[i++] & 0x3f) << 6) |
-        (bytes[i++] & 0x3f);
+      out += '\ufffd';
+      i += 1;
+      continue;
+    }
+    if (i + need >= bytes.length) {
+      out += '\ufffd';
+      break;
+    }
+    var broken = false;
+    for (var j = 1; j <= need; j += 1) {
+      var next = bytes[i + j];
+      if ((next & 0xc0) !== 0x80) {
+        broken = true;
+        break;
+      }
+      code = (code << 6) | (next & 0x3f);
+    }
+    if (broken || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) {
+      out += '\ufffd';
+      i += 1;
+      continue;
     }
     out += String.fromCodePoint(code);
+    i += need + 1;
   }
   return out;
 }
@@ -411,9 +437,20 @@ function openToLink(state, head, body, handlers) {
   socket.onClose(function () {
     handlers.close();
   });
-  setTimeout(function () {
-    socket.connect({ address: state.host, port: state.port });
+  var cancelled = false;
+  var connectTimer = setTimeout(function () {
+    connectTimer = null;
+    if (!cancelled) socket.connect({ address: state.host, port: state.port });
   }, 0);
+  var origClose = socket.close.bind(socket);
+  socket.close = function () {
+    cancelled = true;
+    if (connectTimer !== null) {
+      clearTimeout(connectTimer);
+      connectTimer = null;
+    }
+    origClose();
+  };
   return socket;
 }
 
@@ -721,6 +758,7 @@ function create(context) {
     var listeners = { connect: [], message: [], error: [], close: [] };
     var open = false;
     var closed = false;
+    var closing = false;
     var pending = [];
     function emit(name, value) {
       listeners[name].slice().forEach(function (listener) {
@@ -799,11 +837,15 @@ function create(context) {
       onError: subscribe('error'),
       onClose: subscribe('close'),
       write: function (data) {
+        if (closed || closing) return;
         var bytes = toArrayBuffer(bytesOf(data));
         if (open) socket.write(bytes);
         else pending.push(bytes);
       },
       close: function () {
+        if (closed || closing) return;
+        closing = true;
+        pending = [];
         socket.close();
       },
     };

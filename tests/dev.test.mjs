@@ -838,6 +838,21 @@ test('link: authorize checks the request; without a redirect port, or when repla
   const refused = await call(noBrowser, 'POST', '/v1/authorize', { body: { url, redirect: `http://127.0.0.1:${closingPort}/cb` } });
   assert.equal(refused.status, 501);
   assert.ok(await canListen(closingPort), 'a refused one does not keep the port');
+
+  const fastPort = await freePort();
+  const fastLink = await authorizeLink(t, async () => {
+    const res = await fetch(`http://127.0.0.1:${fastPort}/cb?code=fast`);
+    assert.equal(res.status, 200);
+    return true;
+  });
+  const fastStarted = (
+    await call(fastLink, 'POST', '/v1/authorize', { body: { url, redirect: `http://127.0.0.1:${fastPort}/cb` } })
+  ).json;
+  assert.equal(fastStarted.listening, true);
+  assert.deepEqual((await call(fastLink, 'GET', `/v1/authorize/${fastStarted.id}`)).json, {
+    state: 'done',
+    url: `http://127.0.0.1:${fastPort}/cb?code=fast`,
+  });
 });
 
 test('link helpers: addresses, CONNECT targets and datagram frames', () => {

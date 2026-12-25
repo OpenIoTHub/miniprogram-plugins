@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.govee.lan",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "name": {
     "en": "Govee LAN",
     "zh": "Govee 局域网",

@@ -53,22 +53,48 @@ function decodeUtf8(bytes) {
   var out = '';
   var i = 0;
   while (i < bytes.length) {
-    var byte = bytes[i++];
-    var code;
+    var byte = bytes[i];
     if (byte < 0x80) {
-      code = byte;
-    } else if (byte >= 0xc0 && byte < 0xe0) {
-      code = ((byte & 0x1f) << 6) | (bytes[i++] & 0x3f);
+      out += String.fromCharCode(byte);
+      i += 1;
+      continue;
+    }
+    var need = 0;
+    var code = 0;
+    if (byte >= 0xc2 && byte < 0xe0) {
+      need = 1;
+      code = byte & 0x1f;
     } else if (byte >= 0xe0 && byte < 0xf0) {
-      code = ((byte & 0x0f) << 12) | ((bytes[i++] & 0x3f) << 6) | (bytes[i++] & 0x3f);
+      need = 2;
+      code = byte & 0x0f;
+    } else if (byte >= 0xf0 && byte < 0xf5) {
+      need = 3;
+      code = byte & 0x07;
     } else {
-      code =
-        ((byte & 0x07) << 18) |
-        ((bytes[i++] & 0x3f) << 12) |
-        ((bytes[i++] & 0x3f) << 6) |
-        (bytes[i++] & 0x3f);
+      out += '\ufffd';
+      i += 1;
+      continue;
+    }
+    if (i + need >= bytes.length) {
+      out += '\ufffd';
+      break;
+    }
+    var broken = false;
+    for (var j = 1; j <= need; j += 1) {
+      var next = bytes[i + j];
+      if ((next & 0xc0) !== 0x80) {
+        broken = true;
+        break;
+      }
+      code = (code << 6) | (next & 0x3f);
+    }
+    if (broken || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) {
+      out += '\ufffd';
+      i += 1;
+      continue;
     }
     out += String.fromCodePoint(code);
+    i += need + 1;
   }
   return out;
 }
@@ -804,7 +830,12 @@ function reach(port) {
     checkPort(port);
     var granted = (context().ports || {})[String(port)];
     if (granted && granted.host) return Promise.resolve({ host: granted.host, port: granted.port });
-    if (endpoint.origin === 'lan') {
+    if (
+      endpoint.origin === 'lan' &&
+      endpoint.host !== '127.0.0.1' &&
+      endpoint.host !== 'localhost' &&
+      endpoint.host !== '::1'
+    ) {
       var local = { host: endpoint.host, port: port };
       remember(port, local);
       return Promise.resolve(local);

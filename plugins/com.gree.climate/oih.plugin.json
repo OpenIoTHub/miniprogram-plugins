@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.gree.climate",
-  "version": "0.1.11",
+  "version": "0.1.12",
   "name": {
     "en": "Gree",
     "zh": "格力",
