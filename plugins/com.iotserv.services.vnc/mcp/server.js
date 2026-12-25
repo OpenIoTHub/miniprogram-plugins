@@ -46,18 +46,22 @@ function withVnc(endpoint, password, action) {
       }
     }
 
+    function maybeRun() {
+      if (acted || !session.ready) return;
+      acted = true;
+      try {
+        const result = action(session);
+        flush(session);
+        setTimeout(() => finish(null, result), 120);
+      } catch (err) {
+        finish(err instanceof Error ? err : new Error(String(err)));
+      }
+    }
+
     const session = rfb.createSession({
       password: password || '',
       onResize: function () {
-        if (acted || !session.ready) return;
-        acted = true;
-        try {
-          const result = action(session);
-          flush(session);
-          setTimeout(() => finish(null, result), 120);
-        } catch (err) {
-          finish(err instanceof Error ? err : new Error(String(err)));
-        }
+        maybeRun();
       },
       onError: function (err) {
         finish(err instanceof Error ? err : new Error(String(err)));
@@ -68,6 +72,7 @@ function withVnc(endpoint, password, action) {
       if (res && res.message) {
         session.push(new Uint8Array(res.message));
         flush(session);
+        maybeRun();
       }
     });
     socket.onError((res) => finish(new Error((res && res.errMsg) || 'VNC connection failed.')));

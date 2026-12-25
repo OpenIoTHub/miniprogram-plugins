@@ -649,3 +649,55 @@ test('Apple Screen Sharing security types negotiate 16-bit RGB565 and WebGL rend
   assert.ok(calls.some((c) => c[0] === 'u4f' && c[2] === 0.25 && c[4] === 0.5));
   renderer.dispose();
 });
+
+test('VNC MCP server completes get_info and send_text once RFB ServerInit marks session ready', async () => {
+  const mcpPath = new URL('../plugins/com.iotserv.services.vnc/mcp/server.js', import.meta.url);
+  const sentPackets = [];
+  const fakeWx = {
+    createTCPSocket() {
+      let onMsg = null;
+      return {
+        onMessage(fn) { onMsg = fn; },
+        onError() {},
+        onClose() {},
+        write(ab) { sentPackets.push(new Uint8Array(ab)); },
+        close() {},
+        connect() {
+          setImmediate(() => {
+            const nameBytes = new TextEncoder().encode('Lab');
+            const initPkt = bytes(
+              'RFB 003.008\n',
+              [1, 1], // security: None
+              [0, 0, 0, 0], // SecurityResult OK
+              u16(640), u16(480), new Uint8Array(16), u32(nameBytes.length), nameBytes,
+            );
+            onMsg({ message: initPkt.buffer.slice(initPkt.byteOffset, initPkt.byteOffset + initPkt.byteLength) });
+          });
+        },
+      };
+    },
+  };
+  const mod = { exports: {} };
+  vm.runInThisContext(
+    `(function (module, exports, require, wx) {${readFileSync(mcpPath, 'utf8')}\n})`,
+    { filename: mcpPath.pathname },
+  )(mod, mod.exports, () => rfb, fakeWx);
+
+  const ep = { id: 'vnc1', host: '127.0.0.1', port: 5900 };
+  const info = await mod.exports.call('get_info', {}, ep);
+  assert.deepEqual(info, { name: 'Lab', width: 640, height: 480 });
+
+  sentPackets.length = 0;
+  const typed = await mod.exports.call('send_text', { text: 'A', enter: true }, ep);
+  assert.deepEqual(typed, { sent: 1, enter: true });
+  const combined = bytes(...sentPackets);
+  // Expect at least KeyEvent (type 4) messages after SetPixelFormat/SetEncodings/UpdateRequest
+  let hasKeyA = false;
+  for (let i = 0; i + 7 < combined.length; i++) {
+    if (combined[i] === 4 && combined[i + 1] === 1 && combined[i + 7] === 0x41) {
+      hasKeyA = true;
+      break;
+    }
+  }
+  assert.equal(hasKeyA, true, 'send_text must emit RFB KeyEvent after session becomes ready');
+});

@@ -54,6 +54,7 @@ function runCommand(endpoint, username, password, command, waitMs) {
     let settled = false;
     let client = null;
     let collectTimer = null;
+    let checkInterval = null;
     const hardTimer = setTimeout(() => finish(new Error('SSH command timed out.')), 20000);
 
     function finish(err) {
@@ -61,6 +62,7 @@ function runCommand(endpoint, username, password, command, waitMs) {
       settled = true;
       clearTimeout(hardTimer);
       if (collectTimer) clearTimeout(collectTimer);
+      if (checkInterval) clearInterval(checkInterval);
       try { if (client) client.close(); } catch (_) {}
       try { socket.close(); } catch (_) {}
       if (err) return reject(err);
@@ -84,17 +86,22 @@ function runCommand(endpoint, username, password, command, waitMs) {
       },
       onReady: function () {
         const marker = '__OIH_DONE__';
-        client.send(command + '; printf "\\n' + marker + '\\n"\n');
+        // Split the marker in the sent command so PTY echo does not falsely match before execution completes.
+        client.send(command + '; printf "\\n%s%s\\n" "__OIH_" "DONE__"\n');
         const budget = Math.max(500, Math.min(waitMs || 2500, 12000));
-        const check = setInterval(() => {
+        checkInterval = setInterval(() => {
           if (output.indexOf(marker) >= 0) {
-            clearInterval(check);
+            clearInterval(checkInterval);
+            checkInterval = null;
             output = output.split(marker)[0];
             finish(null);
           }
         }, 120);
         collectTimer = setTimeout(() => {
-          clearInterval(check);
+          if (checkInterval) {
+            clearInterval(checkInterval);
+            checkInterval = null;
+          }
           finish(null);
         }, budget);
       },

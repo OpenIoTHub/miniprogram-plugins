@@ -79,7 +79,7 @@ function createMockLink({ onDatagram, mdnsServices = {}, tls = false } = {}) {
           sock.write(Buffer.from(bytes.of(data)));
         },
         close() {
-          sock.destroy();
+          sock.end();
         },
       };
     },

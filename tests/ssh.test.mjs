@@ -805,3 +805,52 @@ test('SFTP v3 client works over a multiplexed SSH channel alongside a live shell
     server.close();
   }
 });
+
+test('SSH MCP run_command does not truncate output on PTY command echo', async () => {
+  const mcpUrl = new URL('../plugins/com.iotserv.services.ssh.server/mcp/server.js', import.meta.url);
+  const fakeSshClient = {
+    createClient(opts) {
+      return {
+        start() {
+          setImmediate(() => opts.onReady());
+        },
+        receive() {},
+        send(text) {
+          // Simulate PTY echoing the full sent command line immediately, then emitting real command output later.
+          opts.onData('$ ' + text);
+          setTimeout(() => {
+            opts.onData('REAL_RESULT_42\n__OIH_DONE__\n');
+          }, 180);
+        },
+        close() {},
+      };
+    },
+  };
+  const fakeWx = {
+    createTCPSocket() {
+      let onConn = null;
+      return {
+        onConnect(fn) { onConn = fn; },
+        onMessage() {},
+        onError() {},
+        onClose() {},
+        write() {},
+        close() {},
+        connect() { setImmediate(() => onConn && onConn()); },
+      };
+    },
+  };
+  const mod = { exports: {} };
+  vm.runInThisContext(
+    `(function (module, exports, require, wx) {${readFileSync(mcpUrl, 'utf8')}\n})`,
+    { filename: mcpUrl.pathname },
+  )(mod, mod.exports, () => fakeSshClient, fakeWx);
+
+  const res = await mod.exports.call(
+    'run_command',
+    { username: 'demo', password: 'pw', command: 'echo REAL_RESULT_42', wait_ms: 2000 },
+    { id: 'ssh1', host: '127.0.0.1', port: 22 },
+  );
+  assert.ok(res.output.includes('REAL_RESULT_42'), 'expected real command output, got: ' + JSON.stringify(res.output));
+  assert.ok(!res.output.includes('__OIH_DONE__'));
+});
