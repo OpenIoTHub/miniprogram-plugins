@@ -1,0 +1,11 @@
+{
+  "pages": [
+    "pages/index/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "DevOps & Host Infra",
+    "navigationBarBackgroundColor": "#06b6d4",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#f4f6f9"
+  }
+}

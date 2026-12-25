@@ -1,0 +1,126 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.iotserv.services.scanner",
+  "version": "1.0.0",
+  "name": {
+    "en": "Network Document Scanner",
+    "zh": "网络文档扫描仪",
+    "zh-Hant": "網路文件掃描器"
+  },
+  "description": {
+    "en": "Discover and control driverless eSCL / Apple AirScan (_uscan._tcp, _uscans._tcp, _scanner._tcp) and SANE network scanners (_sane-port._tcp): inspect platen & ADF capabilities, scan JPEG or PDF documents with custom DPI and color mode, preview scans, and manage active scan jobs.",
+    "zh": "发现并控制免驱 eSCL / Apple AirScan（_uscan._tcp、_uscans._tcp、_scanner._tcp）及 Linux SANE 网络扫描仪（_sane-port._tcp）：读取平板与输稿器能力、自定义分辨率与色彩模式发起 JPEG/PDF 扫描、在线预览与取消任务。",
+    "zh-Hant": "探索並控制免驅動 eSCL / Apple AirScan（_uscan._tcp、_uscans._tcp、_scanner._tcp）及 Linux SANE 網路掃描器（_sane-port._tcp）：讀取平台與自動送稿器能力、自訂解析度與色彩模式執行 JPEG/PDF 掃描、即時預覽與管理工作。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "service",
+  "icon": "icon.png",
+  "match": {
+    "zeroconf": [
+      { "type": "_uscan._tcp" },
+      { "type": "_uscans._tcp" },
+      { "type": "_scanner._tcp" },
+      { "type": "_sane-port._tcp" }
+    ],
+    "openWith": {
+      "ports": [6566, 9200, 8289],
+      "protocols": ["tcp"],
+      "order": 46
+    }
+  },
+  "setup": ["local"],
+  "requires": {
+    "host": ["link"]
+  },
+  "permissions": {
+    "network": ["tcp", "mdns"]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "scanner",
+    "summary": "eSCL / Apple AirScan and SANE network document scanner",
+    "tools": [
+      {
+        "name": "discover",
+        "description": "Browse the local or gateway network for eSCL/AirScan (_uscan._tcp, _uscans._tcp, _scanner._tcp) and SANE (_sane-port._tcp) scanners.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "timeout_ms",
+            "type": "integer",
+            "description": "mDNS browse timeout in milliseconds (500 to 8000).",
+            "required": false,
+            "min": 500,
+            "max": 8000
+          }
+        ]
+      },
+      {
+        "name": "get_status",
+        "description": "Query scanner capabilities, current state (Idle/Processing/Stopped), ADF paper state, active jobs, or SANE daemon device list.",
+        "readOnly": true
+      },
+      {
+        "name": "start_scan",
+        "description": "Start an eSCL document scan job and retrieve the scanned document metadata and preview.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "source",
+            "type": "string",
+            "description": "Scan input source.",
+            "required": false,
+            "options": ["Platen", "Feeder"]
+          },
+          {
+            "name": "dpi",
+            "type": "integer",
+            "description": "Scan resolution in DPI (75 to 1200, default 300).",
+            "required": false,
+            "min": 75,
+            "max": 1200
+          },
+          {
+            "name": "color_mode",
+            "type": "string",
+            "description": "eSCL color mode.",
+            "required": false,
+            "options": ["RGB24", "Grayscale8", "BlackAndWhite1"]
+          },
+          {
+            "name": "format",
+            "type": "string",
+            "description": "Output MIME format.",
+            "required": false,
+            "options": ["image/jpeg", "application/pdf"]
+          }
+        ]
+      },
+      {
+        "name": "cancel_job",
+        "description": "Cancel an active eSCL scan job by its job URI path.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "job_uri",
+            "type": "string",
+            "description": "Job URI path such as /eSCL/ScanJobs/1.",
+            "required": true,
+            "maxLength": 256
+          }
+        ]
+      },
+      {
+        "name": "list_sane_devices",
+        "description": "Connect to a SANE saned daemon (TCP port 6566) and list attached scanners via SANE_NET_INIT and SANE_NET_GET_DEVICES.",
+        "readOnly": true
+      }
+    ]
+  }
+}

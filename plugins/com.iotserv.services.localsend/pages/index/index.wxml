@@ -1,0 +1,64 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="error-banner">{{error}}</view>
+
+  <view wx:if="{{info}}" class="card">
+    <view class="header-top">
+      <view class="header-info">
+        <view class="title">{{info.alias || info.deviceName || host}}</view>
+        <view class="muted mono">{{info.host}}:{{info.port}} · {{info.protocol}} {{info.deviceModel || ''}}</view>
+      </view>
+      <view class="status-pill status-ok">READY</view>
+    </view>
+    <view class="quick-bar">
+      <button class="chip-btn" bindtap="onRefresh">{{t.refresh}}</button>
+      <button class="chip-btn" bindtap="onSave">{{savedId ? t.saved : t.save}}</button>
+    </view>
+  </view>
+
+  <view class="tabs">
+    <view class="tab {{tab === 'send' ? 'tab-active' : ''}}" data-tab="send" bindtap="onTab">LocalSend</view>
+    <view class="tab {{tab === 'adb' ? 'tab-active' : ''}}" data-tab="adb" bindtap="onTab">Wireless ADB</view>
+    <view class="tab {{tab === 'settings' ? 'tab-active' : ''}}" data-tab="settings" bindtap="onTab">{{t.settings}}</view>
+  </view>
+
+  <view wx:if="{{tab === 'send'}}">
+    <view class="card">
+      <view class="section-title">Push Text / File via LocalSend v2</view>
+      <view class="field-label">File Name</view>
+      <input class="field" value="{{fileName}}" data-field="fileName" bindinput="onInput" placeholder="message.txt" />
+      <view class="field-label">Content</view>
+      <textarea class="textarea" value="{{content}}" data-field="content" bindinput="onInput" placeholder="Paste text, link, or note to push to receiver…" />
+      <view class="field-label">PIN (optional)</view>
+      <input class="field" value="{{pin}}" data-field="pin" bindinput="onInput" />
+      <button class="primary" bindtap="onLocalSend" disabled="{{busy}}">{{t.pushNow}}</button>
+    </view>
+  </view>
+
+  <view wx:if="{{tab === 'adb'}}">
+    <view class="card">
+      <view class="section-title">Android ADB Remote Keys & Shell</view>
+      <view class="quick-bar">
+        <button class="chip-btn" data-key="home" bindtap="onAdbKey">Home</button>
+        <button class="chip-btn" data-key="back" bindtap="onAdbKey">Back</button>
+        <button class="chip-btn" data-key="volume_up" bindtap="onAdbKey">Vol +</button>
+        <button class="chip-btn" data-key="volume_down" bindtap="onAdbKey">Vol -</button>
+        <button class="chip-btn chip-btn-danger" data-key="power" bindtap="onAdbKey">Power</button>
+      </view>
+      <view class="field-label">ADB Shell Command</view>
+      <input class="field mono" value="{{adbCmd}}" data-field="adbCmd" bindinput="onInput" placeholder="getprop ro.product.model" />
+      <button class="primary" bindtap="onAdbShell" disabled="{{busy}}">Run ADB Shell</button>
+      <view wx:if="{{adbOut}}" class="terminal-box mono">{{adbOut}}</view>
+    </view>
+  </view>
+
+  <view wx:if="{{tab === 'settings'}}">
+    <view class="card">
+      <view class="section-title">{{t.settings}}</view>
+      <view class="field-label">Host / IP</view>
+      <input class="field" value="{{host}}" data-field="host" bindinput="onInput" placeholder="192.168.1.40" />
+      <view class="field-label">Port (53317 LocalSend / 5555 ADB / 1716 KDE Connect)</view>
+      <input class="field" value="{{port}}" data-field="port" bindinput="onInput" placeholder="53317" />
+      <button class="primary" bindtap="onConnect">{{t.connect}}</button>
+    </view>
+  </view>
+</view>

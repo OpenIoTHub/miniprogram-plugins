@@ -1,0 +1,187 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.iotserv.devices.energy-climate",
+  "version": "1.0.0",
+  "name": {
+    "en": "Energy, Air Quality, EV & CoAP",
+    "zh": "能源电表、空气、充电桩与 CoAP",
+    "zh-Hant": "能源電表、空氣、充電樁與 CoAP"
+  },
+  "description": {
+    "en": "Monitor and control local energy meters, air quality sensors, EV chargers, HVAC, 1-Wire buses, and CoAP IoT devices via mDNS: HomeWizard Energy (_homewizard._tcp, _hwenergy._tcp), AirGradient (_airgradient._tcp), Awair, Nettigo, OpenEVSE (_openevse._tcp), NRGkick, Lektrico, Enphase Envoy, Daikin AC (_dkapi._tcp), 1-Wire owserver (_owserver._tcp), and CoAP (_coap._udp).",
+    "zh": "监控并控制通过 mDNS 发现的智能电表、空气质量、充电桩、空调、1-Wire 与 CoAP 设备：支持 HomeWizard 计量电表与插座、AirGradient / Awair / Nettigo 空气监测、OpenEVSE / NRGkick / Lektrico 电动汽车充电桩、Enphase 光伏、大金空调（_dkapi._tcp）、1-Wire owserver（_owserver._tcp）与 RFC 7252 CoAP（_coap._udp）。",
+    "zh-Hant": "監控並控制透過 mDNS 探索的智慧電表、空氣品質、充電樁、空調、1-Wire 與 CoAP 裝置：支援 HomeWizard、AirGradient、Awair、OpenEVSE、Enphase、Daikin 空調（_dkapi._tcp）、1-Wire owserver 與 CoAP（_coap._udp）。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "zeroconf": [
+      { "type": "_homewizard._tcp" },
+      { "type": "_hwenergy._tcp" },
+      { "type": "_airgradient._tcp" },
+      { "type": "_altruist._tcp" },
+      { "type": "_haven._tcp" },
+      { "type": "_openevse._tcp" },
+      { "type": "_nrgkick._tcp" },
+      { "type": "_technove-stations._tcp" },
+      { "type": "_enphase-envoy._tcp" },
+      { "type": "_mypv._tcp" },
+      { "type": "_solaredge-modbus._tcp" },
+      { "type": "_solarman._tcp" },
+      { "type": "_iometer._tcp" },
+      { "type": "_wattwaechter._tcp" },
+      { "type": "_stromleser._tcp" },
+      { "type": "_gasleser._tcp" },
+      { "type": "_gaspulse._tcp" },
+      { "type": "_wasserleser._tcp" },
+      { "type": "_waermeleser._tcp" },
+      { "type": "_droplet._tcp" },
+      { "type": "_dkapi._tcp" },
+      { "type": "_owserver._tcp" },
+      { "type": "_coap._udp" },
+      { "type": "_http._tcp", "name": "awair*" },
+      { "type": "_http._tcp", "txt": { "device": "air-q" } },
+      { "type": "_http._tcp", "name": "nam-*" },
+      { "type": "_http._tcp", "name": "lektrico*" },
+      { "type": "_http._tcp", "name": "pblr-*" },
+      { "type": "_http._tcp", "name": "powerfox*" },
+      { "type": "_http._tcp", "name": "bsb-lan*" }
+    ],
+    "openWith": {
+      "ports": [4304, 5683],
+      "protocols": ["tcp", "udp"],
+      "order": 66
+    }
+  },
+  "setup": ["local"],
+  "requires": {
+    "host": ["link"]
+  },
+  "permissions": {
+    "network": ["tcp", "datagram", "mdns"]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "energy_climate",
+    "summary": "HomeWizard, AirGradient/Awair, OpenEVSE, Daikin AC, 1-Wire owserver, and CoAP IoT controller",
+    "tools": [
+      {
+        "name": "get_status",
+        "description": "Read device telemetry: power/energy kWh, CO2/PM2.5/temp/humidity, EV charging amps/state, Daikin AC state, 1-Wire sensors, or CoAP /.well-known/core resources.",
+        "readOnly": true
+      },
+      {
+        "name": "set_switch",
+        "description": "Toggle a HomeWizard Energy Socket relay (power_on) or 1-Wire PIO switch.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "on",
+            "type": "boolean",
+            "description": "true to turn on, false to turn off.",
+            "required": true
+          },
+          {
+            "name": "path",
+            "type": "string",
+            "description": "Optional 1-Wire sensor path (e.g., /05.123456/PIO).",
+            "required": false,
+            "maxLength": 160
+          }
+        ]
+      },
+      {
+        "name": "set_daikin_climate",
+        "description": "Control a Daikin Wi-Fi air conditioner (power, mode, target temperature, fan rate).",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "power",
+            "type": "boolean",
+            "description": "Power on or off.",
+            "required": true
+          },
+          {
+            "name": "mode",
+            "type": "string",
+            "description": "Operating mode.",
+            "required": false,
+            "options": ["auto", "dry", "cool", "heat", "fan"]
+          },
+          {
+            "name": "target_temp",
+            "type": "number",
+            "description": "Target temperature in Celsius (16 to 32).",
+            "required": false,
+            "min": 16,
+            "max": 32
+          },
+          {
+            "name": "fan_rate",
+            "type": "string",
+            "description": "Fan rate (A=auto, B=silent, 3..7).",
+            "required": false,
+            "options": ["A", "B", "3", "4", "5", "6", "7"]
+          }
+        ]
+      },
+      {
+        "name": "control_ev_charger",
+        "description": "Start/resume, pause, or set max charging current (amps) on an OpenEVSE or Lektrico EV charger.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "action",
+            "type": "string",
+            "description": "EV charger action.",
+            "required": true,
+            "options": ["start", "pause", "auto"]
+          },
+          {
+            "name": "max_amps",
+            "type": "integer",
+            "description": "Optional maximum charging current in Amps (6 to 80).",
+            "required": false,
+            "min": 6,
+            "max": 80
+          }
+        ]
+      },
+      {
+        "name": "coap_request",
+        "description": "Send an RFC 7252 CoAP UDP request (GET, PUT, POST, DELETE) to a CoAP IoT device resource path.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "method",
+            "type": "string",
+            "description": "CoAP method.",
+            "required": true,
+            "options": ["GET", "POST", "PUT", "DELETE"]
+          },
+          {
+            "name": "path",
+            "type": "string",
+            "description": "CoAP resource path (e.g., /.well-known/core or /light).",
+            "required": true,
+            "maxLength": 200
+          },
+          {
+            "name": "payload",
+            "type": "string",
+            "description": "Optional UTF-8 payload string for PUT/POST.",
+            "required": false,
+            "maxLength": 1000
+          }
+        ]
+      }
+    ]
+  }
+}

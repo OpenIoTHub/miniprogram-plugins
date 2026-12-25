@@ -1,0 +1,11 @@
+{
+  "pages": [
+    "pages/index/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "Network UPS (NUT)",
+    "navigationBarBackgroundColor": "#eab308",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#f4f6f9"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "pages": [
+    "pages/index/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "Smart Lighting",
+    "navigationBarBackgroundColor": "#f59e0b",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#f4f6f9"
+  }
+}

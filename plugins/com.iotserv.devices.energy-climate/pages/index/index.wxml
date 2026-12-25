@@ -1,0 +1,66 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="error-banner">{{error}}</view>
+
+  <view wx:if="{{status}}" class="card">
+    <view class="header-top">
+      <view class="header-info">
+        <view class="title">{{status.name}}</view>
+        <view class="muted mono">{{status.host}}:{{status.port}} · {{status.flavor}}</view>
+      </view>
+      <view class="status-pill status-ok">ONLINE</view>
+    </view>
+
+    <view wx:if="{{status.metrics && status.metrics.length > 0}}" class="metric-grid" style="margin-top:12px;">
+      <view wx:for="{{status.metrics}}" wx:key="label" class="metric-tile">
+        <view class="metric-label">{{item.label}}</view>
+        <view class="metric-val mono">{{item.value}}</view>
+      </view>
+    </view>
+
+    <view class="quick-bar">
+      <button class="chip-btn" bindtap="onRefresh">{{t.refresh}}</button>
+      <button wx:if="{{status.switchSupported}}" class="chip-btn chip-btn-primary" bindtap="onToggleSocket">{{status.powerOn ? 'Turn Off' : 'Turn On'}}</button>
+      <button wx:if="{{status.flavor === 'openevse' || status.flavor === 'lektrico'}}" class="chip-btn chip-btn-primary" data-act="start" bindtap="onEv">Start Charge</button>
+      <button wx:if="{{status.flavor === 'openevse' || status.flavor === 'lektrico'}}" class="chip-btn" data-act="pause" bindtap="onEv">Pause</button>
+      <button class="chip-btn" bindtap="onSave">{{savedId ? t.saved : t.save}}</button>
+    </view>
+  </view>
+
+  <view wx:if="{{status && status.flavor === 'daikin'}}" class="card">
+    <view class="section-title">Daikin Air Conditioner</view>
+    <view class="quick-bar">
+      <button class="chip-btn chip-btn-primary" data-pow="1" data-mode="cool" bindtap="onDaikin">Cool 24°C</button>
+      <button class="chip-btn" data-pow="1" data-mode="heat" bindtap="onDaikin">Heat 22°C</button>
+      <button class="chip-btn chip-btn-danger" data-pow="0" data-mode="auto" bindtap="onDaikin">Power Off</button>
+    </view>
+  </view>
+
+  <view wx:if="{{status && status.flavor === 'coap'}}" class="card">
+    <view class="section-title">CoAP Resource Request (UDP 5683)</view>
+    <view class="field-label">Resource Path</view>
+    <input class="field mono" value="{{coapPath}}" data-field="coapPath" bindinput="onInput" placeholder="/.well-known/core" />
+    <view class="field-label">PUT/POST Payload (optional)</view>
+    <input class="field mono" value="{{coapPayload}}" data-field="coapPayload" bindinput="onInput" />
+    <view class="quick-bar">
+      <button class="chip-btn chip-btn-primary" data-method="GET" bindtap="onCoap">GET</button>
+      <button class="chip-btn" data-method="PUT" bindtap="onCoap">PUT</button>
+      <button class="chip-btn" data-method="POST" bindtap="onCoap">POST</button>
+    </view>
+    <view wx:if="{{coapOut}}" class="console-box mono">{{coapOut}}</view>
+  </view>
+
+  <view class="card">
+    <view class="section-title">{{t.settings}}</view>
+    <view class="form-grid">
+      <view class="form-col">
+        <view class="field-label">Host / IP</view>
+        <input class="field" value="{{host}}" data-field="host" bindinput="onInput" placeholder="192.168.1.45" />
+      </view>
+      <view class="form-col">
+        <view class="field-label">Port (80 / 4304 / 5683)</view>
+        <input class="field" value="{{port}}" data-field="port" bindinput="onInput" placeholder="80" />
+      </view>
+    </view>
+    <button class="primary" bindtap="onRefresh">{{t.connect}}</button>
+  </view>
+</view>

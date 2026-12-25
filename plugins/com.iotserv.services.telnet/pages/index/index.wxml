@@ -1,0 +1,47 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="error-banner">{{error}}</view>
+
+  <view class="card">
+    <view class="header-top">
+      <view class="header-info">
+        <view class="title">{{host || 'Telnet'}}:{{port}}</view>
+        <view class="muted">RFC 854 Telnet / RFC 2217 Serial</view>
+      </view>
+      <view class="status-pill {{connected ? 'status-online' : 'status-offline'}}">{{connected ? 'LIVE' : 'IDLE'}}</view>
+    </view>
+
+    <view class="terminal-box mono">{{screen || t.placeholder}}</view>
+
+    <view class="form-grid" style="margin-top:10px;">
+      <view class="form-col" style="flex:3;">
+        <input class="field mono" value="{{cmd}}" data-field="cmd" bindinput="onInput" bindconfirm="onSend" placeholder="Command…" />
+      </view>
+      <view class="form-col" style="flex:1;">
+        <button class="primary" style="margin-top:0;height:40px;line-height:40px;" bindtap="onSend">{{t.send}}</button>
+      </view>
+    </view>
+
+    <view class="quick-bar">
+      <button class="chip-btn chip-btn-primary" bindtap="onConnectSession">{{connected ? t.reconnect : t.connect}}</button>
+      <button class="chip-btn" bindtap="onSendCtrlC">Ctrl+C</button>
+      <button class="chip-btn" bindtap="onClear">{{t.clear}}</button>
+      <button class="chip-btn" bindtap="onSave">{{savedId ? t.saved : t.save}}</button>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="section-title">{{t.settings}}</view>
+    <view class="form-grid">
+      <view class="form-col">
+        <view class="field-label">Host / IP</view>
+        <input class="field" value="{{host}}" data-field="host" bindinput="onInput" placeholder="192.168.1.1" />
+      </view>
+      <view class="form-col">
+        <view class="field-label">Port</view>
+        <input class="field" value="{{port}}" data-field="port" bindinput="onInput" placeholder="23" />
+      </view>
+    </view>
+    <view class="field-label">RFC 2217 Baud Rate (optional, e.g. 115200)</view>
+    <input class="field" value="{{baudRate}}" data-field="baudRate" bindinput="onInput" placeholder="115200" />
+  </view>
+</view>

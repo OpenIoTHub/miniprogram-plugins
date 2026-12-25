@@ -1,0 +1,173 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.iotserv.devices.smart-lighting",
+  "version": "1.0.0",
+  "name": {
+    "en": "Smart Lights (Elgato, Nanoleaf, BleBox)",
+    "zh": "智能灯光（Elgato / Nanoleaf / BleBox）",
+    "zh-Hant": "智慧燈光（Elgato / Nanoleaf / BleBox）"
+  },
+  "description": {
+    "en": "Control local smart lights and dimmers discovered via mDNS: Elgato Key Light / Ring Light / Light Strip (_elg._tcp), Nanoleaf Shapes / Panels / Lines (_nanoleafapi._tcp, _nanoleafms._tcp), BleBox Wi-Fi lights & switches (_bbxsrv._tcp), Deako smart switches (_deako._tcp), Trimlight (_tlight._tcp), and Lunatone DALI-2.",
+    "zh": "控制通过 mDNS 发现的局域网智能灯具与调光器：支持 Elgato Key Light / Ring Light / Light Strip（_elg._tcp）、Nanoleaf 奇光板与 Shapes（_nanoleafapi._tcp、_nanoleafms._tcp，支持按键配对与灯效切换）、BleBox（_bbxsrv._tcp）、Deako 智能开关（_deako._tcp）、Trimlight（_tlight._tcp）与 Lunatone DALI-2。",
+    "zh-Hant": "控制透過 mDNS 探索的區域網路智慧燈具與調光器：支援 Elgato Key Light / Ring Light（_elg._tcp）、Nanoleaf（_nanoleafapi._tcp）、BleBox（_bbxsrv._tcp）、Deako（_deako._tcp）、Trimlight 與 Lunatone DALI-2。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "zeroconf": [
+      { "type": "_elg._tcp" },
+      { "type": "_nanoleafapi._tcp" },
+      { "type": "_nanoleafms._tcp" },
+      { "type": "_bbxsrv._tcp" },
+      { "type": "_deako._tcp" },
+      { "type": "_tlight._tcp" },
+      { "type": "_http._tcp", "txt": { "manufacturer": "lunatone*" } }
+    ],
+    "openWith": {
+      "ports": [9123, 16021],
+      "protocols": ["tcp"],
+      "order": 65
+    }
+  },
+  "setup": ["local"],
+  "requires": {
+    "host": ["link"]
+  },
+  "permissions": {
+    "network": ["tcp", "mdns"]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "smart_lighting",
+    "summary": "Elgato Key Light, Nanoleaf, BleBox, Deako, and Lunatone smart lighting controller",
+    "tools": [
+      {
+        "name": "get_status",
+        "description": "Read light power state, brightness, color temperature (Kelvin), HSB color, available effects, or sub-devices.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "token",
+            "type": "string",
+            "description": "Optional Nanoleaf OpenAPI auth token.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "pair_nanoleaf",
+        "description": "Request a new Nanoleaf auth token via POST /api/v1/new (hold power button 5-7 seconds on the controller first).",
+        "readOnly": false
+      },
+      {
+        "name": "set_power",
+        "description": "Turn the light or a specific Deako/Lunatone sub-device on or off.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "on",
+            "type": "boolean",
+            "description": "true to turn on, false to turn off.",
+            "required": true
+          },
+          {
+            "name": "sub_id",
+            "type": "string",
+            "description": "Optional sub-device UUID or ID for Deako/Lunatone.",
+            "required": false,
+            "maxLength": 120
+          },
+          {
+            "name": "token",
+            "type": "string",
+            "description": "Optional Nanoleaf auth token.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "set_light",
+        "description": "Adjust light power, brightness (0-100), color temperature (2700-7000 K), or HSB hue/saturation.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "on",
+            "type": "boolean",
+            "description": "Optional power state.",
+            "required": false
+          },
+          {
+            "name": "brightness",
+            "type": "integer",
+            "description": "Brightness percentage from 0 to 100.",
+            "required": false,
+            "min": 0,
+            "max": 100
+          },
+          {
+            "name": "kelvin",
+            "type": "integer",
+            "description": "Color temperature in Kelvin (2700 to 7000).",
+            "required": false,
+            "min": 2700,
+            "max": 7000
+          },
+          {
+            "name": "hue",
+            "type": "integer",
+            "description": "HSB hue in degrees (0 to 360).",
+            "required": false,
+            "min": 0,
+            "max": 360
+          },
+          {
+            "name": "saturation",
+            "type": "integer",
+            "description": "HSB saturation percentage (0 to 100).",
+            "required": false,
+            "min": 0,
+            "max": 100
+          },
+          {
+            "name": "token",
+            "type": "string",
+            "description": "Optional Nanoleaf auth token.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "select_effect",
+        "description": "Select a Nanoleaf lighting effect by name.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "effect",
+            "type": "string",
+            "description": "Effect name from effects list.",
+            "required": true,
+            "maxLength": 160
+          },
+          {
+            "name": "token",
+            "type": "string",
+            "description": "Optional Nanoleaf auth token.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      }
+    ]
+  }
+}

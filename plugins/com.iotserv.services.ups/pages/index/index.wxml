@@ -1,0 +1,69 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="error-banner">{{error}}</view>
+
+  <view wx:if="{{ups}}" class="card">
+    <view class="header-top">
+      <view class="header-info">
+        <view class="title">{{ups.manufacturer}} {{ups.model}}</view>
+        <view class="muted mono">{{ups.host}}:{{ups.port}} · {{ups.upsName}} ({{ups.protocol}})</view>
+      </view>
+      <view class="status-pill {{ups.online ? 'status-ok' : 'status-warn'}}">{{ups.status}}</view>
+    </view>
+
+    <view class="metric-grid" style="margin-top:12px;">
+      <view class="metric-tile">
+        <view class="metric-label">{{t.battery}}</view>
+        <view class="metric-val mono">{{ups.batteryCharge !== null ? ups.batteryCharge + '%' : '—'}}</view>
+        <view wx:if="{{ups.batteryCharge !== null}}" class="bar-track"><view class="bar-fill" style="width: {{ups.batteryCharge}}%; background:#10b981;"></view></view>
+      </view>
+      <view class="metric-tile">
+        <view class="metric-label">{{t.load}}</view>
+        <view class="metric-val mono">{{ups.loadPct !== null ? ups.loadPct + '%' : '—'}}</view>
+        <view wx:if="{{ups.loadPct !== null}}" class="bar-track"><view class="bar-fill" style="width: {{ups.loadPct}}%;"></view></view>
+      </view>
+      <view class="metric-tile">
+        <view class="metric-label">{{t.runtime}}</view>
+        <view class="metric-val mono">{{runtimeMin}}</view>
+      </view>
+      <view class="metric-tile">
+        <view class="metric-label">{{t.voltage}}</view>
+        <view class="metric-val mono">{{ups.inputVoltage || '—'}} / {{ups.outputVoltage || '—'}} V</view>
+      </view>
+    </view>
+
+    <view class="quick-bar">
+      <button class="chip-btn" bindtap="onRefresh">{{t.refresh}}</button>
+      <button class="chip-btn" data-cmd="beeper.mute" bindtap="onCmd">Mute Beeper</button>
+      <button class="chip-btn" data-cmd="beeper.enable" bindtap="onCmd">Enable Beeper</button>
+      <button class="chip-btn chip-btn-primary" data-cmd="test.battery.start.quick" bindtap="onCmd">Self-Test</button>
+      <button class="chip-btn" bindtap="onSave">{{savedId ? t.saved : t.save}}</button>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="section-title">{{t.settings}}</view>
+    <view class="form-grid">
+      <view class="form-col">
+        <view class="field-label">Host / IP</view>
+        <input class="field" value="{{host}}" data-field="host" bindinput="onInput" placeholder="192.168.1.10" />
+      </view>
+      <view class="form-col">
+        <view class="field-label">Port (3493 NUT / 3551 APC)</view>
+        <input class="field" value="{{port}}" data-field="port" bindinput="onInput" placeholder="3493" />
+      </view>
+    </view>
+    <view class="field-label">UPS Name (optional)</view>
+    <input class="field" value="{{upsName}}" data-field="upsName" bindinput="onInput" placeholder="ups" />
+    <view class="form-grid">
+      <view class="form-col">
+        <view class="field-label">NUT Username</view>
+        <input class="field" value="{{username}}" data-field="username" bindinput="onInput" />
+      </view>
+      <view class="form-col">
+        <view class="field-label">NUT Password</view>
+        <input class="field" password="true" value="{{password}}" data-field="password" bindinput="onInput" />
+      </view>
+    </view>
+    <button class="primary" bindtap="onRefresh">{{t.connect}}</button>
+  </view>
+</view>

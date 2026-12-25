@@ -1,0 +1,144 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.iotserv.services.ai-server",
+  "version": "1.0.0",
+  "name": {
+    "en": "Local AI & Voice Server",
+    "zh": "本地 AI 与语音服务",
+    "zh-Hant": "本機 AI 與語音服務"
+  },
+  "description": {
+    "en": "Interact with local LLM inference servers and voice pipelines discovered via mDNS: Ollama (_ollama._tcp), llama.cpp (_llama-cpp._tcp), vLLM (_vllm._tcp), LocalAI (_localai._tcp), OpenAI-compatible servers (_openai._tcp), and Home Assistant Wyoming Protocol voice servers (_wyoming._tcp: Piper TTS, Faster-Whisper STT, OpenWakeWord).",
+    "zh": "连接并控制通过 mDNS 发现的本地大模型推理与语音服务：支持 Ollama（_ollama._tcp，模型管理、显存监控与对话）、llama.cpp（_llama-cpp._tcp）、vLLM（_vllm._tcp）、LocalAI（_localai._tcp）、OpenAI 兼容接口（_openai._tcp）及 Wyoming 本地语音协议（_wyoming._tcp：Piper 语音合成、Faster-Whisper 语音识别、唤醒词检测）。",
+    "zh-Hant": "連線並控制透過 mDNS 探索的本機大型語言模型與語音服務：支援 Ollama（_ollama._tcp）、llama.cpp、vLLM、LocalAI、OpenAI 相容端點及 Wyoming 語音協定（_wyoming._tcp：Piper TTS、Faster-Whisper STT、WakeWord）。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "service",
+  "icon": "icon.png",
+  "match": {
+    "zeroconf": [
+      { "type": "_ollama._tcp" },
+      { "type": "_wyoming._tcp" },
+      { "type": "_llama-cpp._tcp" },
+      { "type": "_localai._tcp" },
+      { "type": "_vllm._tcp" },
+      { "type": "_openai._tcp" }
+    ],
+    "openWith": {
+      "ports": [11434, 1234, 10200, 10300, 10400],
+      "protocols": ["tcp"],
+      "order": 52
+    }
+  },
+  "setup": ["local"],
+  "requires": {
+    "host": ["link"]
+  },
+  "permissions": {
+    "network": ["tcp", "mdns"]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "ai_server",
+    "summary": "Ollama, OpenAI-compatible local LLM, and Wyoming TTS/STT voice server",
+    "tools": [
+      {
+        "name": "get_status",
+        "description": "Inspect the local AI or Wyoming server version, available LLM models or ASR/TTS/Wake programs, and loaded VRAM models.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "api_key",
+            "type": "string",
+            "description": "Optional Bearer API key for OpenAI-compatible endpoints.",
+            "required": false,
+            "maxLength": 256
+          }
+        ]
+      },
+      {
+        "name": "chat",
+        "description": "Send a chat prompt to an Ollama or OpenAI-compatible local LLM and return the model reply.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "prompt",
+            "type": "string",
+            "description": "User prompt to send to the model.",
+            "required": true,
+            "maxLength": 4000
+          },
+          {
+            "name": "model",
+            "type": "string",
+            "description": "Optional model name (defaults to the first installed model).",
+            "required": false,
+            "maxLength": 160
+          },
+          {
+            "name": "system",
+            "type": "string",
+            "description": "Optional system instruction.",
+            "required": false,
+            "maxLength": 1000
+          },
+          {
+            "name": "api_key",
+            "type": "string",
+            "description": "Optional Bearer API key.",
+            "required": false,
+            "maxLength": 256
+          }
+        ]
+      },
+      {
+        "name": "ollama_manage_model",
+        "description": "Pull or delete an LLM model on an Ollama server.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "action",
+            "type": "string",
+            "description": "Action to perform on the Ollama model.",
+            "required": true,
+            "options": ["pull", "delete"]
+          },
+          {
+            "name": "model",
+            "type": "string",
+            "description": "Ollama model tag such as qwen2.5:7b or llama3.2:3b.",
+            "required": true,
+            "maxLength": 160
+          }
+        ]
+      },
+      {
+        "name": "wyoming_synthesize",
+        "description": "Synthesize speech via a Wyoming TTS server (such as Piper) and return audio sample rate, duration, and WAV byte count.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "text",
+            "type": "string",
+            "description": "Text to synthesize with Wyoming TTS.",
+            "required": true,
+            "maxLength": 1000
+          },
+          {
+            "name": "voice",
+            "type": "string",
+            "description": "Optional Wyoming voice name.",
+            "required": false,
+            "maxLength": 160
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,113 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.iotserv.services.localsend",
+  "version": "1.0.0",
+  "name": {
+    "en": "LocalSend & Wireless ADB",
+    "zh": "局域网快传与无线 ADB",
+    "zh-Hant": "區域網路快傳與無線 ADB"
+  },
+  "description": {
+    "en": "Send instant text and files to LocalSend peers (_localsend._tcp, v2 REST protocol), inspect KDE Connect peers (_kdeconnect._udp), and control Android devices over Wireless ADB (_adb._tcp, _adb-tls-connect._tcp) with the 24-byte ADB CNXN/OPEN/WRTE wire protocol.",
+    "zh": "向 LocalSend 设备（_localsend._tcp，v2 协议）即时推送文本与文件、识别 KDE Connect 协同节点（_kdeconnect._udp），并通过原生 24 字节 ADB 线协议（_adb._tcp、_adb-tls-connect._tcp）远程控制 Android 设备按键与 Shell 命令。",
+    "zh-Hant": "向 LocalSend 裝置（_localsend._tcp）即時傳送文字與檔案、辨識 KDE Connect 節點（_kdeconnect._udp），並透過原生 ADB 線協定（_adb._tcp、_adb-tls-connect._tcp）遠端控制 Android 裝置。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "service",
+  "icon": "icon.png",
+  "match": {
+    "zeroconf": [
+      { "type": "_localsend._tcp" },
+      { "type": "_adb._tcp" },
+      { "type": "_adb-tls-connect._tcp" },
+      { "type": "_adb-tls-pairing._tcp" },
+      { "type": "_kdeconnect._udp" }
+    ],
+    "openWith": {
+      "ports": [53317, 5555, 1716],
+      "protocols": ["tcp"],
+      "order": 54
+    }
+  },
+  "setup": ["local"],
+  "requires": {
+    "host": ["link"]
+  },
+  "permissions": {
+    "network": ["tcp", "datagram", "mdns"]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "localsend",
+    "summary": "LocalSend v2 file/text transfer, Android Wireless ADB, and KDE Connect bridge",
+    "tools": [
+      {
+        "name": "get_info",
+        "description": "Query the LocalSend peer alias/model/version, Android ADB CNXN device banner, or KDE Connect identity.",
+        "readOnly": true
+      },
+      {
+        "name": "localsend_send",
+        "description": "Send a text message or UTF-8 file payload to a LocalSend v2 receiver.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "content",
+            "type": "string",
+            "description": "Text message or file content to send.",
+            "required": true,
+            "maxLength": 8000
+          },
+          {
+            "name": "file_name",
+            "type": "string",
+            "description": "File name shown on receiver (defaults to message.txt).",
+            "required": false,
+            "maxLength": 160
+          },
+          {
+            "name": "pin",
+            "type": "string",
+            "description": "Optional LocalSend receiver PIN.",
+            "required": false,
+            "maxLength": 32
+          }
+        ]
+      },
+      {
+        "name": "adb_shell",
+        "description": "Execute an ADB shell command (such as getprop ro.product.model or dumpsys battery) over TCP ADB.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "command",
+            "type": "string",
+            "description": "Shell command to execute on the Android device.",
+            "required": true,
+            "maxLength": 500
+          }
+        ]
+      },
+      {
+        "name": "adb_keyevent",
+        "description": "Send an Android input keyevent (home, back, up, down, left, right, center, volume_up, volume_down, power).",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "key",
+            "type": "string",
+            "description": "Key name to press on the Android device.",
+            "required": true,
+            "options": ["home", "back", "up", "down", "left", "right", "center", "volume_up", "volume_down", "power"]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -2,7 +2,7 @@
   "$schema": "../../schema/oih-plugin.schema.json",
   "apiLevel": 2,
   "id": "com.iotserv.services.vnc",
-  "version": "1.1.5",
+  "version": "1.1.6",
   "name": {
     "en": "VNC",
     "zh": "VNC",
@@ -89,7 +89,8 @@
   "icon": "icon.png",
   "match": {
     "mdnsTypes": [
-      "_rfb._tcp"
+      "_rfb._tcp",
+      "_vnc._tcp"
     ],
     "openWith": {
       "ports": [

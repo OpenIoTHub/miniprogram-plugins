@@ -1,0 +1,139 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.iotserv.services.media-server",
+  "version": "1.0.0",
+  "name": {
+    "en": "Media Server & Home Theater",
+    "zh": "影音媒体服务器与影院",
+    "zh-Hant": "影音媒體伺服器與劇院"
+  },
+  "description": {
+    "en": "Control and browse local or remote media servers and home theater centers discovered via mDNS: Plex Media Server (_plexmediasvr._tcp), Jellyfin (_jellyfin._tcp), Emby (_emby._tcp), Kodi / XBMC over HTTP or raw TCP JSON-RPC (_xbmc-jsonrpc-h._tcp, _xbmc-jsonrpc._tcp), and Apple DAAP / iTunes Music Sharing / OwnTone (_daap._tcp, _rsp._tcp).",
+    "zh": "控制并浏览通过 mDNS 发现的局域网或远程影音媒体服务器与家庭影院：支持 Plex（_plexmediasvr._tcp）、Jellyfin（_jellyfin._tcp）、Emby（_emby._tcp）、Kodi / XBMC（HTTP 与 TCP 9090 JSON-RPC：_xbmc-jsonrpc-h._tcp、_xbmc-jsonrpc._tcp）及 Apple DAAP / iTunes 音乐共享 / OwnTone（_daap._tcp、_rsp._tcp）。",
+    "zh-Hant": "控制並瀏覽透過 mDNS 探索的區域網路或遠端影音媒體伺服器與家庭劇院：支援 Plex（_plexmediasvr._tcp）、Jellyfin（_jellyfin._tcp）、Emby（_emby._tcp）、Kodi / XBMC（_xbmc-jsonrpc-h._tcp、_xbmc-jsonrpc._tcp）及 Apple DAAP / OwnTone（_daap._tcp、_rsp._tcp）。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "service",
+  "icon": "icon.png",
+  "match": {
+    "zeroconf": [
+      { "type": "_plexmediasvr._tcp" },
+      { "type": "_jellyfin._tcp" },
+      { "type": "_emby._tcp" },
+      { "type": "_xbmc-jsonrpc-h._tcp" },
+      { "type": "_xbmc-jsonrpc._tcp" },
+      { "type": "_daap._tcp" },
+      { "type": "_rsp._tcp" }
+    ],
+    "openWith": {
+      "ports": [8096, 8920, 32400, 9090, 3689],
+      "protocols": ["tcp"],
+      "order": 48
+    }
+  },
+  "setup": ["local"],
+  "requires": {
+    "host": ["link"]
+  },
+  "permissions": {
+    "network": ["tcp", "mdns"]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "media_server",
+    "summary": "Plex, Jellyfin, Emby, Kodi/XBMC, and DAAP/OwnTone media server controller",
+    "tools": [
+      {
+        "name": "get_status",
+        "description": "Read media server identity, version, active playback sessions, current track/video, and volume.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "token",
+            "type": "string",
+            "description": "Optional Plex X-Plex-Token or Jellyfin/Emby API key.",
+            "required": false,
+            "maxLength": 256
+          }
+        ]
+      },
+      {
+        "name": "control_playback",
+        "description": "Control media playback (play_pause, play, pause, stop, next, previous) or adjust volume.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "action",
+            "type": "string",
+            "description": "Playback command.",
+            "required": true,
+            "options": ["play_pause", "play", "pause", "stop", "next", "previous", "mute", "unmute"]
+          },
+          {
+            "name": "session_id",
+            "type": "string",
+            "description": "Optional Jellyfin/Emby session ID.",
+            "required": false,
+            "maxLength": 128
+          },
+          {
+            "name": "volume",
+            "type": "integer",
+            "description": "Optional target volume percentage (0 to 100).",
+            "required": false,
+            "min": 0,
+            "max": 100
+          },
+          {
+            "name": "token",
+            "type": "string",
+            "description": "Optional API key or token.",
+            "required": false,
+            "maxLength": 256
+          }
+        ]
+      },
+      {
+        "name": "navigate",
+        "description": "Send Kodi/XBMC home theater UI navigation key (up, down, left, right, select, back, home) or show OSD notification.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "key",
+            "type": "string",
+            "description": "Navigation key name.",
+            "required": true,
+            "options": ["up", "down", "left", "right", "select", "back", "home", "info"]
+          }
+        ]
+      },
+      {
+        "name": "search_library",
+        "description": "Search or list movies, episodes, and songs from Kodi, Jellyfin/Emby, Plex, or OwnTone.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "query",
+            "type": "string",
+            "description": "Optional search keyword.",
+            "required": false,
+            "maxLength": 160
+          },
+          {
+            "name": "token",
+            "type": "string",
+            "description": "Optional API key or token.",
+            "required": false,
+            "maxLength": 256
+          }
+        ]
+      }
+    ]
+  }
+}

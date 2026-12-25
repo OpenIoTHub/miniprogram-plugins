@@ -1,0 +1,145 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.iotserv.services.ups",
+  "version": "1.0.0",
+  "name": {
+    "en": "Network UPS Monitor (NUT)",
+    "zh": "网络 UPS 电源监控",
+    "zh-Hant": "網路 UPS 電源監控"
+  },
+  "description": {
+    "en": "Monitor and manage uninterruptible power supplies over Network UPS Tools upsd (_nut._tcp, TCP 3493) and APC apcupsd NIS (_apcupsd._tcp, TCP 3551): battery charge, estimated runtime, load percentage, input/output voltage, online/on-battery status, beeper mute/toggle, and battery self-test commands.",
+    "zh": "通过 Network UPS Tools（_nut._tcp，TCP 3493）与 APC apcupsd NIS（_apcupsd._tcp，TCP 3551）监控并控制不间断电源（UPS）：实时电量、预计续航时间、负载率、输入输出电压、市电/电池状态，以及蜂鸣器静音与电池自检指令。",
+    "zh-Hant": "透過 Network UPS Tools（_nut._tcp，TCP 3493）與 APC apcupsd NIS（_apcupsd._tcp，TCP 3551）監控並管理不斷電系統（UPS）：電池電量、預估續航、負載率、輸入輸出電壓及蜂鳴器靜音與電池自檢指令。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "zeroconf": [
+      { "type": "_nut._tcp" },
+      { "type": "_apcupsd._tcp" }
+    ],
+    "openWith": {
+      "ports": [3493, 3551],
+      "protocols": ["tcp"],
+      "order": 53
+    }
+  },
+  "setup": ["local"],
+  "requires": {
+    "host": ["link"]
+  },
+  "permissions": {
+    "network": ["tcp", "mdns"]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "ups",
+    "summary": "Network UPS Tools (NUT upsd) and APC apcupsd uninterruptible power supply monitor",
+    "tools": [
+      {
+        "name": "list_ups",
+        "description": "List all UPS devices managed by the NUT upsd or apcupsd server.",
+        "readOnly": true
+      },
+      {
+        "name": "get_status",
+        "description": "Read UPS power state (OL/OB/LB), battery charge %, runtime seconds, load %, input/output voltage, model, and supported instant commands.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "ups_name",
+            "type": "string",
+            "description": "Optional NUT UPS identifier (defaults to the first discovered UPS).",
+            "required": false,
+            "maxLength": 120
+          }
+        ]
+      },
+      {
+        "name": "run_command",
+        "description": "Execute an authenticated NUT instant command on the UPS (such as beeper.mute, beeper.enable, beeper.toggle, test.battery.start.quick, test.battery.stop).",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "command",
+            "type": "string",
+            "description": "NUT instant command name.",
+            "required": true,
+            "maxLength": 120
+          },
+          {
+            "name": "ups_name",
+            "type": "string",
+            "description": "Optional NUT UPS identifier.",
+            "required": false,
+            "maxLength": 120
+          },
+          {
+            "name": "username",
+            "type": "string",
+            "description": "NUT upsd username.",
+            "required": false,
+            "maxLength": 120
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "NUT upsd password.",
+            "required": false,
+            "maxLength": 160
+          }
+        ]
+      },
+      {
+        "name": "set_variable",
+        "description": "Set a writable NUT UPS configuration variable (SET VAR).",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "variable",
+            "type": "string",
+            "description": "NUT variable name (e.g., battery.charge.low).",
+            "required": true,
+            "maxLength": 120
+          },
+          {
+            "name": "value",
+            "type": "string",
+            "description": "New value to assign.",
+            "required": true,
+            "maxLength": 120
+          },
+          {
+            "name": "ups_name",
+            "type": "string",
+            "description": "Optional NUT UPS identifier.",
+            "required": false,
+            "maxLength": 120
+          },
+          {
+            "name": "username",
+            "type": "string",
+            "description": "NUT upsd username.",
+            "required": false,
+            "maxLength": 120
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "NUT upsd password.",
+            "required": false,
+            "maxLength": 160
+          }
+        ]
+      }
+    ]
+  }
+}

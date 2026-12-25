@@ -1,0 +1,134 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="error-banner">{{error}}</view>
+
+  <view wx:if="{{scanner}}" class="card">
+    <view class="header-top">
+      <view class="header-info">
+        <view class="title">{{scanner.name}}</view>
+        <view class="muted mono">{{scanner.host}}:{{scanner.port}}{{scanner.root || ''}}</view>
+      </view>
+      <view class="status-pill {{scanner.state === 'Idle' ? 'status-idle' : 'status-busy'}}">{{scanner.state}}</view>
+    </view>
+    <view class="badge-row">
+      <view class="badge badge-active">{{scanner.protocol}}</view>
+      <view wx:if="{{scanner.capabilities && scanner.capabilities.hasPlaten}}" class="badge">{{t.platen}}</view>
+      <view wx:if="{{scanner.capabilities && scanner.capabilities.hasAdf}}" class="badge">{{t.adf}}</view>
+      <view wx:if="{{scanner.adfState}}" class="badge">{{scanner.adfState}}</view>
+    </view>
+    <view class="quick-bar">
+      <button class="chip-btn" bindtap="onRefresh" disabled="{{busy}}">{{busy ? t.loading : t.refresh}}</button>
+      <button class="chip-btn" bindtap="onSaveDevice" disabled="{{busy}}">{{savedId ? t.saved : t.save}}</button>
+    </view>
+  </view>
+
+  <view class="tabs">
+    <view class="tab {{tab === 'overview' ? 'tab-active' : ''}}" data-tab="overview" bindtap="onTab">{{t.tabOverview}}</view>
+    <view class="tab {{tab === 'scan' ? 'tab-active' : ''}}" data-tab="scan" bindtap="onTab">{{t.tabScan}}</view>
+    <view class="tab {{tab === 'connect' ? 'tab-active' : ''}}" data-tab="connect" bindtap="onTab">{{t.tabConnect}}</view>
+  </view>
+
+  <view wx:if="{{tab === 'overview'}}">
+    <view wx:if="{{!scanner}}" class="card">
+      <view class="empty-box">{{t.empty}}</view>
+      <button class="primary" data-tab="connect" bindtap="onTab">{{t.tabConnect}}</button>
+    </view>
+
+    <view wx:if="{{scanner && scanner.capabilities}}" class="card">
+      <view class="section-title">{{t.capabilities}}</view>
+      <view class="kv-row"><text class="kv-key">{{t.model}}</text><text class="kv-val">{{scanner.makeAndModel}}</text></view>
+      <view wx:if="{{scanner.serialNumber}}" class="kv-row"><text class="kv-key">{{t.serial}}</text><text class="kv-val mono">{{scanner.serialNumber}}</text></view>
+      <view class="kv-row"><text class="kv-key">DPI</text><text class="kv-val mono">{{resText}}</text></view>
+      <view class="kv-row"><text class="kv-key">{{t.colorMode}}</text><text class="kv-val mono">{{colorText}}</text></view>
+      <view class="kv-row"><text class="kv-key">{{t.formats}}</text><text class="kv-val mono">{{formatText}}</text></view>
+    </view>
+
+    <view wx:if="{{scanner && scanner.saneDevices && scanner.saneDevices.length > 0}}" class="card">
+      <view class="section-title">SANE ({{scanner.saneVersion}})</view>
+      <view wx:for="{{scanner.saneDevices}}" wx:key="name" class="item-card">
+        <view class="title">{{item.vendor}} {{item.model}}</view>
+        <view class="muted mono">{{item.name}} · {{item.type}}</view>
+      </view>
+    </view>
+
+    <view wx:if="{{scanner && scanner.jobs && scanner.jobs.length > 0}}" class="card">
+      <view class="section-title">{{t.activeJobs}}</view>
+      <view wx:for="{{scanner.jobs}}" wx:key="uri" class="item-card">
+        <view class="kv-row">
+          <text class="mono">{{item.uri}}</text>
+          <button class="chip-btn chip-btn-danger" data-uri="{{item.uri}}" bindtap="onCancelJob">{{t.cancel}}</button>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{tab === 'scan'}}">
+    <view class="card">
+      <view class="section-title">{{t.scanSettings}}</view>
+      <view class="form-grid">
+        <view class="form-col">
+          <view class="field-label">{{t.source}}</view>
+          <picker mode="selector" range="{{sources}}" value="{{sourceIdx}}" bindchange="onSourceChange">
+            <view class="picker-box">{{sources[sourceIdx]}}</view>
+          </picker>
+        </view>
+        <view class="form-col">
+          <view class="field-label">DPI</view>
+          <picker mode="selector" range="{{dpis}}" value="{{dpiIdx}}" bindchange="onDpiChange">
+            <view class="picker-box">{{dpis[dpiIdx]}} DPI</view>
+          </picker>
+        </view>
+      </view>
+      <view class="form-grid">
+        <view class="form-col">
+          <view class="field-label">{{t.colorMode}}</view>
+          <picker mode="selector" range="{{colorModes}}" value="{{colorIdx}}" bindchange="onColorChange">
+            <view class="picker-box">{{colorModes[colorIdx]}}</view>
+          </picker>
+        </view>
+        <view class="form-col">
+          <view class="field-label">{{t.formats}}</view>
+          <picker mode="selector" range="{{formats}}" value="{{formatIdx}}" bindchange="onFormatChange">
+            <view class="picker-box">{{formats[formatIdx]}}</view>
+          </picker>
+        </view>
+      </view>
+      <button class="primary" bindtap="onStartScan" disabled="{{busy || !host}}">{{busy ? t.scanningDoc : t.startScan}}</button>
+    </view>
+
+    <view wx:if="{{lastScan}}" class="card">
+      <view class="section-title">{{t.scanResult}} ({{lastScan.contentType}}, {{lastScan.size}} B)</view>
+      <image wx:if="{{lastScan.previewDataUri}}" src="{{lastScan.previewDataUri}}" mode="widthFix" class="preview-img" />
+      <view class="quick-bar">
+        <button class="chip-btn" bindtap="onCopyBase64">{{t.copyBase64}}</button>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{tab === 'connect'}}">
+    <view class="card">
+      <view class="section-title">{{t.discover}}</view>
+      <button class="secondary" bindtap="onDiscover" disabled="{{busy}}">{{t.scanMdns}}</button>
+      <view wx:for="{{discovered}}" wx:key="host" class="item-card" style="margin-top:8px;" data-idx="{{index}}" bindtap="onPickDiscovered">
+        <view class="title">{{item.name}}</view>
+        <view class="muted mono">{{item.host}}:{{item.port}} ({{item.mdnsType}})</view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="section-title">{{t.manualConnect}}</view>
+      <view class="field-label">Host / IP</view>
+      <input class="field" value="{{host}}" data-field="host" bindinput="onInput" placeholder="192.168.1.50" />
+      <view class="form-grid">
+        <view class="form-col">
+          <view class="field-label">Port</view>
+          <input class="field" value="{{port}}" data-field="port" bindinput="onInput" placeholder="80" />
+        </view>
+        <view class="form-col">
+          <view class="field-label">Root Path</view>
+          <input class="field" value="{{root}}" data-field="root" bindinput="onInput" placeholder="/eSCL" />
+        </view>
+      </view>
+      <button class="primary" bindtap="onConnectManual" disabled="{{busy}}">{{t.connect}}</button>
+    </view>
+  </view>
+</view>

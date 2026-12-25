@@ -1,0 +1,69 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="error-banner">{{error}}</view>
+
+  <view wx:if="{{status}}" class="card">
+    <view class="header-top">
+      <view class="header-info">
+        <view class="title">{{status.name}}</view>
+        <view class="muted mono">{{status.host}}:{{status.port}} · {{status.protocol}} {{status.version}}</view>
+      </view>
+      <view class="status-pill status-ok">{{status.models.length}} models</view>
+    </view>
+    <view class="quick-bar">
+      <button class="chip-btn" bindtap="onRefresh">{{t.refresh}}</button>
+      <button class="chip-btn" bindtap="onSave">{{savedId ? t.saved : t.save}}</button>
+    </view>
+  </view>
+
+  <view class="tabs">
+    <view class="tab {{tab === 'chat' ? 'tab-active' : ''}}" data-tab="chat" bindtap="onTab">{{t.tabChat}}</view>
+    <view class="tab {{tab === 'models' ? 'tab-active' : ''}}" data-tab="models" bindtap="onTab">{{t.tabModels}}</view>
+    <view class="tab {{tab === 'settings' ? 'tab-active' : ''}}" data-tab="settings" bindtap="onTab">{{t.tabSettings}}</view>
+  </view>
+
+  <view wx:if="{{tab === 'chat'}}">
+    <view wx:if="{{status && status.protocol === 'wyoming'}}" class="card">
+      <view class="section-title">Wyoming TTS Speech Synthesis Test</view>
+      <textarea class="textarea" value="{{prompt}}" data-field="prompt" bindinput="onInput" placeholder="Enter text to synthesize with Piper TTS…" />
+      <button class="primary" bindtap="onSynthesize" disabled="{{busy}}">{{busy ? t.running : 'Synthesize TTS'}}</button>
+      <view wx:if="{{ttsResult}}" class="console-box mono">WAV {{ttsResult.wavBytes}} B · {{ttsResult.rate}} Hz · {{ttsResult.durationMs}} ms</view>
+    </view>
+
+    <view wx:else class="card">
+      <view class="section-title">LLM Chat Playground</view>
+      <view wx:if="{{modelNames.length > 0}}">
+        <view class="field-label">Model</view>
+        <picker mode="selector" range="{{modelNames}}" value="{{modelIdx}}" bindchange="onModelChange">
+          <view class="picker-box mono">{{modelNames[modelIdx]}}</view>
+        </picker>
+      </view>
+      <view class="field-label">Prompt</view>
+      <textarea class="textarea" value="{{prompt}}" data-field="prompt" bindinput="onInput" placeholder="Ask your local LLM anything…" />
+      <button class="primary" bindtap="onSendChat" disabled="{{busy}}">{{busy ? t.running : t.send}}</button>
+      <view wx:if="{{reply}}" class="console-box" style="margin-top:12px;">{{reply}}</view>
+    </view>
+  </view>
+
+  <view wx:if="{{tab === 'models'}}">
+    <view wx:if="{{status}}" class="card">
+      <view class="section-title">{{t.tabModels}}</view>
+      <view wx:for="{{status.models}}" wx:key="name" class="item-card">
+        <view class="title mono">{{item.name}}</view>
+        <view class="muted">{{item.family}} {{item.paramSize ? '· ' + item.paramSize : ''}} {{item.sizeMb ? '· ' + item.sizeMb + ' MB' : ''}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{tab === 'settings'}}">
+    <view class="card">
+      <view class="section-title">{{t.tabSettings}}</view>
+      <view class="field-label">Host / IP</view>
+      <input class="field" value="{{host}}" data-field="host" bindinput="onInput" placeholder="192.168.1.20" />
+      <view class="field-label">Port (11434 Ollama / 8000,1234 OpenAI / 10200 Wyoming)</view>
+      <input class="field" value="{{port}}" data-field="port" bindinput="onInput" placeholder="11434" />
+      <view class="field-label">API Key (optional)</view>
+      <input class="field" password="true" value="{{apiKey}}" data-field="apiKey" bindinput="onInput" />
+      <button class="primary" bindtap="onConnect">{{t.connect}}</button>
+    </view>
+  </view>
+</view>

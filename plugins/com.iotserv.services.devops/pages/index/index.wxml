@@ -1,0 +1,67 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="error-banner">{{error}}</view>
+
+  <view wx:if="{{status}}" class="card">
+    <view class="header-top">
+      <view class="header-info">
+        <view class="title">{{status.service}} · {{status.host}}:{{status.port}}</view>
+        <view wx:if="{{status.version || status.title || status.serverName}}" class="muted">{{status.version || status.title || status.serverName}}</view>
+      </view>
+      <view class="status-pill status-ok">OK</view>
+    </view>
+
+    <view class="console-box mono">{{summaryJson}}</view>
+
+    <view class="quick-bar">
+      <button class="chip-btn" bindtap="onRefresh">{{t.refresh}}</button>
+      <button wx:if="{{mac}}" class="chip-btn chip-btn-primary" bindtap="onWol">Wake-on-LAN</button>
+      <button wx:if="{{status.service === 'https'}}" class="chip-btn" bindtap="onOpenHttps">Open Browser</button>
+      <button class="chip-btn" bindtap="onSave">{{savedId ? t.saved : t.save}}</button>
+    </view>
+  </view>
+
+  <view wx:if="{{status && status.containers && status.containers.length > 0}}" class="card">
+    <view class="section-title">Containers</view>
+    <view wx:for="{{status.containers}}" wx:key="id" class="item-card">
+      <view class="title">{{item.name}} ({{item.state}})</view>
+      <view class="muted mono">{{item.image}}</view>
+      <view class="quick-bar">
+        <button class="chip-btn chip-btn-primary" data-id="{{item.id}}" data-act="start" bindtap="onDocker">Start</button>
+        <button class="chip-btn" data-id="{{item.id}}" data-act="restart" bindtap="onDocker">Restart</button>
+        <button class="chip-btn chip-btn-danger" data-id="{{item.id}}" data-act="stop" bindtap="onDocker">Stop</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="section-title">PromQL / DNS / WOL Tools</view>
+    <view class="field-label">PromQL or DNS Domain or MAC Address</view>
+    <input class="field mono" value="{{toolInput}}" data-field="toolInput" bindinput="onInput" placeholder="up / google.com / aa:bb:cc:dd:ee:ff" />
+    <view class="quick-bar">
+      <button class="chip-btn" bindtap="onPromQuery">PromQL Query</button>
+      <button class="chip-btn" bindtap="onDnsQuery">DNS Lookup</button>
+      <button class="chip-btn" bindtap="onNtpCheck">NTP Offset</button>
+      <button class="chip-btn" bindtap="onWolInput">Send WOL</button>
+    </view>
+    <view wx:if="{{toolOut}}" class="console-box mono">{{toolOut}}</view>
+  </view>
+
+  <view class="card">
+    <view class="section-title">{{t.settings}}</view>
+    <view class="field-label">Service Type</view>
+    <picker mode="selector" range="{{services}}" value="{{svcIdx}}" bindchange="onSvcChange">
+      <view class="picker-box">{{services[svcIdx]}}</view>
+    </picker>
+    <view class="form-grid">
+      <view class="form-col">
+        <view class="field-label">Host / IP</view>
+        <input class="field" value="{{host}}" data-field="host" bindinput="onInput" placeholder="192.168.1.10" />
+      </view>
+      <view class="form-col">
+        <view class="field-label">Port</view>
+        <input class="field" value="{{port}}" data-field="port" bindinput="onInput" placeholder="2375" />
+      </view>
+    </view>
+    <button class="primary" bindtap="onRefresh">{{t.connect}}</button>
+  </view>
+</view>

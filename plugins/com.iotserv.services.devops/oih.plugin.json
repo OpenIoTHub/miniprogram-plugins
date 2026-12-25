@@ -1,0 +1,145 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.iotserv.services.devops",
+  "version": "1.0.0",
+  "name": {
+    "en": "DevOps, Containers & Host Services",
+    "zh": "容器、监控与主机服务",
+    "zh-Hant": "容器、監控與主機服務"
+  },
+  "description": {
+    "en": "Manage homelab & infrastructure services discovered via mDNS: Docker / Podman (_docker._tcp, _podman._tcp), Prometheus & node_exporter (_prometheus-http._tcp, _node-exporter._tcp), Consul (_consul._tcp), etcd (_etcd-client._tcp), Rsyncd (_rsync._tcp), AFP (_afpovertcp._tcp), NTP (_ntp._udp), DNS (_domain._udp), HTTPS (_https._tcp), Synology DSM, and Avahi Workstation Wake-on-LAN (_workstation._tcp).",
+    "zh": "管理通过 mDNS 发现的容器、监控与基础主机服务：支持 Docker / Podman（_docker._tcp、_podman._tcp）、Prometheus 与 node_exporter（_prometheus-http._tcp、_node-exporter._tcp）、Consul（_consul._tcp）、etcd（_etcd-client._tcp）、Rsyncd（_rsync._tcp）、AFP（_afpovertcp._tcp）、NTP 时间校准（_ntp._udp）、DNS 域名拨测（_domain._udp）、HTTPS 服务、群晖 DSM 及工作站 WOL 网络唤醒（_workstation._tcp）。",
+    "zh-Hant": "管理透過 mDNS 探索的容器、監控與主機基礎服務：支援 Docker / Podman、Prometheus / node_exporter、Consul、etcd、Rsyncd、AFP、NTP 時間檢測、DNS 查詢、HTTPS、Synology DSM 與工作站 WOL 網路喚醒（_workstation._tcp）。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "service",
+  "icon": "icon.png",
+  "match": {
+    "zeroconf": [
+      { "type": "_docker._tcp" },
+      { "type": "_podman._tcp" },
+      { "type": "_prometheus-http._tcp" },
+      { "type": "_node-exporter._tcp" },
+      { "type": "_consul._tcp" },
+      { "type": "_etcd-client._tcp" },
+      { "type": "_rsync._tcp" },
+      { "type": "_afpovertcp._tcp" },
+      { "type": "_git._tcp" },
+      { "type": "_distcc._tcp" },
+      { "type": "_https._tcp" },
+      { "type": "_workstation._tcp" },
+      { "type": "_device-info._tcp" },
+      { "type": "_system-bridge._tcp" },
+      { "type": "_ntp._udp" },
+      { "type": "_domain._udp" },
+      { "type": "_tftp._udp" },
+      { "type": "_http._tcp", "txt": { "vendor": "synology*" } }
+    ],
+    "openWith": {
+      "ports": [2375, 2376, 9090, 9100, 8500, 2379, 873, 548, 5000, 5001, 53, 123],
+      "protocols": ["tcp", "udp"],
+      "order": 58
+    }
+  },
+  "setup": ["local"],
+  "requires": {
+    "host": ["link"]
+  },
+  "permissions": {
+    "network": ["tcp", "datagram", "mdns"]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "devops",
+    "summary": "Docker/Podman, Prometheus, Consul, etcd, Rsyncd, AFP, NTP, DNS, HTTPS, and Workstation WOL",
+    "tools": [
+      {
+        "name": "get_status",
+        "description": "Inspect the service status: Docker containers, Prometheus/node_exporter metrics, Consul/etcd health, Rsync modules, AFP server info, NTP offset, DNS probe, HTTPS title, or Workstation info.",
+        "readOnly": true
+      },
+      {
+        "name": "docker_action",
+        "description": "Start, stop, or restart a Docker or Podman container by ID or name.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "container",
+            "type": "string",
+            "description": "Container ID or name.",
+            "required": true,
+            "maxLength": 160
+          },
+          {
+            "name": "action",
+            "type": "string",
+            "description": "Container lifecycle action.",
+            "required": true,
+            "options": ["start", "stop", "restart"]
+          }
+        ]
+      },
+      {
+        "name": "prometheus_query",
+        "description": "Evaluate an instant PromQL query against a Prometheus server (/api/v1/query).",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "query",
+            "type": "string",
+            "description": "PromQL expression such as up or node_load1.",
+            "required": true,
+            "maxLength": 500
+          }
+        ]
+      },
+      {
+        "name": "dns_lookup",
+        "description": "Send an RFC 1035 DNS query (A, AAAA, TXT, PTR) to a DNS server (_domain._udp / port 53).",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "domain",
+            "type": "string",
+            "description": "Domain name to resolve (e.g., example.com).",
+            "required": true,
+            "maxLength": 253
+          },
+          {
+            "name": "qtype",
+            "type": "string",
+            "description": "DNS record type.",
+            "required": false,
+            "options": ["A", "AAAA", "TXT", "PTR"]
+          }
+        ]
+      },
+      {
+        "name": "ntp_check",
+        "description": "Send a 48-byte SNTPv4 UDP query to an NTP server (_ntp._udp / port 123) and return server time, stratum, and clock offset.",
+        "readOnly": true
+      },
+      {
+        "name": "wake_on_lan",
+        "description": "Send a 102-byte Wake-on-LAN UDP magic packet to wake a workstation (auto-extracts MAC from Avahi _workstation._tcp instance name if mac omitted).",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "mac",
+            "type": "string",
+            "description": "Optional target MAC address (e.g., aa:bb:cc:dd:ee:ff).",
+            "required": false,
+            "maxLength": 32
+          }
+        ]
+      }
+    ]
+  }
+}

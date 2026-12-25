@@ -1,0 +1,80 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="error-banner">{{error}}</view>
+
+  <view wx:if="{{status}}" class="card">
+    <view class="header-top">
+      <view class="header-info">
+        <view class="title">{{status.name}}</view>
+        <view class="muted mono">{{status.host}}:{{status.port}} · {{status.flavor}}</view>
+      </view>
+      <view class="status-pill status-ok">READY</view>
+    </view>
+    <view class="quick-bar">
+      <button class="chip-btn" bindtap="onRefresh">{{t.refresh}}</button>
+      <button class="chip-btn" bindtap="onSave">{{savedId ? t.saved : t.save}}</button>
+    </view>
+  </view>
+
+  <view wx:if="{{status && status.devices && status.devices.length > 0}}" class="card">
+    <view class="section-title">Devices / Shades / Zones</view>
+    <view wx:for="{{status.devices}}" wx:key="id" class="item-card">
+      <view class="title">{{item.name}}</view>
+      <view wx:if="{{status.flavor === 'powerview' || status.flavor === 'powerview_g3' || status.flavor === 'slide'}}">
+        <view class="muted">Position: {{item.position}}%</view>
+        <view class="quick-bar">
+          <button class="chip-btn chip-btn-primary" data-id="{{item.id}}" data-pos="100" bindtap="onPosition">Open 100%</button>
+          <button class="chip-btn" data-id="{{item.id}}" data-pos="50" bindtap="onPosition">50%</button>
+          <button class="chip-btn" data-id="{{item.id}}" data-pos="0" bindtap="onPosition">Close 0%</button>
+        </view>
+      </view>
+      <view wx:elif="{{status.flavor === 'rainmachine'}}" class="quick-bar">
+        <button class="chip-btn chip-btn-primary" data-id="{{item.id}}" data-act="start" bindtap="onAction">Start 5m</button>
+        <button class="chip-btn chip-btn-danger" data-id="{{item.id}}" data-act="stop" bindtap="onAction">Stop</button>
+      </view>
+      <view wx:else class="quick-bar">
+        <button class="chip-btn chip-btn-primary" data-id="{{item.id}}" data-act="TurnOn" bindtap="onAction">On</button>
+        <button class="chip-btn" data-id="{{item.id}}" data-act="TurnOff" bindtap="onAction">Off</button>
+        <button class="chip-btn" data-id="{{item.id}}" data-act="ToggleLight" bindtap="onAction">Light</button>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{status && (status.flavor === 'philipstv' || status.flavor === 'vizio')}}" class="card">
+    <view class="section-title">Smart TV Remote</view>
+    <view class="dpad">
+      <view class="dpad-row"><button class="dpad-btn" data-key="up" bindtap="onTvKey">▲</button></view>
+      <view class="dpad-row">
+        <button class="dpad-btn" data-key="left" bindtap="onTvKey">◀</button>
+        <button class="dpad-btn chip-btn-primary" data-key="ok" bindtap="onTvKey">OK</button>
+        <button class="dpad-btn" data-key="right" bindtap="onTvKey">▶</button>
+      </view>
+      <view class="dpad-row"><button class="dpad-btn" data-key="down" bindtap="onTvKey">▼</button></view>
+    </view>
+    <view class="quick-bar">
+      <button class="chip-btn chip-btn-danger" data-key="power" bindtap="onTvKey">Power</button>
+      <button class="chip-btn" data-key="vol_up" bindtap="onTvKey">Vol +</button>
+      <button class="chip-btn" data-key="vol_down" bindtap="onTvKey">Vol -</button>
+      <button class="chip-btn" data-key="mute" bindtap="onTvKey">Mute</button>
+      <button class="chip-btn" data-key="home" bindtap="onTvKey">Home</button>
+      <button class="chip-btn" data-key="back" bindtap="onTvKey">Back</button>
+      <button class="chip-btn" data-key="input" bindtap="onTvKey">Input</button>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="section-title">{{t.settings}}</view>
+    <view class="form-grid">
+      <view class="form-col">
+        <view class="field-label">Host / IP</view>
+        <input class="field" value="{{host}}" data-field="host" bindinput="onInput" placeholder="192.168.1.55" />
+      </view>
+      <view class="form-col">
+        <view class="field-label">Port</view>
+        <input class="field" value="{{port}}" data-field="port" bindinput="onInput" placeholder="80" />
+      </view>
+    </view>
+    <view class="field-label">Auth Token (Bond / VIZIO / Kiosker)</view>
+    <input class="field" password="true" value="{{token}}" data-field="token" bindinput="onInput" />
+    <button class="primary" bindtap="onRefresh">{{t.connect}}</button>
+  </view>
+</view>

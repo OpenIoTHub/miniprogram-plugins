@@ -1,0 +1,95 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="error-banner">{{error}}</view>
+
+  <view class="card">
+    <view class="header-top">
+      <view class="header-info">
+        <view class="title">{{host ? host : t.title}}</view>
+        <view class="muted mono">{{rtspInfo ? rtspInfo.rtspUrl : (host + ':' + rtspPort + path)}}</view>
+      </view>
+      <view wx:if="{{rtspInfo}}" class="status-pill {{rtspInfo.status === 200 ? 'status-ok' : 'status-warn'}}">RTSP {{rtspInfo.status}}</view>
+    </view>
+
+    <image wx:if="{{snapshotUri}}" src="{{snapshotUri}}" mode="widthFix" class="preview-img" />
+
+    <view class="quick-bar">
+      <button class="chip-btn chip-btn-primary" bindtap="onDescribe" disabled="{{busy}}">{{t.probeRtsp}}</button>
+      <button class="chip-btn" bindtap="onSnapshot" disabled="{{busy}}">{{t.snapshot}}</button>
+      <button class="chip-btn" bindtap="onCopyUrl">{{t.copyUrl}}</button>
+      <button class="chip-btn" bindtap="onSave">{{savedId ? t.saved : t.save}}</button>
+    </view>
+  </view>
+
+  <view class="tabs">
+    <view class="tab {{tab === 'tracks' ? 'tab-active' : ''}}" data-tab="tracks" bindtap="onTab">{{t.tabTracks}}</view>
+    <view class="tab {{tab === 'ptz' ? 'tab-active' : ''}}" data-tab="ptz" bindtap="onTab">PTZ & Relay</view>
+    <view class="tab {{tab === 'settings' ? 'tab-active' : ''}}" data-tab="settings" bindtap="onTab">{{t.tabSettings}}</view>
+  </view>
+
+  <view wx:if="{{tab === 'tracks'}}">
+    <view wx:if="{{rtspInfo}}" class="card">
+      <view class="section-title">SDP Stream Metadata</view>
+      <view wx:if="{{rtspInfo.server}}" class="kv-row"><text class="kv-key">Server</text><text class="kv-val mono">{{rtspInfo.server}}</text></view>
+      <view wx:if="{{rtspInfo.sdp.sessionName}}" class="kv-row"><text class="kv-key">Session</text><text class="kv-val">{{rtspInfo.sdp.sessionName}}</text></view>
+      <view wx:for="{{rtspInfo.sdp.tracks}}" wx:key="index" class="item-card" style="margin-top:8px;">
+        <view class="title">{{item.media}} · {{item.codec || item.payloadType}}</view>
+        <view class="muted mono">{{item.clockRate}} Hz {{item.dimensions ? '· ' + item.dimensions : ''}} {{item.control ? '· ' + item.control : ''}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{tab === 'ptz'}}">
+    <view class="card">
+      <view class="section-title">Axis VAPIX PTZ & DoorBird Relay</view>
+      <view class="dpad">
+        <view class="dpad-row">
+          <button class="dpad-btn" data-dir="up" bindtap="onPtz">▲</button>
+        </view>
+        <view class="dpad-row">
+          <button class="dpad-btn" data-dir="left" bindtap="onPtz">◀</button>
+          <button class="dpad-btn" data-dir="home" bindtap="onPtz">HOME</button>
+          <button class="dpad-btn" data-dir="right" bindtap="onPtz">▶</button>
+        </view>
+        <view class="dpad-row">
+          <button class="dpad-btn" data-dir="down" bindtap="onPtz">▼</button>
+        </view>
+      </view>
+      <view class="quick-bar">
+        <button class="chip-btn" data-dir="zoomin" bindtap="onPtz">Zoom +</button>
+        <button class="chip-btn" data-dir="zoomout" bindtap="onPtz">Zoom -</button>
+        <button class="chip-btn chip-btn-primary" bindtap="onOpenDoor">{{t.openDoor}}</button>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{tab === 'settings'}}">
+    <view class="card">
+      <view class="section-title">{{t.tabSettings}}</view>
+      <view class="field-label">Host / IP</view>
+      <input class="field" value="{{host}}" data-field="host" bindinput="onInput" placeholder="192.168.1.80" />
+      <view class="form-grid">
+        <view class="form-col">
+          <view class="field-label">RTSP Port</view>
+          <input class="field" value="{{rtspPort}}" data-field="rtspPort" bindinput="onInput" placeholder="554" />
+        </view>
+        <view class="form-col">
+          <view class="field-label">HTTP Port</view>
+          <input class="field" value="{{httpPort}}" data-field="httpPort" bindinput="onInput" placeholder="80" />
+        </view>
+      </view>
+      <view class="field-label">RTSP Path</view>
+      <input class="field mono" value="{{path}}" data-field="path" bindinput="onInput" placeholder="/live" />
+      <view class="form-grid">
+        <view class="form-col">
+          <view class="field-label">Username</view>
+          <input class="field" value="{{username}}" data-field="username" bindinput="onInput" placeholder="admin" />
+        </view>
+        <view class="form-col">
+          <view class="field-label">Password</view>
+          <input class="field" password="true" value="{{password}}" data-field="password" bindinput="onInput" />
+        </view>
+      </view>
+      <button class="primary" bindtap="onDescribe">{{t.probeRtsp}}</button>
+    </view>
+  </view>
+</view>

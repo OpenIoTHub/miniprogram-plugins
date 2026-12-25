@@ -1,0 +1,183 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.iotserv.services.rtsp",
+  "version": "1.0.0",
+  "name": {
+    "en": "RTSP & IP Camera",
+    "zh": "RTSP 与网络摄像机",
+    "zh-Hant": "RTSP 與網路攝影機"
+  },
+  "description": {
+    "en": "Inspect and control RTSP/RTSPS video streams (_rtsp._tcp, _rtsps._tcp), Axis VAPIX & DoorBird IP cameras (_axis-video._tcp), ONVIF cameras (_onvif._tcp), and go2rtc / MediaMTX servers (_go2rtc._tcp, _mediamtx._tcp): RTSP OPTIONS/DESCRIBE with Basic & Digest auth, SDP codec inspector, live HTTP JPEG snapshot, PTZ movement, and door relay trigger.",
+    "zh": "检测并控制 RTSP/RTSPS 实时流媒体（_rtsp._tcp、_rtsps._tcp）、安讯士 Axis VAPIX 与 DoorBird 门禁摄像机（_axis-video._tcp）、ONVIF 摄像机（_onvif._tcp）及 go2rtc / MediaMTX 流媒体服务：支持 RTSP OPTIONS/DESCRIBE 摘要认证与 SDP 音视频轨编码解析、实时抓图预览、PTZ 云台控制及门锁继电器触发。",
+    "zh-Hant": "檢測並控制 RTSP/RTSPS 即時串流（_rtsp._tcp、_rtsps._tcp）、Axis VAPIX 與 DoorBird 門禁攝影機（_axis-video._tcp）、ONVIF 攝影機（_onvif._tcp）及 go2rtc / MediaMTX 服務：支援 RTSP OPTIONS/DESCRIBE 認證與 SDP 編碼解析、即時抓圖預覽、PTZ 雲台控制與繼電器觸發。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "zeroconf": [
+      { "type": "_rtsp._tcp" },
+      { "type": "_rtsps._tcp" },
+      { "type": "_axis-video._tcp" },
+      { "type": "_onvif._tcp" },
+      { "type": "_mediamtx._tcp" },
+      { "type": "_go2rtc._tcp" }
+    ],
+    "openWith": {
+      "ports": [554, 8554, 1935, 1984],
+      "protocols": ["tcp"],
+      "order": 42
+    }
+  },
+  "setup": ["local"],
+  "requires": {
+    "host": ["link"]
+  },
+  "permissions": {
+    "network": ["tcp", "mdns"]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "rtsp_camera",
+    "summary": "RTSP stream, Axis VAPIX, DoorBird, and go2rtc IP camera controller",
+    "tools": [
+      {
+        "name": "describe_rtsp",
+        "description": "Connect to an RTSP/RTSPS server, run OPTIONS and DESCRIBE (with Basic or Digest authentication), and parse SDP video/audio codec tracks.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "path",
+            "type": "string",
+            "description": "RTSP stream path starting with / (auto-probed if omitted).",
+            "required": false,
+            "maxLength": 240
+          },
+          {
+            "name": "username",
+            "type": "string",
+            "description": "Optional RTSP username.",
+            "required": false,
+            "maxLength": 120
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "Optional RTSP password.",
+            "required": false,
+            "maxLength": 160
+          }
+        ]
+      },
+      {
+        "name": "capture_snapshot",
+        "description": "Capture a live JPEG snapshot from an Axis, DoorBird, go2rtc, or generic IP camera over HTTP.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "http_port",
+            "type": "integer",
+            "description": "HTTP port on the camera (defaults to 80 or 1984).",
+            "required": false,
+            "min": 1,
+            "max": 65535
+          },
+          {
+            "name": "username",
+            "type": "string",
+            "description": "Optional HTTP camera username.",
+            "required": false,
+            "maxLength": 120
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "Optional HTTP camera password.",
+            "required": false,
+            "maxLength": 160
+          }
+        ]
+      },
+      {
+        "name": "ptz_move",
+        "description": "Move an Axis VAPIX PTZ camera directionally (up, down, left, right, home, zoomin, zoomout).",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "direction",
+            "type": "string",
+            "description": "PTZ movement direction.",
+            "required": true,
+            "options": ["up", "down", "left", "right", "home", "zoomin", "zoomout"]
+          },
+          {
+            "name": "http_port",
+            "type": "integer",
+            "description": "HTTP port on the camera (defaults to 80).",
+            "required": false,
+            "min": 1,
+            "max": 65535
+          },
+          {
+            "name": "username",
+            "type": "string",
+            "description": "Optional camera username.",
+            "required": false,
+            "maxLength": 120
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "Optional camera password.",
+            "required": false,
+            "maxLength": 160
+          }
+        ]
+      },
+      {
+        "name": "trigger_relay",
+        "description": "Trigger the door opener relay on a DoorBird IP intercom (/bha-api/open-door.cgi).",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "relay",
+            "type": "integer",
+            "description": "Relay number (default 1).",
+            "required": false,
+            "min": 1,
+            "max": 8
+          },
+          {
+            "name": "http_port",
+            "type": "integer",
+            "description": "HTTP port (defaults to 80).",
+            "required": false,
+            "min": 1,
+            "max": 65535
+          },
+          {
+            "name": "username",
+            "type": "string",
+            "description": "DoorBird username.",
+            "required": false,
+            "maxLength": 120
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "DoorBird password.",
+            "required": false,
+            "maxLength": 160
+          }
+        ]
+      }
+    ]
+  }
+}

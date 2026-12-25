@@ -1,0 +1,177 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.iotserv.services.printer3d",
+  "version": "1.0.0",
+  "name": {
+    "en": "3D Printer Controller",
+    "zh": "3D 打印机控制",
+    "zh-Hant": "3D 列印機控制"
+  },
+  "description": {
+    "en": "Monitor and control 3D printers running OctoPrint (_octoprint._tcp), Klipper / Moonraker (_moonraker._tcp, Mainsail, Fluidd), or PrusaLink (_prusalink._tcp): nozzle & bed temperatures, print job progress, pause/resume/cancel/emergency-stop, XYZ homing & jogging, G-code console, and file management.",
+    "zh": "监控并控制运行 OctoPrint（_octoprint._tcp）、Klipper / Moonraker（_moonraker._tcp、Mainsail、Fluidd）及 PrusaLink（_prusalink._tcp）的 3D 打印机：喷头与热床温度设置、打印进度、暂停/恢复/取消/急停、XYZ 归零与点动、G-code 终端及切片文件管理。",
+    "zh-Hant": "監控並控制執行 OctoPrint（_octoprint._tcp）、Klipper / Moonraker（_moonraker._tcp、Mainsail、Fluidd）及 PrusaLink（_prusalink._tcp）的 3D 列印機：噴頭與熱床溫度、列印進度、暫停/繼續/取消/急停、XYZ 歸零與點動、G-code 終端與檔案管理。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "zeroconf": [
+      { "type": "_octoprint._tcp" },
+      { "type": "_moonraker._tcp" },
+      { "type": "_prusalink._tcp" },
+      { "type": "_elegoo._tcp" },
+      { "type": "_bambu._tcp" },
+      { "type": "_http._tcp", "name": "octopi*" },
+      { "type": "_http._tcp", "name": "octoprint*" },
+      { "type": "_http._tcp", "name": "mainsail*" },
+      { "type": "_http._tcp", "name": "fluidd*" },
+      { "type": "_http._tcp", "name": "prusalink*" }
+    ],
+    "openWith": {
+      "ports": [5000, 7125],
+      "protocols": ["tcp"],
+      "order": 47
+    }
+  },
+  "setup": ["local"],
+  "requires": {
+    "host": ["link"]
+  },
+  "permissions": {
+    "network": ["tcp", "mdns"]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "printer3d",
+    "summary": "3D printer controller (OctoPrint, Klipper/Moonraker, PrusaLink)",
+    "tools": [
+      {
+        "name": "get_status",
+        "description": "Read 3D printer firmware/flavor, printer state, nozzle and heated bed actual/target temperatures, and active print job progress.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "api_key",
+            "type": "string",
+            "description": "Optional OctoPrint, Moonraker, or PrusaLink API key.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "set_temperature",
+        "description": "Set target temperature in Celsius for the hotend nozzle (tool0/extruder) or heated bed.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "heater",
+            "type": "string",
+            "description": "Heater to adjust.",
+            "required": true,
+            "options": ["nozzle", "bed"]
+          },
+          {
+            "name": "target",
+            "type": "number",
+            "description": "Target temperature in °C (0 to turn off).",
+            "required": true,
+            "min": 0,
+            "max": 320
+          },
+          {
+            "name": "api_key",
+            "type": "string",
+            "description": "Optional API key.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "control_job",
+        "description": "Pause, resume, cancel, or emergency-stop the current 3D print job.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "action",
+            "type": "string",
+            "description": "Print job control action.",
+            "required": true,
+            "options": ["pause", "resume", "cancel", "emergency_stop"]
+          },
+          {
+            "name": "api_key",
+            "type": "string",
+            "description": "Optional API key.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "home_axes",
+        "description": "Home the X, Y, and/or Z axes of the 3D printer.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "axes",
+            "type": "string",
+            "description": "Axes string such as xyz, xy, or z.",
+            "required": false,
+            "options": ["xyz", "xy", "z"]
+          },
+          {
+            "name": "api_key",
+            "type": "string",
+            "description": "Optional API key.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "send_gcode",
+        "description": "Send a G-code command line (e.g., M105, M106 S128, G28) to the 3D printer.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "gcode",
+            "type": "string",
+            "description": "G-code command to execute.",
+            "required": true,
+            "maxLength": 240
+          },
+          {
+            "name": "api_key",
+            "type": "string",
+            "description": "Optional API key.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "list_files",
+        "description": "List available G-code files stored on the 3D printer server.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "api_key",
+            "type": "string",
+            "description": "Optional API key.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,138 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.iotserv.services.database",
+  "version": "1.0.0",
+  "name": {
+    "en": "Database Inspector & Client",
+    "zh": "数据库检测与客户端",
+    "zh-Hant": "資料庫檢測與用戶端"
+  },
+  "description": {
+    "en": "Inspect and query databases discovered via mDNS over native TCP and HTTP wire protocols: Redis / Valkey (_redis._tcp, RESP2), PostgreSQL (_postgresql._tcp, v3 wire protocol with MD5 & SCRAM-SHA-256), MySQL / MariaDB (_mysql._tcp, v10 wire protocol), MongoDB (_mongodb._tcp, OP_MSG / BSON), InfluxDB (_influxdb._tcp), Apache CouchDB (_couchdb._tcp), and ClickHouse (_clickhouse._tcp).",
+    "zh": "通过原生 TCP 与 HTTP 线协议检测并查询 mDNS 发现的各类数据库服务：支持 Redis / Valkey（_redis._tcp，RESP2）、PostgreSQL（_postgresql._tcp，v3 线协议，含 MD5 与 SCRAM-SHA-256 认证）、MySQL / MariaDB（_mysql._tcp，v10 线协议）、MongoDB（_mongodb._tcp，OP_MSG / BSON）、InfluxDB（_influxdb._tcp）、CouchDB（_couchdb._tcp）与 ClickHouse（_clickhouse._tcp）。",
+    "zh-Hant": "透過原生 TCP 與 HTTP 線協定檢測並查詢 mDNS 探索的資料庫服務：支援 Redis（_redis._tcp）、PostgreSQL（_postgresql._tcp）、MySQL / MariaDB（_mysql._tcp）、MongoDB（_mongodb._tcp）、InfluxDB、CouchDB 與 ClickHouse。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "service",
+  "icon": "icon.png",
+  "match": {
+    "zeroconf": [
+      { "type": "_redis._tcp" },
+      { "type": "_postgresql._tcp" },
+      { "type": "_mysql._tcp" },
+      { "type": "_mongodb._tcp" },
+      { "type": "_influxdb._tcp" },
+      { "type": "_couchdb._tcp" },
+      { "type": "_clickhouse._tcp" }
+    ],
+    "openWith": {
+      "ports": [6379, 5432, 3306, 27017, 8086, 5984],
+      "protocols": ["tcp"],
+      "order": 55
+    }
+  },
+  "setup": ["local"],
+  "requires": {
+    "host": ["link"]
+  },
+  "permissions": {
+    "network": ["tcp", "mdns"]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "database",
+    "summary": "Redis, PostgreSQL, MySQL/MariaDB, MongoDB, InfluxDB, CouchDB, and ClickHouse database client",
+    "tools": [
+      {
+        "name": "get_info",
+        "description": "Connect to the database server and return its engine, version, health/status, and database or key count.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "username",
+            "type": "string",
+            "description": "Optional database username.",
+            "required": false,
+            "maxLength": 120
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "Optional database password.",
+            "required": false,
+            "maxLength": 160
+          },
+          {
+            "name": "database",
+            "type": "string",
+            "description": "Optional database name (default postgres or admin).",
+            "required": false,
+            "maxLength": 120
+          }
+        ]
+      },
+      {
+        "name": "list_databases",
+        "description": "List databases on PostgreSQL, MySQL, MongoDB, InfluxDB, CouchDB, or scan keys on Redis.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "username",
+            "type": "string",
+            "description": "Optional database username.",
+            "required": false,
+            "maxLength": 120
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "Optional database password.",
+            "required": false,
+            "maxLength": 160
+          }
+        ]
+      },
+      {
+        "name": "query",
+        "description": "Execute a SQL query (PostgreSQL, MySQL, ClickHouse, InfluxQL), Redis command, or MongoDB collection find.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "statement",
+            "type": "string",
+            "description": "SQL query, Redis command line (e.g. GET foo), or MongoDB collection name.",
+            "required": true,
+            "maxLength": 2000
+          },
+          {
+            "name": "database",
+            "type": "string",
+            "description": "Optional target database name.",
+            "required": false,
+            "maxLength": 120
+          },
+          {
+            "name": "username",
+            "type": "string",
+            "description": "Optional database username.",
+            "required": false,
+            "maxLength": 120
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "Optional database password.",
+            "required": false,
+            "maxLength": 160
+          }
+        ]
+      }
+    ]
+  }
+}

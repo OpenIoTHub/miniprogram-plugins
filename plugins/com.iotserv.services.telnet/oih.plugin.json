@@ -1,0 +1,91 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.iotserv.services.telnet",
+  "version": "1.0.0",
+  "name": {
+    "en": "Telnet & Serial Console",
+    "zh": "Telnet 与串口终端",
+    "zh-Hant": "Telnet 與序列埠終端"
+  },
+  "description": {
+    "en": "Interactive Telnet and network-serial terminal for devices advertising _telnet._tcp, _ser2net._tcp, or _rfc2217._tcp: full RFC 854/855 IAC option negotiation (TTYPE, NAWS, SGA, ECHO), RFC 2217 remote baud rate control, automated login prompt handling, and command execution.",
+    "zh": "面向广播 _telnet._tcp、_ser2net._tcp 与 _rfc2217._tcp 的路由器、交换机及串口服务器的交互式 Telnet 终端：完整实现 RFC 854/855 IAC 选项协商（TTYPE、NAWS、SGA、ECHO）、RFC 2217 远程波特率调节、自动登录应答与快捷指令执行。",
+    "zh-Hant": "面向廣播 _telnet._tcp、_ser2net._tcp 與 _rfc2217._tcp 的路由器、交換器與序列埠伺服器的互動式 Telnet 終端：完整實作 RFC 854/855 IAC 協商、RFC 2217 遠端鮑率設定、自動登入與指令執行。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "service",
+  "icon": "icon.png",
+  "match": {
+    "zeroconf": [
+      { "type": "_telnet._tcp" },
+      { "type": "_ser2net._tcp" },
+      { "type": "_rfc2217._tcp" }
+    ],
+    "openWith": {
+      "ports": [23, 2323],
+      "protocols": ["tcp"],
+      "order": 25
+    }
+  },
+  "setup": ["local"],
+  "requires": {
+    "host": ["link"]
+  },
+  "permissions": {
+    "network": ["tcp", "mdns"]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "telnet",
+    "summary": "Telnet (RFC 854) and RFC 2217 network serial console",
+    "tools": [
+      {
+        "name": "get_banner",
+        "description": "Connect to the Telnet server, negotiate RFC 854 IAC options, and return the greeting banner or prompt.",
+        "readOnly": true
+      },
+      {
+        "name": "run_command",
+        "description": "Connect to the Telnet server (optionally logging in with username/password), run a command line, and return its output.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "command",
+            "type": "string",
+            "description": "Command line to execute on the Telnet console.",
+            "required": true,
+            "maxLength": 1000
+          },
+          {
+            "name": "username",
+            "type": "string",
+            "description": "Optional login username.",
+            "required": false,
+            "maxLength": 120
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "description": "Optional login password.",
+            "required": false,
+            "maxLength": 160
+          },
+          {
+            "name": "baud_rate",
+            "type": "integer",
+            "description": "Optional RFC 2217 serial baud rate (e.g., 9600 or 115200).",
+            "required": false,
+            "min": 300,
+            "max": 4000000
+          }
+        ]
+      }
+    ]
+  }
+}

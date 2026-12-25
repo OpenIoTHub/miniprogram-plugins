@@ -1,0 +1,163 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.iotserv.devices.smart-home-hub",
+  "version": "1.0.0",
+  "name": {
+    "en": "Smart Hubs, Shades & Smart TVs",
+    "zh": "智能中枢、窗帘与电视控制",
+    "zh-Hant": "智慧中樞、窗簾與電視控制"
+  },
+  "description": {
+    "en": "Control smart home bridges, motorized shades, fans, irrigation, and smart TVs discovered via mDNS: Bond Bridge (_bond._tcp), Hunter Douglas PowerView Gen 1/2/3 (_powerview._tcp, _PowerView-G3._tcp), Philips JointSpace TV (_philipstv_rpc._tcp, _philipstv_s_rpc._tcp), VIZIO SmartCast TV (_viziocast._tcp), LOOKin (_lookin._tcp), Kiosker, RainMachine, Slide curtains, and Modern Forms fans.",
+    "zh": "控制通过 mDNS 发现的智能家居中枢、电动窗帘、吊扇、灌溉与智能电视：支持 Bond Bridge（_bond._tcp）、Hunter Douglas PowerView 电动窗帘（_powerview._tcp、_PowerView-G3._tcp）、飞利浦 JointSpace 电视（_philipstv_rpc._tcp）、VIZIO SmartCast 电视（_viziocast._tcp）、LOOKin 红外遥控、Kiosker、RainMachine 灌溉、Slide 窗帘与 Modern Forms 吊扇。",
+    "zh-Hant": "控制透過 mDNS 探索的智慧家庭中樞、電動窗簾、吊扇與智慧電視：支援 Bond Bridge、Hunter Douglas PowerView、Philips JointSpace 電視、VIZIO SmartCast 電視、LOOKin、Kiosker、RainMachine 與 Slide 窗簾。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "zeroconf": [
+      { "type": "_bond._tcp" },
+      { "type": "_powerview._tcp" },
+      { "type": "_PowerView-G3._tcp" },
+      { "type": "_lookin._tcp" },
+      { "type": "_philipstv_rpc._tcp" },
+      { "type": "_philipstv_s_rpc._tcp" },
+      { "type": "_viziocast._tcp" },
+      { "type": "_kiosker._tcp" },
+      { "type": "_indi-allsky._tcp" },
+      { "type": "_fbx-api._tcp" },
+      { "type": "_plugwise._tcp" },
+      { "type": "_tvm._tcp" },
+      { "type": "_systemnexa2._tcp" },
+      { "type": "_easylink._tcp" },
+      { "type": "_api._tcp" },
+      { "type": "_vege._tcp" },
+      { "type": "_prana._tcp" },
+      { "type": "_http._tcp", "name": "rainmachine*" },
+      { "type": "_http._tcp", "name": "slide*" },
+      { "type": "_http._tcp", "name": "busybar-*" },
+      { "type": "_http._tcp", "name": "diva-*" },
+      { "type": "_http._tcp", "name": "vertex2-*" },
+      { "type": "_http._tcp", "name": "vrroom-*" }
+    ],
+    "openWith": {
+      "ports": [1925, 1926, 7345, 9000],
+      "protocols": ["tcp"],
+      "order": 67
+    }
+  },
+  "setup": ["local"],
+  "requires": {
+    "host": ["link"]
+  },
+  "permissions": {
+    "network": ["tcp", "mdns"]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "smart_hub",
+    "summary": "Bond Bridge, PowerView Shades, Philips/VIZIO Smart TV, LOOKin, RainMachine, and Slide hub controller",
+    "tools": [
+      {
+        "name": "get_status",
+        "description": "Read devices, motorized shades, irrigation zones, or Smart TV power and volume state.",
+        "readOnly": true,
+        "params": [
+          {
+            "name": "token",
+            "type": "string",
+            "description": "Optional Bond-Token, VIZIO AUTH token, or Kiosker secret.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "control_device",
+        "description": "Execute a device action on Bond Bridge (TurnOn/TurnOff/ToggleLight/SetSpeed), RainMachine zone (start/stop), Modern Forms fan, or System Nexa 2.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "action",
+            "type": "string",
+            "description": "Action name such as TurnOn, TurnOff, ToggleLight, start, stop, or SetSpeed.",
+            "required": true,
+            "maxLength": 80
+          },
+          {
+            "name": "sub_id",
+            "type": "string",
+            "description": "Optional sub-device or irrigation zone ID.",
+            "required": false,
+            "maxLength": 120
+          },
+          {
+            "name": "value",
+            "type": "number",
+            "description": "Optional numeric argument (fan speed, duration seconds, or dim level).",
+            "required": false,
+            "min": 0,
+            "max": 86400
+          },
+          {
+            "name": "token",
+            "type": "string",
+            "description": "Optional API token.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      },
+      {
+        "name": "set_position",
+        "description": "Move Hunter Douglas PowerView shades or Slide curtains to a percentage position (0 to 100).",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "position",
+            "type": "integer",
+            "description": "Target shade position from 0 (closed) to 100 (open).",
+            "required": true,
+            "min": 0,
+            "max": 100
+          },
+          {
+            "name": "shade_id",
+            "type": "string",
+            "description": "Optional PowerView shade ID.",
+            "required": false,
+            "maxLength": 80
+          }
+        ]
+      },
+      {
+        "name": "tv_remote_key",
+        "description": "Send a remote key (power, vol_up, vol_down, mute, up, down, left, right, ok, back, home, input) to a Philips JointSpace or VIZIO SmartCast TV.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "key",
+            "type": "string",
+            "description": "Remote key name.",
+            "required": true,
+            "options": ["power", "vol_up", "vol_down", "mute", "up", "down", "left", "right", "ok", "back", "home", "input"]
+          },
+          {
+            "name": "token",
+            "type": "string",
+            "description": "Optional VIZIO AUTH token.",
+            "required": false,
+            "maxLength": 200
+          }
+        ]
+      }
+    ]
+  }
+}

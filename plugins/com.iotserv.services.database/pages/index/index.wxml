@@ -1,0 +1,76 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="error-banner">{{error}}</view>
+
+  <view wx:if="{{info}}" class="card">
+    <view class="header-top">
+      <view class="header-info">
+        <view class="title">{{info.engine}} · {{info.version}}</view>
+        <view class="muted mono">{{info.host}}:{{info.port}}</view>
+      </view>
+      <view class="status-pill status-ok">{{info.status}}</view>
+    </view>
+    <view class="quick-bar">
+      <button class="chip-btn" bindtap="onRefresh">{{t.refresh}}</button>
+      <button class="chip-btn" bindtap="onSave">{{savedId ? t.saved : t.save}}</button>
+    </view>
+  </view>
+
+  <view class="tabs">
+    <view class="tab {{tab === 'console' ? 'tab-active' : ''}}" data-tab="console" bindtap="onTab">{{t.tabConsole}}</view>
+    <view class="tab {{tab === 'dbs' ? 'tab-active' : ''}}" data-tab="dbs" bindtap="onTab">{{t.tabDbs}}</view>
+    <view class="tab {{tab === 'settings' ? 'tab-active' : ''}}" data-tab="settings" bindtap="onTab">{{t.tabSettings}}</view>
+  </view>
+
+  <view wx:if="{{tab === 'console'}}">
+    <view class="card">
+      <view class="section-title">SQL / Redis / BSON Query Console</view>
+      <textarea class="textarea mono" value="{{statement}}" data-field="statement" bindinput="onInput" placeholder="PING / SELECT version() / SHOW DATABASES" />
+      <button class="primary" bindtap="onExecute" disabled="{{busy}}">{{t.execute}}</button>
+      <view wx:if="{{resultText}}" class="console-box mono">{{resultText}}</view>
+    </view>
+  </view>
+
+  <view wx:if="{{tab === 'dbs'}}">
+    <view class="card">
+      <view class="section-title">{{t.tabDbs}}</view>
+      <button class="secondary" bindtap="onListDbs">{{t.refresh}}</button>
+      <view wx:for="{{items}}" wx:key="name" class="item-card" style="margin-top:8px;">
+        <view class="title mono">{{item.name}}</view>
+        <view class="muted">{{item.kind}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{tab === 'settings'}}">
+    <view class="card">
+      <view class="section-title">{{t.tabSettings}}</view>
+      <view class="field-label">Engine</view>
+      <picker mode="selector" range="{{engines}}" value="{{engineIdx}}" bindchange="onEngineChange">
+        <view class="picker-box">{{engines[engineIdx]}}</view>
+      </picker>
+      <view class="form-grid">
+        <view class="form-col">
+          <view class="field-label">Host / IP</view>
+          <input class="field" value="{{host}}" data-field="host" bindinput="onInput" placeholder="192.168.1.30" />
+        </view>
+        <view class="form-col">
+          <view class="field-label">Port</view>
+          <input class="field" value="{{port}}" data-field="port" bindinput="onInput" placeholder="6379" />
+        </view>
+      </view>
+      <view class="field-label">Database</view>
+      <input class="field" value="{{database}}" data-field="database" bindinput="onInput" placeholder="postgres / admin" />
+      <view class="form-grid">
+        <view class="form-col">
+          <view class="field-label">Username</view>
+          <input class="field" value="{{username}}" data-field="username" bindinput="onInput" />
+        </view>
+        <view class="form-col">
+          <view class="field-label">Password</view>
+          <input class="field" password="true" value="{{password}}" data-field="password" bindinput="onInput" />
+        </view>
+      </view>
+      <button class="primary" bindtap="onConnect">{{t.connect}}</button>
+    </view>
+  </view>
+</view>

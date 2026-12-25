@@ -1,0 +1,65 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="error-banner">{{error}}</view>
+
+  <view wx:if="{{light}}" class="card">
+    <view class="header-top">
+      <view class="header-info">
+        <view class="title">{{light.name}}</view>
+        <view class="muted mono">{{light.host}}:{{light.port}} · {{light.flavor}}</view>
+      </view>
+      <view class="status-pill {{light.on ? 'status-ok' : 'status-unknown'}}">{{light.on ? 'ON' : 'OFF'}}</view>
+    </view>
+
+    <view wx:if="{{light.needsPairing}}" class="console-box">
+      <view>Hold the Nanoleaf power button for 5-7 seconds until LEDs flash, then tap Pair.</view>
+      <button class="primary" bindtap="onPairNanoleaf">Pair Nanoleaf</button>
+    </view>
+
+    <view class="quick-bar">
+      <button class="chip-btn chip-btn-primary" bindtap="onToggle">{{light.on ? t.turnOff : t.turnOn}}</button>
+      <button class="chip-btn" bindtap="onRefresh">{{t.refresh}}</button>
+      <button class="chip-btn" bindtap="onSave">{{savedId ? t.saved : t.save}}</button>
+    </view>
+
+    <view style="margin-top:12px;">
+      <view class="field-label">{{t.brightness}}: {{brightness}}%</view>
+      <slider min="0" max="100" value="{{brightness}}" bindchange="onBrightness" activeColor="#f59e0b" />
+      <view class="field-label">{{t.kelvin}}: {{kelvin}} K</view>
+      <slider min="2900" max="6500" step="100" value="{{kelvin}}" bindchange="onKelvin" activeColor="#38bdf8" />
+    </view>
+  </view>
+
+  <view wx:if="{{light && light.effects && light.effects.length > 0}}" class="card">
+    <view class="section-title">Nanoleaf Effects</view>
+    <view class="badge-row">
+      <view wx:for="{{light.effects}}" wx:key="*this" class="badge {{item === light.currentEffect ? 'badge-active' : ''}}" data-effect="{{item}}" bindtap="onEffect">{{item}}</view>
+    </view>
+  </view>
+
+  <view wx:if="{{light && light.devices && light.devices.length > 0}}" class="card">
+    <view class="section-title">Sub-Devices / Switches</view>
+    <view wx:for="{{light.devices}}" wx:key="id" class="item-card">
+      <view class="kv-row">
+        <text class="title">{{item.name}}</text>
+        <button class="chip-btn {{item.on ? 'chip-btn-primary' : ''}}" data-id="{{item.id}}" data-on="{{item.on}}" bindtap="onToggleSub">{{item.on ? 'ON' : 'OFF'}}</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="section-title">{{t.settings}}</view>
+    <view class="form-grid">
+      <view class="form-col">
+        <view class="field-label">Host / IP</view>
+        <input class="field" value="{{host}}" data-field="host" bindinput="onInput" placeholder="192.168.1.70" />
+      </view>
+      <view class="form-col">
+        <view class="field-label">Port (9123 / 16021 / 80 / 23)</view>
+        <input class="field" value="{{port}}" data-field="port" bindinput="onInput" placeholder="9123" />
+      </view>
+    </view>
+    <view class="field-label">Nanoleaf Auth Token (optional)</view>
+    <input class="field" password="true" value="{{token}}" data-field="token" bindinput="onInput" />
+    <button class="primary" bindtap="onRefresh">{{t.connect}}</button>
+  </view>
+</view>

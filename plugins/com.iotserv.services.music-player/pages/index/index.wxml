@@ -1,0 +1,72 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="error-banner">{{error}}</view>
+
+  <view wx:if="{{player}}" class="card">
+    <view class="header-top">
+      <view class="header-info">
+        <view class="title">{{player.name}}</view>
+        <view class="muted mono">{{player.host}}:{{player.port}} · {{player.protocol}}</view>
+      </view>
+      <view class="status-pill {{player.state === 'playing' ? 'status-playing' : 'status-idle'}}">{{player.state}}</view>
+    </view>
+
+    <view wx:if="{{player.title || player.artist}}" class="console-box">
+      <view class="title">{{player.title || '—'}}</view>
+      <view wx:if="{{player.artist}}" class="muted">{{player.artist}} {{player.album ? '· ' + player.album : ''}}</view>
+    </view>
+
+    <view class="quick-bar">
+      <button class="chip-btn" data-act="previous" bindtap="onTransport">⏮</button>
+      <button class="chip-btn chip-btn-primary" data-act="play" bindtap="onTransport">▶</button>
+      <button class="chip-btn" data-act="pause" bindtap="onTransport">⏸</button>
+      <button class="chip-btn" data-act="stop" bindtap="onTransport">⏹</button>
+      <button class="chip-btn" data-act="next" bindtap="onTransport">⏭</button>
+      <button class="chip-btn" bindtap="onRefresh">{{t.refresh}}</button>
+      <button class="chip-btn" bindtap="onSave">{{savedId ? t.saved : t.save}}</button>
+    </view>
+
+    <view style="margin-top:12px;">
+      <view class="field-label">{{t.volume}}: {{volume}}%</view>
+      <slider min="0" max="100" value="{{volume}}" bindchange="onVolumeChange" activeColor="#ec4899" />
+    </view>
+  </view>
+
+  <view class="tabs">
+    <view class="tab {{tab === 'zones' ? 'tab-active' : ''}}" data-tab="zones" bindtap="onTab">{{t.tabZones}}</view>
+    <view class="tab {{tab === 'settings' ? 'tab-active' : ''}}" data-tab="settings" bindtap="onTab">{{t.tabSettings}}</view>
+  </view>
+
+  <view wx:if="{{tab === 'zones'}}">
+    <view class="card">
+      <view class="section-title">SoundTouch Presets / Queue Quick Play</view>
+      <view class="quick-bar">
+        <button wx:for="{{[1,2,3,4,5,6]}}" wx:key="*this" class="chip-btn" data-preset="{{item}}" bindtap="onPreset">#{{item}}</button>
+      </view>
+    </view>
+
+    <view wx:if="{{player && player.clients && player.clients.length > 0}}" class="card">
+      <view class="section-title">Multi-Room Clients / Zones</view>
+      <view wx:for="{{player.clients}}" wx:key="id" class="item-card">
+        <view class="kv-row">
+          <text class="title">{{item.name}}</text>
+          <text class="mono">{{item.volume !== undefined ? item.volume + '%' : ''}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{tab === 'settings'}}">
+    <view class="card">
+      <view class="section-title">{{t.tabSettings}}</view>
+      <view class="field-label">Host / IP</view>
+      <input class="field" value="{{host}}" data-field="host" bindinput="onInput" placeholder="192.168.1.90" />
+      <view class="field-label">Port (6600 MPD / 1705 Snapcast / 1255 HEOS / 8090 SoundTouch / 11000 BluOS)</view>
+      <input class="field" value="{{port}}" data-field="port" bindinput="onInput" placeholder="6600" />
+      <view class="field-label">Protocol</view>
+      <picker mode="selector" range="{{protocols}}" value="{{protoIdx}}" bindchange="onProtoChange">
+        <view class="picker-box">{{protocols[protoIdx]}}</view>
+      </picker>
+      <button class="primary" bindtap="onConnect">{{t.connect}}</button>
+    </view>
+  </view>
+</view>

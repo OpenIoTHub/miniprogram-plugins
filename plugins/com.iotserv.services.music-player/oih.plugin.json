@@ -1,0 +1,130 @@
+{
+  "$schema": "../../schema/oih-plugin.schema.json",
+  "apiLevel": 2,
+  "id": "com.iotserv.services.music-player",
+  "version": "1.0.0",
+  "name": {
+    "en": "Network Audio & MPD Streamer",
+    "zh": "网络音频与音乐播放器",
+    "zh-Hant": "網路音訊與音樂播放器"
+  },
+  "description": {
+    "en": "Control Hi-Fi streamers, multi-room speakers, and network audio daemons via mDNS: MPD (_mpd._tcp), Volumio (_Volumio._tcp), Music Assistant (_mass._tcp), Snapcast (_snapcast._tcp), Denon HEOS (_heos-audio._tcp), LinkPlay / WiiM (_linkplay._tcp), Bose SoundTouch (_soundtouch._tcp), Bluesound BluOS (_musc._tcp), AirPlay / RAOP / DACP, Spotify Connect (_spotify-connect._tcp), StreamMagic, B&O, Devialet, and Russound RIO.",
+    "zh": "控制通过 mDNS 发现的网络数播、多房间音响与音频守护进程：支持 MPD（_mpd._tcp）、Volumio（_Volumio._tcp）、Music Assistant（_mass._tcp）、Snapcast（_snapcast._tcp）、天龙马兰士 HEOS（_heos-audio._tcp）、LinkPlay / WiiM（_linkplay._tcp）、Bose SoundTouch（_soundtouch._tcp）、Bluesound BluOS（_musc._tcp）、Apple AirPlay / RAOP / DACP、Spotify Connect、剑桥 StreamMagic、B&O、帝瓦雷与 Russound RIO。",
+    "zh-Hant": "控制透過 mDNS 探索的網路串流播放器與多房間音響：支援 MPD（_mpd._tcp）、Volumio（_Volumio._tcp）、Music Assistant（_mass._tcp）、Snapcast、Denon HEOS、LinkPlay / WiiM、Bose SoundTouch、Bluesound BluOS、AirPlay / RAOP / DACP、Spotify Connect、StreamMagic、B&O、Devialet 與 Russound RIO。"
+  },
+  "author": {
+    "name": "OpenIoTHub",
+    "url": "https://github.com/OpenIoTHub"
+  },
+  "homepage": "https://github.com/OpenIoTHub/miniprogram-plugins",
+  "license": "MIT",
+  "category": "device",
+  "icon": "icon.png",
+  "match": {
+    "zeroconf": [
+      { "type": "_mpd._tcp" },
+      { "type": "_Volumio._tcp" },
+      { "type": "_mass._tcp" },
+      { "type": "_snapcast._tcp" },
+      { "type": "_snapcast-jsonrpc._tcp" },
+      { "type": "_snapcast-http._tcp" },
+      { "type": "_airplay._tcp" },
+      { "type": "_raop._tcp" },
+      { "type": "_dacp._tcp" },
+      { "type": "_touch-able._tcp" },
+      { "type": "_spotify-connect._tcp" },
+      { "type": "_heos-audio._tcp" },
+      { "type": "_linkplay._tcp" },
+      { "type": "_soundtouch._tcp" },
+      { "type": "_musc._tcp" },
+      { "type": "_smoip._tcp" },
+      { "type": "_stream-magic._tcp" },
+      { "type": "_bangolufsen._tcp" },
+      { "type": "_devialet-http._tcp" },
+      { "type": "_rio._tcp" },
+      { "type": "_pulse-server._tcp" }
+    ],
+    "openWith": {
+      "ports": [6600, 1705, 1780, 1255, 8090, 11000, 9621, 7000, 8095],
+      "protocols": ["tcp"],
+      "order": 49
+    }
+  },
+  "setup": ["local"],
+  "requires": {
+    "host": ["link"]
+  },
+  "permissions": {
+    "network": ["tcp", "mdns"]
+  },
+  "mcp": {
+    "entry": "mcp/server.js",
+    "namespace": "music_player",
+    "summary": "MPD, Volumio, Snapcast, HEOS, LinkPlay/WiiM, SoundTouch, BluOS, and AirPlay audio controller",
+    "tools": [
+      {
+        "name": "get_status",
+        "description": "Read current audio player state, now-playing track/artist/album, volume, mute status, and multi-room clients or presets.",
+        "readOnly": true
+      },
+      {
+        "name": "control_playback",
+        "description": "Send playback transport action (play, pause, toggle, stop, next, previous, power).",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "action",
+            "type": "string",
+            "description": "Playback command.",
+            "required": true,
+            "options": ["play", "pause", "toggle", "stop", "next", "previous", "power"]
+          }
+        ]
+      },
+      {
+        "name": "set_volume",
+        "description": "Set speaker or client volume percentage (0 to 100) and optional mute state.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "volume",
+            "type": "integer",
+            "description": "Target volume percentage from 0 to 100.",
+            "required": true,
+            "min": 0,
+            "max": 100
+          },
+          {
+            "name": "client_id",
+            "type": "string",
+            "description": "Optional Snapcast client ID or HEOS player ID.",
+            "required": false,
+            "maxLength": 128
+          },
+          {
+            "name": "muted",
+            "type": "boolean",
+            "description": "Optional mute flag.",
+            "required": false
+          }
+        ]
+      },
+      {
+        "name": "select_preset",
+        "description": "Trigger a Bose SoundTouch preset (1 to 6) or play a queue index on MPD/Volumio.",
+        "readOnly": false,
+        "params": [
+          {
+            "name": "preset",
+            "type": "integer",
+            "description": "Preset number (1-6) or 0-based queue position.",
+            "required": true,
+            "min": 0,
+            "max": 200
+          }
+        ]
+      }
+    ]
+  }
+}

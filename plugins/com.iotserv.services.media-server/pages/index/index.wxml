@@ -1,0 +1,85 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="error-banner">{{error}}</view>
+
+  <view wx:if="{{status}}" class="card">
+    <view class="header-top">
+      <view class="header-info">
+        <view class="title">{{status.name}}</view>
+        <view class="muted mono">{{status.host}}:{{status.port}} · {{status.flavor}} {{status.version}}</view>
+      </view>
+      <view class="status-pill {{status.state === 'playing' ? 'status-playing' : 'status-idle'}}">{{status.state}}</view>
+    </view>
+
+    <view wx:if="{{status.nowPlaying}}" class="console-box">{{status.nowPlaying}}</view>
+
+    <view class="quick-bar">
+      <button class="chip-btn" data-act="previous" bindtap="onPlayback">⏮</button>
+      <button class="chip-btn chip-btn-primary" data-act="play_pause" bindtap="onPlayback">⏯</button>
+      <button class="chip-btn" data-act="stop" bindtap="onPlayback">⏹</button>
+      <button class="chip-btn" data-act="next" bindtap="onPlayback">⏭</button>
+      <button class="chip-btn" bindtap="onRefresh">{{t.refresh}}</button>
+      <button class="chip-btn" bindtap="onSave">{{savedId ? t.saved : t.save}}</button>
+    </view>
+  </view>
+
+  <view class="tabs">
+    <view class="tab {{tab === 'remote' ? 'tab-active' : ''}}" data-tab="remote" bindtap="onTab">{{t.tabRemote}}</view>
+    <view class="tab {{tab === 'library' ? 'tab-active' : ''}}" data-tab="library" bindtap="onTab">{{t.tabLibrary}}</view>
+    <view class="tab {{tab === 'settings' ? 'tab-active' : ''}}" data-tab="settings" bindtap="onTab">{{t.tabSettings}}</view>
+  </view>
+
+  <view wx:if="{{tab === 'remote'}}">
+    <view class="card">
+      <view class="section-title">Home Theater Remote (Kodi / XBMC)</view>
+      <view class="dpad">
+        <view class="dpad-row"><button class="dpad-btn" data-key="up" bindtap="onNav">▲</button></view>
+        <view class="dpad-row">
+          <button class="dpad-btn" data-key="left" bindtap="onNav">◀</button>
+          <button class="dpad-btn chip-btn-primary" data-key="select" bindtap="onNav">OK</button>
+          <button class="dpad-btn" data-key="right" bindtap="onNav">▶</button>
+        </view>
+        <view class="dpad-row"><button class="dpad-btn" data-key="down" bindtap="onNav">▼</button></view>
+        <view class="dpad-row">
+          <button class="dpad-btn" data-key="back" bindtap="onNav">Back</button>
+          <button class="dpad-btn" data-key="home" bindtap="onNav">Home</button>
+          <button class="dpad-btn" data-key="info" bindtap="onNav">Info</button>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{tab === 'library'}}">
+    <view class="card">
+      <view class="section-title">{{t.tabLibrary}}</view>
+      <input class="field" value="{{searchQuery}}" data-field="searchQuery" bindinput="onInput" placeholder="Movie / Song keyword…" />
+      <button class="secondary" bindtap="onSearch">{{t.search}}</button>
+      <view wx:for="{{items}}" wx:key="id" class="item-card" style="margin-top:8px;">
+        <view class="title">{{item.title}}</view>
+        <view class="muted">{{item.type}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{tab === 'settings'}}">
+    <view class="card">
+      <view class="section-title">{{t.tabSettings}}</view>
+      <view class="field-label">Host / IP</view>
+      <input class="field" value="{{host}}" data-field="host" bindinput="onInput" placeholder="192.168.1.100" />
+      <view class="field-label">Port (8096 Jellyfin / 32400 Plex / 8080,9090 Kodi / 3689 DAAP)</view>
+      <input class="field" value="{{port}}" data-field="port" bindinput="onInput" placeholder="8096" />
+      <view class="field-label">API Token (Plex / Jellyfin)</view>
+      <input class="field" password="true" value="{{token}}" data-field="token" bindinput="onInput" />
+      <view class="form-grid">
+        <view class="form-col">
+          <view class="field-label">Username (Kodi)</view>
+          <input class="field" value="{{username}}" data-field="username" bindinput="onInput" />
+        </view>
+        <view class="form-col">
+          <view class="field-label">Password</view>
+          <input class="field" password="true" value="{{password}}" data-field="password" bindinput="onInput" />
+        </view>
+      </view>
+      <button class="primary" bindtap="onConnect">{{t.connect}}</button>
+    </view>
+  </view>
+</view>

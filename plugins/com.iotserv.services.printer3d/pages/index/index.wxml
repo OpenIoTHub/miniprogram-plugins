@@ -1,0 +1,94 @@
+<view class="page" style="{{style}}">
+  <view wx:if="{{error}}" class="error-banner">{{error}}</view>
+
+  <view wx:if="{{status}}" class="card">
+    <view class="header-top">
+      <view class="header-info">
+        <view class="title">{{status.name}}</view>
+        <view class="muted mono">{{status.host}}:{{status.port}} · {{status.flavor}}</view>
+      </view>
+      <view class="status-pill status-active">{{status.state}}</view>
+    </view>
+
+    <view class="metric-grid" style="margin-top:12px;">
+      <view class="metric-tile">
+        <view class="metric-label">{{t.nozzle}}</view>
+        <view class="metric-val mono">{{status.nozzleActual}}° / {{status.nozzleTarget}}°C</view>
+      </view>
+      <view class="metric-tile">
+        <view class="metric-label">{{t.bed}}</view>
+        <view class="metric-val mono">{{status.bedActual}}° / {{status.bedTarget}}°C</view>
+      </view>
+    </view>
+
+    <view wx:if="{{status.jobFile}}" style="margin-top:12px;">
+      <view class="kv-row">
+        <text class="kv-key">{{status.jobFile}}</text>
+        <text class="mono">{{status.progress}}%</text>
+      </view>
+      <view class="bar-track"><view class="bar-fill" style="width: {{status.progress}}%;"></view></view>
+    </view>
+
+    <view class="quick-bar">
+      <button class="chip-btn" bindtap="onRefresh" disabled="{{busy}}">{{t.refresh}}</button>
+      <button class="chip-btn" data-action="pause" bindtap="onJobAction" disabled="{{busy}}">{{t.pause}}</button>
+      <button class="chip-btn chip-btn-primary" data-action="resume" bindtap="onJobAction" disabled="{{busy}}">{{t.resume}}</button>
+      <button class="chip-btn chip-btn-danger" data-action="cancel" bindtap="onJobAction" disabled="{{busy}}">{{t.cancel}}</button>
+      <button class="chip-btn" bindtap="onSave" disabled="{{busy}}">{{savedId ? t.saved : t.save}}</button>
+    </view>
+  </view>
+
+  <view class="tabs">
+    <view class="tab {{tab === 'control' ? 'tab-active' : ''}}" data-tab="control" bindtap="onTab">{{t.tabControl}}</view>
+    <view class="tab {{tab === 'files' ? 'tab-active' : ''}}" data-tab="files" bindtap="onTab">{{t.tabFiles}}</view>
+    <view class="tab {{tab === 'settings' ? 'tab-active' : ''}}" data-tab="settings" bindtap="onTab">{{t.tabSettings}}</view>
+  </view>
+
+  <view wx:if="{{tab === 'control'}}">
+    <view class="card">
+      <view class="section-title">{{t.tempPresets}}</view>
+      <view class="quick-bar">
+        <button class="chip-btn" data-nozzle="205" data-bed="60" bindtap="onPreset">PLA (205/60°C)</button>
+        <button class="chip-btn" data-nozzle="240" data-bed="80" bindtap="onPreset">PETG (240/80°C)</button>
+        <button class="chip-btn" data-nozzle="0" data-bed="0" bindtap="onPreset">{{t.coolDown}}</button>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="section-title">{{t.motionGcode}}</view>
+      <view class="quick-bar">
+        <button class="chip-btn chip-btn-primary" data-axes="xyz" bindtap="onHome">Home XYZ</button>
+        <button class="chip-btn" data-axes="xy" bindtap="onHome">Home XY</button>
+        <button class="chip-btn" data-axes="z" bindtap="onHome">Home Z</button>
+        <button class="chip-btn chip-btn-danger" data-action="emergency_stop" bindtap="onJobAction">M112 Stop</button>
+      </view>
+      <view class="field-label">G-Code</view>
+      <input class="field mono" value="{{gcode}}" data-field="gcode" bindinput="onInput" placeholder="M105 / G28 / M106 S128" />
+      <button class="primary" bindtap="onSendGcode" disabled="{{busy}}">{{t.sendGcode}}</button>
+    </view>
+  </view>
+
+  <view wx:if="{{tab === 'files'}}">
+    <view class="card">
+      <view class="section-title">{{t.tabFiles}}</view>
+      <button class="secondary" bindtap="onLoadFiles" disabled="{{busy}}">{{t.refresh}}</button>
+      <view wx:for="{{files}}" wx:key="name" class="item-card" style="margin-top:8px;">
+        <view class="title mono">{{item.name}}</view>
+        <view class="muted">{{item.size}} B</view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{tab === 'settings'}}">
+    <view class="card">
+      <view class="section-title">{{t.tabSettings}}</view>
+      <view class="field-label">Host / IP</view>
+      <input class="field" value="{{host}}" data-field="host" bindinput="onInput" placeholder="192.168.1.60" />
+      <view class="field-label">Port (80 / 5000 / 7125)</view>
+      <input class="field" value="{{port}}" data-field="port" bindinput="onInput" placeholder="80" />
+      <view class="field-label">API Key (X-Api-Key)</view>
+      <input class="field" password="true" value="{{apiKey}}" data-field="apiKey" bindinput="onInput" placeholder="OctoPrint / Moonraker / PrusaLink Key" />
+      <button class="primary" bindtap="onConnect">{{t.connect}}</button>
+    </view>
+  </view>
+</view>
