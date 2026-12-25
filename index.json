@@ -1,13 +1,13 @@
 {
   "indexVersion": 2,
-  "generatedAt": "2026-12-21T07:28:49.341Z",
+  "generatedAt": "2026-12-25T09:19:58.962Z",
   "plugins": [
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "cloud.iothub.devices.espcam",
-        "version": "1.0.1",
+        "version": "1.0.2",
         "name": {
           "en": "ESPCAM",
           "zh": "ESPCAM 摄像头",
@@ -144,23 +144,23 @@
         }
       },
       "appId": "cloud_iothub_devices_espcam",
-      "versionCode": 1000001,
+      "versionCode": 1000002,
       "package": {
-        "path": "packages/cloud.iothub.devices.espcam-1.0.1.zip",
-        "sha256": "bb69cbe3a184f06175eea2c66f1811491b3db7e7bdee6afe286b3ba87b62a8bb",
-        "size": 135276
+        "path": "packages/cloud.iothub.devices.espcam-1.0.2.zip",
+        "sha256": "43d7eb40640761ed8740fa99f23fd52decc7c99120791b4d6be9e0c34fbb1abf",
+        "size": 135424
       },
       "source": {
-        "sha256": "73bd03fec76324e1323c0b5cbe946530a10b4254acbce1fbf5a1ab0dbad67287"
+        "sha256": "6836e579241dd7279d05e1b142d0bb26aec6451685b76ca26174f4a85f06bad5"
       },
-      "icon": "icons/cloud.iothub.devices.espcam-1.0.1.png"
+      "icon": "icons/cloud.iothub.devices.espcam-1.0.2.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "cloud.iothub.services.esp32-gateway",
-        "version": "1.3.3",
+        "version": "1.3.5",
         "name": {
           "en": "ESP32 Gateway",
           "zh": "ESP32 网关",
@@ -303,23 +303,23 @@
         }
       },
       "appId": "cloud_iothub_services_esp32-gateway",
-      "versionCode": 1003003,
+      "versionCode": 1003005,
       "package": {
-        "path": "packages/cloud.iothub.services.esp32-gateway-1.3.3.zip",
-        "sha256": "0c3c6ff713c3b7f01c35d267ad18931dd331abf7c2b3edfb8c9c09f59a55e93a",
-        "size": 159757
+        "path": "packages/cloud.iothub.services.esp32-gateway-1.3.5.zip",
+        "sha256": "a54dfddfd443fbe3f310b6fd2b212cc197f7f330b43c0fb6b7b5b80ac92e3bd8",
+        "size": 159906
       },
       "source": {
-        "sha256": "cd61c072b3c0b99518616bfb2c430349d5f47f40e4fe9e1264fb92004346c917"
+        "sha256": "be0e87a85860110b754ac9248115f65136474246416c32ab48ae38404dcacd58"
       },
-      "icon": "icons/cloud.iothub.services.esp32-gateway-1.3.3.png"
+      "icon": "icons/cloud.iothub.services.esp32-gateway-1.3.5.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "cloud.iothub.services.mini-nas",
-        "version": "1.0.1",
+        "version": "1.0.3",
         "name": {
           "en": "Mini NAS",
           "zh": "迷你 NAS",
@@ -494,23 +494,23 @@
         }
       },
       "appId": "cloud_iothub_services_mini-nas",
-      "versionCode": 1000001,
+      "versionCode": 1000003,
       "package": {
-        "path": "packages/cloud.iothub.services.mini-nas-1.0.1.zip",
-        "sha256": "c267829b0be80f4f4508a0c57ec0255ec4d5a66af989e6e49f3b4c423a42bb56",
-        "size": 133999
+        "path": "packages/cloud.iothub.services.mini-nas-1.0.3.zip",
+        "sha256": "e6542d670e1ed3be95eaceb86560222a8e563c457f3a617e86c2f8538f40b296",
+        "size": 134192
       },
       "source": {
-        "sha256": "6b47bce3ac90686ec019ed9dda89fdc83c2f6e9c8719616d6daaa9f870b58323"
+        "sha256": "94d7d24dcbf8717a0ced0e65492c35a5583f4ca97443884df7ae4a577015982a"
       },
-      "icon": "icons/cloud.iothub.services.mini-nas-1.0.1.png"
+      "icon": "icons/cloud.iothub.services.mini-nas-1.0.3.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "cloud.iothub.tools.endpoint-inspector",
-        "version": "2.0.5",
+        "version": "2.0.6",
         "name": {
           "en": "Port inspector",
           "zh": "端口调试器",
@@ -693,23 +693,23 @@
         }
       },
       "appId": "cloud_iothub_tools_endpoint-inspector",
-      "versionCode": 2000005,
+      "versionCode": 2000006,
       "package": {
-        "path": "packages/cloud.iothub.tools.endpoint-inspector-2.0.5.zip",
-        "sha256": "7c128063c9c6624b6e18cddcd56873fecda6fefedd97102514bf19ba619be2ce",
-        "size": 125292
+        "path": "packages/cloud.iothub.tools.endpoint-inspector-2.0.6.zip",
+        "sha256": "60a361704e40726641c39daa5da3a07c9a09cbc64e7f554eb169af8c575d426e",
+        "size": 125442
       },
       "source": {
-        "sha256": "645033ebde6b0a2416d419e92d635970b9b5d1a5fe8a6ffe5bc94868a23e943c"
+        "sha256": "ab9eb14c4381d4ae9e35e7da5bcdb4c2a927f9fb094762fc147759247b68f589"
       },
-      "icon": "icons/cloud.iothub.tools.endpoint-inspector-2.0.5.png"
+      "icon": "icons/cloud.iothub.tools.endpoint-inspector-2.0.6.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.apple.homekit.ip",
-        "version": "0.1.10",
+        "version": "0.1.13",
         "name": {
           "en": "HomeKit accessories",
           "zh": "HomeKit 配件",
@@ -882,23 +882,23 @@
         }
       },
       "appId": "com_apple_homekit_ip",
-      "versionCode": 1010,
+      "versionCode": 1013,
       "package": {
-        "path": "packages/com.apple.homekit.ip-0.1.10.zip",
-        "sha256": "303f9feb2e22e04e3cef7ef8828a2e7a89df05fd084a38b02a2466e05fbeae3b",
-        "size": 379690
+        "path": "packages/com.apple.homekit.ip-0.1.13.zip",
+        "sha256": "9704ad1a655379852d9d0b3234149443ed4dd6eb71a6c9023af02701269feadc",
+        "size": 380758
       },
       "source": {
-        "sha256": "c1cf58a7fc7ae768ddb44b09edc928d035b6f6ac797d8a3e7185a616d12c0097"
+        "sha256": "e3cef95615fa36af844775f9907432ed75f77353d6e310f85048576cb18cfea9"
       },
-      "icon": "icons/com.apple.homekit.ip-0.1.10.png"
+      "icon": "icons/com.apple.homekit.ip-0.1.13.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.google.androidtv",
-        "version": "0.2.6",
+        "version": "0.2.9",
         "name": {
           "en": "Android TV",
           "zh": "Android TV",
@@ -1065,23 +1065,23 @@
         }
       },
       "appId": "com_google_androidtv",
-      "versionCode": 2006,
+      "versionCode": 2009,
       "package": {
-        "path": "packages/com.google.androidtv-0.2.6.zip",
-        "sha256": "b944307f37c10054811f79db77f1b4921d874b6c1e42c02962c7f1c3b41cb130",
-        "size": 297868
+        "path": "packages/com.google.androidtv-0.2.9.zip",
+        "sha256": "ea6c2cf98cc9ba2897b62eba3e6159de5e14dfe92ae9eb2454f7ca052361dbe8",
+        "size": 299062
       },
       "source": {
-        "sha256": "cfb018240d34cb7d9e70e4e290aa9203a447c435fe7a58d107c241594741477f"
+        "sha256": "88e7e4454dc7f8ea3e85777e8b21b7ee018df279c6a7a5acab174f4f09b24f43"
       },
-      "icon": "icons/com.google.androidtv-0.2.6.png"
+      "icon": "icons/com.google.androidtv-0.2.9.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.google.cast",
-        "version": "0.2.5",
+        "version": "0.2.8",
         "name": {
           "en": "Google Cast",
           "zh": "Google Cast",
@@ -1253,23 +1253,23 @@
         }
       },
       "appId": "com_google_cast",
-      "versionCode": 2005,
+      "versionCode": 2008,
       "package": {
-        "path": "packages/com.google.cast-0.2.5.zip",
-        "sha256": "54eccc63ca341a54d1fd4cdd4b998ca81f6b4401629acb4fb0c64a127adbc8ed",
-        "size": 279365
+        "path": "packages/com.google.cast-0.2.8.zip",
+        "sha256": "f3bfbd3f8abc5a797a5d590551e572e6a00c0ea43ffd74b11adffb0a22887480",
+        "size": 280438
       },
       "source": {
-        "sha256": "363877a06febe3589a784109acf4ff510ee3874f058fca95d15c79c5e85cd06f"
+        "sha256": "8575a4557938b740d3bb0be5117839629032f6a619e7e5d714dab9976914bbed"
       },
-      "icon": "icons/com.google.cast-0.2.5.png"
+      "icon": "icons/com.google.cast-0.2.8.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.govee.lan",
-        "version": "0.1.10",
+        "version": "0.1.13",
         "name": {
           "en": "Govee LAN",
           "zh": "Govee 局域网",
@@ -1477,23 +1477,23 @@
         }
       },
       "appId": "com_govee_lan",
-      "versionCode": 1010,
+      "versionCode": 1013,
       "package": {
-        "path": "packages/com.govee.lan-0.1.10.zip",
-        "sha256": "ce3901d1621968ef6ca6a07b73f039d92c67286fb9aafe38ca103118eae457ef",
-        "size": 256815
+        "path": "packages/com.govee.lan-0.1.13.zip",
+        "sha256": "d989578ad63dc08b147f390d40f40b379cabd833caa44c8f1e1a445fa90eee7e",
+        "size": 257561
       },
       "source": {
-        "sha256": "93aa7300071566ed364040cc061809935dbd7478aee82ed16f2f40c4d679ccd2"
+        "sha256": "f1e1b242f27974b321ed39ec32a6d4db72e7f63c54a13232d511626658860a7d"
       },
-      "icon": "icons/com.govee.lan-0.1.10.png"
+      "icon": "icons/com.govee.lan-0.1.13.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.gree.climate",
-        "version": "0.1.11",
+        "version": "0.1.14",
         "name": {
           "en": "Gree",
           "zh": "格力",
@@ -1697,23 +1697,23 @@
         }
       },
       "appId": "com_gree_climate",
-      "versionCode": 1011,
+      "versionCode": 1014,
       "package": {
-        "path": "packages/com.gree.climate-0.1.11.zip",
-        "sha256": "1d5d659d8892ee6c6ef55ea383c00710974bca4febf0538b8f34013d94d6456f",
-        "size": 263847
+        "path": "packages/com.gree.climate-0.1.14.zip",
+        "sha256": "5dfacf04fcb7c4888c8c66656ccfb8cd3ef7856616768c1f8723ec4a4f19e3f1",
+        "size": 264487
       },
       "source": {
-        "sha256": "2b87691192c465bdf27984b0c5eb68592381e884bf90e163f30dfa7d6a26d208"
+        "sha256": "f5048e26f7491e0eded1cbc2630c39dc152e2a80502322c0a4cd76e4c671ea16"
       },
-      "icon": "icons/com.gree.climate-0.1.11.png"
+      "icon": "icons/com.gree.climate-0.1.14.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.ibroadlink.devices",
-        "version": "0.1.11",
+        "version": "0.1.14",
         "name": {
           "en": "Broadlink",
           "zh": "Broadlink 博联",
@@ -1908,23 +1908,23 @@
         }
       },
       "appId": "com_ibroadlink_devices",
-      "versionCode": 1011,
+      "versionCode": 1014,
       "package": {
-        "path": "packages/com.ibroadlink.devices-0.1.11.zip",
-        "sha256": "e4df8b70f02ee8e0cc81529c2d954af0d07f5c9e4a0e797fd48b4464348fa966",
-        "size": 279709
+        "path": "packages/com.ibroadlink.devices-0.1.14.zip",
+        "sha256": "9ab93d6f739bb3ff8ce2da48f26a077c87273f12033fccb0a37d955ecaeb711e",
+        "size": 280389
       },
       "source": {
-        "sha256": "b7abf6cfc79f71c4e5864cc1f212cdf3c81084a37c6a1e1d52b021c6bd9b1f12"
+        "sha256": "4e31424ecf587cb70869a072a685260b063c57974bac67ba19eaf0d6b5206838"
       },
-      "icon": "icons/com.ibroadlink.devices-0.1.11.png"
+      "icon": "icons/com.ibroadlink.devices-0.1.14.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.dht",
-        "version": "1.0.6",
+        "version": "1.0.7",
         "name": {
           "en": "Temperature and humidity",
           "zh": "温湿度",
@@ -2023,23 +2023,23 @@
         }
       },
       "appId": "com_iotserv_devices_dht",
-      "versionCode": 1000006,
+      "versionCode": 1000007,
       "package": {
-        "path": "packages/com.iotserv.devices.dht-1.0.6.zip",
-        "sha256": "bc59eb30b4909c37a90f8fd8e833a81cd922634806d4450e41156d713a7a408f",
-        "size": 167190
+        "path": "packages/com.iotserv.devices.dht-1.0.7.zip",
+        "sha256": "8e9aaa3240c63b7b535c5d3775b857a83ef9464e7a247bf16ecf22ca16b2c378",
+        "size": 167343
       },
       "source": {
-        "sha256": "2548c6054a5fa8a63bdb3f83abfeabb628bd6b0a0259494bbbdd43c5e6772b2d"
+        "sha256": "f6161f7a186a4755d80e674b693a721d65f6b409bc5a8d2e72019b533287c5eb"
       },
-      "icon": "icons/com.iotserv.devices.dht-1.0.6.png"
+      "icon": "icons/com.iotserv.devices.dht-1.0.7.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.light-level",
-        "version": "1.0.7",
+        "version": "1.0.8",
         "name": {
           "en": "Light level",
           "zh": "光照",
@@ -2145,23 +2145,23 @@
         }
       },
       "appId": "com_iotserv_devices_light-level",
-      "versionCode": 1000007,
+      "versionCode": 1000008,
       "package": {
-        "path": "packages/com.iotserv.devices.light-level-1.0.7.zip",
-        "sha256": "79f72155393cad480683be05f1a2be29c3ce1a4ca5292fd6142a3d8a7751e933",
-        "size": 168192
+        "path": "packages/com.iotserv.devices.light-level-1.0.8.zip",
+        "sha256": "6eabb3285562874f306fe8bccc4f10ff2151a30d9efab8c913d39c7a1ebb01c0",
+        "size": 168342
       },
       "source": {
-        "sha256": "f3b8c0c282f8a45aeee76944dd6fcd0f14138589937637f7ab0d81fc7f415eb6"
+        "sha256": "432eb9c4a0e515f5ac484b120f6b1df4a934662c9523d1e6fa9c1842554c5dbf"
       },
-      "icon": "icons/com.iotserv.devices.light-level-1.0.7.png"
+      "icon": "icons/com.iotserv.devices.light-level-1.0.8.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.one-key-switch",
-        "version": "1.0.7",
+        "version": "1.0.8",
         "name": {
           "en": "One-key switch",
           "zh": "一键开关",
@@ -2271,23 +2271,23 @@
         }
       },
       "appId": "com_iotserv_devices_one-key-switch",
-      "versionCode": 1000007,
+      "versionCode": 1000008,
       "package": {
-        "path": "packages/com.iotserv.devices.one-key-switch-1.0.7.zip",
-        "sha256": "a3373e20d8f58330ca3dbd89afb70859f184b6b6b03f23fbc72aaa21ee03f088",
-        "size": 175206
+        "path": "packages/com.iotserv.devices.one-key-switch-1.0.8.zip",
+        "sha256": "7b9c806f85ff3b08f91a793746f2b7778132c52746afdbac132adc1bb9d77a18",
+        "size": 175357
       },
       "source": {
-        "sha256": "39ac61678f368ba8614e20dffe438273c503031175bc66edf244a15df96ed454"
+        "sha256": "f09e79df762349f02368ed649300f4179c6b38dcd8f517c6bcc307b35d25916b"
       },
-      "icon": "icons/com.iotserv.devices.one-key-switch-1.0.7.png"
+      "icon": "icons/com.iotserv.devices.one-key-switch-1.0.8.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.phicomm-r1-controler",
-        "version": "1.0.7",
+        "version": "1.0.8",
         "name": {
           "en": "Phicomm R1",
           "zh": "斐讯 R1",
@@ -2415,23 +2415,23 @@
         }
       },
       "appId": "com_iotserv_devices_phicomm-r1-controler",
-      "versionCode": 1000007,
+      "versionCode": 1000008,
       "package": {
-        "path": "packages/com.iotserv.devices.phicomm-r1-controler-1.0.7.zip",
-        "sha256": "5d15fd1df73413ed90b8d6b97f3ad5001e931b71cf5e59a1d0ac47e5b5898323",
-        "size": 173470
+        "path": "packages/com.iotserv.devices.phicomm-r1-controler-1.0.8.zip",
+        "sha256": "eac5839b34cefd8629690bf35a856b16c462cb03b0ed3152d1ab239a40619daf",
+        "size": 173619
       },
       "source": {
-        "sha256": "1b3345d98ab9fb1ca354ecfaa93aa89f4b65da590fcc2910580c77d4f93fc5be"
+        "sha256": "069664d14c50a72af14e592b16cbbe18c12f3c800fa27270ce6c365b74d67009"
       },
-      "icon": "icons/com.iotserv.devices.phicomm-r1-controler-1.0.7.png"
+      "icon": "icons/com.iotserv.devices.phicomm-r1-controler-1.0.8.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.phicomm_dc1",
-        "version": "1.0.7",
+        "version": "1.0.8",
         "name": {
           "en": "Phicomm DC1",
           "zh": "斐讯 DC1",
@@ -2554,23 +2554,23 @@
         }
       },
       "appId": "com_iotserv_devices_phicomm_dc1",
-      "versionCode": 1000007,
+      "versionCode": 1000008,
       "package": {
-        "path": "packages/com.iotserv.devices.phicomm_dc1-1.0.7.zip",
-        "sha256": "b9256f4dacd89e3d56f35364fee372af13a471d1178e4a20774860cba9ae2f27",
-        "size": 167671
+        "path": "packages/com.iotserv.devices.phicomm_dc1-1.0.8.zip",
+        "sha256": "94c962992f14035bdb340de77e6e29caefd30fc368c4db8149fe8f36e5c84afc",
+        "size": 167827
       },
       "source": {
-        "sha256": "22c315a0736728df3dfe392c250ce2f78a320a0fec636d5795890f0120475b9b"
+        "sha256": "b9367800eeab349bfcd7fc614602ecf67f8a67d949b70b8901df8f26d935c2d8"
       },
-      "icon": "icons/com.iotserv.devices.phicomm_dc1-1.0.7.png"
+      "icon": "icons/com.iotserv.devices.phicomm_dc1-1.0.8.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.phicomm_tc1_a1",
-        "version": "1.0.7",
+        "version": "1.0.9",
         "name": {
           "en": "Phicomm TC1",
           "zh": "斐讯 TC1",
@@ -2694,23 +2694,23 @@
         }
       },
       "appId": "com_iotserv_devices_phicomm_tc1_a1",
-      "versionCode": 1000007,
+      "versionCode": 1000009,
       "package": {
-        "path": "packages/com.iotserv.devices.phicomm_tc1_a1-1.0.7.zip",
-        "sha256": "823a97643eacae09236b0ba3169510777bb8a7f563a3fe3f38c117d2a880c490",
-        "size": 164429
+        "path": "packages/com.iotserv.devices.phicomm_tc1_a1-1.0.9.zip",
+        "sha256": "120a5f107ec3d4ae5d44b6c582b5fa0785a44fea02304446891c78a28b4d42ff",
+        "size": 164629
       },
       "source": {
-        "sha256": "f26fc8e67d8032a5c44d2ad767fccc8c905af51736f6b0b1dc0d565aa74748ca"
+        "sha256": "26b4fd9cd3866ee0e079d846eff4bc57f1074f8105fe7c52a1ba76cfcc331f91"
       },
-      "icon": "icons/com.iotserv.devices.phicomm_tc1_a1-1.0.7.png"
+      "icon": "icons/com.iotserv.devices.phicomm_tc1_a1-1.0.9.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.rgba-led",
-        "version": "1.0.7",
+        "version": "1.0.8",
         "name": {
           "en": "Color LED",
           "zh": "彩色灯",
@@ -2945,23 +2945,23 @@
         }
       },
       "appId": "com_iotserv_devices_rgba-led",
-      "versionCode": 1000007,
+      "versionCode": 1000008,
       "package": {
-        "path": "packages/com.iotserv.devices.rgba-led-1.0.7.zip",
-        "sha256": "fab88792244b3a4f503ec7c89fba1557213416f142d342c0fa0675cf6249f054",
-        "size": 175479
+        "path": "packages/com.iotserv.devices.rgba-led-1.0.8.zip",
+        "sha256": "8c89edb19f81ade1473ecb282be7f8bb283b19488757c9e6b557abb6a72ab196",
+        "size": 175635
       },
       "source": {
-        "sha256": "2dd8ddc656623e6ff6fb1dfe73b5cea57a024a9e37064afd00041046e9fd8a43"
+        "sha256": "3b3d5db7008b4284509ec21679180d5190d751220166e453a670967884c3835a"
       },
-      "icon": "icons/com.iotserv.devices.rgba-led-1.0.7.png"
+      "icon": "icons/com.iotserv.devices.rgba-led-1.0.8.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.serial-315-433",
-        "version": "1.0.7",
+        "version": "1.0.8",
         "name": {
           "en": "315/433 remote",
           "zh": "315/433 遥控",
@@ -3070,23 +3070,23 @@
         }
       },
       "appId": "com_iotserv_devices_serial-315-433",
-      "versionCode": 1000007,
+      "versionCode": 1000008,
       "package": {
-        "path": "packages/com.iotserv.devices.serial-315-433-1.0.7.zip",
-        "sha256": "ad36456cdd6b8d8edfaf6e362ac2ce890bfa183f3572a10591043ef1d8820b05",
-        "size": 163042
+        "path": "packages/com.iotserv.devices.serial-315-433-1.0.8.zip",
+        "sha256": "310cf0d2e75fb7958d371fa40f189ae952a35dcc74118c00723b0c1b3aefbb55",
+        "size": 163196
       },
       "source": {
-        "sha256": "81dd507cae12ddb59a600480de373596ed680820e94b13ee0379afe409e28b74"
+        "sha256": "de61e4b1c2661e902839a89392aca13e40b0ca6f0ffcc10b9573d58ea0204075"
       },
-      "icon": "icons/com.iotserv.devices.serial-315-433-1.0.7.png"
+      "icon": "icons/com.iotserv.devices.serial-315-433-1.0.8.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.devices.uart2tcp",
-        "version": "1.0.7",
+        "version": "1.0.8",
         "name": {
           "en": "UART to TCP",
           "zh": "串口转 TCP",
@@ -3236,23 +3236,23 @@
         }
       },
       "appId": "com_iotserv_devices_uart2tcp",
-      "versionCode": 1000007,
+      "versionCode": 1000008,
       "package": {
-        "path": "packages/com.iotserv.devices.uart2tcp-1.0.7.zip",
-        "sha256": "722e1a516422a7be66340ed00609ec1267f6abdf30c6ad0bb68c8653d1946e74",
-        "size": 178988
+        "path": "packages/com.iotserv.devices.uart2tcp-1.0.8.zip",
+        "sha256": "215bd20b2a4f4d12b2538e7af2d43026a9dfd1d1578af6ab0e6660bfee204b39",
+        "size": 179148
       },
       "source": {
-        "sha256": "0fa85095efacd4d923cdc0f42d96377d3b76a2fceb7e992140d02356dc95f47f"
+        "sha256": "7c4128b3c1fafafc1223023a442c527c08867d991fe0ce61e3e89d74e757bcce"
       },
-      "icon": "icons/com.iotserv.devices.uart2tcp-1.0.7.png"
+      "icon": "icons/com.iotserv.devices.uart2tcp-1.0.8.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.services.aria2c",
-        "version": "1.0.7",
+        "version": "1.0.9",
         "name": {
           "en": "Aria2",
           "zh": "Aria2",
@@ -3388,23 +3388,23 @@
         }
       },
       "appId": "com_iotserv_services_aria2c",
-      "versionCode": 1000007,
+      "versionCode": 1000009,
       "package": {
-        "path": "packages/com.iotserv.services.aria2c-1.0.7.zip",
-        "sha256": "1ad66370b320f7eac985805f1cdad7a07b11e4408f8aa87f469dd501ba536020",
-        "size": 164199
+        "path": "packages/com.iotserv.services.aria2c-1.0.9.zip",
+        "sha256": "182ff7ef672147809cc633ff6551f677483095e42351d61b43e8a5dd2bb3b75c",
+        "size": 164345
       },
       "source": {
-        "sha256": "1dd5d32cc85123ecba7941237182ad460c2d230150c10576566f527403373232"
+        "sha256": "8c033de941ab7ba8416697e57a4b21bf4e365fbd71472b14dcdb3d2bce0c761a"
       },
-      "icon": "icons/com.iotserv.services.aria2c-1.0.7.png"
+      "icon": "icons/com.iotserv.services.aria2c-1.0.9.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.services.netfs",
-        "version": "1.0.0",
+        "version": "1.0.3",
         "name": {
           "en": "Remote Network Filesystem",
           "zh": "远程网络文件系统",
@@ -4001,23 +4001,23 @@
         }
       },
       "appId": "com_iotserv_services_netfs",
-      "versionCode": 1000000,
+      "versionCode": 1000003,
       "package": {
-        "path": "packages/com.iotserv.services.netfs-1.0.0.zip",
-        "sha256": "26c0f043c7a8af80a8d2a74f1c511ee5d317cc6f0aea91915b6f9d7a6bb63af8",
-        "size": 313504
+        "path": "packages/com.iotserv.services.netfs-1.0.3.zip",
+        "sha256": "0048dc782113f3c373048bc57b8e214bed1546a4e0c4ebcebef33b4fef145033",
+        "size": 315063
       },
       "source": {
-        "sha256": "9540d83b111a37070544c1ea87d6ed1cb02c1a8c62c12c313f682af8c884f81d"
+        "sha256": "c43d949bf29e9dd40ee11f4138ed2640fa41a97c1210aca03e6871fc104f4ebc"
       },
-      "icon": "icons/com.iotserv.services.netfs-1.0.0.png"
+      "icon": "icons/com.iotserv.services.netfs-1.0.3.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.services.printer",
-        "version": "1.0.0",
+        "version": "1.0.2",
         "name": {
           "en": "Remote Network Printer",
           "zh": "远程网络打印机",
@@ -4460,23 +4460,23 @@
         }
       },
       "appId": "com_iotserv_services_printer",
-      "versionCode": 1000000,
+      "versionCode": 1000002,
       "package": {
-        "path": "packages/com.iotserv.services.printer-1.0.0.zip",
-        "sha256": "2e82de702b873d6322f541026d2f47258dcbccf8cad870e468a8f78499c211fc",
-        "size": 257394
+        "path": "packages/com.iotserv.services.printer-1.0.2.zip",
+        "sha256": "1fef3ee4ebb8a9b1f6ac63d97c143d19389a25b3265ad7b470389a5a0e7d52a0",
+        "size": 258428
       },
       "source": {
-        "sha256": "285802ae23cb71c1d62f5f23ef30b239effebfbdbda400f11b2ff1307ba38bc8"
+        "sha256": "d5514ad6f784643c08119cf6c483c1b6c35c4f910089ef5e4c5e3c575ef8f42a"
       },
-      "icon": "icons/com.iotserv.services.printer-1.0.0.png"
+      "icon": "icons/com.iotserv.services.printer-1.0.2.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.services.rdp",
-        "version": "1.0.1",
+        "version": "1.0.2",
         "name": {
           "en": "Remote Desktop (RDP)",
           "zh": "远程桌面 (RDP)",
@@ -4615,23 +4615,23 @@
         }
       },
       "appId": "com_iotserv_services_rdp",
-      "versionCode": 1000001,
+      "versionCode": 1000002,
       "package": {
-        "path": "packages/com.iotserv.services.rdp-1.0.1.zip",
-        "sha256": "50ed4c32dee58ea1cbf91a0578924b4eb28589f08c61d9fe1364e2e93cdaf8a9",
-        "size": 255644
+        "path": "packages/com.iotserv.services.rdp-1.0.2.zip",
+        "sha256": "3d20d2f2158e797239a42bcc3f8e9f0e8de69a9beb7d11698852722b32618214",
+        "size": 255794
       },
       "source": {
-        "sha256": "1d38fccac17adb869b83f60ba695f61eb6b7c613806b8f6238955c65dad1b89a"
+        "sha256": "f31a40b414b5f45b8e5287f0b1d5c709db7b78b2d69c434c9adecc7597328da6"
       },
-      "icon": "icons/com.iotserv.services.rdp-1.0.1.png"
+      "icon": "icons/com.iotserv.services.rdp-1.0.2.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.services.ssh.server",
-        "version": "1.2.2",
+        "version": "1.2.5",
         "name": {
           "en": "SSH",
           "zh": "SSH",
@@ -4778,23 +4778,23 @@
         }
       },
       "appId": "com_iotserv_services_ssh_server",
-      "versionCode": 1002002,
+      "versionCode": 1002005,
       "package": {
-        "path": "packages/com.iotserv.services.ssh.server-1.2.2.zip",
-        "sha256": "ddbcbe33b49d295c7afccd23b3773bc2fec8677f64c4a0d1190f233e91585203",
-        "size": 252462
+        "path": "packages/com.iotserv.services.ssh.server-1.2.5.zip",
+        "sha256": "3780cf7590a4565be46a4b398af55f8ef12dd7d44b1999d92c658858a1a81cc7",
+        "size": 252768
       },
       "source": {
-        "sha256": "13e3349fe3a8675c5b2a94a9af1d8c4182810d2d92f77a9162e3e29926a049bf"
+        "sha256": "4dc22bde816869975a7193ffd2442a6f5a5430ef2a4fe1b43e1f2c70f58abfcb"
       },
-      "icon": "icons/com.iotserv.services.ssh.server-1.2.2.png"
+      "icon": "icons/com.iotserv.services.ssh.server-1.2.5.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.iotserv.services.vnc",
-        "version": "1.1.3",
+        "version": "1.1.5",
         "name": {
           "en": "VNC",
           "zh": "VNC",
@@ -5040,23 +5040,23 @@
         }
       },
       "appId": "com_iotserv_services_vnc",
-      "versionCode": 1001003,
+      "versionCode": 1001005,
       "package": {
-        "path": "packages/com.iotserv.services.vnc-1.1.3.zip",
-        "sha256": "d72a3a864482893da97c565d8680ae0d9b05bc50cc65f35505b226c39734a8c3",
-        "size": 229315
+        "path": "packages/com.iotserv.services.vnc-1.1.5.zip",
+        "sha256": "54c5237c71045b2f172c0b953eed6e046b12ec992639444baae4e36acf719f92",
+        "size": 229486
       },
       "source": {
-        "sha256": "80badf318ff2854972c49170779f99b32af1f087dbea71d05cd4240600112a2a"
+        "sha256": "d5d4c1884efc45f2cb1145a9dd5962ecc86141b79b9eff0b19874dc56dba4017"
       },
-      "icon": "icons/com.iotserv.services.vnc-1.1.3.png"
+      "icon": "icons/com.iotserv.services.vnc-1.1.5.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.lg.webos",
-        "version": "0.2.5",
+        "version": "0.2.8",
         "name": {
           "en": "LG webOS",
           "zh": "LG webOS",
@@ -5239,23 +5239,23 @@
         }
       },
       "appId": "com_lg_webos",
-      "versionCode": 2005,
+      "versionCode": 2008,
       "package": {
-        "path": "packages/com.lg.webos-0.2.5.zip",
-        "sha256": "cb5b484f9eefe8470b3b48dec41bd4bf6eefec672fde8b9d42ab15d686a0120b",
-        "size": 287331
+        "path": "packages/com.lg.webos-0.2.8.zip",
+        "sha256": "a7ff2bf5cae3c930e4970e7895d9bfdf2b265b9ea808cdd14ff3aa7360d19f5c",
+        "size": 288381
       },
       "source": {
-        "sha256": "4e915dd90fe4dfebbafaeae9d1b650056e031fb309ee811360501842225b3d72"
+        "sha256": "a7912c39e36e8a1c72192523127e3683aaa0bf2640b0e00da11381bc7dfea4dd"
       },
-      "icon": "icons/com.lg.webos-0.2.5.png"
+      "icon": "icons/com.lg.webos-0.2.8.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.lifx.lan",
-        "version": "0.1.8",
+        "version": "0.1.11",
         "name": {
           "en": "LIFX",
           "zh": "LIFX",
@@ -5470,23 +5470,23 @@
         }
       },
       "appId": "com_lifx_lan",
-      "versionCode": 1008,
+      "versionCode": 1011,
       "package": {
-        "path": "packages/com.lifx.lan-0.1.8.zip",
-        "sha256": "341c510183414309c3114fd221245d4d3aa8bb0a0f03d6d52cd26d7130ae9ed1",
-        "size": 250030
+        "path": "packages/com.lifx.lan-0.1.11.zip",
+        "sha256": "29acbb395a4221f24e471a16a7c36ba3eb3cac8cd529defc1303644721b9149f",
+        "size": 250750
       },
       "source": {
-        "sha256": "930b316496636e061c2a5e2470a5a666ecfa7a20be016ed87ebb57c17c061aba"
+        "sha256": "929e7ab318cffc462664fbd0fd122d597b514b1ea82cdbfb7709cfa05e354437"
       },
-      "icon": "icons/com.lifx.lan-0.1.8.png"
+      "icon": "icons/com.lifx.lan-0.1.11.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.midea.appliances",
-        "version": "0.1.11",
+        "version": "0.1.14",
         "name": {
           "en": "Midea",
           "zh": "美的",
@@ -5695,23 +5695,23 @@
         }
       },
       "appId": "com_midea_appliances",
-      "versionCode": 1011,
+      "versionCode": 1014,
       "package": {
-        "path": "packages/com.midea.appliances-0.1.11.zip",
-        "sha256": "16a6c6b8b4d68de26d669f19374474640c3b55f2e0fbc3202adad3ee9566bb6a",
-        "size": 329986
+        "path": "packages/com.midea.appliances-0.1.14.zip",
+        "sha256": "9adb215f065b9d1593cd3e9b6be7e01337147a37d5dceefef2d861e35dabc44a",
+        "size": 331173
       },
       "source": {
-        "sha256": "1bbd2106c9e44e4288ae14c13e611c2a79fbc02c1745992c7b24544bd20c7065"
+        "sha256": "a266dd18b5d632bd517bada010540cc670753664e841c973fb3e1a7efddaa11d"
       },
-      "icon": "icons/com.midea.appliances-0.1.11.png"
+      "icon": "icons/com.midea.appliances-0.1.14.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.netatmo.cloud",
-        "version": "0.2.6",
+        "version": "0.2.9",
         "name": {
           "en": "Netatmo",
           "zh": "Netatmo",
@@ -5907,23 +5907,23 @@
         }
       },
       "appId": "com_netatmo_cloud",
-      "versionCode": 2006,
+      "versionCode": 2009,
       "package": {
-        "path": "packages/com.netatmo.cloud-0.2.6.zip",
-        "sha256": "e227c03fb2232a19eb06e42bce92b951290939127687cf173de084c1f45b88d4",
-        "size": 334002
+        "path": "packages/com.netatmo.cloud-0.2.9.zip",
+        "sha256": "e1c8b0112b46745ef7bf8d87bfb6eaecfc314b5b69766e76833c1a4d366b87bd",
+        "size": 335260
       },
       "source": {
-        "sha256": "08d071d60ad5942dd56050ac77428763367eb76e4b0a5b10b8be217a811c8d13"
+        "sha256": "7aae65bc5d175f552dd6a1028039570b96cfe937aa0dedbed2e1acb44c9f312f"
       },
-      "icon": "icons/com.netatmo.cloud-0.2.6.png"
+      "icon": "icons/com.netatmo.cloud-0.2.9.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.shelly.devices",
-        "version": "0.2.10",
+        "version": "0.2.13",
         "name": {
           "en": "Shelly",
           "zh": "Shelly",
@@ -6106,23 +6106,23 @@
         }
       },
       "appId": "com_shelly_devices",
-      "versionCode": 2010,
+      "versionCode": 2013,
       "package": {
-        "path": "packages/com.shelly.devices-0.2.10.zip",
-        "sha256": "825aba454332d50021564d6f32fc4834fb9c1283685afc4df863d3b58611be5c",
-        "size": 308907
+        "path": "packages/com.shelly.devices-0.2.13.zip",
+        "sha256": "7e7ba6ac72920769c1f0b2bce01db3ca870c031700d9d0110da16288dc5e7ff1",
+        "size": 310065
       },
       "source": {
-        "sha256": "d388480c9d3cadf7944f8d32ff5a3e14522cfc43f11a5e96153110d94c2734c0"
+        "sha256": "ddcc10dd4cb30f31ce8812eee6c6d3bb8b0d73ce559636ffd3f37c7853d2cd45"
       },
-      "icon": "icons/com.shelly.devices-0.2.10.png"
+      "icon": "icons/com.shelly.devices-0.2.13.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.signify.hue",
-        "version": "0.2.5",
+        "version": "0.2.9",
         "name": {
           "en": "Philips Hue",
           "zh": "飞利浦 Hue",
@@ -6365,23 +6365,23 @@
         }
       },
       "appId": "com_signify_hue",
-      "versionCode": 2005,
+      "versionCode": 2009,
       "package": {
-        "path": "packages/com.signify.hue-0.2.5.zip",
-        "sha256": "4a1388391dfc51a4d7a7f3976df20dcf701ce55322df47a16e06a23abd48dd02",
-        "size": 284686
+        "path": "packages/com.signify.hue-0.2.9.zip",
+        "sha256": "85a3aa1629a7f21e655c37bef516e27e4b840e4848d5c0348483bb30bae75c2f",
+        "size": 288633
       },
       "source": {
-        "sha256": "2c82a9dd7f20bc3be9d64cc67b5766581fd853fc3f85e23497f504b5dee7afa3"
+        "sha256": "6b52d18aec5287d6ce4126c5f4cdd9768ac2f47eec5620fa27399db2af245490"
       },
-      "icon": "icons/com.signify.hue-0.2.5.png"
+      "icon": "icons/com.signify.hue-0.2.9.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.sonos.speakers",
-        "version": "0.1.10",
+        "version": "0.1.13",
         "name": {
           "en": "Sonos",
           "zh": "Sonos",
@@ -6617,23 +6617,23 @@
         }
       },
       "appId": "com_sonos_speakers",
-      "versionCode": 1010,
+      "versionCode": 1013,
       "package": {
-        "path": "packages/com.sonos.speakers-0.1.10.zip",
-        "sha256": "aa383e1f0bdf28a0f528a3dbc937db6630fe12394d1877a4eaa710a4dd6a45cd",
-        "size": 312571
+        "path": "packages/com.sonos.speakers-0.1.13.zip",
+        "sha256": "28d3832e71646bd6243b10f3b5a2a049e1f6fa780824caf68258ed1b4ff68b8f",
+        "size": 313872
       },
       "source": {
-        "sha256": "405b700fe41a07af6002a75fc0dce9a2ab62ff7feb7ed9347f4fb01ba4e22ea7"
+        "sha256": "a64a338dc953250ec29cda6e13ba27760394d8c8bce3dac5c5e69eb94fc0f9ac"
       },
-      "icon": "icons/com.sonos.speakers-0.1.10.png"
+      "icon": "icons/com.sonos.speakers-0.1.13.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.switchbot.cloud",
-        "version": "0.1.6",
+        "version": "0.1.9",
         "name": {
           "en": "SwitchBot Cloud",
           "zh": "SwitchBot 云",
@@ -6824,23 +6824,23 @@
         }
       },
       "appId": "com_switchbot_cloud",
-      "versionCode": 1006,
+      "versionCode": 1009,
       "package": {
-        "path": "packages/com.switchbot.cloud-0.1.6.zip",
-        "sha256": "514b183b62faa52435c4c0a3575971bb70d1bdb595c9b924e4c555a32c3d1c51",
-        "size": 322346
+        "path": "packages/com.switchbot.cloud-0.1.9.zip",
+        "sha256": "77e684197501b22a6a0076a821fecaaf1e602d4189485d9f8b643318ce742394",
+        "size": 323466
       },
       "source": {
-        "sha256": "dab2dece8c50150fc5586eed35b80219b9b1cdaa50a957128215636d3782d14d"
+        "sha256": "33ac8e9a46fba219aa31fee8e1daa411c9ca8cbb05faa33e48ec08278ad6ce61"
       },
-      "icon": "icons/com.switchbot.cloud-0.1.6.png"
+      "icon": "icons/com.switchbot.cloud-0.1.9.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.tp-link.kasa-tapo",
-        "version": "0.1.10",
+        "version": "0.1.13",
         "name": {
           "en": "TP-Link Kasa and Tapo",
           "zh": "TP-Link Kasa 与 Tapo",
@@ -7077,23 +7077,23 @@
         }
       },
       "appId": "com_tp-link_kasa-tapo",
-      "versionCode": 1010,
+      "versionCode": 1013,
       "package": {
-        "path": "packages/com.tp-link.kasa-tapo-0.1.10.zip",
-        "sha256": "ee67e4a4963e6fbe1875ab8b301e4cef6623631779637565264f27953748e513",
-        "size": 335182
+        "path": "packages/com.tp-link.kasa-tapo-0.1.13.zip",
+        "sha256": "42fb593b1446709ffdaf6860c1101619d798e2e51c46239558f06dbc390209c4",
+        "size": 336735
       },
       "source": {
-        "sha256": "6d3800ce792ff3d4c9f1aff385ddd0b1e8dfab49c360af6732d95fcb3186a824"
+        "sha256": "c55a21c53fd5a532cc87c36cab33b0038fd699506484351910f4a655b2699b78"
       },
-      "icon": "icons/com.tp-link.kasa-tapo-0.1.10.png"
+      "icon": "icons/com.tp-link.kasa-tapo-0.1.13.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.tuya.cloud",
-        "version": "0.1.6",
+        "version": "0.1.9",
         "name": {
           "en": "Tuya Cloud",
           "zh": "涂鸦云",
@@ -7290,23 +7290,23 @@
         }
       },
       "appId": "com_tuya_cloud",
-      "versionCode": 1006,
+      "versionCode": 1009,
       "package": {
-        "path": "packages/com.tuya.cloud-0.1.6.zip",
-        "sha256": "803c2e8a217abfc1edb45d114fe0cb340571d499fc493c7729ca708ef6dad6d4",
-        "size": 328054
+        "path": "packages/com.tuya.cloud-0.1.9.zip",
+        "sha256": "4e6a1ca397ceb47b33a384abe00bbe923d7d3448c6ed542a27cfd6bce5bbb790",
+        "size": 329076
       },
       "source": {
-        "sha256": "d2bc81f07d059d59d60e80f4e37e2772a9868aca3cfa034e21f6f63b2036e085"
+        "sha256": "0efde360640ed6f36ca70f899f2a88490c0839322213a99449db4ecfbe8f26f4"
       },
-      "icon": "icons/com.tuya.cloud-0.1.6.png"
+      "icon": "icons/com.tuya.cloud-0.1.9.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.wizconnected.light",
-        "version": "0.1.8",
+        "version": "0.1.11",
         "name": {
           "en": "WiZ",
           "zh": "WiZ",
@@ -7516,23 +7516,23 @@
         }
       },
       "appId": "com_wizconnected_light",
-      "versionCode": 1008,
+      "versionCode": 1011,
       "package": {
-        "path": "packages/com.wizconnected.light-0.1.8.zip",
-        "sha256": "46af53607c543f9a146d0cd6ce1ade6aa18ce392adaf3ea6946cc0f429a188bb",
-        "size": 255173
+        "path": "packages/com.wizconnected.light-0.1.11.zip",
+        "sha256": "ee708d6dd83a41dda47db9277575f80780f934a39f801a890b682a1e6fc64190",
+        "size": 255884
       },
       "source": {
-        "sha256": "37971c61de221c72edde85177f576ff4c59a85b5f15c7a1384e1b1e21a8e935a"
+        "sha256": "6707be63322551d89caaefa189bfd2e8900b8cef9fcef818e8cd90a9cba779f7"
       },
-      "icon": "icons/com.wizconnected.light-0.1.8.png"
+      "icon": "icons/com.wizconnected.light-0.1.11.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.xiaomi.miio",
-        "version": "0.1.10",
+        "version": "0.1.13",
         "name": {
           "en": "Xiaomi Home (miIO)",
           "zh": "米家（miIO）",
@@ -7750,23 +7750,23 @@
         }
       },
       "appId": "com_xiaomi_miio",
-      "versionCode": 1010,
+      "versionCode": 1013,
       "package": {
-        "path": "packages/com.xiaomi.miio-0.1.10.zip",
-        "sha256": "29048d9adfae645442b25fcc1c9e361b753ae1a863d4d0e6fde2fe3e1692ff60",
-        "size": 294093
+        "path": "packages/com.xiaomi.miio-0.1.13.zip",
+        "sha256": "1186186e28df04e5044d417ec5abd196d4d435b6851a3ff1254593fb9684a813",
+        "size": 294778
       },
       "source": {
-        "sha256": "63967bda0789283183f397662c44f46c9fc676845fc1764f8c95587a85042562"
+        "sha256": "16d958c005ac5e15d8a462955f95eceb71e9ca094087bbcfd9be9118c3684cb7"
       },
-      "icon": "icons/com.xiaomi.miio-0.1.10.png"
+      "icon": "icons/com.xiaomi.miio-0.1.13.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.yeelight.light",
-        "version": "0.1.10",
+        "version": "0.1.13",
         "name": {
           "en": "Yeelight",
           "zh": "Yeelight 易来",
@@ -7981,23 +7981,23 @@
         }
       },
       "appId": "com_yeelight_light",
-      "versionCode": 1010,
+      "versionCode": 1013,
       "package": {
-        "path": "packages/com.yeelight.light-0.1.10.zip",
-        "sha256": "d699acfb42fd70d891c984d858efadc03726deea48ca7dea84dd59e8c5a115e9",
-        "size": 288168
+        "path": "packages/com.yeelight.light-0.1.13.zip",
+        "sha256": "2fe8beba367a2e21c3445a2052aaf059edfc259e5cb2376380908de26cb1a58f",
+        "size": 289252
       },
       "source": {
-        "sha256": "e28c45544ad1649451acdb0e109904ff535d54b1035f3a21fa3ec6be12f839b5"
+        "sha256": "185b18a6fcf432eaac9cea1f44f0867cdb40c2b335e98cd32b0a764f36c77290"
       },
-      "icon": "icons/com.yeelight.light-0.1.10.png"
+      "icon": "icons/com.yeelight.light-0.1.13.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.zengge.magic-home",
-        "version": "0.1.8",
+        "version": "0.1.11",
         "name": {
           "en": "Magic Home",
           "zh": "Magic Home",
@@ -8208,23 +8208,23 @@
         }
       },
       "appId": "com_zengge_magic-home",
-      "versionCode": 1008,
+      "versionCode": 1011,
       "package": {
-        "path": "packages/com.zengge.magic-home-0.1.8.zip",
-        "sha256": "ae0d0097a06936b91cd04fb8ea8ac5b13934cb7618b17aaa8d43a38b41c7d6ea",
-        "size": 290755
+        "path": "packages/com.zengge.magic-home-0.1.11.zip",
+        "sha256": "92995e3cbab0d3942d554fa69e5f90c91766231d1bd33af9cd5b693fca84c3fa",
+        "size": 291888
       },
       "source": {
-        "sha256": "6804e3f912088a54bce180b6207c8675ac23d708d98e77e4a62b48980bda5830"
+        "sha256": "7bdcf6171995568a093b354cc1f6cd42d43a50af1661d2818ed8fa6acc8cdedf"
       },
-      "icon": "icons/com.zengge.magic-home-0.1.8.png"
+      "icon": "icons/com.zengge.magic-home-0.1.11.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.zimaspace.casaos.webpage.v1",
-        "version": "1.0.7",
+        "version": "1.0.8",
         "name": {
           "en": "CasaOS",
           "zh": "CasaOS",
@@ -8514,23 +8514,23 @@
         }
       },
       "appId": "com_zimaspace_casaos_webpage_v1",
-      "versionCode": 1000007,
+      "versionCode": 1000008,
       "package": {
-        "path": "packages/com.zimaspace.casaos.webpage.v1-1.0.7.zip",
-        "sha256": "e72f8a5e065885316aebcc599ebe38863627b7b9448184924e44e8649e3e2ca2",
-        "size": 170149
+        "path": "packages/com.zimaspace.casaos.webpage.v1-1.0.8.zip",
+        "sha256": "ec44db739fcced5c1e62b910506c7e6266755a7b94fe7c8f2cc60192d11d3b63",
+        "size": 170298
       },
       "source": {
-        "sha256": "a8abae51deeb33e614f5de47d6d0f123c868f3f4fd9130fbcaa28da9e3c19132"
+        "sha256": "5812235e696b902db7c5a1e7c6459cf6b1cb15425578a9ee3b465d06b1d8797d"
       },
-      "icon": "icons/com.zimaspace.casaos.webpage.v1-1.0.7.png"
+      "icon": "icons/com.zimaspace.casaos.webpage.v1-1.0.8.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "com.zimaspace.zimaos.webpage.v1",
-        "version": "1.0.6",
+        "version": "1.0.7",
         "name": {
           "en": "ZimaOS",
           "zh": "ZimaOS",
@@ -8820,23 +8820,23 @@
         }
       },
       "appId": "com_zimaspace_zimaos_webpage_v1",
-      "versionCode": 1000006,
+      "versionCode": 1000007,
       "package": {
-        "path": "packages/com.zimaspace.zimaos.webpage.v1-1.0.6.zip",
-        "sha256": "e186073f8a9c46b8fa575d3d28b18e9dc01fc4791f3953056763ee483eb62b59",
-        "size": 160761
+        "path": "packages/com.zimaspace.zimaos.webpage.v1-1.0.7.zip",
+        "sha256": "8a2ed1579384f64c7cea4b5ce01087fcc40b9eb09058a624310d6febf3870552",
+        "size": 160911
       },
       "source": {
-        "sha256": "5dfc0dba72c5deb82389c1ac48d85cf13ac6326592327c8578ed542464675f7e"
+        "sha256": "6e06ff0bb3bd72bccd5076ccc5522769b199bd3219a26158e5956c4b054f19aa"
       },
-      "icon": "icons/com.zimaspace.zimaos.webpage.v1-1.0.6.png"
+      "icon": "icons/com.zimaspace.zimaos.webpage.v1-1.0.7.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "de.dresden-elektronik.deconz",
-        "version": "0.1.9",
+        "version": "0.1.13",
         "name": {
           "en": "deCONZ (ConBee, RaspBee)",
           "zh": "deCONZ（ConBee、RaspBee）",
@@ -9025,23 +9025,23 @@
         }
       },
       "appId": "de_dresden-elektronik_deconz",
-      "versionCode": 1009,
+      "versionCode": 1013,
       "package": {
-        "path": "packages/de.dresden-elektronik.deconz-0.1.9.zip",
-        "sha256": "3cc4073eb303b564c7a7eb4a861896884197e36b45f0c7f9dba647e73f047505",
-        "size": 290081
+        "path": "packages/de.dresden-elektronik.deconz-0.1.13.zip",
+        "sha256": "6a8a723b5407bfae9a4de49fb3e4e75246a237c2d9b28aba6b238d92f471b2c8",
+        "size": 291412
       },
       "source": {
-        "sha256": "0df0643c4ed4c790999100bd7c9468ba8c6628560da4f12db98a5d30a3f06ee6"
+        "sha256": "07e12673f618a41cfe5573afb05db001bde3d6bbcfeb1e827ade43ec1289f483"
       },
-      "icon": "icons/de.dresden-elektronik.deconz-0.1.9.png"
+      "icon": "icons/de.dresden-elektronik.deconz-0.1.13.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "io.esphome.native-api",
-        "version": "0.1.10",
+        "version": "0.1.13",
         "name": {
           "en": "ESPHome",
           "zh": "ESPHome",
@@ -9222,23 +9222,23 @@
         }
       },
       "appId": "io_esphome_native-api",
-      "versionCode": 1010,
+      "versionCode": 1013,
       "package": {
-        "path": "packages/io.esphome.native-api-0.1.10.zip",
-        "sha256": "f1f4b8f444ad2c217f602afe64aaa648d5ab7d9be722b7b0802bef7e4db254ee",
-        "size": 358977
+        "path": "packages/io.esphome.native-api-0.1.13.zip",
+        "sha256": "b5b9757cf5fb5b7d314b9a5cfe792d2f04352e956db60250dcb746cb5497d18a",
+        "size": 360043
       },
       "source": {
-        "sha256": "bbd9cd602aebf63a5e00eaa75b2ad6d0d2b95a70d31345e539a2db49203c5955"
+        "sha256": "ff6fe823667cb0cae5113d1f956b3c8fcf930a52cdadf97f9c4987cfb1823ae2"
       },
-      "icon": "icons/io.esphome.native-api-0.1.10.png"
+      "icon": "icons/io.esphome.native-api-0.1.13.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "io.zwave-js.server",
-        "version": "0.2.6",
+        "version": "0.2.9",
         "name": {
           "en": "Z-Wave JS",
           "zh": "Z-Wave JS",
@@ -9414,23 +9414,23 @@
         }
       },
       "appId": "io_zwave-js_server",
-      "versionCode": 2006,
+      "versionCode": 2009,
       "package": {
-        "path": "packages/io.zwave-js.server-0.2.6.zip",
-        "sha256": "c8c20160d56d8d3d88dcc2f0cb7bf7f62484e5a3bbc19805630c994c2c81184d",
-        "size": 326790
+        "path": "packages/io.zwave-js.server-0.2.9.zip",
+        "sha256": "d99be8bf1e8bb23b1041fd8c7a902dc95d45b1d26f129638d87dee6ea55b1ad5",
+        "size": 327898
       },
       "source": {
-        "sha256": "6890b33a6b4126b51e75e35ce15f0a0f2c7249e2d21d01e99b3cf1945358e314"
+        "sha256": "c3f992e8a2f6fb14f03f72b63f1e79e618b3d683e26b88d081334c4a39327774"
       },
-      "icon": "icons/io.zwave-js.server-0.2.6.png"
+      "icon": "icons/io.zwave-js.server-0.2.9.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "me.wled.light",
-        "version": "0.1.9",
+        "version": "0.1.12",
         "name": {
           "en": "WLED",
           "zh": "WLED",
@@ -9662,23 +9662,23 @@
         }
       },
       "appId": "me_wled_light",
-      "versionCode": 1009,
+      "versionCode": 1012,
       "package": {
-        "path": "packages/me.wled.light-0.1.9.zip",
-        "sha256": "fc200761a5bf1899f51f08fbfa6b5dcecabcac6b92a6d6c52226e3d0273b6b89",
-        "size": 295572
+        "path": "packages/me.wled.light-0.1.12.zip",
+        "sha256": "dd7aa3d126a9ea16fff94aec73392829b1702a59575f09df104d3743f6d84ef3",
+        "size": 296736
       },
       "source": {
-        "sha256": "be72f4e44a67ad1f40a4bbb5f837e1af9cd720fce417a25166f1aaa880b04529"
+        "sha256": "91bb3ef23b466b68e78f9a95e585accf139bba4ce802785c3ea0a9ce1a12adc7"
       },
-      "icon": "icons/me.wled.light-0.1.9.png"
+      "icon": "icons/me.wled.light-0.1.12.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "net.unraid.nas.webpage",
-        "version": "1.0.6",
+        "version": "1.0.7",
         "name": {
           "en": "Unraid",
           "zh": "Unraid",
@@ -9839,23 +9839,23 @@
         }
       },
       "appId": "net_unraid_nas_webpage",
-      "versionCode": 1000006,
+      "versionCode": 1000007,
       "package": {
-        "path": "packages/net.unraid.nas.webpage-1.0.6.zip",
-        "sha256": "9f51e4a7af5dda6ae87bb26bb4bbc4b9c098d3eccbfc70d319f92e3052a17704",
-        "size": 163099
+        "path": "packages/net.unraid.nas.webpage-1.0.7.zip",
+        "sha256": "8e2db60d346ae5c1ff79111099403bd07ce98a89c64aa31066fc01167fbe0650",
+        "size": 163247
       },
       "source": {
-        "sha256": "60dcebab8bdfe141ad538f8eeb7434813171bdcdde306edf32edbcd51302c964"
+        "sha256": "54d014b63b2e99b432e6583c4e22d754f8d6f38db02918c81068dbbca148e4e5"
       },
-      "icon": "icons/net.unraid.nas.webpage-1.0.6.png"
+      "icon": "icons/net.unraid.nas.webpage-1.0.7.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "org.bluetooth.sensors",
-        "version": "0.2.6",
+        "version": "0.2.10",
         "name": {
           "en": "Bluetooth sensors",
           "zh": "蓝牙传感器",
@@ -9985,23 +9985,23 @@
         }
       },
       "appId": "org_bluetooth_sensors",
-      "versionCode": 2006,
+      "versionCode": 2010,
       "package": {
-        "path": "packages/org.bluetooth.sensors-0.2.6.zip",
-        "sha256": "bfc90eafe5f404a41c92e782dda22b9f252b2fe2a35e197108c03bd92f19e068",
-        "size": 259757
+        "path": "packages/org.bluetooth.sensors-0.2.10.zip",
+        "sha256": "a8fdfe220b34d4935fc9bdb1a98b2694df4845f6cb9635aa37a998fe68a4c191",
+        "size": 260975
       },
       "source": {
-        "sha256": "a88089fa072f546a9b57b31dcfa4d95779a60e5f281f17187133842f4bd19916"
+        "sha256": "16fba3fcb839014e331d4903ea82c1035f24077945f0db7c3767e3422fe33650"
       },
-      "icon": "icons/org.bluetooth.sensors-0.2.6.png"
+      "icon": "icons/org.bluetooth.sensors-0.2.10.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "org.dlna.renderer",
-        "version": "0.1.9",
+        "version": "0.1.11",
         "name": {
           "en": "DLNA media renderer",
           "zh": "DLNA 媒体渲染器",
@@ -10194,23 +10194,23 @@
         }
       },
       "appId": "org_dlna_renderer",
-      "versionCode": 1009,
+      "versionCode": 1011,
       "package": {
-        "path": "packages/org.dlna.renderer-0.1.9.zip",
-        "sha256": "43834ffed38f8e91a04daad366389e15f731b33d974101aa1fa9dfbe7a26a6a3",
-        "size": 290588
+        "path": "packages/org.dlna.renderer-0.1.11.zip",
+        "sha256": "809999c54bb79627bb70362259c19e570945c12abdf5157e087de7949f94813b",
+        "size": 291683
       },
       "source": {
-        "sha256": "d0b0ddcf6aedc02872ffd4339a2acec082bcc3daa640aba402080c971f783532"
+        "sha256": "0d536db59a30dbe79887cca48781f30362b8a23bbd50c86df2498523c8b8175c"
       },
-      "icon": "icons/org.dlna.renderer-0.1.9.png"
+      "icon": "icons/org.dlna.renderer-0.1.11.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "org.dlna.server",
-        "version": "0.1.9",
+        "version": "0.1.11",
         "name": {
           "en": "DLNA media server",
           "zh": "DLNA 媒体服务器",
@@ -10397,23 +10397,23 @@
         }
       },
       "appId": "org_dlna_server",
-      "versionCode": 1009,
+      "versionCode": 1011,
       "package": {
-        "path": "packages/org.dlna.server-0.1.9.zip",
-        "sha256": "9d0e3f2a64093fbe113d118f33275d2b1e4b2c4a49bc193e98f8992d0a65fcc6",
-        "size": 258836
+        "path": "packages/org.dlna.server-0.1.11.zip",
+        "sha256": "ae16e770c6eb4cb3fa1b685f3f442768d1542d42a416e66cb73dc9c355fbfac0",
+        "size": 259845
       },
       "source": {
-        "sha256": "6c8f4010788b92e12f331e9042f0390748ad498441ae623025a2119a56481777"
+        "sha256": "5892c4289f5b67541c1a1fe72b60c379d4927a5c3e13a6fa56bc03e783b1c96d"
       },
-      "icon": "icons/org.dlna.server-0.1.9.png"
+      "icon": "icons/org.dlna.server-0.1.11.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "org.knx.tunnel",
-        "version": "0.2.6",
+        "version": "0.2.9",
         "name": {
           "en": "KNX",
           "zh": "KNX",
@@ -10583,23 +10583,23 @@
         }
       },
       "appId": "org_knx_tunnel",
-      "versionCode": 2006,
+      "versionCode": 2009,
       "package": {
-        "path": "packages/org.knx.tunnel-0.2.6.zip",
-        "sha256": "e880a4f5dabc995ae36749ab585dd74568137d1c1fc6d692abd7812836daf5c5",
-        "size": 237935
+        "path": "packages/org.knx.tunnel-0.2.9.zip",
+        "sha256": "283f113ca5b7f343e9b3013ab9421c3b2ff1b58e4958153fa87b79afaab1653f",
+        "size": 238840
       },
       "source": {
-        "sha256": "0f900c47f4342bde1ebaee9edb1822c1977da91b7f9f0c173c2987cec599cc48"
+        "sha256": "6a892da92ac30a29eb369fa6cda52762bce857736ffcce680917c185865ab5b8"
       },
-      "icon": "icons/org.knx.tunnel-0.2.6.png"
+      "icon": "icons/org.knx.tunnel-0.2.9.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "org.modbus.devices",
-        "version": "0.2.6",
+        "version": "0.2.9",
         "name": {
           "en": "Modbus",
           "zh": "Modbus",
@@ -10770,23 +10770,23 @@
         }
       },
       "appId": "org_modbus_devices",
-      "versionCode": 2006,
+      "versionCode": 2009,
       "package": {
-        "path": "packages/org.modbus.devices-0.2.6.zip",
-        "sha256": "30aae83963407249b1909c495e6049f5c1850f17a62e47e3a2c32cde059eceb6",
-        "size": 276057
+        "path": "packages/org.modbus.devices-0.2.9.zip",
+        "sha256": "5f5965c5345ee3edebe6039f5b6a71425ba196fe9389885245141e5a600e32db",
+        "size": 277141
       },
       "source": {
-        "sha256": "da9980e392bb4dfc8d46480c17dc5558d703e974fa905f87333967d910acbc06"
+        "sha256": "5ca7f67ebe09fbd9598fc7171c9528e7156e016a89353d41c0030eef56f546de"
       },
-      "icon": "icons/org.modbus.devices-0.2.6.png"
+      "icon": "icons/org.modbus.devices-0.2.9.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "org.mqtt.devices",
-        "version": "0.1.11",
+        "version": "0.1.14",
         "name": {
           "en": "MQTT devices",
           "zh": "MQTT 设备",
@@ -10997,23 +10997,23 @@
         }
       },
       "appId": "org_mqtt_devices",
-      "versionCode": 1011,
+      "versionCode": 1014,
       "package": {
-        "path": "packages/org.mqtt.devices-0.1.11.zip",
-        "sha256": "aadd0628de8b3a7c5153f183c0402c11e0de2f6102625b07271cec46fabe6930",
-        "size": 372212
+        "path": "packages/org.mqtt.devices-0.1.14.zip",
+        "sha256": "a77fe2de8f466afdb1dbd8b6f4cb716850a8c525fe24cb3464195fbfbba9bbaf",
+        "size": 373392
       },
       "source": {
-        "sha256": "60d55e0e5a7f9a990c5c98bf12fbf4d14f9d324aa9da3c92c38c65686f1cc026"
+        "sha256": "b98cd1155a4fb91ace9fee7066fdbbd2ff2d53022a094b3b297d6069bf66f80a"
       },
-      "icon": "icons/org.mqtt.devices-0.1.11.png"
+      "icon": "icons/org.mqtt.devices-0.1.14.png"
     },
     {
       "declaration": {
         "$schema": "../../schema/oih-plugin.schema.json",
         "apiLevel": 2,
         "id": "org.zigbee.gateway",
-        "version": "0.2.6",
+        "version": "0.2.9",
         "name": {
           "en": "Zigbee gateway",
           "zh": "Zigbee 网关",
@@ -11260,16 +11260,16 @@
         }
       },
       "appId": "org_zigbee_gateway",
-      "versionCode": 2006,
+      "versionCode": 2009,
       "package": {
-        "path": "packages/org.zigbee.gateway-0.2.6.zip",
-        "sha256": "bffc6f91e812e824d071eea7917c13ab0b303b976fc05254534cbb85c73995d1",
-        "size": 239040
+        "path": "packages/org.zigbee.gateway-0.2.9.zip",
+        "sha256": "18764c41cde0034a5287ab820afc9c7c30bab7b3c7db90ba68983a3f13581083",
+        "size": 239827
       },
       "source": {
-        "sha256": "478caeb70c48324c2e7cb81045a1f090898beab21772132aed2a10aa42c81d6b"
+        "sha256": "1825272ecea28537b3ae91a98f7f85acfa3d04a8176a4b0e6e732cbd80a34ba9"
       },
-      "icon": "icons/org.zigbee.gateway-0.2.6.png"
+      "icon": "icons/org.zigbee.gateway-0.2.9.png"
     }
   ]
 }
