@@ -780,3 +780,17 @@ test('negotiation failures are reported with their code', () => {
   session.work(10);
   assert.equal(errors[0].code, 'neg_2');
 });
+
+test('NTLMv2 currentFiletimeBytes computes exact 64-bit FILETIME without BigInt', () => {
+  const sampleMs = 1798190000000;
+  const got = ntlm.currentFiletimeBytes(sampleMs);
+  assert.equal(got.length, 8);
+  const expected = (BigInt(sampleMs) + 11644473600000n) * 10000n;
+  const want = new Uint8Array(8);
+  let v = expected;
+  for (let i = 0; i < 8; i++) {
+    want[i] = Number(v & 0xffn);
+    v >>= 8n;
+  }
+  assert.deepEqual(got, want);
+});

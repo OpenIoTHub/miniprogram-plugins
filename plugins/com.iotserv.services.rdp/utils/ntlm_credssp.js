@@ -92,18 +92,18 @@ function parseUserDomain(rawUsername, rawDomain) {
   return { domain: domStr, username: userStr };
 }
 
-function currentFiletimeBytes() {
-  // Windows FILETIME: 100-ns intervals since 1601-01-01 UTC
-  const epochDiffMs = BigInt('11644473600000');
-  const ft = (BigInt(Date.now()) + epochDiffMs) * BigInt(10000);
+function currentFiletimeBytes(nowMs) {
+  // Windows FILETIME: 100-ns intervals since 1601-01-01 UTC (pure 32-bit math, no BigInt needed)
+  const ms = (typeof nowMs === 'number' ? nowMs : Date.now()) + 11644473600000;
+  const hi = Math.floor(ms / 4294967296);
+  const lo = ms - hi * 4294967296;
+  const loProd = lo * 10000;
+  const carry = Math.floor(loProd / 4294967296);
+  const ftLo = (loProd - carry * 4294967296) >>> 0;
+  const ftHi = (hi * 10000 + carry) >>> 0;
   const out = new Uint8Array(8);
-  let v = ft;
-  const mask = BigInt(0xff);
-  const shift = BigInt(8);
-  for (let i = 0; i < 8; i++) {
-    out[i] = Number(v & mask);
-    v >>= shift;
-  }
+  writeU32LE(out, 0, ftLo);
+  writeU32LE(out, 4, ftHi);
   return out;
 }
 
@@ -669,6 +669,7 @@ function createCredSspClient(options) {
 
 module.exports = {
   parseUserDomain,
+  currentFiletimeBytes,
   buildNegotiateMessage,
   parseChallengeMessage,
   ntowfv2,

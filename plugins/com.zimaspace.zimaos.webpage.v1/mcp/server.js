@@ -33,7 +33,7 @@ async function ensureToken(endpoint, args) {
   throw new Error('ZimaOS requires username and password.');
 }
 
-async function reqJson(method, path, token, body) {
+async function reqJson(method, path, token, body, query) {
   const opts = {
     method: method,
     path: path,
@@ -41,6 +41,7 @@ async function reqJson(method, path, token, body) {
     timeoutMs: 10000,
     checkStatus: false,
   };
+  if (query !== undefined) opts.query = query;
   if (body !== undefined) {
     if (typeof body === 'string') {
       opts.headers['Content-Type'] = 'application/json';
@@ -85,7 +86,7 @@ async function call(name, args, endpoint) {
   }
   if (name === 'list_files') {
     const dir = String(args.path || api.homePath('zimaos'));
-    const body = await reqJson('GET', '/v2_1/files/file?path=' + encodeURIComponent(dir), token);
+    const body = await reqJson('GET', '/v2_1/files/file', token, undefined, { path: dir });
     return { path: dir, entries: api.filesOf(body, 'zimaos') };
   }
   if (name === 'set_usb_automount') {

@@ -62,7 +62,17 @@ async function call(name, args, endpoint) {
     if (name === 'play_url') {
       const url = String(args.url || '').trim();
       if (!/^https?:\/\//i.test(url)) throw new Error('url must start with http:// or https://.');
-      const title = args.title ? String(args.title) : decodeURIComponent(url.split('/').pop().split('?')[0] || url);
+      const fallbackTitle = url.split('/').pop().split('?')[0] || url;
+      let title = fallbackTitle;
+      if (args.title) {
+        title = String(args.title);
+      } else {
+        try {
+          title = decodeURIComponent(fallbackTitle);
+        } catch (_) {
+          title = fallbackTitle;
+        }
+      }
       await renderer.playMedia(url, { title: title });
       return { url: url, title: title };
     }

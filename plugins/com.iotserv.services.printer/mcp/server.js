@@ -13,7 +13,27 @@ async function withContext(endpoint, fn) {
   var link = linkClient.of(ctx);
   var client = net.create(link);
   try {
-    return await fn({ link: link, client: client, target: printerClient.inferFromEndpoint(endpoint) });
+    var record =
+      link.available && link.device ? await link.devices.get(link.device).catch(function () { return null; }) : null;
+    var hints = (record && record.hints) || {};
+    var target = printerClient.inferFromEndpoint(endpoint);
+    if ((!target.host || target.host === '127.0.0.1') && typeof hints.host === 'string' && hints.host) {
+      target.host = hints.host;
+    }
+    if (Number(hints.port) > 0 && (!endpoint.remotePort && !endpoint.port)) {
+      target.port = Number(hints.port);
+    }
+    if (typeof hints.protocol === 'string' && hints.protocol && target.protocol === 'auto') {
+      target.protocol = hints.protocol;
+    }
+    if (typeof hints.path === 'string' && hints.path) target.path = hints.path;
+    if (typeof hints.queue === 'string' && hints.queue) target.queue = hints.queue;
+    if (typeof hints.community === 'string' && hints.community) target.community = hints.community;
+    if (typeof hints.xaddr === 'string' && hints.xaddr) target.xaddr = hints.xaddr;
+    if (typeof hints.epr === 'string' && hints.epr) target.epr = hints.epr;
+    if (typeof hints.location === 'string' && hints.location) target.location = hints.location;
+    if (record && record.name && !target.name) target.name = record.name;
+    return await fn({ link: link, client: client, target: target });
   } finally {
     client.close();
   }
